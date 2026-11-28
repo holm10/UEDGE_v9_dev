@@ -72,7 +72,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   d_mols_tg's `bbb.sigvi_floor = 1e-18` (T201); defaults and σ bit for bit as before, 13 entries moved (T17's record).
   `v32` (run 46155378736 from 240fb32f, T20, mode rename) renames `bbb.ineudif` to `bbb.ineudif=3` in the five small
   families with identical data, and `v33` (run 46158068300 from 37133190, T20, `--only` of the same five) adds
-  `bbb.ineudif=0`, `=1`, `=other`, `set:pfpuff-narrow` and `set:ifixsrc` (25 entries); no other entry or dataset moved.
+  `bbb.ineudif=0`, `=1`, `=other`, `set:pfpuff-narrow` and `set:ifixsrc` (25 entries); no other entry moved (the
+  `/steady/locality_variants/*` datasets of d_only, d_mols and ortho gain the patterns of `=0` and `=1`).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
