@@ -386,6 +386,9 @@ def noclean_expected(platform):
         "C compiler version": [normal(), forced("ccompiler_version")],
         "CC": [normal(), forced("CC", "ccompiler", "ccompiler_version"), reused(), forced("ccompiler_version")],
         "C compiler with arguments": [normal(), forced("CC", "ccompiler"), reused(), forced("ccompiler_version")],
+        # A CC that shlex refuses has no version, and the build goes on to the compile step (T189)
+        "CC with a trailing backslash": [normal(), forced("CC", "ccompiler", "ccompiler_version"), reused()],
+        "CC with an unbalanced quote": [normal(), forced("CC", "ccompiler", "ccompiler_version"), reused()],
         "Forthon's flags": [normal(), forced("forthon_fopt")],
         "Fortran compiler": [normal(), forced("fcompiler")],
         # The objects a failed or interrupted make leaves are its stamp's
@@ -571,6 +574,9 @@ STAMP_EDITS = {
     "unreadable file cleans at every build": ("stamp['files'][f] = None", "stamp['files'][f] = os.urandom(8).hex()",
                                               "normal build, a dangling .h link"),
     "CC not split": ("split(stamp['ccompiler']) + ", "[stamp['ccompiler']] + ", "C compiler with arguments"),
+    "shlex's refusal stops the build": ("    except ValueError:  # a CC that shlex refuses",
+                                        "    except ZeroDivisionError:  # a CC that shlex refuses",
+                                        "CC with a trailing backslash"),
     "stamp removed only before a forced clean": (
         "                remove(STAMP)\n", "                if changes:\n                    remove(STAMP)\n",
         "normal build, clean interrupted"),

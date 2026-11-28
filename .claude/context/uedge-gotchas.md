@@ -74,7 +74,7 @@ AIUE-216).
 
 - **On Linux x86-64, a build that calls glibc's vector math library gives results that follow the CPU vendor**
   (owner, 2026-10-26, AIUE-210; fixed by AIUE-211). Since AIUE-211 the
-  Linux build adds `-nostdinc -fintrinsic-modules-path <finclude>` (`setup.py:887-899`), so gfortran no longer
+  Linux build adds `-nostdinc -fintrinsic-modules-path <finclude>` (`setup.py:890-902`), so gfortran no longer
   pre-includes glibc's `math-vector-fortran.h` and the math calls stay scalar (libm): Intel and AMD runners and
   Rosetta give bit-identical yldot references (`yldot-data-v14`, `v15`). `test_installed_no_vector_math` and
   `tests/yldot/linux/generate.sh` refuse a build with `_ZGV` symbols. The trap remains for a build without those
