@@ -87,6 +87,18 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   families and the two Tg families point `api.apidir` (and `aph.aphdir`) at `../../data` and read a coronal file,
   `mist_c.synthetic` (d_c: `mist_ne.synthetic`, with `com.nhdf = 2`, `b2frates` and `C_rates.synthetic`), and each
   `family.toml`'s `rate_files` lists the files the family reads, the `com.istabon` value list's included.
+  `tests/yldot/test_rate_file_reads.py` (T220) checks that each list equals the union of the files its runs read,
+  both ways (owner, 2026-11-28, D3), through `tests/yldot/tools/rate_file_reads.py`, which observes the reads by absence: each run
+  executes in a sandbox `<tmp>/families/<f>/` (links to the family's files) beside a `<tmp>/data/` holding only some
+  rate files, so the decks' `../../data` leads there (a POST hook fails a run whose `aphdir`, `apidir`,
+  `coronalimpfname` or a set `data_directory` lead elsewhere), and a missing file is named on a `not found` / `Cannot find` line of the
+  message or log tail (`findFile` prints it, `aph/aphread.m:213-251`; aphread's `xerrab` does not). The default's set
+  is discovered from nothing, each variant's from the default's. PR tier: the default and the runnable (SENSITIVE,
+  INERT, MARGINAL, EQSET) variants and sets that assign a reader switch (`READERS`), 1-8 s per family on macOS
+  arm64; nightly: every runnable variant and set (imp7, the slowest, 319 s at four threads there; owner, D2). Five
+  small families' defaults read no rate file, so their lists come from the value lists and sets; the owner
+  families list `thin.dat` for their `com.istabon` variant (10 → 11; owner, D1). The CRUMPET files are not checked:
+  `import uedge` points `aph.crmdir` at the copies installed with the package (`src/uedge/__init__.py:72-80`).
 - **Runner** `tests/yldot/harness/process.py` (package `yldot.harness`): every evaluation in an isolated child
   (forkserver preloading `uedge`, or spawn; HOME/cwd in an empty directory; results
   `ok`/`error`/`crash`/`timeout`, `FamilyError` for a family defect). Timeouts: `family.toml` `timeout_s` per child,
@@ -270,6 +282,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   refusing any SHA-256 mismatch, then a relative symlink at each manifest path; `--check` verifies only);
   `shards.py` (the CI shards, standard library only: no arguments prints them as JSON, `common` then the families,
   for `build-test-wheel.yml`'s matrix; `shard_of` is the rule `--yldot-shard` applies; `--check NAME…`; AIUE-103);
+  `rate_file_reads.py` (`check [FAMILY…] [--scope default|readers|all] [--jobs N]`: each family's rate-file reads
+  against its `rate_files` list, Rate files above; exit 1 on a difference or a run that fails naming no rate file; T220);
   `release_data.py` (the release command: checks the files, the tag number (no remote git tag either) and the
   target, prints `gh release create`; publishes only with `--publish`, which the owner runs or approves; it takes
   only N = highest published + 1, so a hand publish (no `--renumber`) reserves its N in its ticket's record once the
