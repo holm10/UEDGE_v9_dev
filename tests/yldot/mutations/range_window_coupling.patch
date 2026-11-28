@@ -9,9 +9,10 @@ Blocks: d_only: primary te[1]
  d_mols: primary te[1]
  d_c: primary te[1]
  slab_phi: primary te[1]
+ d_only_tg: primary te[1]
  large_dd2c: primary te[1]
 Intermediate: none
-Families: d_only, ortho, d_mols, d_c, slab_phi, large_dd2c
+Families: d_only, ortho, d_mols, d_c, slab_phi, d_only_tg, large_dd2c
 Source: bbb/pandf_plasma_energy.m:646 (at 6ccd347)
 Description: a single weak coupling removed from the evaluation window: the point-wise copy of the electron energy
  source vsoree = vsoreec (iseesorave = 0) stops one row short. A local (Jacobian) evaluation's point range is the
@@ -25,6 +26,9 @@ Description: a single weak coupling removed from the evaluation window: the poin
  and 18.0, below m_loc = 100 (caught at 190 and 193 times m_loc with the real tables), because the kept states'
  residuals widen the row tolerances there. Owner, 2026-11-24 (T169); T197 restores it. In d_c it reaches 8.26 times
  m_loc (256 before), still caught.
+ d_only_tg is caught as d_only (33 entries, 21.9 times m_loc). Not in d_mols_tg: the run at 0b9fed5a leaves its
+ locality pattern as stored (0 entries), while d_mols is caught at 1.16 times m_loc (tracker T13; owner question,
+ T197).
 
 diff --git a/bbb/pandf_plasma_energy.m b/bbb/pandf_plasma_energy.m
 index 7e0e260..7a37935 100644

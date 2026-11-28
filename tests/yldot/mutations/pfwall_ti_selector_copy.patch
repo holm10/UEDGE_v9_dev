@@ -7,8 +7,10 @@ Configs: steady, timestep
 Blocks: d_only: primary ti[1]
  ortho: primary ti[1]
  d_mols: primary ti[1]
+ d_only_tg: primary ti[1]
+ d_mols_tg: primary ti[1]
 Intermediate: none
-Families: d_only, ortho, d_mols
+Families: d_only, ortho, d_mols, d_only_tg, d_mols_tg
 Source: bbb/odesetup.m:576 (at b86d14b8)
 Description: setwallbcarrays copies the electron selector istepfc into the per-cell ion selector istipfcix
  (ispfbcvsix = 0), the selector mix-up class of AIUE-269. Active where istepfc differs from istipfc (d_only, ortho,

@@ -4,12 +4,15 @@ Equation: tg
 Fault: factor 2
 Check: yldot
 Configs: steady, timestep
-Blocks: large_dd2c: primary tg[2]
+Blocks: d_mols_tg: primary tg[2]
+ large_dd2c: primary tg[2]
 Intermediate: reseg
-Families: large_dd2c
+Families: d_mols_tg, large_dd2c
 Source: bbb/pandf_gas_energy.m:390 (at 8a67572)
 Description: factor 2 on the molecules' internal energy sink from dissociation (inside ishymol = 1 and igsp = 2;
- large_dd2c sets ishymol = 1, input.py:104). Active in large_dd2c only (dnull_imp2 and imp7: ishymol = 0).
+ large_dd2c sets ishymol = 1, input.py:104). Active where the molecules' tg is evolved with ishymol = 1: d_mols_tg
+ (tg[2], its inner loop since tracker T13) and large_dd2c. d_mols has ishymol = 1 but istgon(2) = 0; d_only_tg,
+ dnull_imp2 and imp7 have ishymol = 0.
 
 diff --git a/bbb/pandf_gas_energy.m b/bbb/pandf_gas_energy.m
 index 7ad1ab8..bef7fbe 100644

@@ -4,14 +4,17 @@ Equation: tg
 Fault: sign
 Check: yldot
 Configs: steady, timestep
-Blocks: large_dd2c: primary tg[2]
+Blocks: d_only_tg: primary tg[1]
+ d_mols_tg: primary tg[1], tg[2]
+ large_dd2c: primary tg[2]
 Intermediate: reseg
-Families: large_dd2c
+Families: d_only_tg, d_mols_tg, large_dd2c
 Source: bbb/pandf_gas_energy.m:350 (at 8a67572)
-Description: sign flip of the gas energy flux divergence in reseg. Only large_dd2c evolves a gas temperature
- (istgon(2) = 1, its molecules); no small family has a tg block, so they and dnull_imp2, imp7 (istgon = 0, where
- engbalg leaves fegx, fegy, segc zero: bbb/pandf_gas_energy.m:61,213) run it as negative controls (owner,
- 2026-10-22, AIUE-90 Q1; caught since AIUE-92's large_dd2c references; a small family evolving tg is AIUE-162).
+Description: sign flip of the gas energy flux divergence in reseg. Active where a gas temperature is evolved:
+ d_only_tg (istgon(1) = 1, the atoms: tg[1]), d_mols_tg (istgon(1:2) = 1: tg[1], tg[2]) and large_dd2c
+ (istgon(2) = 1, its molecules). The other families (istgon = 0, where engbalg leaves fegx, fegy, segc zero:
+ bbb/pandf_gas_energy.m:61,213) run it as negative controls (owner, 2026-10-22, AIUE-90 Q1; caught in large_dd2c
+ since AIUE-92; in the small Tg families, its inner loop, since tracker T13, probe at 0b9fed5a).
 
 diff --git a/bbb/pandf_gas_energy.m b/bbb/pandf_gas_energy.m
 index 7ad1ab8..3feea9b 100644

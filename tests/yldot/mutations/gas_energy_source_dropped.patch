@@ -4,11 +4,14 @@ Equation: tg
 Fault: dropped term
 Check: yldot
 Configs: steady, timestep
-Blocks: large_dd2c: primary tg[2]
+Blocks: d_only_tg: primary tg[1]
+ d_mols_tg: primary tg[1], tg[2]
+ large_dd2c: primary tg[2]
 Intermediate: reseg
-Families: large_dd2c
+Families: d_only_tg, d_mols_tg, large_dd2c
 Source: bbb/pandf_gas_energy.m:352 (at 8a67572)
-Description: drops the gas energy source segc from reseg. Active in large_dd2c only, as gas_energy_divergence_sign.
+Description: drops the gas energy source segc from reseg. Active in d_only_tg, d_mols_tg and large_dd2c, as
+ gas_energy_divergence_sign (tracker T13).
 
 diff --git a/bbb/pandf_gas_energy.m b/bbb/pandf_gas_energy.m
 index 7ad1ab8..d4220a4 100644
