@@ -24,6 +24,13 @@ planned variant and set of the family (variants.plan) whose stored manifest clas
 assigns a READERS key, the PR tier; all, every runnable variant and set, the nightly tier. INVALID and EXCLUDED
 entries are never run.
 
+Parts: check(..., part=(k, n)) runs only every n-th run of the scope from the k-th, without the default, each from
+the listed files instead of D, and reports only the reads the list lacks and the failed runs: the other direction
+needs every run. The nightly tier runs the scope all in such parts, one test item each, so pytest-xdist spreads
+them over its workers (the PR tier's readers check, whose runs are a subset, keeps the listed-but-unread
+direction). One item that ran its runs in four threads on a 4-core CI runner beside three other workers slowed
+them past their timeouts (T220, PR #143's first CI run).
+
 Out of scope: the CRUMPET files, which import uedge points aph.crmdir at inside the installed package
 (src/uedge/__init__.py:72-80). findFile falls back to the working directory (aph/aphread.m:236-238), so a family
 directory holding a file named like a rate file is refused.
@@ -124,15 +131,18 @@ def paths_in_sandbox(bbb, com):
         raise RuntimeError("rate-file paths outside the sandbox data directory {}: {}".format(data, ", ".join(bad)))
 
 
-def runs(family, scope):
-    """The variants of the scope (the default, None, is run separately)."""
+def runs(family, scope, part=None):
+    """The variants of the scope (the default, None, is run separately); part (k, n): every n-th from the k-th."""
+    if part is not None and not 0 <= part[0] < part[1]:
+        raise ValueError("part {!r}, expected (k, n) with 0 <= k < n".format(part))
     if scope == "default":
         return []
     if not mf.path(family).is_file():
         raise ValueError("{}: no manifest, so no stored class selects the runs of scope {}".format(family, scope))
     stored = mf.load(family)["variables"]
-    return [v for v in variants.plan(family=family)
-            if stored.get(v.id, {}).get("class") in RUNNABLE and (scope == "all" or READERS & set(v.keys))]
+    out = [v for v in variants.plan(family=family)
+           if stored.get(v.id, {}).get("class") in RUNNABLE and (scope == "all" or READERS & set(v.keys))]
+    return out if part is None else out[part[0]::part[1]]
 
 
 def reads(runner, family, variant=None, start=()):
@@ -158,9 +168,10 @@ class Report:
     scope: str
     listed: list
     default: list = field(default_factory=list)
-    extra: dict = field(default_factory=dict)  # run id -> the files it reads beyond the default's
+    extra: dict = field(default_factory=dict)  # run id -> the files it reads beyond the default's (a part: the list)
     errors: dict = field(default_factory=dict)  # run id -> reason
     runs: int = 0
+    part: tuple = None  # (k, n) of a part: no default run, and no listed-but-unread files (they need every run)
 
     @property
     def union(self):
@@ -172,7 +183,7 @@ class Report:
 
     @property
     def unread(self):
-        return sorted(set(self.listed) - set(self.union))
+        return [] if self.part else sorted(set(self.listed) - set(self.union))
 
     @property
     def ok(self):
@@ -182,7 +193,9 @@ class Report:
         return (["default"] if name in self.default else []) + [k for k, v in self.extra.items() if name in v]
 
     def text(self):
-        out = ["{}: scope {}, {} runs; reads {}".format(self.family, self.scope, self.runs, self.union or "none")]
+        part = ", part {}/{}".format(*self.part) if self.part else ""
+        out = ["{}: scope {}{}, {} runs; reads {}".format(self.family, self.scope, part, self.runs,
+                                                          self.union or "none")]
         for n in self.unlisted:
             who = self.readers_of(n)
             out.append("{}: {} is read but not in rate_files (read by {}{})".format(
@@ -194,23 +207,26 @@ class Report:
         return "\n".join(out)
 
 
-def check(family, scope="readers", runner=None, jobs=1, files=None):
-    """The Report of the family's runs in scope against files (default: its rate_files list)."""
+def check(family, scope="readers", runner=None, jobs=1, files=None, part=None):
+    """The Report of the family's runs in scope against files (default: its rate_files list); part: see Parts."""
     if scope not in SCOPES:
         raise ValueError("scope {!r}, expected one of {}".format(scope, SCOPES))
     runner = runner or Runner()
-    rep = Report(family, scope, listed(family) if files is None else list(files))
-    rep.default, rep.runs, err = reads(runner, family)
-    if err:
-        rep.errors["default"] = err
-        return rep
+    rep = Report(family, scope, listed(family) if files is None else list(files), part=part)
+    todo = runs(family, scope, part)
+    if part is None:
+        rep.default, rep.runs, err = reads(runner, family)
+        if err:
+            rep.errors["default"] = err
+            return rep
+    start = rep.listed if part else rep.default
     with ThreadPoolExecutor(max(1, jobs)) as ex:
-        out = list(ex.map(lambda v: (v.id, reads(runner, family, v, rep.default)), runs(family, scope)))
+        out = list(ex.map(lambda v: (v.id, reads(runner, family, v, start)), todo))
     for vid, (have, n, err) in out:
         rep.runs += n
         if err:
             rep.errors[vid] = err
-        extra = sorted(set(have) - set(rep.default))
+        extra = sorted(set(have) - set(start))
         if extra:
             rep.extra[vid] = extra
     return rep
