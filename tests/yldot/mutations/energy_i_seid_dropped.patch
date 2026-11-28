@@ -9,14 +9,17 @@ Blocks: d_only: primary ti[1]
  d_mols: primary ti[1]
  d_c: primary ti[1]
  slab_phi: primary ti[1]
+ d_mols_tg: primary ti[1]
  dnull_imp2: primary ti[1]
  large_dd2c: primary ti[1]
  imp7: primary ti[1]
 Intermediate: resei
-Families: d_only, ortho, d_mols, d_c, slab_phi, dnull_imp2, large_dd2c, imp7
+Families: d_only, ortho, d_mols, d_c, slab_phi, d_mols_tg, dnull_imp2, large_dd2c, imp7
 Source: bbb/pandf_plasma_energy.m:1066 (at 8a67572)
 Description: drops seid from the ion energy residual in the inertial-neutral branch (isupgon(1) = 1 in every small
- family; seid non-zero in all five, planning probe).
+ family; seid non-zero in all five, planning probe). d_only_tg is a quiet control: seid = cftiexclg*(...)
+ + emolia(,,1) + cftiexclg*emolia(,,2) (bbb/pandf_plasma_energy.m:735-738) is zero there, with cftiexclg = 0 and no
+ molecules; d_mols_tg (cftiexclg = 0) keeps emolia(,,1) (tracker T13, probe at 0b9fed5a).
 
 diff --git a/bbb/pandf_plasma_energy.m b/bbb/pandf_plasma_energy.m
 index 7e0e260..d1f76e5 100644
