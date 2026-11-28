@@ -91,7 +91,10 @@ def check(runner, family, worst, out):
     if "fmax" in recorded:
         line += " recorded fmax={:.4e} ({})".format(
             recorded["fmax"], "max(s) <= ftol" if recorded["fmax"] <= ftol else "{:.0e} relative".format(FMAX_RTOL))
-        problem = fmax_problem(fmax, float(recorded["fmax"]), ftol)
+        try:
+            problem = fmax_problem(fmax, float(recorded["fmax"]), ftol)
+        except ValueError as e:  # a non-finite max(s) or an unusable record: still print the tables
+            problem = str(e)
         if problem:
             line += " MISMATCH ({}): ask the epic owner".format(problem)
             code = 3
