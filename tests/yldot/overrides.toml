@@ -407,7 +407,7 @@ reason = "plate impurity-gas sputtering: 1 physical, 2 + chemical from ions, 3 +
 ["bbb.ineudif"]
 values = [0, 1, 3]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "same as 0: every value other than 1, 2 and 3 calls neudifo (bbb/pandf.m:629-642)"
+others = "same as 0: every value other than 1, 2 and 3 takes the else branch, neudifo (bbb/pandf.m:629-642)"
 reason = "neutral diffusion model: 0 neudifo (ug = ui), 1 neudif, 2 neudifpg (the families' value), 3 neudifl (bbb/bbb.v:173-177, bbb/pandf.m:629); old-only group A, owner 2026-11-27 (T20)"
 
 ["bbb.isnewpot"]
