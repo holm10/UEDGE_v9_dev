@@ -106,7 +106,12 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   (forkserver preloading `uedge`, or spawn; HOME/cwd in an empty directory; results
   `ok`/`error`/`crash`/`timeout`, `FamilyError` for a family defect). Timeouts: `family.toml` `timeout_s` per child,
   x `LOCALITY_TIMEOUT_FACTOR` (30) for locality over a column set, x `INTAKE_TIMEOUT_FACTOR` (5) for the intake,
-  whose Jacobian took up to 114 s of 120 on CI (owner, 2026-11-12, AIUE-288 D1; `test_intake_timeout_scaled`).
+  whose Jacobian took up to 114 s of 120 on CI (owner, 2026-11-12, AIUE-288 D1; `test_intake_timeout_scaled`), and
+  for a variant child x `VARIANT_TIMEOUT_FACTORS` of the keys it assigns (`bbb.isdtsfscal` 4: its `sfsetnk` Jacobian
+  took 115.5 s of 120 on CI AMD EPYC 7763, run 46163196484; owner, 2026-11-28, T224; `test_variant_timeout_scaled`).
+  Margin rule (owner, T224 D2): every child at least 2x under its limit on the slowest CI runner the jobs accept
+  (AMD EPYC 7763 so far, about 1.35x the Xeon 6975P-C) with the nightly load (4 workers on 4 vCPU); the nightly log
+  prints each job's CPU, the PR tier's does not. The coverage build gets no scale of its own (D3).
   Importing the package pins `OMP_NUM_THREADS=1` for the process; an OpenMP run imports `uedge` first (`uedge-gotchas.md` → Test tooling, AIUE-147).
 - **Protocol** `tests/yldot/harness/state.py`: PRD §6, the `steady` and `timestep` configurations returning `yldot` and
   `yldot_J`, and the `intake` configuration (`issfon=1` at `reference_state.h5`, no variant) returning `yldot` and
