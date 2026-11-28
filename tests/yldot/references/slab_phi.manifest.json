@@ -874,10 +874,10 @@
     "/steady/variants/bbb.ikapmod=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.ikapmod=1/yldot/index": "e4ba4e5f2ca9c3f87ff921ca12e1bc3af75555be1bde320ed794f7fe133dbd39",
     "/steady/variants/bbb.ikapmod=1/yldot/value": "baac1ea2387e4ab1b2f39728b7c61fe6418de72bc492cd211d49ca334d408576",
-    "/steady/variants/bbb.ineudif/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
-    "/steady/variants/bbb.ineudif/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
-    "/steady/variants/bbb.ineudif/yldot/index": "3ecf40c68a510684e6cf629e9827ab9c8d2265e1fc0c92082e51d70ed493b1c0",
-    "/steady/variants/bbb.ineudif/yldot/value": "0c676a2af516433cd9e3a92b1cc9b8d7be919952f16430c0304dbdbfea40f697",
+    "/steady/variants/bbb.ineudif=3/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/bbb.ineudif=3/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/bbb.ineudif=3/yldot/index": "3ecf40c68a510684e6cf629e9827ab9c8d2265e1fc0c92082e51d70ed493b1c0",
+    "/steady/variants/bbb.ineudif=3/yldot/value": "0c676a2af516433cd9e3a92b1cc9b8d7be919952f16430c0304dbdbfea40f697",
     "/steady/variants/bbb.inflbg/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.inflbg/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.inflbg/yldot/index": "ecfed2b5f4443d8caf162f069a1309f157e7013dec9f4e4aecaff1b3790fd2cc",
@@ -2146,8 +2146,8 @@
   },
   "external": {
     "references/slab_phi.h5": {
-      "bytes": 7919471,
-      "sha256": "a8f8cf83e5733d27a0967a472818ee35ce21a8192f938858a495e647ebd0f0fe"
+      "bytes": 7918529,
+      "sha256": "2099e7f26d4ecb52142a221f73fcb6ba270b0cd9537f21ddb9f30751238728dd"
     }
   },
   "family": "slab_phi",
@@ -2300,15 +2300,15 @@
     }
   },
   "provenance": {
-    "commit": "fd950b6240fbfea2d73465e523b2ab5ff693fc2d",
+    "commit": "240fb32f7bfd5e272616896bf9db21d8cb05cfa0",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-11-27T20:16:34+00:00",
+    "date": "2026-11-28T14:42:21+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v31",
+  "release": "yldot-data-v32",
   "schema": 1,
   "store": "full",
   "unguarded": {
@@ -13150,7 +13150,7 @@
       "reason": "",
       "sha256": null
     },
-    "bbb.ineudif": {
+    "bbb.ineudif=3": {
       "applied": {
         "data": [3],
         "dtype": "int64",
@@ -13195,7 +13195,7 @@
       "jflag_block_l2": {},
       "phase": "PRE",
       "reason": "max |diff|/tol = 1.93e+11",
-      "sha256": "44f0436d327bbd0b46b4caf90cc7a1bb5728d682e9cf4996f1a961302a63c188"
+      "sha256": "1b3a9818e7ebb8610a4b6b8b0f2360a48757168d90b6e1590c0b57bee41dc0ff"
     },
     "bbb.inflbg": {
       "applied": {
