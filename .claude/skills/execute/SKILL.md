@@ -43,6 +43,12 @@ container, CI, a remote host), run the same command there at its smallest size f
 the tool's smallest or dry-run mode, or a single item; if it has none, say so in the report), so mount, path and
 environment assumptions fail in a minute (AIUE-94: the first release run in
 the Linux image failed after about 40 minutes because the container mounts only `tests/`).
+When a validation run is expected to take more than about 30 minutes (an *assumed* estimate, or none, counts as
+longer), start at once everything that does not depend on it (the serial bitwise check, writing the reviewer prompt,
+the base check), within the free cores (other tickets' runs count, `process-tiers.md` → Session SOP). A duration
+written into a plan, handoff or status is measured at the run's smallest size or marked *assumed*, and an *assumed*
+duration never decides the order of the steps (T27: 2 h 15 min idle on the nightly tier while the serial check, assumed 1.5 h, took
+272 s; T169: the mutation matrix used one core of 14 for two hours; T185).
 
 ### 2. Execute Tasks in Order
 
@@ -77,7 +83,10 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
 - A deviation from the plan or an unexpected finding: `ticket-page T<N> log "Findings and decisions" "Agent: …"`.
   An owner decision: the same with `Owner: … (source)`.
 - If the plan has to change (an amendment), revise the working copy first (never commit it), then `log Progress
-  "Plan amended: <why>"` and `ticket-page T<N> publish` (the record cites the new date and sha256).
+  "Plan amended: <why>"` and `ticket-page T<N> publish` (the record cites the new date and sha256). Then re-read
+  every working document and code-facts passage written before the amendment (`pr-body.md`, `handoff.md`, context
+  claims and the evidence they cite) and bring them in line before the review round (T145: the PR body still
+  described the dropped cp39 legs; T217).
 - At the end (after step 4): `ticket-page T<N> progress "execute done: tasks <list>, commits <first>..<last>"` (one
   line for the epic's `progress.md`) and **one** `ticket-page T<N> log Progress "execute: tasks <list> done, commits
   <first>..<last>; <deviations or none>"`.
@@ -121,7 +130,13 @@ After completing implementation tasks:
   and never edit a tolerance, override or manifest to make a test pass (AIUE-9 decision 23)
 - Tooling: before the review gate, break each rule the tool applies to data once (a one-line mutation), confirm a
   test fails, and restore it; list the mutations in the handoff note (T32: 3 of 9 one-rule mutations survived T6's
-  first selftest)
+  first selftest). A mutation that cannot change behaviour (an equivalent one, e.g. `match` → `search` on a
+  `^`-anchored regex) is replaced by one that can, not reported as a test gap (T18; T172)
+- Probe and helper scripts: one that diffs against stored data names its baseline ref (`origin/v9-develop` or the base
+  sha), never "installed", since the branch's data commit changes what is installed; one that makes a temporary
+  worktree sets a `trap … EXIT` before creating it that runs `git worktree remove --force` (a plain remove fails on a
+  dirty worktree), which runs also when `set -e` stops the script; one that starts harness
+  children has a `__main__` guard (`.claude/context/uedge-gotchas.md` → Test tooling) (T24: one slip of each; T209)
 
 ### 3b. Update the AI-layer facts
 
@@ -150,6 +165,8 @@ Run the `validate` skill with the yldot tier the plan names, then any feature-sp
 ```bash
 # Run each command exactly as specified in plan
 ```
+
+Start the steps that do not depend on a long run at once, as step 1b says (T185).
 
 A CI job that is red for an expected reason is still read in full: list every FAILED or ERROR line (`grep -E
 'FAILED|ERROR'` in the job log) and account for each one. An expected failure explains only its own test (AIUE-213:
