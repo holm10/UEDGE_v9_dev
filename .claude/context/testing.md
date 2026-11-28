@@ -90,8 +90,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `tests/yldot/test_rate_file_reads.py` (T220) checks that each list equals the union of the files its runs read,
   both ways (owner, 2026-11-28, D3), through `tests/yldot/tools/rate_file_reads.py`, which observes the reads by absence: each run
   executes in a sandbox `<tmp>/families/<f>/` (links to the family's files) beside a `<tmp>/data/` holding only some
-  rate files, so the decks' `../../data` leads there (a POST hook fails a run whose `aphdir`, `apidir` or
-  `coronalimpfname` lead elsewhere), and a missing file is named on a `not found` / `Cannot find` line of the
+  rate files, so the decks' `../../data` leads there (a POST hook fails a run whose `aphdir`, `apidir`,
+  `coronalimpfname` or a set `data_directory` lead elsewhere), and a missing file is named on a `not found` / `Cannot find` line of the
   message or log tail (`findFile` prints it, `aph/aphread.m:213-251`; aphread's `xerrab` does not). The default's set
   is discovered from nothing, each variant's from the default's. PR tier: the default and the runnable (SENSITIVE,
   INERT, MARGINAL, EQSET) variants and sets that assign a reader switch (`READERS`), 1-8 s per family on macOS
