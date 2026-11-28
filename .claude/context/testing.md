@@ -95,7 +95,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   message or log tail (`findFile` prints it, `aph/aphread.m:213-251`; aphread's `xerrab` does not). The default's set
   is discovered from nothing, each variant's from the default's. PR tier: the default and the runnable (SENSITIVE,
   INERT, MARGINAL, EQSET) variants and sets that assign a reader switch (`READERS`), 1-8 s per family on macOS
-  arm64; nightly: every runnable variant and set (imp7, the slowest, 319 s at four threads there; owner, D2). Five
+  arm64; nightly: every runnable variant and set (owner, D2), in 16 items per family that each run every 16th run,
+  one at a time, from the listed files and check only for unlisted reads (`check(..., part=(k, n))`; the PR tier
+  keeps the other direction). One item per family running four threads made the other three xdist workers' children
+  time out on a 4-core CI runner (PR #143's first CI run: `test_inert[imp7-bbb.isdtsfscal]` killed at 120 s). Five
   small families' defaults read no rate file, so their lists come from the value lists and sets; the owner
   families list `thin.dat` for their `com.istabon` variant (10 → 11; owner, D1). The CRUMPET files are not checked:
   `import uedge` points `aph.crmdir` at the copies installed with the package (`src/uedge/__init__.py:72-80`).
