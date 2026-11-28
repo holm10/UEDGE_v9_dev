@@ -20,7 +20,10 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
 - In a Jacobian evaluation a wall row is built only when the window reaches it: `j3`/`isextr*`, `j7`, and
   `xcnearlb`/`xcnearrb`/`openbox`.
 - The set-up routines run once, from `bbb/odesetup.m:1367-1373`:
-  - `walsor` (`bbb/pandf_boundary.m:363`): wall gas sources `igasi`/`igaso`, albedos `albdsi`, material walls `matwsi`;
+  - `walsor` (`bbb/pandf_boundary.m:363`): wall gas sources `igasi`/`igaso`, albedos `albdsi`, material walls `matwsi`.
+    A source's profile is cos(π(x − x0)/`wgasi`) over |x − x0| < `wgasi`/2 and zero beyond it, so a width narrower
+    than the PF wall cuts it off inside the wall (`bbb/pandf_boundary.m:509-513, 546-560`; the yldot set
+    `set:pfpuff-narrow`, `wgasi(1)` = 0.2 m, takes the cut-off branches, T20);
   - `pltsor` (`bbb/pandf_boundary.m:716`): plate sources and evaporation;
   - `recyprof` (`bbb/pandf_boundary.m:886`): recycling and albedo profiles, `sputtr`, tabulated `ndatlb`. The table
     loops read point `idat + 1` up to `ndatlb + 1`, one past the count (`bbb/pandf_boundary.m:934-938`; T193).

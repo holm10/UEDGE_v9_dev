@@ -132,6 +132,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `others` EXCLUDED with a reason that follows the code (no equation written, same as a coded value, or `xerrab`).
   `com.istabon` lists 0-17 there too, each value reading its synthetic files (T17; the Tg families keep the default
   rule).
+  `bbb.ineudif` lists 0, 1 and 3 there as well (T20: the values the retired suite ran; the other families keep
+  `bbb.ineudif`, d+1 = 3).
   **Sets** (AIUE-257 D1): `tests/yldot/combinations.toml`, tables `["set:<name>"]`, each assigning several keys at once
   (`variants.load_sets`, fields `assign`, `phase`, `config`, `families`, `base`, `reason`, `issues`). An `assign`
   value is a scalar (elementwise) or a table with one of `value`, `scale` (d·x, reals), `cycle` (a list cycled along
@@ -151,7 +153,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   heating). The Tg value lists in `overrides.toml` also run in these two, elementwise; `bbb.istglb=4` leaves the
   molecule rows unwritten there (yldot 0; AIUE-273). Six `set:eqoff-*` sets (T24, 21 set and family pairs, small
   families) turn te, ti, phi or ng[2] off in part of the grid through `is*offxy`; none turns ni or up off in single
-  cells, where the code reads array index 0 (T195; owner, 2026-11-24). `test_inputs.py` checks that every option of a
+  cells, where the code reads array index 0 (T195; owner, 2026-11-24). T20 adds two sets in the five small families
+  for branches only the retired suite took: `set:pfpuff-narrow` (based on `set:pfpuff`, `wgasi(1)` = 0.2 m: the
+  cosine puff cut off inside the PF wall) and `set:ifixsrc` (`bbb.ifixsrc = 1`, not `+input`: the fixed Gaussian
+  source). `test_inputs.py` checks that every option of a
   per-cell PF cycle lies on an interior PF cell of d_only, ortho, d_mols and d_c.
 - **Store** (PRD §7.3): `tests/yldot/harness/store.py` writes and reads one HDF5 reference file per family
   (`create`, `open_store`): `FullVectorStore` (full default, variants as the rows that differ bitwise) or
@@ -425,8 +430,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   locality runs exceed gcovr's 2^32-hit guard with genuine counts (`--gcov-suspicious-hits-threshold 0`); 95.9 % of
   the instrumented `.F` lines map to a `.m` line. Gate result (run `coverage-0745776`, kept in
   `../uedge-wt/data/AIUE-107/`): branches taken, yldot PR + nightly tiers 3081/4580 (67.27 %) against the old suite's
-  2665/4580 (58.19 %); the 220 branches only the old suite took (selector values other than one step from a family
-  default, and the non-`+input` `ifixsrc`) are AIUE-245. The full run takes about 2.3 h at 10 workers on an M4 Pro.
+  2665/4580 (58.19 %); the 220 branches only the old suite took (`old_only.json` there: selector values other than one
+  step from a family default, and the non-`+input` `ifixsrc`) are all taken since T20. Its re-measure at 0b9fed5a
+  (`../uedge-wt/data/T20/coverage-0b9fed5a/`, 2026-11-28; branches 3302/4594, 71.9 %) takes the 72 boundary ones
+  (`iwall_boundary`, `owall_boundary`, `left_boundary`/`right_boundary`: AIUE-257's, T22's and T23's entries), and
+  T20's entries take the other 148 (`bbb.ineudif=0`/`=1` in `neudif`/`neudifo`, `set:pfpuff-narrow` in `walsor`,
+  `set:ifixsrc` in `calc_volumetric_sources`/`calc_srcmod`). The full run takes about 2.5 h at 10 workers on an M4 Pro
+  (8899 s at 0b9fed5a; the imp7 locality tests about 1500 s each).
   With AIUE-257's sets (`yldot-data-v22`/`v23`, run at b86d14b8 plus a top-up of large_dd2c's six sets, counts summed)
   the generated pandf_boundary.F takes 1537/2305 lines and 1227/1854 branches (from 1365 and 1110); the untaken rest
   is family-level code (AIUE-171/172/173), the gas temperature until T22's families, known issues (AIUE-259), error stops and the
