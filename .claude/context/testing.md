@@ -70,6 +70,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `v31` (run 46058824648 from fd950b62, T17) is a full sweep of d_only, d_mols, d_c, ortho, slab_phi, d_only_tg and
   d_mols_tg with the decks reading the synthetic rate files: the `com.istabon` 0-17 lists, T17's seven sets and
   d_mols_tg's `bbb.sigvi_floor = 1e-18` (T201); defaults and σ bit for bit as before, 13 entries moved (T17's record).
+  `v32` (run 46155378736 from 240fb32f, T20, mode rename) renames `bbb.ineudif` to `bbb.ineudif=3` in the five small
+  families with identical data, and `v33` (run 46158068300 from 37133190, T20, `--only` of the same five) adds
+  `bbb.ineudif=0`, `=1`, `=other`, `set:pfpuff-narrow` and `set:ifixsrc` (25 entries); no other entry or dataset moved.
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -441,8 +444,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   (`../uedge-wt/data/T20/coverage-0b9fed5a/`, 2026-11-28; branches 3302/4594, 71.9 %) takes the 72 boundary ones
   (`iwall_boundary`, `owall_boundary`, `left_boundary`/`right_boundary`: AIUE-257's, T22's and T23's entries) and none
   of the other 148. T20's entries take those 148 (`bbb.ineudif=0`/`=1` in `neudif`/`neudifo`, `set:pfpuff-narrow` in
-  `walsor`, `set:ifixsrc` in `calc_volumetric_sources`/`calc_srcmod`), measured so far by evaluating each entry once in
-  the same coverage build outside pytest (`../uedge-wt/data/T20/preview-AEF-0b9fed5a/`). The full run takes about 2.5 h at 10 workers on an M4 Pro
+  `walsor`, `set:ifixsrc` in `calc_volumetric_sources`/`calc_srcmod`): the same coverage build run on their tests
+  with `yldot-data-v33`'s data (`coverage.sh new … -- tests/yldot -k "ineudif or pfpuff-narrow or ifixsrc"`, 41
+  tests, 16 s; `../uedge-wt/data/T20/coverage-task5/`) takes them all, so the two runs together take 220/220. The full run takes about 2.5 h at 10 workers on an M4 Pro
   (8899 s at 0b9fed5a; the imp7 locality tests about 1500 s each).
   With AIUE-257's sets (`yldot-data-v22`/`v23`, run at b86d14b8 plus a top-up of large_dd2c's six sets, counts summed)
   the generated pandf_boundary.F takes 1537/2305 lines and 1227/1854 branches (from 1365 and 1110); the untaken rest
