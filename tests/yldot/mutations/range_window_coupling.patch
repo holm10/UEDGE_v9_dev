@@ -26,6 +26,9 @@ Description: a single weak coupling removed from the evaluation window: the poin
  and 18.0, below m_loc = 100 (caught at 190 and 193 times m_loc with the real tables), because the kept states'
  residuals widen the row tolerances there. Owner, 2026-11-24 (T169); T197 restores it. In d_c it reaches 8.26 times
  m_loc (256 before), still caught.
+ d_only_tg is caught as d_only (33 entries, 21.9 times m_loc). Not in d_mols_tg: the run at 0b9fed5a leaves its
+ locality pattern as stored (0 entries), while d_mols is caught at 1.16 times m_loc (tracker T13; owner question,
+ T197).
 
 diff --git a/bbb/pandf_plasma_energy.m b/bbb/pandf_plasma_energy.m
 index 7e0e260..7a37935 100644
