@@ -291,6 +291,11 @@ reason = "PF gas puff igasi without a material wall: the puff replaces the whole
 assign = { "bbb.igasi" = { value = 1.0, at = [0] }, "bbb.matwsi" = { value = 1, at = [0] } }
 reason = "PF gas puff igasi on a material wall: the recycling equation stays (1459, 2022)"
 
+["set:pfpuff-narrow"]
+assign = { "bbb.igasi" = { value = 1.0, at = [0] }, "bbb.wgasi" = { value = 0.2, at = [0] } }
+base = "set:pfpuff"
+reason = "PF gas puff with a 0.2 m cosine width: abs(argi) >= pi/2 beyond it, so the profile is cut off inside the PF wall (walsor 507-514, 546-560); old-only group E, owner 2026-11-27 (T20)"
+
 # ================================================================ outer wall (owall_boundary 2391, iy = ny+1)
 
 ["set:wote1"]
@@ -1091,3 +1096,9 @@ reason = "fixed-fraction impurity radiation (isimpon = 2, readpost of mist_c.syn
 assign = { "bbb.isimpon" = 7, "bbb.afracs" = { noise = [0.02, 0.01, 17007] } }
 families = ["d_c"]
 reason = "fixed-fraction neon (readpost of mist_ne.synthetic) beside the force-balance carbon (isimpon = 7, bbb/odesetup.m:1158-1178) with a cell-wise afracs (0.02 +- 0.01, owner 2026-11-20)"
+
+# ================================================================ volumetric sources (tracker T20)
+
+["set:ifixsrc"]
+assign = { "bbb.ifixsrc" = 1 }
+reason = "fixed Gaussian particle and energy source, not +input (bbb/bbb.v:1039), so no variant sets it: calc_volumetric_sources and calc_srcmod (bbb/pandf_plasma_continuity.m:749-760, 837-850); old-only group F, owner 2026-11-27 (T20)"

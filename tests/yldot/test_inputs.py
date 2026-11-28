@@ -292,6 +292,27 @@ def test_value_list_families():
     assert not by_id["bbb.isch_sput=7"].excluded and set(by_id["bbb.isch_sput=7"].families) == small
 
 
+def test_old_only_entries():
+    """Tracker T20 (owner, 2026-11-27): ineudif 0, 1 and 3 (others EXCLUDED), set:pfpuff-narrow and set:ifixsrc run in
+    the five small families only; every other family keeps bbb.ineudif (d+1 = 3) and runs neither set."""
+    small = set(variants.SMALL_FAMILIES)
+    new = ("bbb.ineudif=0", "bbb.ineudif=1", "bbb.ineudif=3", "bbb.ineudif=other", "set:pfpuff-narrow", "set:ifixsrc")
+    for fam in variants.all_families():
+        by_id = {v.id: v for v in variants.plan(family=fam)}
+        for vid in new:
+            assert (vid in by_id) == (fam in small), (fam, vid)
+        assert ("bbb.ineudif" in by_id) == (fam not in small), fam
+        if fam in small:
+            assert by_id["bbb.ineudif=other"].excluded and not by_id["bbb.ineudif=0"].excluded
+            assert by_id["bbb.ineudif=1"].value == 1 and by_id["bbb.ineudif=3"].value == 3
+            narrow = by_id["set:pfpuff-narrow"]
+            assert narrow.base == "set:pfpuff" and narrow.phase == "PRE"
+            assert ("bbb.wgasi", "value", 0.2, (0,)) in [(k, kind, x, tuple(at)) for k, kind, x, at in narrow.assign]
+            assert [(k, x) for k, _, x, _ in by_id["set:ifixsrc"].assign] == [("bbb.ifixsrc", 1)]
+        else:
+            assert by_id["bbb.ineudif"].rule == "default"
+
+
 @pytest.mark.parametrize("text, match", [
     ('["bbb.istepfc"]\nfamilies = ["d_only"]\nreason = "x"\n', "families only with values"),
     ('["bbb.istepfc"]\nvalues = [0]\nfamilies = []\nreason = "x"\n', "non-empty list"),

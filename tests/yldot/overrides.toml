@@ -401,12 +401,13 @@ others = "same as a listed value: < 1 as 0, > 3 as 2 (tests >= 1, >= 2, == 3; 35
 reason = "plate impurity-gas sputtering: 1 physical, 2 + chemical from ions, 3 + chemical from H neutrals (3505, 4240); AIUE-257 D2"
 
 # ---------------------------------------------------------------- old-only coverage (tracker T20; owner 2026-11-27)
-# Step one of two (the release of the rename bbb.ineudif -> bbb.ineudif=3 in the five small families); the next commit
-# adds the values 0 and 1 and the others line.
+# Values the retired pytests suite ran and the d+1 rule did not (AIUE-107's old-only group A). As in the D2 lists,
+# they run in the five small families; the other families keep bbb.ineudif (d+1 = 3).
 
 ["bbb.ineudif"]
-values = [3]
+values = [0, 1, 3]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
+others = "same as 0: every value other than 1, 2 and 3 calls neudifo (bbb/pandf.m:629-642)"
 reason = "neutral diffusion model: 0 neudifo (ug = ui), 1 neudif, 2 neudifpg (the families' value), 3 neudifl (bbb/bbb.v:173-177, bbb/pandf.m:629); old-only group A, owner 2026-11-27 (T20)"
 
 ["bbb.isnewpot"]
