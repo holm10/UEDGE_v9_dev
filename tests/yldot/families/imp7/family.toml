@@ -8,7 +8,7 @@
 name = "imp7"
 grid = "gridue.hdf5"
 store = "sketch"  # owner, 2026-10-19
-rate_files = ["ehr2.dat", "C_rates.synthetic", "mist_ne.synthetic"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir / com.coronalimpfname;
+rate_files = ["ehr2.dat", "thin.dat", "C_rates.synthetic", "mist_ne.synthetic"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir / com.coronalimpfname;
                 # relative paths: every evaluation must run with the family directory as cwd
 neq = 44352
 
