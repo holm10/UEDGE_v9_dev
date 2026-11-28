@@ -431,11 +431,12 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   the instrumented `.F` lines map to a `.m` line. Gate result (run `coverage-0745776`, kept in
   `../uedge-wt/data/AIUE-107/`): branches taken, yldot PR + nightly tiers 3081/4580 (67.27 %) against the old suite's
   2665/4580 (58.19 %); the 220 branches only the old suite took (`old_only.json` there: selector values other than one
-  step from a family default, and the non-`+input` `ifixsrc`) are all taken since T20. Its re-measure at 0b9fed5a
+  step from a family default, and the non-`+input` `ifixsrc`) are T20's. Its suite run at 0b9fed5a
   (`../uedge-wt/data/T20/coverage-0b9fed5a/`, 2026-11-28; branches 3302/4594, 71.9 %) takes the 72 boundary ones
-  (`iwall_boundary`, `owall_boundary`, `left_boundary`/`right_boundary`: AIUE-257's, T22's and T23's entries), and
-  T20's entries take the other 148 (`bbb.ineudif=0`/`=1` in `neudif`/`neudifo`, `set:pfpuff-narrow` in `walsor`,
-  `set:ifixsrc` in `calc_volumetric_sources`/`calc_srcmod`). The full run takes about 2.5 h at 10 workers on an M4 Pro
+  (`iwall_boundary`, `owall_boundary`, `left_boundary`/`right_boundary`: AIUE-257's, T22's and T23's entries) and none
+  of the other 148. T20's entries take those 148 (`bbb.ineudif=0`/`=1` in `neudif`/`neudifo`, `set:pfpuff-narrow` in
+  `walsor`, `set:ifixsrc` in `calc_volumetric_sources`/`calc_srcmod`), measured so far by evaluating each entry once in
+  the same coverage build outside pytest (`../uedge-wt/data/T20/preview-AEF-0b9fed5a/`). The full run takes about 2.5 h at 10 workers on an M4 Pro
   (8899 s at 0b9fed5a; the imp7 locality tests about 1500 s each).
   With AIUE-257's sets (`yldot-data-v22`/`v23`, run at b86d14b8 plus a top-up of large_dd2c's six sets, counts summed)
   the generated pandf_boundary.F takes 1537/2305 lines and 1227/1854 branches (from 1365 and 1110); the untaken rest
