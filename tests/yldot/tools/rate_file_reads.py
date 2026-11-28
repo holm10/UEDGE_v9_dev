@@ -100,13 +100,22 @@ def sandbox(root, family, files):
 
 
 def paths_in_sandbox(bbb, com):
-    """POST hook, in the child (cwd the sandbox's family directory): the readers' paths lead to the sandbox data."""
+    """POST hook, in the child (cwd the sandbox's family directory): the readers' paths lead to the sandbox data.
+
+    It runs before the variant's POST application (harness/state.py, steps 4 and 6a), so it sees the deck's paths
+    and a PRE variant's, not a POST one's. That suffices because these keys are character variables, which
+    variants.plan always EXCLUDES ("character/filename input", harness/variants.py:375-376), so no variant sets
+    them; test_scope_selection pins that none of them is runnable."""
     from uedge import aph, api
 
     from yldot.harness.state import text
     data = (Path.cwd().parent.parent / "data").resolve()
     bad = ["{}={!r}".format(n, d) for n, d in (("aph.aphdir", text(aph.aphdir)), ("api.apidir", text(api.apidir)))
            if Path(d).resolve() != data]
+    # findFile's second directory (aph/aphread.m:232): empty by default, so it searches "/<name>", outside any tree
+    second = text(aph.data_directory)
+    if second and Path(second).resolve() != data:
+        bad.append("aph.data_directory={!r}".format(second))
     corona = text(com.coronalimpfname)
     # its directory, not the file: the sandbox's files are links into tests/yldot/data, which resolve() would follow
     if Path(os.path.abspath(corona)).parent.resolve() != data and Path(corona).exists():
@@ -119,7 +128,9 @@ def runs(family, scope):
     """The variants of the scope (the default, None, is run separately)."""
     if scope == "default":
         return []
-    stored = mf.load(family)["variables"] if mf.path(family).is_file() else {}
+    if not mf.path(family).is_file():
+        raise ValueError("{}: no manifest, so no stored class selects the runs of scope {}".format(family, scope))
+    stored = mf.load(family)["variables"]
     return [v for v in variants.plan(family=family)
             if stored.get(v.id, {}).get("class") in RUNNABLE and (scope == "all" or READERS & set(v.keys))]
 

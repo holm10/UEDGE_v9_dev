@@ -84,6 +84,10 @@ def test_paths_outside_sandbox_fail(runner, family, tmp_path):
     res = runner.evaluate(str(fdir), post=rr.HOOK)
     assert res.status == "error" and "rate-file paths outside the sandbox data directory" in res.message
     assert "api.apidir=" in res.message and "aph.aphdir=" not in res.message
+    assert "aph.data_directory=" not in res.message
+    (fdir / "input.py").write_text(deck + "\naph.data_directory = {!r}\n".format(str(rr.DATA)))
+    res = runner.evaluate(str(fdir), post=rr.HOOK)
+    assert res.status == "error" and "aph.data_directory=" in res.message and "api.apidir=" not in res.message
 
 
 @pytest.mark.parametrize("family", ["d_only"])
@@ -97,8 +101,12 @@ def test_scope_selection(family):
     assert "bbb.ishymol" not in every  # EXCLUDED (family-level)
     assert "bbb.cfvisx" in every and "bbb.cfvisx" not in readers
     assert rr.runs(family, "default") == []
+    paths = {"aph.aphdir", "api.apidir", "com.coronalimpfname", "aph.data_directory"}  # what the POST hook checks
+    assert not any(paths & set(v.keys) for v in rr.runs(family, "all")), "a variant sets a path after the hook"
     with pytest.raises(ValueError):
         rr.check(family, "some")
+    with pytest.raises(ValueError, match="no manifest"):
+        rr.runs("no_such_family", "readers")
 
 
 @pytest.mark.parametrize("text, have, names", [
