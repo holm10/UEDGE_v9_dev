@@ -92,6 +92,9 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    commits or PR yet is not evidence of no overlap: its breakdown entry is. Without `gh`, use the worktrees and the
    breakdown, and say so in Notes. For each file this plan modifies that another ticket also touches, record the
    expected conflict and the merge order in Notes (the second to merge rebases and re-runs its tests).
+   A count that an in-flight sibling will change (entries per class, test totals, sets) is written once in Notes as
+   `base + sibling term`, with every place that repeats it (tests, `testing.md`, the PR body) listed, so the rebase
+   recomputes it (T24: 106 equation-set entries became 133 when T22 merged; T207).
    A ticket that publishes a `yldot-data-vN` release through `regenerate-references.yml` doesn't reserve a number:
    its N is the next free one when the owner approves the publish job (`release_data.py --renumber`; in AIUE-98's A4
    the second dispatch got v11), and it records the N it got in its record. A hand publish with
@@ -139,6 +142,9 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    probed with the fault applied, against the references the suite really uses (another platform's, if they are),
    even when a build takes minutes (AIUE-89: `rscalf` couples a continuity fault into the up/te/ti rows, and the
    localizer fired on macOS-vs-Linux round-off).
+   When a check is report-only on some builds (a `BuildLimitWarning` on macOS FMA builds), the fault-proof task and
+   its acceptance line name the build on which the check fails hard (a non-FMA `-O0` build), and the probe that claims
+   the catch runs on that build (T24: F2 and F3 only warned on `-O3`; T206).
    A VALIDATE line that expects a value a test prints only when it fails (a localization hint, a warning, a report
    line) names how that value is observed on a passing run: a script through the same code path, or a forced
    failure. Naming the test is not enough (AIUE-176, T37: `test_default` shows the hint only on failure).
@@ -167,6 +173,20 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
      image, or native CI for what only it reproduces), or the plan marks its expected set as measured on <platform>
      and *assumed* for the reference platform, so the pre-publish check treats a difference as expected-possible, not
      as a surprise (AIUE-229: `bbb.newaph` tripped the `--checkbounds` audit only on Linux).
+   - **A supported-version range** (a CI or wheel matrix, `requires-python`): run the smoke import on the lowest and
+     the highest version the plan keeps, in a venv each; the dependencies' wheel availability is not enough (T145:
+     `import uedge` failed on Python 3.9, so every cp39 leg was red; T216).
+   - **A change to the guarded set** (`tests/yldot/**` and its four workflows): commit a prototype of the planned
+     test-tree change in a detached scratch worktree and run the guard on it as `validate` step 3 does (`v9-develop`'s
+     copy), with an empty PR description. Copy its `required:` line into the plan's Acceptance criteria and PR-body
+     notes, and name the CODEOWNER approval when `Test criteria: loosened` is required. Never infer the declarations
+     from the rules: the guard counts any test-code change as a loosening (T20 planned `changed` only, and T17's PR
+     #136 met the same `loosened` requirement; T222's probe: one added test function in `tests/yldot/test_inputs.py`
+     printed `required: Test criteria: changed, Test criteria: loosened`).
+   - **Restricted data** (the real rate tables, which are not public): derive its format from the code that reads it
+     (`aph/aphread.m`, `api/fimp.m`, `api/apip93.m`, `api/inelrates.m`), never by printing the data or its header.
+     Design the synthetic replacement before any comparison with the real file, and the comparison prints only counts
+     (T169 printed five tables' first lines and had to redo the grids; T200).
 8. Use `research-agent` instances in parallel only when the user has asked for subagents.
 
 ## Phase 3: External research (when needed)
@@ -202,12 +222,19 @@ literature belongs in the physics spec, not here.
   `reason` text, from the installed release, so the manifest's provenance commit is where only the regenerated
   entries were computed (AIUE-98, AIUE-206).
   A task that publishes data checks it on the generated artifact before the publish approval, not only after the
-  release (`testing.md` → `regenerate-references.yml`; T38). A plan that regenerates a family whose default moves
+  release (`testing.md` → `regenerate-references.yml`; T38). A plan whose data commit follows the implementation
+  APPROVE ends with a task for that commit's verification round (a fresh reviewer on `<reviewed sha>..HEAD`, the
+  evidence named, no `status Committed` before its APPROVE; `end-to-end-feature` → Adversarial review loop, step 3;
+  T178's plan review found it missing; T188). A plan that regenerates a family whose default moves
   names the guard declarations its new manifest will need: on a sketch store every recomputed
   `<config>/sketch_threshold` is `Test criteria: loosened` (CODEOWNER), and a moved `sketch_weight` puts every variant
   with a stored sketch in the `Default results: changed` list, whether or not its yldot changes (`testing.md` →
-  Reference guard). It also lists the generator and classification changes since that family's last release (`git
-  log` of its manifest) and treats reclassified variants as expected-possible owner questions (AIUE-254:
+  Reference guard). Any plan that sweeps a family, to regenerate it or only to check it (`expect_ref`, no publish),
+  lists the generator and classification changes since that family's last **full sweep** (`git log` of its manifest,
+  back past its `--only` releases; the manifest does not mark them, the release list in `testing.md` → Families
+  does, else ask), not since its last release: an `--only` release copies the other entries' reasons
+  (T19: imp7's v20 was `--only`, its last full sweep v15 predated the `--checkbounds` audit, and `bbb.newaph`'s reason
+  differed; T174). It treats reclassified variants as expected-possible owner questions (AIUE-254:
   `bbb.istipfc` became INVALID in dnull_imp2's first `--checkbounds` sweep; T44). A change to the manifest schema,
   `manifest.validate` or the guard that ships with manifests using it is split into a prerequisite PR, merged first
   and named in the plan, since CI judges with the base's copy (`testing.md` → The reference guard in CI; T48).
@@ -224,7 +251,9 @@ literature belongs in the physics spec, not here.
   entries needed `(serial build: …)` pinned).
 - **CI gating.** A change that un-gates or re-gates CI jobs (removes a job they `needs`, changes an `if:`) checks
   their run history (`gh run list --workflow <file>`) and states their expected first run; jobs that have never run
-  get an owner decision (AIUE-103, AIUE-203).
+  get an owner decision (AIUE-103, AIUE-203). A job that `needs:` a matrix whose legs can be cancelled or fail
+  (capacity-limited runners such as macOS arm64) states its rule for those legs (`!cancelled()`, or the default
+  success rule, which skips the job when any leg was cancelled or failed) (T145: one cancelled leg skipped `gather_wheels` for every leg that succeeded; T216).
 - **Bulk writes to a third-party service.** When a run writes many objects through an API whose limits or error text
   are *assumed* (GitHub, a tracker), plan the stop partway as the main path: the resume command, idempotence shown by
   a re-run that creates nothing, no blind retry of a non-idempotent create, one job at a time with pacing between
@@ -294,7 +323,9 @@ Execute top to bottom; each task is atomic.
 - OpenMP check (the AIUE-8 test flow, `validate` step 4) if the `pandf` tree or threadprivate vars change.
 - Edge cases: <topologies, species counts, switches>.
 - Tooling: each rule the tool applies to data (a match, a selection, a precedence, a skip-if-exists) gets a positive
-  and a negative case (T32).
+  and a negative case (T32). A plan that adds a manifest class or entry kind also lists an inventory-level test that
+  the expected ids come out in it (the count and a named sample), besides the per-rule tests (T24's EQSET class had
+  per-rule tests only, a review MAJOR; T208).
 - The scope `validate` requires for the plan's tier (L: the yldot nightly tier too; the full suite took 4 h 21 min on
   a serial macOS build in AIUE-224), with a wall-time estimate, not a narrower set (AIUE-235).
 
