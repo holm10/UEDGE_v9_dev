@@ -5103,8 +5103,70 @@ c...  where -uu gives flow onto the limiter as for the left-side plate
          endif  # if-test on isimpon and nzspt for impurity gas
 cc ##########end of most limiter BC on right-side of limiter ###
 
-     
+
         end do
+
+c ... iy = ny on the limiter surface: idalg flags these rows algebraic,
+c ... but the loop above stops at ny-1 (corner guard cells), so close
+c ... them with a zero radial gradient, y(ix,ny) = y(ix,ny-1). The phi
+c ... rows at ny keep the interior potential equation (not masked).
+          if (j5 .eq. ny .and. ny .ge. iy_lims) then
+            do ifld = 1, nisp
+              if(isnionxy(ix_lim,ny,ifld)*
+     .                isnionxy(ix_lim+1,ny,ifld) .eq. 1) then
+                iv = idxn(ix_lim,ny,ifld)
+                iv2 = idxn(ix_lim+1,ny,ifld)
+                yldot(iv) = nurlxn*(ni(ix_lim,ny-1,ifld)
+     .                             -ni(ix_lim,ny,ifld))/n0(ifld)
+                yldot(iv2) = nurlxn*(ni(ix_lim+1,ny-1,ifld)
+     .                              -ni(ix_lim+1,ny,ifld))/n0(ifld)
+              endif
+            enddo
+            do ifld = 1, nusp
+              if (isuponxy(ix_lim,ny,ifld) .eq. 1) then
+                iv3 = idxu(ix_lim,ny,ifld)
+                yldot(iv3) = nurlxu*(up(ix_lim,ny-1,ifld)
+     .                              -up(ix_lim,ny,ifld))/vpnorm
+                if (isuponxy(ix_lim-1,ny,ifld)*
+     .                   isuponxy(ix_lim+1,ny,ifld) .eq. 1) then
+                  iv = idxu(ix_lim-1,ny,ifld)
+                  iv2 = idxu(ix_lim+1,ny,ifld)
+                  yldot(iv) = nurlxu*(up(ix_lim-1,ny-1,ifld)
+     .                               -up(ix_lim-1,ny,ifld))/vpnorm
+                  yldot(iv2) = nurlxu*(up(ix_lim+1,ny-1,ifld)
+     .                                -up(ix_lim+1,ny,ifld))/vpnorm
+                endif
+              endif
+            enddo
+            if (isteonxy(ix_lim,ny)*isteonxy(ix_lim+1,ny) .eq. 1) then
+              iv = idxte(ix_lim,ny)
+              iv2 = idxte(ix_lim+1,ny)
+              yldot(iv) = nurlxe*(te(ix_lim,ny-1)-te(ix_lim,ny))
+     .                              *1.5*ne(ix_lim,ny)/ennorm
+              yldot(iv2) = nurlxe*(te(ix_lim+1,ny-1)-te(ix_lim+1,ny))
+     .                              *1.5*ne(ix_lim+1,ny)/ennorm
+            endif
+            if (istionxy(ix_lim,ny)*istionxy(ix_lim+1,ny) .eq. 1) then
+              iv = idxti(ix_lim,ny)
+              iv2 = idxti(ix_lim+1,ny)
+              yldot(iv) = nurlxi*(ti(ix_lim,ny-1)-ti(ix_lim,ny))
+     .                              *1.5*ne(ix_lim,ny)/ennorm
+              yldot(iv2) = nurlxi*(ti(ix_lim+1,ny-1)-ti(ix_lim+1,ny))
+     .                              *1.5*ne(ix_lim+1,ny)/ennorm
+            endif
+            do igsp = 1, ngsp
+              if(isngonxy(ix_lim,ny,igsp)*
+     .                isngonxy(ix_lim+1,ny,igsp) .eq. 1) then
+                iv = idxg(ix_lim,ny,igsp)
+                iv2 = idxg(ix_lim+1,ny,igsp)
+                yldot(iv) = nurlxg*(ng(ix_lim,ny-1,igsp)
+     .                             -ng(ix_lim,ny,igsp))/n0g(igsp)
+                yldot(iv2) = nurlxg*(ng(ix_lim+1,ny-1,igsp)
+     .                              -ng(ix_lim+1,ny,igsp))/n0g(igsp)
+              endif
+            enddo
+          endif
+
 c ... Do potential BC for the limiter surfaces
             do iy = max(j2p,iy_lims), min(j5p,ny-1)
 	       if(isphionxy(ix_lim,iy)*isphionxy(ix_lim+1,iy)==1) then  

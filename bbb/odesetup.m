@@ -1195,6 +1195,21 @@ c ... If isimpon > 0 and isph_sput = 1, init. DIVIMP data for physical sputt.
 c ... Stop if yld96 can run without the data syld96 sets up (AIUE-225)
       call chksputt
 
+c ... Stop if idalg would flag limiter tg rows: limiter_patch has no tg
+c ... boundary condition, so those rows would have no equation
+      if (islimon .ne. 0) then
+         do igsp = 1, ngsp
+            do iy = 1, ny
+               if (istgonxy(ix_lim,iy,igsp)*
+     .             istgonxy(ix_lim+1,iy,igsp) .eq. 1) then
+                  call xerrab('Error in subroutine ueinit: islimon'//
+     .               ' with istgon = 1 is not supported (limiter_patch'//
+     .               ' has no tg boundary condition)')
+               endif
+            enddo
+         enddo
+      endif
+
 c ... Set up new grid geometry, if desired.
       if(newgeo .eq. 1) then
          call nphygeo
