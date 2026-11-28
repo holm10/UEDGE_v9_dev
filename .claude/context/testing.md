@@ -235,7 +235,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   imp7), and in the small Tg families since T13, their inner loop (d_only_tg `tg[1]`, d_mols_tg `tg[1]` and `tg[2]`;
   the dissociation sink only in d_mols_tg, `ishymol = 1`). `run_mutations.py` runs every mutation on every family
   with references, and a family not in `Families` is a negative control, so a new family is added to the header of
-  every mutation whose code is active in it (T13: d_only_tg and d_mols_tg in 32 of 38, placed after the small
+  every mutation whose code is active in it (T13: d_only_tg or d_mols_tg or both in 32 of 38, placed after the small
   families; quiet controls where the code is inactive or the `Variant` is not stored there, owner 2026-11-27; and
   d_mols_tg in `range_window_coupling`, whose locality it does not catch, an owner question in T13's record). The
   two range mutations
