@@ -230,6 +230,8 @@
  "bbb/pandf_boundary.m:49": "subroutine idalg",
  "bbb/pandf_boundary.m:5004": ". (n0(igsp) * vpnorm * sx(ixtl1,iy))",
  "bbb/pandf_boundary.m:5087": ". (n0(igsp) * vpnorm * sx(ixtr,iy))",
+ "bbb/pandf_boundary.m:509": "argi = (xcpf(ix) - xnoti) * pi / (wgasi(isor)+1.e-20)",
+ "bbb/pandf_boundary.m:513": "endif",
  "bbb/pandf_boundary.m:5140": "SUBROUTINE igas_patch(neq, yldot)",
  "bbb/pandf_boundary.m:574": "subroutine wsmodi(ig)",
  "bbb/pandf_boundary.m:647": "subroutine wsmodo(ig)",
