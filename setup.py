@@ -765,7 +765,10 @@ def build_stamp(makeenv):
     stamp = {k: info[k] for k in ('fargs', 'cargs', 'ompflags', 'forthon_fopt', 'fcompiler', 'fcompiler_version')}
     # The compiler setuptools uses for the wrappers and uedgeC
     stamp['ccompiler'] = os.environ.get('CC') or get_config_var('CC') or ''
-    version = _probe(split(stamp['ccompiler']) + ['--version'])
+    try:
+        version = _probe(split(stamp['ccompiler']) + ['--version'])
+    except ValueError:  # a CC that shlex refuses (tracker T189): no version; the compile step reports such a CC
+        version = None
     stamp['ccompiler_version'] = version.splitlines()[0] if version else None
     stamp['env'] = {k: (os.environ if makeenv is None else makeenv).get(k) for k in STAMP_ENV}
     # make sees no header (.h, and the .inc files ncl/nclass_mod.f includes), and Forthon's rules recompile no Fortran

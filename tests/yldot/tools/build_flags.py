@@ -414,6 +414,8 @@ def scenarios():
                step(noclean=False, before="a dangling .h link"), step(before="a .h file added"), step()]}
     for before in ("a dangling .h link", "a .v directory", "a looping .inc link"):
         out["normal build, " + before] = [step(noclean=False, before=before), step()]
+    for kind, cc in (("a trailing backslash", "fake-cc \\"), ("an unbalanced quote", 'fake-cc "')):
+        out["CC with " + kind] = [default, step(env={"CC": cc}), step(env={"CC": cc})]
     for option in ("noopt", "serial", "checkbounds", "debug", "coverage"):
         out["--" + option] = [default, step((option,))]
     for name in STAMP_VARS:
@@ -508,7 +510,7 @@ def run_step(setup_path, s, platform, libgcov, finclude):
                     exit_message = str(e)
                 except KeyboardInterrupt:
                     exit_message = "interrupted"
-                except OSError as e:  # setup.py stops with a traceback
+                except (OSError, ValueError) as e:  # setup.py stops with a traceback
                     exit_message = type(e).__name__
     finally:
         for name, value in saved_fc.items():
