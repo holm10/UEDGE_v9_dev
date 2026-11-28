@@ -4,10 +4,10 @@ tools/rate_file_reads.py observes the reads by absence: every run in a sandbox w
 files, discovering each run's read set from the "not found" lines of its failures. The list must equal the union
 of the reads both ways (owner, 2026-11-28, T220 D3). The PR tier runs the default and every runnable variant and
 set that assigns a reader switch (rate_file_reads.READERS), 1-8 s per family on macOS arm64 (T220); the nightly
-tier runs every runnable variant and set (T220 D2), whose slowest family, imp7, took 319 s at four threads there.
+tier runs every runnable variant and set (T220 D2) in NIGHTLY_PARTS items per family, one run at a time, for the
+reads the list lacks (rate_file_reads.py, Parts).
 The three owner families list thin.dat for their stored com.istabon variant (10 -> 11; T220 D1).
 """
-import os
 import sys
 from pathlib import Path
 
@@ -21,7 +21,7 @@ sys.path.insert(0, str(SUITE / "tools"))  # before any child starts: the POST ho
 import rate_file_reads as rr  # noqa: E402
 
 FAMILY_NAMES = sorted(p.name for p in FAMILIES.iterdir() if (p / "input.py").is_file())
-NIGHTLY_JOBS = min(4, os.cpu_count() or 1)
+NIGHTLY_PARTS = 16
 
 
 @pytest.mark.parametrize("family", FAMILY_NAMES)
@@ -31,9 +31,10 @@ def test_rate_files_read(runner, family):
 
 
 @pytest.mark.nightly
+@pytest.mark.parametrize("part", range(NIGHTLY_PARTS))
 @pytest.mark.parametrize("family", FAMILY_NAMES)
-def test_rate_files_read_all(runner, family):
-    rep = rr.check(family, "all", runner, jobs=NIGHTLY_JOBS)
+def test_rate_files_read_all(runner, family, part):
+    rep = rr.check(family, "all", runner, part=(part, NIGHTLY_PARTS))
     assert rep.ok, rep.text()
 
 
@@ -63,6 +64,11 @@ def test_check_names_unlisted_and_unread_files(runner, family):
     assert (rep.unlisted, rep.unread, rep.errors) == ([], ["thin.dat"], {})
     assert "d_c: thin.dat is in rate_files but no run of scope default reads it" in rep.text()
     assert rr.check(family, "default", runner, files=["C_rates.synthetic", "ehr2.dat"]).ok
+    rep = rr.check(family, "all", runner, files=["C_rates.synthetic"], part=(0, 64))  # each run from the list
+    assert (rep.default, rep.unlisted, rep.unread, rep.errors) == ([], ["ehr2.dat"], [], {}), rep.text()
+    assert "d_c: scope all, part 0/64, " in rep.text()
+    rep = rr.check(family, "all", runner, files=["C_rates.synthetic", "ehr2.dat", "thin.dat"], part=(0, 64))
+    assert rep.ok and rep.runs == len(rr.runs(family, "all", (0, 64))), rep.text()  # one run each, from the list
 
 
 def test_report_ok():
@@ -72,6 +78,9 @@ def test_report_ok():
     assert not rr.Report("f", "default", ["a"], default=["a"], extra={"x": ["b"]}).ok
     assert not rr.Report("f", "default", ["a", "b"], default=["a"]).ok
     assert "f: run x failed: error" in rr.Report("f", "default", [], errors={"x": "error"}).text()
+    assert rr.Report("f", "all", ["a", "b"], part=(0, 2)).ok  # a part judges no listed-but-unread file
+    assert not rr.Report("f", "all", ["a"], extra={"x": ["b"]}, part=(0, 2)).ok
+    assert not rr.Report("f", "all", ["a"], errors={"x": "error"}, part=(0, 2)).ok
 
 
 @pytest.mark.parametrize("family", ["d_c"])
@@ -103,6 +112,10 @@ def test_scope_selection(family):
     assert rr.runs(family, "default") == []
     paths = {"aph.aphdir", "api.apidir", "com.coronalimpfname", "aph.data_directory"}  # what the POST hook checks
     assert not any(paths & set(v.keys) for v in rr.runs(family, "all")), "a variant sets a path after the hook"
+    parts = [[v.id for v in rr.runs(family, "all", (k, 3))] for k in range(3)]
+    assert sorted(sum(parts, [])) == sorted(every) and all(parts), "the parts partition the scope"
+    with pytest.raises(ValueError):
+        rr.runs(family, "all", (3, 3))
     with pytest.raises(ValueError):
         rr.check(family, "some")
     with pytest.raises(ValueError, match="no manifest"):
