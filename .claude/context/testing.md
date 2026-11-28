@@ -260,7 +260,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `make`, which re-saves both states after one `exmain`, refuses one that is not a fixed point, and takes
   `--accept-ratio BLOCK` for a block the owner lets miss the ratio rule, refused when the block is unknown or meets the
   rule (T22)); `intake_check.py` (per-row
-  scaled residuals at `reference_state.h5`, tables for the owner, no automatic flag); `measure_history.py` (`run`:
+  scaled residuals at `reference_state.h5`, tables for the owner; its one flag, exit 3, is `fmax_problem`, the rule
+  `test_intake.py` applies; T25); `measure_history.py` (`run`:
   W and P from exmain/pandf repeats in fresh processes, the -1 → +1 → -1 flag sequence, steady +1 vs -1 with the
   `ishosor = 0` counterfactual, a reuse sequence in one process, child costs and the sweep estimate, as a TOML
   fragment; `check`: family.toml's W, P against W+1, P+1 and the flag rules; exit 4 = defect, 3 = owner);
@@ -562,7 +563,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   default's tol_i, INVALID re-run with the rules and still INVALID for the same kind of reason (`classify`; a `bounds-check:` entry instead pins its `serial build:` outcome, the class and for INVALID the reason kind, `invalid_problem`, owner D5; an entry in `NOT_REPRODUCIBLE`, whose serial outcome follows the heap layout, accepts each outcome listed there: d_mols `set:plate-mol-zerograd` SENSITIVE or INVALID `error`, until T109's fix, `test_not_reproducible` enforcing the removal; owner, 2026-11-27, T192, CI probe run 45867784394); an owner
   family's are `nightly` (the variant locality tests are `nightly` for every family, `test_locality.py`); plus `tests/yldot/harness/build.py`'s FMA rule and the installed record (7,849 tests in
   the PR tier, 119 of them `test_eqset`; the whole PR tier, 9,421 tests, took 7 min at `-n 7` on macOS arm64 with
-  yldot-data-v31, T17; on macOS `-O3` three `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx` and
+  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` three `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx` and
   d_mols_tg `bbb.rsigpl` (T22; d_mols_tg's `bbb.sigvi_floor` no longer since it applies 1e-18, T201), and in the
   nightly tier two, dnull_imp2 `bbb.thetar` (1.69) and d_mols_tg `bbb.rsigpl`'s locality test (T17's local nightly
   with v31, stopped in imp7's tail: 7,899 passed); none on `--noopt`, AIUE-99);
@@ -575,7 +576,12 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `tests/yldot/` (through import aliases too) and no `xerrab` with an empty message in a tracked Fortran source outside
   `grd/` and `flx/` (`git ls-files`; AIUE-239, owner D1), each shown failing on a planted defect, `tests/yldot/test_inputs.py` the
   input inventory, overrides and value rules, `tests/yldot/test_variant_apply.py` variant application and replay,
-  `tests/yldot/test_states.py` both states of every family are round-trip fixed points, `tests/yldot/test_history.py`
+  `tests/yldot/test_states.py` both states of every family are round-trip fixed points, `tests/yldot/test_intake.py`
+  the intake `fmax` check (one intake evaluation per family, `max |sfscal*yldot|` against `family.toml`'s `fmax`:
+  within 1e-3 relative when the recorded `fmax` is above `ftol`, at most `ftol` when it is not, as d_only's and
+  ortho's; the small families in the PR tier, about 3 s together, the owner families `nightly`, 21-42 s each on macOS
+  arm64 and an estimated 40-90 s on CI from T12's intake timings, in their `rest` legs; owner, 2026-11-28, T25,
+  AIUE-9 close-out O6), `tests/yldot/test_history.py`
   `measure_history.py check` per family (about 3 s each) and the `[evaluation]` keys (measured, or the W = P = 2
   placeholders), `tests/yldot/test_store_unit.py` the store, manifest, `fetch_data.py` and `release_data.py` (sketch
   known-answer vector; fakes for `gh` and `git`), `tests/yldot/test_fetch_unit.py` `fetch_data.py`'s HTTPS download
