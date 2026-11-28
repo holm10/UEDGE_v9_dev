@@ -331,6 +331,7 @@
  "setup.py:674": "]",
  "setup.py:687": "pd = processdirs(dirlist,targetdir)",
  "setup.py:711": "def build_info(makeenv):",
+ "setup.py:717": "'options': dict(sorted(arglist.items())),",
  "setup.py:742": "return info",
  "setup.py:749": "STAMP = os.path.join('build', '.uedge_build_stamp.json')",
  "setup.py:758": "def build_stamp(makeenv):",

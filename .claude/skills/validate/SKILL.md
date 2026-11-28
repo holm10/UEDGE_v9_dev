@@ -66,6 +66,27 @@ install mode"). A venv with none of them installed yet: `pip install "forthon>=0
   Build errors and review checks; never fix a generated file).
 - List any **new** `-Wconversion` / implicit-typing warnings in files you touched.
 
+**An earlier build counts** for steps 1-2 when it is this step's build and nothing it installs changed since (a
+tests-only or docs diff; T171: T18 and T27 decided it by hand). Read its installed record, without importing uedge:
+
+```bash
+python -c "import json, importlib.util, pathlib; p = pathlib.Path(importlib.util.find_spec('uedge').origin).parent / '_build_info.json'; i = json.loads(p.read_text()); print(i['git_sha'], i['git_dirty'], i['options'])"
+git diff --name-only <git_sha> -- . ':!tests' ':!.claude' ':!CLAUDE.md' ':!docs'
+git ls-files -o --exclude-standard -- . ':!tests' ':!.claude' ':!CLAUDE.md' ':!docs'
+```
+
+It counts only when all of these hold; otherwise rebuild:
+- it is a plain `pip install .` (not editable, which imports the live tree) whose `options` are the serial default:
+  `serial` true and `debug`, `noopt`, `coverage`, `checkbounds` false (`setup.py:717`);
+- `git_sha` is a sha (not `None`) and `git_dirty` is `False`;
+- the `git diff` exits 0 and prints nothing (it compares the working tree with the build's commit, so uncommitted edits
+  count; an unknown sha exits 128 with nothing on stdout, probed);
+- `git ls-files -o` prints nothing: neither `git diff` nor `git_dirty` sees an untracked file, and one under
+  `src/uedge/` is installed (probed).
+
+Report `✅ build <sha> reused (no installed file changed)`. Steps 4-5 keep their own rule: `serial_check.py` refuses
+builds older than HEAD (T27 rebuilt both venvs for a docs commit).
+
 ## 2. Smoke test
 
 ```bash
@@ -84,15 +105,19 @@ pip install -q pytest h5py
 pytest tests/yldot -m "not nightly"      # the PR tier, 15-20 min on a serial build; never `pytest tests/`
 ```
 
-`pytest tests/yldot` (no `-m`) adds the nightly tier: run it with `nightly` (any L-tier change). The session fetches
+`pytest tests/yldot` (no `-m`) adds the nightly tier: run it with `nightly` (any L-tier change), as `pytest
+tests/yldot -n <N> --dist worksteal`. Without `--dist worksteal` xdist leaves the slow locality variants (imp7's,
+minutes each) queued on one worker while the others idle (T27: stopped at 12797 of 12884 after 3 h, all 12899 in 44 min
+with `worksteal`; T169, T17; `testing.md` → the nightly CI shards; T184). The session fetches
 the reference data first and nothing skips (`.claude/context/testing.md` → the yldot bullets). Reading the result
 (the **defaults rule**, `CLAUDE.md` → Hard rules):
 - A `test_default.py` failure means the defaults moved. Refactor: ❌. Physics or bug fix: ⚠️ only for the
   `<family>:<id>` entries the plan or RCA names, ❌ for any other.
 - `test_manifest_inventory` failing with `missing:` after a new `+input` variable: regenerate its variant
   (`.claude/context/physics-workflow.md` → A new switch in the yldot suite).
-- On a macOS `-O3` build two `BuildLimitWarning`s (d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`) are recorded limits:
-  ⚠️, not ❌.
+- On a macOS `-O3` build the `BuildLimitWarning`s that `testing.md` lists as known (search it for `BuildLimitWarning`s:
+  the PR-tier bullet of the yldot suite, for both tiers) are recorded limits: ⚠️, not ❌; any other is the change's. That list is the only copy (T192
+  spent a base-tree check on two that only it named; T214).
 - A failure that the base venv's run shows too is ⚠️ pre-existing (quote it and say so); any other is the change's.
 - Never pass `--yldot-no-fetch`, and never edit a tolerance, override, manifest or `family.toml` to get green. A test,
   variant or block that behaves irregularly goes to the epic owner (AIUE-9 decision 23).
