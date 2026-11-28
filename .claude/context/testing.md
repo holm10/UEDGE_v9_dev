@@ -232,7 +232,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   AIUE-96 D7); a `Variant` mutation checked by yldot needs its primary blocks among the variant's stored `block_l2`
   (`STORED_BLOCKS`, AIUE-257); the gas-energy ones fire in large_dd2c's `tg[2]` since AIUE-92, which added
   the owner families to the headers (predicted before the run; appended in ascending `neq`, dnull_imp2, large_dd2c,
-  imp7). The two range mutations
+  imp7), and in the small Tg families since T13, their inner loop (d_only_tg `tg[1]`, d_mols_tg `tg[1]` and `tg[2]`;
+  the dissociation sink only in d_mols_tg, `ishymol = 1`). `run_mutations.py` runs every mutation on every family
+  with references, and a family not in `Families` is a negative control, so a new family is added to the header of
+  every mutation whose code is active in it (T13: d_only_tg and d_mols_tg in 32 of 38, placed after the small
+  families; quiet controls where the code is inactive or the `Variant` is not stored there, owner 2026-11-27; and
+  d_mols_tg in `range_window_coupling`, whose locality it does not catch, an owner question in T13's record). The
+  two range mutations
   (AIUE-100) are `initialize_ranges`' `i5` bound (`bbb/pandf.m:73`) and the point-wise `vsoree` copy
   (`bbb/pandf_plasma_energy.m:646`, a weak `te` self-coupling; owner, D1, after the `j5p` site proved window padding).
   Drafting a mutation, list for each family in `Families` at least one interior cell (not a guard cell that another
