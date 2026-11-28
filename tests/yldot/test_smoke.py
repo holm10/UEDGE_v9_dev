@@ -20,7 +20,8 @@ import pytest
 
 from yldot.harness import CONFIGS, FAMILIES, INTAKE, FamilyError, load_evaluation
 from yldot.harness import manifest as mf
-from yldot.harness.process import INTAKE_TIMEOUT_FACTOR
+from yldot.harness import variants
+from yldot.harness.process import INTAKE_TIMEOUT_FACTOR, VARIANT_TIMEOUT_FACTORS
 from yldot.harness.store import file_sha256
 
 SUITE = Path(__file__).resolve().parent
@@ -222,6 +223,21 @@ def test_intake_timeout_scaled(runner):
     assert x.status == "timeout", describe(x)
     assert x.message == "no result after 5 s; child killed", describe(x)
     assert 5 <= x.wall_s < 15
+
+
+def test_variant_timeout_scaled(runner):
+    """A variant child that assigns a key of VARIANT_TIMEOUT_FACTORS waits that factor x the timeout, any other variant
+    child the timeout (owner, 2026-11-28, T224 D1-D2: bbb.isdtsfscal's sfsetnk Jacobian, factor 4)."""
+    assert VARIANT_TIMEOUT_FACTORS == {"bbb.isdtsfscal": 4}
+    plan = variants.plan(family="d_only")
+    slow = next(v for v in plan if v.id == "bbb.isdtsfscal")
+    other = next(v for v in plan if v.rule == "default" and len(v.keys) == 1 and v.config == "steady"
+                 and v.key not in VARIANT_TIMEOUT_FACTORS)
+    for v, wait in ((slow, 4), (other, 1)):
+        x = runner.evaluate("d_only", variant=v, pre=HOOKS + "_pre_sleep", timeout=1)
+        assert x.status == "timeout", "{}: {}".format(v.id, describe(x))
+        assert x.message == "no result after {} s; child killed".format(wait), "{}: {}".format(v.id, describe(x))
+        assert wait <= x.wall_s < wait + 10, "{}: {}".format(v.id, describe(x))
 
 
 def test_crash_classified(runner):
