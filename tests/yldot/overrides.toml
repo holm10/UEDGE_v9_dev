@@ -400,6 +400,15 @@ families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
 others = "same as a listed value: < 1 as 0, > 3 as 2 (tests >= 1, >= 2, == 3; 3505-3528, 4240-4272)"
 reason = "plate impurity-gas sputtering: 1 physical, 2 + chemical from ions, 3 + chemical from H neutrals (3505, 4240); AIUE-257 D2"
 
+# ---------------------------------------------------------------- old-only coverage (tracker T20; owner 2026-11-27)
+# Step one of two (the release of the rename bbb.ineudif -> bbb.ineudif=3 in the five small families); the next commit
+# adds the values 0 and 1 and the others line.
+
+["bbb.ineudif"]
+values = [3]
+families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
+reason = "neutral diffusion model: 0 neudifo (ug = ui), 1 neudif, 2 neudifpg (the families' value), 3 neudifl (bbb/bbb.v:173-177, bbb/pandf.m:629); old-only group A, owner 2026-11-27 (T20)"
+
 ["bbb.isnewpot"]
 values = [-2, -1, 0, 1]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
