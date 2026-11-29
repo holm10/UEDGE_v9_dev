@@ -144,7 +144,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   sol_between and four legs; owner, 2026-10-21, AIUE-91), or snowflake105 (the double-null keys plus `rule =
   "snowflake105"`, which that rule refuses since iysptrx2(1) > iysptrx1(1): six poloidal segments from the cut map of
   `bbb/odesetup.m:2335-2369`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21;
-  `tests/yldot/harness/compare.py:168-200`), or up/down-symmetric half (`geometry = dnbot`: ixpt1,
+  `tests/yldot/harness/compare.py:195-227`), or up/down-symmetric half (`geometry = dnbot`: ixpt1,
   ixpt2, iysptrx, nxc; the single-null regions with the core split at the midplane cut, whose columns nxc and nxc+1
   are guard; nxc = nxleg(1,1) + nxcore(1,1) from the grid, `compare.midplane_nxc`, which assumes nxxpt = nxomit = 0;
   owner, 2026-11-28, T14). The species in a label is Fortran's 1-based `ifld`/`igsp`.
@@ -379,7 +379,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   takes new weights w = 1/tol of the new default instead, so there a moved default or a tolerance change moves
   `sketch_weight` and, with the same N and blocks, leaves the thresholds c·sqrt(N) as they are, `tests/yldot/harness/store.py:286`; T22, T203): regenerate in
   full after one, AIUE-99 review; it takes every following word (`nargs="+"`,
-  `tests/yldot/tools/make_references.py:1570`), so name the families first: `generate … d_only ortho --only
+  `tests/yldot/tools/make_references.py:1571`), so name the families first: `generate … d_only ortho --only
   bbb.isfixrb`, AIUE-198; the copied entries keep their `reason` text, so an `--only` release's provenance commit is
   where only the regenerated entries were computed, AIUE-98, AIUE-206)
   and `--full` (dense vectors for localization). `--prune` and `--rename OLD=NEW…` (AIUE-95; owner, 2026-10-28, D1;
@@ -477,9 +477,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `make_references.py`, and refuses (exit 2) a build whose extensions call libmvec, AIUE-211). macOS `-O3` is the outlier the serial pairs measure. Since AIUE-92 it covered all eight
   families, since T22 ten (the Tg families' own collections added to AIUE-92's, so the eight keep their sigma),
   since T21 eleven (sf105_imp6's own collections added to T22's set, `../uedge-wt/data/T21/analyze-in-v2/`; no rtol
-  moved) and since T14 twelve (dnbot_d's own, `../uedge-wt/data/T14/analyze-in/`; no rtol moved): `tg` 9.273e-9
-  (d_only_tg; 2.544e-10 from large_dd2c until T22, owner-accepted rise) and `up` 1.589e-8 (dnull_imp2's atoms on its
-  wall ring);
+  moved) and since T14 twelve (dnbot_d's own added to T21's set, `../uedge-wt/data/T14/analyze-in-v2/`; no rtol
+  moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until T22, owner-accepted rise) and `up` 1.589e-8
+  (dnull_imp2's atoms on its wall ring);
   imp7, sf105_imp6 and dnbot_d set none (`com.redopltvtag = 1`, AIUE-170; without it sf105_imp6's plate corner would
   have raised `ti` 36 %, T21). Its collections are kept in `../uedge-wt/data/AIUE-92/`. AIUE-92's are
   runs with the real rate tables; T169 kept the file and every `sigma.h5` for the synthetic ones (owner, D2): with
@@ -891,7 +891,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   owner family that shares a job runs its evaluations one after another, at the pre-T19 cost. An `--only` dispatch
   re-runs each owner
   family's default and its stored variant locality patterns (only `--prune` and `--rename` copy them,
-  `tests/yldot/tools/make_references.py:790`), so run
+  `tests/yldot/tools/make_references.py:791`), so run
   42760918518 (`--only bbb.newapi` on d_c, large_dd2c and imp7, AMD EPYC 7763) spent 9315 s in large_dd2c's children
   and 18549 s in imp7's (22 evaluations each) and took 316 of the 350 minutes: dispatch imp7 alone, where its
   locality runs also go `--jobs` at a time (AIUE-242, T19), three
@@ -921,7 +921,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   `audit/<family>.audit.json`): its `findings` (owner problems, such as a default that fails under the audit) must be
   empty or explained, and its `failed` (every variant whose audit run failed: INVALID `bounds-check:` on a runtime
   error, a finding when the serial build classifies it other than INVALID) is checked against the plan's expected set
-  (`tests/yldot/tools/make_references.py:607`; T178, T187). To run the suite against a `yldot-generated` artifact
+  (`tests/yldot/tools/make_references.py:608`; T178, T187). To run the suite against a `yldot-generated` artifact
   before its publish (a local preview): first run `fetch_data.py` with the installed manifests, since a family whose
   manifest has no release is skipped whole, its unchanged `families/<f>/*.h5` assets too
   (`tests/yldot/tools/fetch_data.py:145`; T23: `test_sensitive[large_dd2c-set:lg-pfphi1]` errored on a clone that had
