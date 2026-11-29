@@ -34,7 +34,8 @@
 # the combinations and the branch parameters. Not here, with their disposition:
 #   - the options of the gas temperature in families that do not evolve it (istgon = 0): the gas-temperature
 #     section (families d_mols_tg, d_only_tg; tracker T22, formerly AIUE-293);
-#   - dnull_patch, limiter_patch, isfixlb/isfixrb: family stories AIUE-171, AIUE-172, AIUE-173;
+#   - dnull_patch, limiter_patch, isfixrb: family stories AIUE-171, AIUE-172, AIUE-173 (isfixrb: tracker T236);
+#     isfixlb = 2's combinations are the half-slab section below (tracker T16);
 #   - outwallflux (isoutwall, export only; AIUE-195).
 
 # ================================================================ plates (left_boundary 2975, right_boundary 3691)
@@ -1102,3 +1103,24 @@ reason = "fixed-fraction neon (readpost of mist_ne.synthetic) beside the force-b
 ["set:ifixsrc"]
 assign = { "bbb.ifixsrc" = 1 }
 reason = "fixed Gaussian particle and energy source, not +input (bbb/bbb.v:1039), so no variant sets it: calc_volumetric_sources and calc_srcmod (bbb/pandf_plasma_continuity.m:749-760, 837-850); old-only group F, owner 2026-11-27 (T20)"
+
+# ================================================================ half slab, symmetry point at ix = 0 (isfixlb = 2; tracker T16)
+# Owner, 2026-11-29 (T16 Q5 A): slab_fixlb2's deck evolves no gas or gas-temperature equation (isngon = istgon = 0,
+# inertial neutrals) and keeps is1D_gbx = 0, so the ix = 0 gas and tg rows beyond rlimiter and is1D_gbx's row are
+# reached only together with those switches (bbb/pandf_boundary.m at 99d67398). Each set adds an equation (class
+# EQSET). rlimiter = 0.01 m is overrides.toml's value: the rows iy >= 10 lie beyond it. isfixrb's twin is tracker T236.
+
+["set:isfixlb2-ng-rlimiter"]
+assign = { "bbb.isngon" = 1, "bbb.rlimiter" = 0.01 }
+families = ["slab_fixlb2"]
+reason = "gas density at ix = 0 beyond rlimiter under isfixlb = 2: the recycled and albedo flux balance (3078-3096)"
+
+["set:isfixlb2-tg-rlimiter"]
+assign = { "bbb.istgon" = 1, "bbb.rlimiter" = 0.01 }
+families = ["slab_fixlb2"]
+reason = "gas temperature at ix = 0 beyond rlimiter under isfixlb = 2: tg fixed at tgwall (3111-3114)"
+
+["set:isfixlb2-ng-is1dgbx"]
+assign = { "bbb.isngon" = 1, "bbb.is1D_gbx" = 1 }
+families = ["slab_fixlb2"]
+reason = "gas density at ix = 0 with is1D_gbx = 1: dng/dx = 0 overrides the isfixlb rows (3098-3099)"
