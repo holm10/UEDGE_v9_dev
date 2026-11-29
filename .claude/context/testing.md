@@ -298,7 +298,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `--target` and are not committed (`tests/yldot` outside `references/` must be `--target`'s, and each manifest's
   provenance commit `--target`); `--renumber` (with it) takes the highest release or remote tag + 1, rewriting the
   manifests' `release` (a dry run only reports the N), and moves on after a collision, at most `ATTEMPTS` = 3;
-  `--note`; `--gate` checks only `--target`; a successful run ends with `tag=<tag>`. `regenerate-references.yml` runs it, below, AIUE-98);
+  `--note`; `--gate` checks only `--target` (in `origin/v9-develop`'s history or the head of an open PR into it,
+  `tests/yldot/tools/release_data.py:155`, so a dispatch from a ticket branch needs its draft PR open first; T17,
+  T219); a successful run ends with `tag=<tag>`. `regenerate-references.yml` runs it, below, AIUE-98);
   `measure_roundoff.py` (`collect`, run with each build's own python or in the Linux image: per family and
   configuration two fresh processes, pickled `yldot`/`yldot_J` and index arrays with the build record; `--omp N` adds
   the `ffun` RHS with the `ppp` OpenMP flags set in the `post` hook; `analyze`: the pairs `same_build:<label>`,
@@ -340,7 +342,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   and a file over its PRD §7.3 cap (`CAPS_MB`) are findings: exit 3, nothing written. `--defaults-only` (the AIUE-88
   run), `--only VAR…` (the rest copied verbatim from the installed reference, whose defaults must be reproduced bit
   for bit; in a sketch store its stored weights are kept and the thresholds recomputed from them, so `--only` does
-  not notice a changed `tolerances.toml` rule, only the guard's changed `sketch_threshold` keys do: regenerate in
+  not notice a changed `tolerances.toml` rule, only the guard's changed `sketch_threshold` keys do (a full sweep
+  takes new weights w = 1/tol of the new default instead, so there a moved default or a tolerance change moves
+  `sketch_weight` and, with the same N and blocks, leaves the thresholds c·sqrt(N) as they are, `tests/yldot/harness/store.py:286`; T22, T203): regenerate in
   full after one, AIUE-99 review; it takes every following word (`nargs="+"`,
   `tests/yldot/tools/make_references.py:1569`), so name the families first: `generate … d_only ortho --only
   bbb.isfixrb`, AIUE-198; the copied entries keep their `reason` text, so an `--only` release's provenance commit is
@@ -835,7 +839,8 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   42760918518 (`--only bbb.newapi` on d_c, large_dd2c and imp7, AMD EPYC 7763) spent 9315 s in large_dd2c's children
   and 18549 s in imp7's (22 evaluations each) and took 316 of the 350 minutes: dispatch imp7 alone, where its
   locality runs also go `--jobs` at a time (AIUE-242, T19), three
-  jobs on `ubuntu-24.04`. `gate` refuses a publish unless the dispatched commit is the head of an open PR into
+  jobs on `ubuntu-24.04`. A dispatch from a ticket branch therefore needs its (draft) PR open first (T17's run
+  46058486850 was refused, T219). `gate` refuses a publish unless the dispatched commit is the head of an open PR into
   `v9-develop` or in it, tip or earlier (`release_data.py --gate`; PRD §7.3's "v9-develop itself" read as its
   history), and `from_commit` is empty or that commit. A dispatch runs the dispatched branch's own copy of the
   workflow and of `release_data.py`, so the gate catches mistakes, not a branch that edits it: the owner's approval in
@@ -861,12 +866,18 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   empty or explained, and its `failed` (every variant whose audit run failed: INVALID `bounds-check:` on a runtime
   error, a finding when the serial build classifies it other than INVALID) is checked against the plan's expected set
   (`tests/yldot/tools/make_references.py:606`; T178, T187). To run the suite against a `yldot-generated` artifact
-  before its publish (a local preview): write each regenerated family's manifest with `release` set to null through
+  before its publish (a local preview): first run `fetch_data.py` with the installed manifests, since a family whose
+  manifest has no release is skipped whole, its unchanged `families/<f>/*.h5` assets too
+  (`tests/yldot/tools/fetch_data.py:145`; T23: `test_sensitive[large_dd2c-set:lg-pfphi1]` errored on a clone that had
+  never fetched large_dd2c; T199). Then write each regenerated family's manifest with `release` set to null through
   `harness.manifest` (`mf.loads`, then `mf.dumps`; `json.load` plus `validate` fails on the encoded values), and
   replace each of its `references/<f>.h5` symlinks by a copy of the artifact's file. `rm` the link first: a `cp` onto
   it writes through into `.data/<tag>/` and overwrites the cached release (probed 2026-11-28); if that happened,
   delete the overwritten `.data/<tag>/` file and re-run `fetch_data.py`, which otherwise refuses it. `fetch_data.py` skips a
-  manifest without a release (`tests/yldot/tools/fetch_data.py:23`), so the copies stay. Afterwards restore the
+  manifest without a release (`tests/yldot/tools/fetch_data.py:23`), so the copies stay. A preview fails two
+  `release is not None` asserts by construction (`tests/yldot/test_make_references_unit.py:417`,
+  `tests/yldot/test_variant_tolerances_unit.py:582`; T23's PR tier otherwise passed, 9294 tests). The same preview
+  is where the mutation matrix runs before a publish (`execute` 2e; T199). Afterwards restore the
   manifests from git, remove the copies and re-link with `fetch_data.py` (T20's script `task5.sh`, kept in
   `../uedge-wt/data/T20/work/`). T20 measured, on macOS arm64 for the five small families, about 9 min of generate for
   a rename dispatch, about 17 min for an `--only` of 25 entries, and 16 s for a `coverage.sh new` restricted to 41 tests

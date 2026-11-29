@@ -138,6 +138,14 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    expensive single child (`--durations` from a CI or base run, scaled by the measured slowdown and by the planned
    worker count's load), as well as the locality factor. A margin under about 2× is an owner question at planning
    (AIUE-246: `test_inert[imp7-bbb.isdtsfscal]` was killed at 120 s in the -O0 coverage run).
+   A change that adds tests to an existing CI leg (a nightly `-k` leg or a PR shard) also checks the per-child
+   `timeout_s` of the tests already in that leg: their `--durations` on the slowest CPU model the leg has drawn (`gh run
+   list` of the workflow; the nightly legs print the model, `.github/workflows/nightly-tests.yml:177`, the PR tier only
+   `nproc`), compared on that one model, against the timeout with the leg's new load. Under 2× is an owner question at
+   planning (owner, 2026-11-28, T224 D2: at least 2× on AMD EPYC 7763 under full nightly load). A planned test never
+   runs evaluations concurrently inside one item (threads or processes): CI runs one xdist worker per vCPU, so split
+   the work into parametrized items (T220: #143's four-thread item got `test_inert[imp7-bbb.isdtsfscal]` killed at
+   120 s in the same leg; T227).
    A claim about what a check reports on a fault (which blocks fire, what it localizes to, the message text) is
    probed with the fault applied, against the references the suite really uses (another platform's, if they are),
    even when a build takes minutes (AIUE-89: `rscalf` couples a continuity fault into the up/te/ti rows, and the
@@ -187,6 +195,13 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
      (`aph/aphread.m`, `api/fimp.m`, `api/apip93.m`, `api/inelrates.m`), never by printing the data or its header.
      Design the synthetic replacement before any comparison with the real file, and the comparison prints only counts
      (T169 printed five tables' first lines and had to redo the grids; T200).
+   - **A build's input set** (a stamp, a hash list, a rebuild trigger): list every kind of file the compiler reads
+     that make does not track (headers, `.inc`, generated includes) from the sources' include lines, not from the
+     build files (T27 missed `.v`/`.h`, then `.inc`; T186).
+   - **A new family's preview** is compared with a second build of the same commit (`--noopt`) over every variant
+     before the PR; each entry that differs by more than its tolerance is listed and is an owner question before the
+     dispatch (T22: `d_mols_tg-bbb.sigvi_floor` was round-off-dominated, seen only on the CI artifact after a 2 h
+     release run; T202).
 8. Use `research-agent` instances in parallel only when the user has asked for subagents.
 
 ## Phase 3: External research (when needed)
@@ -205,6 +220,11 @@ literature belongs in the physics spec, not here.
   (measurement collections, build records; AIUE-87's `tolerances.toml`, which AIUE-92 rewrites), the plan names where
   that data is kept after the worktree goes (`branching.md` → Working documents) and ends with a task that puts it
   there.
+- **Changed input data with kept states.** A plan that regenerates a family whose input data changes while its states
+  are kept probes how the per-row tolerances move, old against new (T169's `tol_widening.py`, kept in
+  `../uedge-wt/data/T169/work/probes/`), and runs the weakest mutations (the range ones) on a local preview of the new
+  references (`testing.md` → `regenerate-references.yml`) before any publishing generation (T169: the matrix ran
+  after v25 and v26 and failed G2; T199).
 - **Generated data that records its own commit** (provenance, a build id): plan the commit order (the tool, then a
   data-only commit), check that the plan's own tests pass at every commit in that order, and plan one regeneration
   after every later change to the generator and after every rebase, since the recorded commit must stay in the PR's
@@ -222,14 +242,20 @@ literature belongs in the physics spec, not here.
   `reason` text, from the installed release, so the manifest's provenance commit is where only the regenerated
   entries were computed (AIUE-98, AIUE-206).
   A task that publishes data checks it on the generated artifact before the publish approval, not only after the
-  release (`testing.md` → `regenerate-references.yml`; T38). A plan whose data commit follows the implementation
+  release (`testing.md` → `regenerate-references.yml`; T38). A task that dispatches a publishing (`--gate`-checked)
+  run from a ticket branch comes after a task that opens the (draft) PR: the gate accepts only a commit in
+  `origin/v9-develop`'s history or the head of an open PR into it (`tests/yldot/tools/release_data.py:155`; T17's
+  first dispatch was refused; T219). A plan whose data commit follows the implementation
   APPROVE ends with a task for that commit's verification round (a fresh reviewer on `<reviewed sha>..HEAD`, the
   evidence named, no `status Committed` before its APPROVE; `end-to-end-feature` → Adversarial review loop, step 3;
   T178's plan review found it missing; T188). A plan that regenerates a family whose default moves
-  names the guard declarations its new manifest will need: on a sketch store every recomputed
-  `<config>/sketch_threshold` is `Test criteria: loosened` (CODEOWNER), and a moved `sketch_weight` puts every variant
-  with a stored sketch in the `Default results: changed` list, whether or not its yldot changes (`testing.md` →
-  Reference guard). Any plan that sweeps a family, to regenerate it or only to check it (`expect_ref`, no publish),
+  names the guard declarations its new manifest will need. On a sketch store a full sweep takes new weights w = 1/tol
+  of the new default, so a moved default or a tolerance change moves `sketch_weight`, which puts every variant with a
+  stored sketch in the `Default results: changed` list whether or not its yldot changes, and, with the same N and
+  blocks, leaves the thresholds c·sqrt(N) as they are; an `--only` run
+  keeps the stored weights and recomputes the thresholds, and each changed `<config>/sketch_threshold` is `Test
+  criteria: loosened` (CODEOWNER) (`tests/yldot/harness/store.py:286`; `testing.md` → Reference guard; T22 declared
+  thresholds that did not move; T203). Any plan that sweeps a family, to regenerate it or only to check it (`expect_ref`, no publish),
   lists the generator and classification changes since that family's last **full sweep** (`git log` of its manifest,
   back past its `--only` releases; the manifest does not mark them, the release list in `testing.md` → Families
   does, else ask), not since its last release: an `--only` release copies the other entries' reasons

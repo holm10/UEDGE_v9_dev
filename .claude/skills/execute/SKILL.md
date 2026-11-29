@@ -116,7 +116,18 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
   git log …` in a command of its own, as `prime` Step 3 does) and the date of its latest Findings and decisions
   entry, or "none". A shared step without that line is not done (AIUE-253 repeated AIUE-240's miss; T41).
 - After a publishing `regenerate-references.yml` dispatch from a PR branch, push nothing to the branch until its
-  `publish` job is done (`testing.md` → `regenerate-references.yml`; T46).
+  `publish` job is done (`testing.md` → `regenerate-references.yml`; T46). Push the data-only commit and the
+  code-facts commit that adds the release's line to `testing.md` (Families) together, the code-facts one first or in
+  the same push, so one CI round covers both (T22: a second round of about 40 min; T204).
+- When a family's default results move on purpose, the mutation matrix runs on the trial generation's references (a
+  local preview of the `yldot-generated` artifact, `testing.md` → `regenerate-references.yml`) before the publish
+  approval. A gate question to the owner (G1-G4) lists, for every family of the mutation, its margin (`max_ratio`)
+  next to a control run on the base, not only the verdicts (T169: G2 failed after two publishes, and the first
+  question left out d_c's drop from 255.9 to 8.26 times `m_loc`; T199).
+- A statistic that supports a loosening (`Test criteria: loosened`) or an owner decision gives its counts per
+  condition: the natural one, as CI or a user runs it, apart from every perturbed one (a padded environment, a memory
+  fill, a hash seed), and says which conditions produced the events (T192's "8 of 1101 runs" all came from runs with a
+  padded environment, none from a natural one; T215).
 
 ### 3. Implement Testing Strategy
 
@@ -131,7 +142,10 @@ After completing implementation tasks:
 - Tooling: before the review gate, break each rule the tool applies to data once (a one-line mutation), confirm a
   test fails, and restore it; list the mutations in the handoff note (T32: 3 of 9 one-rule mutations survived T6's
   first selftest). A mutation that cannot change behaviour (an equivalent one, e.g. `match` → `search` on a
-  `^`-anchored regex) is replaced by one that can, not reported as a test gap (T18; T172)
+  `^`-anchored regex) is replaced by one that can, not reported as a test gap (T18; T172). Where the rule reads a set
+  of files, mutate the set (one package, one kind of file, the top directory only) and the read (a prefix, the first
+  line) as well, with fixtures that span two packages and hold several-line sources of one size (T27: its scenarios
+  passed eight, then three wrong versions of `setup.py`; T186)
 - Probe and helper scripts: one that diffs against stored data names its baseline ref (`origin/v9-develop` or the base
   sha), never "installed", since the branch's data commit changes what is installed; one that makes a temporary
   worktree sets a `trap … EXIT` before creating it that runs `git worktree remove --force` (a plain remove fails on a
@@ -170,7 +184,10 @@ Start the steps that do not depend on a long run at once, as step 1b says (T185)
 
 A CI job that is red for an expected reason is still read in full: list every FAILED or ERROR line (`grep -E
 'FAILED|ERROR'` in the job log) and account for each one. An expected failure explains only its own test (AIUE-213:
-a 900 s timeout hid behind an expected `test_locality_everywhere` failure for three runs).
+a 900 s timeout hid behind an expected `test_locality_everywhere` failure for three runs). An accounting of red jobs
+names the jobs still running and is final only when none is (T22: two `common` jobs failed after "every failure
+accounted for"; T204). Per-test times compared across runs come from one CPU model; the nightly legs print it, the
+PR tier does not (T220 first compared an EPYC 7763 leg with a Xeon 6975P-C one; T227).
 
 If any command fails:
 - Fix the issue (never loosen tolerances or skip suites)
