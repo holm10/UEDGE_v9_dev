@@ -131,7 +131,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   iysptrx2 per mesh half; guard also at the cut, ix = ixrb(1)+1 and ixlb(2); regions pf_upper, pf_lower,
   sol_between and four legs; owner, 2026-10-21, AIUE-91), or snowflake105 (the double-null keys plus `rule =
   "snowflake105"`, which that rule refuses since iysptrx2(1) > iysptrx1(1): six poloidal segments from the cut map of
-  `bbb/odesetup.m:2319-2353`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21;
+  `bbb/odesetup.m:2335-2369`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21;
   `tests/yldot/harness/compare.py:168-200`). The species in a label is Fortran's 1-based `ifld`/`igsp`.
   Then the PRD §7.4 per-entry tolerance (σ = 0 floors,
   `ToleranceEscalation`), the full-vector comparator and the first differing diagnostic in `pandf` order. Each
