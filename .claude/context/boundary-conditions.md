@@ -21,14 +21,14 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
   SOL up to `ny-1`. Since T225 it closes `iy = ny` with a zero radial gradient, `y(ny) = y(ny-1)`, for `ni`, `up`, `te`,
   `ti` and `ng` (`bbb/pandf_boundary.m:5109`). `phi` at `iy = ny` keeps the interior potential equation, which
   `calc_rhs` does not mask. Whether `iy = ny` should get the SOL limiter equations again, as before 37ba8249, is T228.
-  - `limiter_patch` has no `tg` condition, so `ueinit` refuses `islimon` with an evolved `tg` (`bbb/odesetup.m:1198`;
+  - `limiter_patch` has no `tg` condition, so `ueinit` refuses `islimon` with an evolved `tg` (`bbb/odesetup.m:1228`;
     T229).
   - Still empty: the SOL `ng` rows at `iy < ny` of a gas species `igsp > nhgsp`, unless `isimpon` is 4..7 with
     `nzspt ≥ 1` (T225 plan review).
 - Each option writes the guard row of `yldot`, as `nurlx*·(target − value)/norm` or as a flux balance.
 - In a Jacobian evaluation a wall row is built only when the window reaches it: `j3`/`isextr*`, `j7`, and
   `xcnearlb`/`xcnearrb`/`openbox`.
-- The set-up routines run once, from `bbb/odesetup.m:1382-1388`:
+- The set-up routines run once, from `bbb/odesetup.m:1383-1389`:
   - `walsor` (`bbb/pandf_boundary.m:363`): wall gas sources `igasi`/`igaso`, albedos `albdsi`, material walls `matwsi`.
     A source's profile is cos(π(x − x0)/`wgasi`) over |x − x0| < `wgasi`/2 and zero beyond it, so a width narrower
     than the PF wall cuts it off inside the wall (`bbb/pandf_boundary.m:509-513, 546-560`; the yldot set
