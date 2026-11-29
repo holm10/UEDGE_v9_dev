@@ -84,6 +84,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   families with identical data, and `v33` (run 46158068300 from 37133190, T20, `--only` of the same five) adds
   `bbb.ineudif=0`, `=1`, `=other`, `set:pfpuff-narrow` and `set:ifixsrc` (25 entries); no other entry moved (the
   `/steady/locality_variants/*` datasets of d_only, d_mols and ortho gain the patterns of `=0` and `=1`).
+  `v34` (T21, hand publish, no references) holds sf105_imp6's grid, `inputs.h5`, states and `sigma.h5`, the bootstrap
+  of a new owner family (owner, 2026-11-29); `v35` (run 46294090331 from 942d3284, T21) is sf105_imp6's first sweep
+  from them: 1009 variants (395 SENSITIVE, 544 INERT, 7 MARGINAL, 9 INVALID, 39 EXCLUDED, 15 EQSET), reference file
+  10.78 MB, generate 87 min on a Xeon 6975P-C (child wall 15687 s over 1412 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
