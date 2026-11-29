@@ -96,3 +96,16 @@ iy_closed = [1, 17]  # core and private flux: 1..iysptrx
 iy_open = [18, 44]  # SOL and legs: iysptrx+1..ny
 source = { ixpt1 = 16, ixpt2 = 40, iysptrx = 17, nxc = 30 }  # com.ixpt1(1), com.ixpt2(1), com.iysptrx; nxc from com.nxleg, com.nxcore
 cells = { guard = 308, core = 374, pf = 680, inner_leg = 432, sol = 594, outer_leg = 648 }
+
+[locality]  # PRD 7.5 nightly tier (AIUE-101); owner, 2026-11-29 (T14): delta_loc 1e-6 with the entries near M_loc accepted
+delta_loc = 1e-6
+m_loc = 100.0
+columns = "special"  # the special cells (AIUE-101 Q1; the midplane cut ix nxc-1..nxc+2, T14) and the seeded interior sample, for the default
+sample = 300
+seed = 20261128
+variants = "meth"  # the bbb.meth* variants, on the special cells (AIUE-101 Q2)
+calibration = "D3 over 1e-6, 1e-5, 1e-4, 1e-3 on the special cells' columns plus 300 seeded interior ones (serial -O3 macOS build of 611b20eb, AIUE-101's run_cal.py and d3_table.py; 4956 columns, 0 stale): D3 qualifies no delta, as in the other owner families (the stored pattern is never clear of 3x of M_loc). Stored / above M_loc / within 3x of M_loc: 439/14/23 at 1e-6, 942/87/181 at 1e-5, 1318/439/466 at 1e-4, 1621/942/402 at 1e-3; the largest stored score at 1e-6 is 4.03e+03. At 1e-6 every entry at or above M_loc/3 (26) has the nonog signature, none touches the midplane cut (ix 29-32). The range mutations outside the pattern: range_loop_bound 6.29e+07 at every delta; range_window_coupling 743 at 1e-6 (caught, 7.4 x M_loc), 7.38e+03 at 1e-5, 6.91e+04 at 1e-4, 6.43e+05 at 1e-3. The owner chose 1e-6 (2026-11-29, T14)."
+near_margin = "the default entries within 3x of M_loc are the by-design nonog signature (causes); owner, 2026-11-29 (T14)"
+
+[locality.causes]  # the by-design causes of the default pattern
+nonog = "isnonog = 1: the neutral heat-conductivity 4-point average in feixy (bbb/pandf_plasma_energy.m:476-477, noted at :458-459) reaches cell ix-1, so ti two cells away in ix (and iy +-1) responds to ni and ti at the perturbed cell, one cell beyond xrinc = 1. By design (owner, 2026-10-22, AIUE-100 D2); every entry at or above M_loc/3 here has this signature (T14 calibration)."
