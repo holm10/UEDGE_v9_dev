@@ -305,7 +305,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   with references, and a family not in `Families` is a negative control, so a new family is added to the header of
   every mutation whose code is active in it (T13: d_only_tg or d_mols_tg or both in 32 of 38, placed after the small
   families; quiet controls where the code is inactive or the `Variant` is not stored there, owner 2026-11-27; and
-  d_mols_tg in `range_window_coupling`, whose locality it does not catch, an owner question in T13's record). The
+  d_mols_tg in `range_window_coupling`, whose locality it does not catch, an owner question in T13's record; T16:
+  slab_fixlb2 and slab_fixlb1 in 19 of 38 with slab_phi's blocks, Cells (18,1) in the quiet-cell mutation, a sigma-0
+  cell of theirs too, and slab_fixlb1 alone in `range_window_coupling`; controls: the left-plate sites, which
+  `isfixlb != 0` skips, and the set or variant mutations, whose set or value they do not store). The
   two range mutations
   (AIUE-100) are `initialize_ranges`' `i5` bound (`bbb/pandf.m:73`) and the point-wise `vsoree` copy
   (`bbb/pandf_plasma_energy.m:646`, a weak `te` self-coupling; owner, D1, after the `j5p` site proved window padding).
@@ -318,7 +321,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   --fixed-point-only`, an `issfon = 0` finite check of yldot and the round trip only, which `test_states.py` runs (T12);
   `make`, which re-saves both states after one `exmain`, refuses one that is not a fixed point, and takes
   `--accept-ratio BLOCK` for a block the owner lets miss the ratio rule, refused when the block is unknown or meets the
-  rule (T22)); `make_half_slab_state.py` (`map`, `relax`, `fmax`: the half-slab families' source states, Families
+  rule (T22); it writes every zero of a saved state as +0.0, since exmain's `ylodt = 0*yl + yloext`
+  (`bbb/odesolve.m:152`) turns a -0.0 into +0.0 and fails `test_smoke.py`'s bitwise `ylodt == y_c` check (T16; the
+  fixed-point checks compare values, so the states stay fixed points)); `make_half_slab_state.py` (`map`, `relax`, `fmax`: the half-slab families' source states, Families
   above; `relax` keeps the last time step whose ni, te and ti stay within [0.5x min, 2x max] of the start; T16);
   `intake_check.py` (per-row
   scaled residuals at `reference_state.h5`, tables for the owner; its one flag, exit 3, is `fmax_problem`, the rule
@@ -490,9 +495,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `make_references.py`, and refuses (exit 2) a build whose extensions call libmvec, AIUE-211). macOS `-O3` is the outlier the serial pairs measure. Since AIUE-92 it covered all eight
   families, since T22 ten (the Tg families' own collections added to AIUE-92's, so the eight keep their sigma),
   since T21 eleven (sf105_imp6's own collections added to T22's set, `../uedge-wt/data/T21/analyze-in-v2/`; no rtol
-  moved) and since T14 twelve (dnbot_d's own added to T21's set, `../uedge-wt/data/T14/analyze-in-v2/`; no rtol
-  moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until T22, owner-accepted rise) and `up` 1.589e-8
-  (dnull_imp2's atoms on its wall ring);
+  moved), since T14 twelve (dnbot_d's own added to T21's set, `../uedge-wt/data/T14/analyze-in-v2/`; no rtol
+  moved) and since T16 fourteen (slab_fixlb2's and slab_fixlb1's own added to T14's set,
+  `../uedge-wt/data/T16/analyze-in-v2/`; no rtol moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until
+  T22, owner-accepted rise) and `up` 1.589e-8 (dnull_imp2's atoms on its wall ring);
   imp7, sf105_imp6 and dnbot_d set none (`com.redopltvtag = 1`, AIUE-170; without it sf105_imp6's plate corner would
   have raised `ti` 36 %, T21). Its collections are kept in `../uedge-wt/data/AIUE-92/`. AIUE-92's are
   runs with the real rate tables; T169 kept the file and every `sigma.h5` for the synthetic ones (owner, D2): with

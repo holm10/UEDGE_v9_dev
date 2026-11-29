@@ -120,6 +120,7 @@
  "bbb/odesetup.m:88": "call gchange(\"Xpoint_indices\",0)",
  "bbb/odesetup.m:927": "if (zi(ifld).eq.0 .and. isupgon(1).eq.1) then",
  "bbb/odesetup.m:928": "iigsp = ifld",
+ "bbb/odesolve.m:152": "ylodt(i) = (1-isyloext)*yl(i)+isyloext*yloext(i)",
  "bbb/pandf.m:248": "END SUBROUTINE initialize_ranges",
  "bbb/pandf.m:251": "SUBROUTINE calc_rhs(yldot)",
  "bbb/pandf.m:31": "SUBROUTINE initialize_ranges(xc, yc, xlinc_loc, xrinc_loc, yinc_loc)",
