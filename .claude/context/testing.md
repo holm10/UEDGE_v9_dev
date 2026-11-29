@@ -93,6 +93,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   of a new owner family (owner, 2026-11-29); `v35` (run 46294090331 from 942d3284, T21) is sf105_imp6's first sweep
   from them: 1009 variants (395 SENSITIVE, 544 INERT, 7 MARGINAL, 9 INVALID, 39 EXCLUDED, 15 EQSET), reference file
   10.78 MB, generate 87 min on a Xeon 6975P-C (child wall 15687 s over 1412 evaluations).
+  `v36` (T14, hand publish, no references) holds dnbot_d's grid, `inputs.h5`, states and `sigma.h5`, the same
+  bootstrap; `v37` (run 46319053263 from 6c7d19a3, T14) is dnbot_d's first sweep from them: 1009 variants (300
+  SENSITIVE, 644 INERT, 6 MARGINAL, 4 INVALID, 45 EXCLUDED, 10 EQSET), every class as on the macOS host previews,
+  reference file 5.33 MB, generate 22 min on a Xeon 6975P-C (child wall 2978 s over 1311 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
