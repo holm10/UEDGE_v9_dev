@@ -325,7 +325,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   d_mols_tg in `range_window_coupling`, whose locality it does not catch, an owner question in T13's record; T16:
   slab_fixlb2 and slab_fixlb1 in 19 of 38 with slab_phi's blocks, Cells (18,1) in the quiet-cell mutation, a sigma-0
   cell of theirs too, and slab_fixlb1 alone in `range_window_coupling`; controls: the left-plate sites, which
-  `isfixlb != 0` skips, and the set or variant mutations, whose set or value they do not store). The
+  `isfixlb != 0` skips, and the set or variant mutations, whose set or value they do not store; T15: `limiter_d` in
+  24 of 38 with d_only's blocks, its own `Cells` in `xpoint_neighbour_off_by_one`, where `ixm1(1,iy) = nx` in the
+  annulus's periodic core, and the owner's `Intermediate` exception `limiter_d: none` in `potential_radial_dropped`,
+  the dropped term 1.6e-9 of `resphi`'s maximum at the limiter columns). The
   two range mutations
   (AIUE-100) are `initialize_ranges`' `i5` bound (`bbb/pandf.m:73`) and the point-wise `vsoree` copy
   (`bbb/pandf_plasma_energy.m:646`, a weak `te` self-coupling; owner, D1, after the `j5p` site proved window padding).
