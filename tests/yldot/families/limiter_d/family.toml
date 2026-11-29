@@ -1,0 +1,97 @@
+# yldot suite family (epic AIUE-9; tracker T15, owner, 2026-11-29): d_only's deck (D ions and inertial D atoms) on a
+# circular toroidal annulus (bbb.mhdgeo = 2) with the limiter on (com.islimon = 1) at ix_lim = 8, 9 from iy_lims = 5.
+# The core (iy 1..4) is periodic in ix; the SOL (iy 5..10) ends at sheath plates at ix = 0 and nx+1 (the gridue route
+# keeps ixmnbcl = ixmxbcl = 1; owner, 2026-11-29, Q-A) with the limiter between them. The state is UEDGE's own
+# restart = 0 profile, not relaxed and not converged, on purpose (owner, 2026-11-29).
+
+[family]
+name = "limiter_d"
+grid = "gridue"  # the annulus torangrd generated once (tools/make_limiter_family.py grid), read with gengrid = 0
+store = "full"
+rate_files = ["rates.adpak", "rates.strahl", "eh.dat", "atmc.dat", "nwfits", "ehr1.dat", "ehr2.dat", "thin.dat", "thickLyA.dat", "thickAllLy.dat", "ehrtau.dat", "b2frates", "ehr5.dat", "mist_c.synthetic"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir in input.py;
+                # relative paths: every evaluation must run with the family directory as cwd
+neq = 1512
+
+[source]
+family = "d_only"  # this suite's family; its [source] records the original case
+input = "d_only's input.py with its grid lines replaced: bbb.mhdgeo = 2, bbb.gengrid = 0, com.islimon = 1, ngrid 1, nxleg 0, nxcore 8/8, nycore 4, nysol 6; com.ix_lim = 8, com.iy_lims = 5 after allocate() (gridue stores neither, T225)"
+grid = "tools/make_limiter_family.py grid limiter_d --dthlim 0.01 (torangrd/torancomp, Torannulus defaults acore 0.5, rm0 2, edgewid 0.1, bpol0 0.2, btor0 2, ibpmodel 0)"
+grid_sha256 = "3458c632796a30286797aa8f60a5aa39875f816736dacd931198d8ba92b69ee3"
+state = "tools/make_limiter_family.py start limiter_d: UEDGE's restart = 0 profile, one exmain with ftol 1e50 (no Newton step)"
+state_sha256 = "3d0941f49e625280880e0652aa9811a21cb0ef8b6356ab1d2a19d464dce40892"  # kept in ../uedge-wt/data/T15/, not committed
+generator_commit = "b48222dd74cccafb38717f6033d0d7db44f6d9b6"  # the sources built; the tool is this branch's
+
+[reference_state]
+file = "reference_state.h5"
+origin = "UEDGE's restart = 0 profile (Te 2.2-40 eV, ni 3.1e18-2e19 m^-3, phi 40 V), not relaxed: the suite evaluates yldot at fixed states and no limiter time step converges (T249); owner, 2026-11-29 (T15). Re-saved after one exmain, a round-trip fixed point (AIUE-140)"
+norm = "nksol max |sfscal*yldot| <= ftol"
+ftol = 1e-08
+fmax = 1.0000e+00
+fnrm_l2 = 1.3228e+01
+converged = false  # information only, gates nothing; far from balance on purpose (owner, 2026-11-29, T15)
+build_commit = "b48222dd74cccafb38717f6033d0d7db44f6d9b6"
+build = "serial"
+uedge_ver = "8.1.2-beta.0"
+
+[perturbation]
+sigma = 0.05  # the smallest of 0.02/0.03/0.05 at which both up blocks pass (0.02: up[1] 5.25)
+seed = 81015
+rule = "every (equation, species) block: RMS(raw yldot at base) / RMS(at reference) >= 10"
+min_block_ratio = 21.19  # over the blocks not accepted
+accepted_ratio = { "idxn[0]" = 1.269, "idxn[1]" = 1.031, "idxte" = 1.283, "idxti" = 1.005, "idxphi" = 3.851 }  # the owner's exceptions to the rule (--accept-ratio): the reference is far from balance (owner, 2026-11-29, T15 Q-B)
+floors = "te, ti >= temin*ev; tg >= tgmin*ev; ng >= 0.1*ngbackg(igsp); impurity ni >= 0.1*nzbackg(ifld)"
+near_floor_factor = 1.1
+near_floor_tes = { reference = 0, base = 0 }
+near_floor_tis = { reference = 0, base = 0 }
+near_floor_tgs = { reference = 0, base = 0 }
+near_floor_ngs = { reference = 0, base = 0 }
+base_state_sha256 = "20d8a836ab46c0eaf2d8634248d71750add1c62ba77111383cedae0eb7691da1"
+reference_state_sha256 = "28f1cb58821a0e8b916874d7affaf8dc55eff1be110982c493e850ca3e3c38e0"
+base_state_data_sha256 = "a470ed3cd2079e56a2224408e11d05229eae202355668058684be0722ed7a728"
+reference_state_data_sha256 = "89c6381e23cf69b758b90f9d14670dec8fea7b32161d96e4f4d1859c945fc037"
+source_state_sha256 = "3d0941f49e625280880e0652aa9811a21cb0ef8b6356ab1d2a19d464dce40892"
+roundtrip_fixed_point = true  # both states: one exmain changes no saved entry (AIUE-140)
+roundtrip_changes_source = { nis = 0, ups = 0, tes = 0, tis = 0, phis = 0, ngs = 0, tgs = 0 }
+
+[limiter_report]  # the parallel heat-flux limiter (flalfe), not com.islimon
+flalfe_qr_ge_1_reference = 7
+flalfe_qr_ge_1_base = 15
+
+[evaluation]  # measured (tracker T15, [history]); W = P = 1, no child reuse (owner rule, 2026-10-21)
+w = 1  # exmain warm-up count, PRD section 6 step 5
+p = 1  # pandf repeats, steps 8 and 8b
+child_reuse = false  # one fresh child per evaluation (owner, 2026-10-21, AIUE-86)
+timeout_s = 120  # per child
+dt_timestep_s = 1e-6  # timestep configuration, step 6c
+
+[history]  # tools/measure_history.py run (tracker T15): rows that differ bit for bit, yldot plus yldot_J
+measured = "2026-11-29"
+build = "T15-serial"  # this branch at b48222dd, --serial, one thread, Darwin arm64
+uedge_ver = "8.1.2-beta.0"
+w_sweep = { steady = [0, 0], timestep = [0, 0] }
+p_sweep = { steady = [0, 0], timestep = [0, 0] }
+control_two_processes = { steady = 0, timestep = 0 }
+flag_sequence = { steady = 0, timestep = 0 }
+steady_plus_minus_rows = 0
+gated_rows = 0
+flags = { ishosor = 0, ismcnon = 0 }
+reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
+child_wall_s = { steady = 0.1959, timestep = 0.1787 }
+eval_in_child_s = { steady = 0.085, timestep = 0.1575 }
+pandf_s = 3.49e-04
+n_variants = { steady = 1328, timestep = 9 }
+sweep_cpu_s = 262
+
+[regions]  # the mhdgeo = 1 rule (owner, 2026-10-20, AIUE-83), for the annulus too (owner, 2026-11-29, T15):
+           # ixpt1 = 0, ixpt2 = nx, so both legs are empty ([1, 0], [17, 16]) and the core spans 1..16, periodic in ix.
+           # The limiter cells ix_lim = 8, 9 stay in their regions (core below iy_lims, sol from it).
+guard = "ix in {0, nx+1} or iy in {0, ny+1}"
+nx = 16
+ny = 10
+ix_inner_leg = [1, 0]  # empty
+ix_core = [1, 16]
+ix_outer_leg = [17, 16]  # empty
+iy_closed = [1, 4]  # core (no private flux: no legs)
+iy_open = [5, 10]  # SOL
+source = { ixpt1 = 0, ixpt2 = 16, iysptrx = 4 }  # mhdgeo = 2: com.ixpt1, ixpt2, iysptrx (bbb/odesetup.m:116-127 layout)
+cells = { guard = 56, core = 64, pf = 0, inner_leg = 0, sol = 96, outer_leg = 0 }

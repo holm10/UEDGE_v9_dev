@@ -233,7 +233,8 @@ def is_midplane(spec):
 
 def derived_ranges(spec):
     """The ranges the owner's rule gives from the recorded source values (owner, 2026-10-20):
-    mhdgeo = 1: inner leg 1..ixpt1, core ixpt1+1..ixpt2, outer leg ixpt2+1..nx; closed rows 1..iysptrx;
+    mhdgeo = 1: inner leg 1..ixpt1, core ixpt1+1..ixpt2, outer leg ixpt2+1..nx; closed rows 1..iysptrx; the same rule
+    for the circular annulus (mhdgeo = 2, ixpt1 = 0, ixpt2 = nx: no legs; owner, 2026-11-29, T15);
     slab half mesh (symmetry boundary at ix = 0, one leg): core 1..nxcore, outer leg nxcore+1..nxcore+nxleg;
     closed rows 1..nycore.
     Up/down-symmetric half (geometry = dnbot; owner, 2026-11-28, T14): the mhdgeo = 1 rule with the core split at the
@@ -380,7 +381,7 @@ def check_regions(spec, grid=None):
             errors.append("recorded {} differ from the live grid {}".format(rec, live))
         if live_dnull:
             scheme = DNULL_SOURCE
-        elif int(grid["mhdgeo"]) == 1:
+        elif int(grid["mhdgeo"]) in (1, 2):
             scheme = MIDPLANE_SOURCE if grid_geometry(grid) == "dnbot" else {"ixpt1", "ixpt2", "iysptrx"}
         else:
             scheme = {"nxcore", "nxleg", "nycore"}

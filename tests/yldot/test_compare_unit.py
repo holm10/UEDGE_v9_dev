@@ -175,11 +175,40 @@ def test_loop_range_from_bcl():
 @pytest.mark.toml_only
 @pytest.mark.parametrize("family", ["d_only", "d_mols", "ortho", "d_c", "slab_phi", "large_dd2c", "dnull_imp2",
                                     "imp7", "d_mols_tg", "d_only_tg", "sf105_imp6", "dnbot_d", "slab_fixlb2",
-                                    "slab_fixlb1"])
+                                    "slab_fixlb1", "limiter_d"])
 def test_family_regions_counts(family):
     spec = family_regions(family)
     check_regions(spec)
     assert region_cells(spec) == {r: int(spec["cells"].get(r, 0)) for r in REGIONS}
+
+
+# The circular annulus (mhdgeo = 2; owner, 2026-11-29, T15): the mhdgeo = 1 rule with ixpt1 = 0, ixpt2 = nx, no legs
+ANNULUS = {"nx": 4, "ny": 3, "ix_inner_leg": [1, 0], "ix_core": [1, 4], "ix_outer_leg": [5, 4], "iy_closed": [1, 1],
+           "iy_open": [2, 3], "source": {"ixpt1": 0, "ixpt2": 4, "iysptrx": 1},
+           "cells": {"guard": 18, "core": 4, "sol": 8}}
+
+
+def annulus_grid(mhdgeo=2):
+    return {"nx": np.array(4), "ny": np.array(3), "mhdgeo": np.array(mhdgeo), "nxpt": np.array(1),
+            "ixpt1": np.array([0]), "ixpt2": np.array([4]), "iysptrx": np.array(1),
+            "nxcore": np.array([[2, 2]]), "nxleg": np.array([[0, 0]]), "nycore": np.array([1])}
+
+
+def test_annulus_regions_take_the_mhdgeo1_rule():
+    check_regions(ANNULUS, annulus_grid())
+    assert [region_of(ix, 1, ANNULUS) for ix in range(6)] == ["guard"] + ["core"] * 4 + ["guard"]
+    assert [region_of(ix, 2, ANNULUS) for ix in range(6)] == ["guard"] + ["sol"] * 4 + ["guard"]
+
+
+def test_annulus_refuses_the_half_mesh_source():
+    spec = dict(ANNULUS, source={"nxcore": 4, "nxleg": 0, "nycore": 1}, ix_outer_leg=[5, 4])
+    with pytest.raises(IndexTruthError, match="mhdgeo = 2 but"):
+        check_regions(spec, annulus_grid())
+
+
+def test_slab_grid_still_refuses_the_mhdgeo1_source():
+    with pytest.raises(IndexTruthError, match="mhdgeo = -1 but"):
+        check_regions(ANNULUS, annulus_grid(mhdgeo=-1))
 
 
 def test_region_of_synthetic():
