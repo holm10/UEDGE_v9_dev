@@ -533,7 +533,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `coverage.sh new` restricted to T23's sets, 2026-11-26: `../uedge-wt/data/T23/`). `coverage.sh report --base` refuses a base built before a change to the generated pandf.F's
   instrumented lines (exit 2), so compare such runs per file.
   T16's half-slab families (coverage build of 26a877ce, run at db8078e6 on their host preview, both families' PR and
-  nightly plans, 2052 tests, 8 min at 8 workers on an M4 Pro, 2026-11-29; `../uedge-wt/data/T16/coverage-db8078e6/`)
+  nightly plans, 2052 tests, 8 min at 8 workers on an M4 Pro, 2026-11-29; `../uedge-wt/data/T16/coverage-db8078e6/`;
+  1 failed: slab_fixlb1's `bbb.icnucx`, the -O0 build against the -O3 macOS preview, that variant's FMA difference)
   take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup for isfixlb = 2 (`bbb/pandf_boundary.m:218`),
   the ix = 0 block (`bbb/pandf_boundary.m:3019`, to its `endif` at 3125) for ni, up, te, ti and phi under isfixlb 1 and
   2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
