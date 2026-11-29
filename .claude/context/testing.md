@@ -532,14 +532,14 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   gaps of AIUE-301, whose lines T23's sets take (macOS coverage build of 2bd360f3 with `yldot-data-v30`'s data,
   `coverage.sh new` restricted to T23's sets, 2026-11-26: `../uedge-wt/data/T23/`). `coverage.sh report --base` refuses a base built before a change to the generated pandf.F's
   instrumented lines (exit 2), so compare such runs per file.
-  T16's half-slab families (coverage build of 26a877ce, run at 9973a6d6 on their host preview, both families' PR and
-  nightly plans, 2052 tests, 14 min at 8 workers beside a 4-worker run on an M4 Pro, 2026-11-29;
-  `../uedge-wt/data/T16/coverage-9973a6d6/`) take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup
-  for isfixlb = 2 (`bbb/pandf_boundary.m:218`), the ix = 0 block (`bbb/pandf_boundary.m:3019`, to its `endif` at 3125)
-  for ni, up, te, ti and phi under isfixlb 1 and 2 with its rlimiter branches for up, te and ti, and its gas and tg
-  rows, those beyond rlimiter and `is1D_gbx = 1`'s through slab_fixlb2's three `set:isfixlb2-*` sets (owner,
-  2026-11-29, T16 Q5; at 2cff32ea, without them, those three branches were untaken). Untaken: the `isfixrb = 2` side of
-  that setup (T236) and the `ishymol` row (ngsp = 1 in these families).
+  T16's half-slab families (coverage build of 26a877ce, run at db8078e6 on their host preview, both families' PR and
+  nightly plans, 2052 tests, 8 min at 8 workers on an M4 Pro, 2026-11-29; `../uedge-wt/data/T16/coverage-db8078e6/`)
+  take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup for isfixlb = 2 (`bbb/pandf_boundary.m:218`),
+  the ix = 0 block (`bbb/pandf_boundary.m:3019`, to its `endif` at 3125) for ni, up, te, ti and phi under isfixlb 1 and
+  2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
+  through slab_fixlb2's three `set:isfixlb2-*` sets (owner, 2026-11-29, T16 Q5; at 2cff32ea, without them, those three
+  branches were untaken). Untaken: the `isfixrb = 2` side of that setup (T236) and the `ishymol` row (ngsp = 1 in these
+  families).
 - **Build flags** (PRD §8) `tests/yldot/tools/build_flags.py`: runs `setup.py` per option set on `linux` and `darwin`
   without building (Forthon's `FCompiler`, `setup()`, `os.system`, the `make` calls, `mppl2f90`, `check_output` and
   `build.run` stubbed; `argv` as pip passes `-C "--build-option=--<opt>"`) and records the `--fargs`/`--cargs` strings,
