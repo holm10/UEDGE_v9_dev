@@ -362,7 +362,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   takes new weights w = 1/tol of the new default instead, so there a moved default or a tolerance change moves
   `sketch_weight` and, with the same N and blocks, leaves the thresholds c·sqrt(N) as they are, `tests/yldot/harness/store.py:286`; T22, T203): regenerate in
   full after one, AIUE-99 review; it takes every following word (`nargs="+"`,
-  `tests/yldot/tools/make_references.py:1569`), so name the families first: `generate … d_only ortho --only
+  `tests/yldot/tools/make_references.py:1570`), so name the families first: `generate … d_only ortho --only
   bbb.isfixrb`, AIUE-198; the copied entries keep their `reason` text, so an `--only` release's provenance commit is
   where only the regenerated entries were computed, AIUE-98, AIUE-206)
   and `--full` (dense vectors for localization). `--prune` and `--rename OLD=NEW…` (AIUE-95; owner, 2026-10-28, D1;
@@ -790,14 +790,19 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   `build-test-wheel.yml` does and runs `pytest tests/yldot -n auto --dist worksteal -m nightly --yldot-shard <shard>
   --timeout 1800` per shard; large_dd2c and dnull_imp2 run as two legs with complementary `-k` expressions
   (`locality-gip`: 11 locality tests; `rest`: the other 970 and 967), imp7 as five (`locality-g` 5, `locality-ip` 6,
-  `locality-u` 4, `locality-en` 5 incl. the base test, `rest` 961), 15 legs in all. `common` has
+  `locality-u` 4, `locality-en` 5 incl. the base test, `rest` 961), sf105_imp6 as five (T21; owner, 2026-11-29:
+  `locality-gp` 8, `locality-iu` 7, `locality-en-rates` 21 (the other 5 locality tests incl. the base test and the
+  16 rate-file parts), `inert` 544, `rest` 420; counts by `--collect-only` under a manifest naming its release assets,
+  which makes its variant tests nightly, `tests/yldot/test_variants.py:53-57`; its rest leg as one would take about
+  80-115 min on CI, estimated from local junit times and dnull_imp2's Mac-to-CI ratio), 22 legs in all (8 shards as
+  one leg; 17 before T21, run 46231730737). `common` has
   no nightly test, and its exit 5 is accepted (a family shard's is not). `--dist worksteal` is needed: xdist's
   default schedule first hands each worker a run of consecutive tests, which put all 20 imp7 locality tests (6-7 min
   each) on one worker (imp7 shard, macOS arm64 `-n 4`, 2026-10-28: 7303 s with `load`, 2314 s with `worksteal`).
   Budget: ≤ 60 min wall (PRD §7.9). A locality test's time on the 4-core runner varies with the runner's hardware:
   large_dd2c 740 s then 450 s, dnull_imp2 490 s then 600 s, imp7 850-900 s then 1255-1267 s (runs 42718886354 and
   42739703331, 2026-11-09/10: 72 min with large_dd2c as one leg, 63.7 min with imp7 as two legs of 3 rounds each),
-  hence the splits. With 15 legs the run took 41.7 min (run 42747608872, slowest leg imp7/locality-ip 39.6 min).
+  hence the splits. With 15 legs (then) the run took 41.7 min (run 42747608872, slowest leg imp7/locality-ip 39.6 min).
   Each leg logs its runner's CPU model: that run drew six (AMD EPYC 7763, 9V74, 9V45; Intel Xeon 8370C, 8573C,
   6973P-C), and the slowest test, imp7 `methi=44` at 1488 s on a Xeon 8370C, is only 1.2× under `--timeout 1800`
   (owner: keep 1800, 2026-11-10; a timeout goes back to the owner).
@@ -859,7 +864,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   owner family that shares a job runs its evaluations one after another, at the pre-T19 cost. An `--only` dispatch
   re-runs each owner
   family's default and its stored variant locality patterns (only `--prune` and `--rename` copy them,
-  `tests/yldot/tools/make_references.py:789`), so run
+  `tests/yldot/tools/make_references.py:790`), so run
   42760918518 (`--only bbb.newapi` on d_c, large_dd2c and imp7, AMD EPYC 7763) spent 9315 s in large_dd2c's children
   and 18549 s in imp7's (22 evaluations each) and took 316 of the 350 minutes: dispatch imp7 alone, where its
   locality runs also go `--jobs` at a time (AIUE-242, T19), three
@@ -889,7 +894,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   `audit/<family>.audit.json`): its `findings` (owner problems, such as a default that fails under the audit) must be
   empty or explained, and its `failed` (every variant whose audit run failed: INVALID `bounds-check:` on a runtime
   error, a finding when the serial build classifies it other than INVALID) is checked against the plan's expected set
-  (`tests/yldot/tools/make_references.py:606`; T178, T187). To run the suite against a `yldot-generated` artifact
+  (`tests/yldot/tools/make_references.py:607`; T178, T187). To run the suite against a `yldot-generated` artifact
   before its publish (a local preview): first run `fetch_data.py` with the installed manifests, since a family whose
   manifest has no release is skipped whole, its unchanged `families/<f>/*.h5` assets too
   (`tests/yldot/tools/fetch_data.py:145`; T23: `test_sensitive[large_dd2c-set:lg-pfphi1]` errored on a clone that had
