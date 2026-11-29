@@ -11,9 +11,10 @@ Blocks: d_only: primary te[1]
  slab_phi: primary te[1]
  d_only_tg: primary te[1]
  slab_fixlb1: primary te[1]
+ limiter_d: primary te[1]
  large_dd2c: primary te[1]
 Intermediate: none
-Families: d_only, ortho, d_mols, d_c, slab_phi, d_only_tg, slab_fixlb1, large_dd2c
+Families: d_only, ortho, d_mols, d_c, slab_phi, d_only_tg, slab_fixlb1, limiter_d, large_dd2c
 Source: bbb/pandf_plasma_energy.m:646 (at 6ccd347)
 Description: a single weak coupling removed from the evaluation window: the point-wise copy of the electron energy
  source vsoree = vsoreec (iseesorave = 0) stops one row short. A local (Jacobian) evaluation's point range is the

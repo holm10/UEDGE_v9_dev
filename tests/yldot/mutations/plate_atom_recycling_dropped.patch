@@ -9,10 +9,11 @@ Blocks: d_only: primary ni[2]
  d_c: primary ni[2]
  slab_phi: primary ni[2]
  d_only_tg: primary ni[2]
+ limiter_d: primary ni[2]
  dnull_imp2: primary ni[2]
  imp7: primary ni[2]
 Intermediate: none
-Families: d_only, ortho, d_c, slab_phi, d_only_tg, dnull_imp2, imp7
+Families: d_only, ortho, d_c, slab_phi, d_only_tg, limiter_d, dnull_imp2, imp7
 Source: bbb/pandf_boundary.m:3177 (at b86d14b8)
 Description: drops the recycled ion flux recylb*fnix(,,1) from the left-plate inertial-atom density condition
  (isupgon(1) = 1, recylb > 0, ishymol = 0, left_boundary). d_mols, d_mols_tg and large_dd2c (ishymol = 1) take the
