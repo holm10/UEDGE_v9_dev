@@ -1,5 +1,4 @@
 {
- ".github/workflows/nightly-tests.yml:177": "echo \"nproc $(nproc), $(grep -m1 'model name' /proc/cpuinfo)\" # locality tests vary up to 2x with the hardware",
  ".github/workflows/regenerate-references.yml:214": "- name: Stage the references and manifests for publishing",
  ".github/workflows/regenerate-references.yml:227": "path: ${{ runner.temp }}/release/",
  ".github/workflows/regenerate-references.yml:232": "name: yldot-generate-logs",

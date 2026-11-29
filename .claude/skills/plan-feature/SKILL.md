@@ -140,7 +140,7 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    (AIUE-246: `test_inert[imp7-bbb.isdtsfscal]` was killed at 120 s in the -O0 coverage run).
    A change that adds tests to an existing CI leg (a nightly `-k` leg or a PR shard) also checks the per-child
    `timeout_s` of the tests already in that leg: their `--durations` on the slowest CPU model the leg has drawn (`gh run
-   list` of the workflow; the nightly legs print the model, `.github/workflows/nightly-tests.yml:177`, the PR tier only
+   list` of the workflow; the nightly legs print the model (the `model name` echo of `.github/workflows/nightly-tests.yml`), the PR tier only
    `nproc`), compared on that one model, against the timeout with the leg's new load. Under 2× is an owner question at
    planning (owner, 2026-11-28, T224 D2: at least 2× on AMD EPYC 7763 under full nightly load). A planned test never
    runs evaluations concurrently inside one item (threads or processes): CI runs one xdist worker per vCPU, so split
