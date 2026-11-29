@@ -14,11 +14,12 @@ diff   (a bug fix, D6) one `Guard: diff` block. Builds BASE (default: the merge 
        make_references.PINS). After each build, every referenced family's defaults in both configurations (with
        diagnostics) and its judged stored variants and sets, each in a fresh child, --jobs at a time; the base build is
        the baseline: a run that fails or fires unmodified is excluded with its reason, never attributed to the change.
-       The change's build is stale, and refused, when the SHA-256s of every package extension
-       (site-packages/uedge/*.so: aphpy, apipy, bbbpy, compy, ...) equal the baseline's, so a fix outside bbb/ is
-       built and judged. Refused (exit 1) when tests/yldot differs from REV's (references/ excepted), when the
-       references at BASE, at REV and in the working tree differ (the stored references must be the base's), when a
-       reference file is absent, or when DIR is not empty. Writes DIR/impact.json (a working document, never committed)
+       A build is stale, and refused (exit 2), when the SHA-256s of every package extension (site-packages/uedge/*.so:
+       aphpy, apipy, bbbpy, compy, ...) equal the baseline's or one is missing, or when its build record
+       (uedge/_build_info.json) names another commit or a dirty tree; so a fix outside bbb/ is built and judged
+       (run_mutations' rule reads bbbpy alone). Refused (exit 1) when tests/yldot differs from REV's (references/
+       excepted), when the references at BASE, at REV and in the working tree differ (the stored references must be
+       the base's), when a reference file is absent, or when DIR is not empty. Writes DIR/impact.json (a working document, never committed)
        and DIR/impact.md, prints the SHA-256 of impact.md and the guard's line
        `Impact: <declaration> diff diff exit <code> sha256 <digest>`.
 _child runs inside the built venv: one family's defaults and/or the variant ids listed in a JSON file, each in a
@@ -916,9 +917,12 @@ def extension_shas(venv):
     return {p.name.split(".")[0]: hashlib.sha256(p.read_bytes()).hexdigest() for p in sos}
 
 
-def stale_problem(builds, shas):
-    """Why a build's extension SHA-256s (shas) do not show a new build after the earlier ones (builds), or None: no
-    extension, one missing that an earlier build had, or every extension equal to an earlier build's."""
+def stale_problem(builds, shas, record, sha):
+    """Why a build does not show a fresh build of sha, or None. shas: its extension SHA-256s, builds: the earlier
+    builds' of the run; record: the installed build record (_build_info.json, setup.py), None if absent. Stale: no
+    extension, one missing that an earlier build had, every extension equal to an earlier build's, or a record that
+    names another commit or a dirty tree. Every extension's SHA-256 changes at each build, even of a bbb/-only
+    change (T263 probe), so the record's commit is what ties the build to sha."""
     if not shas:
         return "no uedge extension in the venv"
     for prev in builds:
@@ -927,22 +931,34 @@ def stale_problem(builds, shas):
             return "extensions {} missing after the build".format(missing)
         if prev == shas:
             return "every extension unchanged ({} of them): a stale build".format(len(shas))
+    if record is None:
+        return "no build record (uedge/_build_info.json) in the venv"
+    if record.get("git_sha") != sha:
+        return "the build record names commit {}, the build was of {}".format(record.get("git_sha"), sha[:12])
+    if record.get("git_dirty") is not False:
+        return "the build record says the tree was dirty ({})".format(record.get("git_dirty"))
     return None
+
+
+def build_record(venv):
+    found = sorted(Path(venv).glob("lib/python*/site-packages/uedge/_build_info.json"))
+    return json.loads(found[0].read_text()) if len(found) == 1 else None
 
 
 class ImpactScratch(rm.Scratch):
     """run_mutations.Scratch (one scratch worktree and venv for the run) with impact.py's stale rule over every package
-    extension and this file's children."""
+    extension and the build record, and this file's children."""
 
     def __init__(self, sha, out, root, run=mr.run, stream=mr.stream):
         super().__init__(sha, out, root, run, stream)
         self.extensions = []  # {stem: SHA-256} per build of this run
+        self.at = sha  # the commit the scratch tree holds
 
     def build(self, log):
         self.builds = []  # Scratch.build's own rule compares bbbpy alone: an api/-only change keeps it
         super().build(log)
         shas = extension_shas(self.venv)
-        problem = stale_problem(self.extensions, shas)
+        problem = stale_problem(self.extensions, shas, build_record(self.venv), self.at)
         if problem:
             raise Stop(2, "{} (log: {})".format(problem, log))
         self.extensions.append(shas)
@@ -950,6 +966,7 @@ class ImpactScratch(rm.Scratch):
 
     def checkout(self, sha):
         self.git("checkout", "--quiet", "--detach", sha)
+        self.at = sha
 
     def popen(self, argv):
         log = open(Path(argv[argv.index("--out") + 1]).with_suffix(".log"), "w")
@@ -1107,8 +1124,7 @@ def diff(args, run=mr.run, stream=mr.stream):
     (out / "impact.json").write_text(json.dumps({"meta": meta, "declaration": d.summary(), "families": results,
                                                  "impact_md_sha256": digest}, indent=1) + "\n")
     for f, r in results.items():
-        print("{:12s} base {} ({}): {}; overall {}".format(f, r["base_verdict"], r["base"], r["base_verdict"],
-                                                           r["verdict"]))
+        print("{:12s} base run {}: {}; every run: {}".format(f, r["base"], r["base_verdict"], r["verdict"]))
     print("report: {} (sha256 {}) and {}".format(out / "impact.md", digest, out / "impact.json"))
     print("Impact: {} diff diff exit {} sha256 {}".format(args.declaration, code, digest))
     return code
