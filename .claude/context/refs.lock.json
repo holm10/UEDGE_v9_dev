@@ -1,4 +1,5 @@
 {
+ ".github/workflows/nightly-tests.yml:177": "echo \"nproc $(nproc), $(grep -m1 'model name' /proc/cpuinfo)\" # locality tests vary up to 2x with the hardware",
  ".github/workflows/regenerate-references.yml:214": "- name: Stage the references and manifests for publishing",
  ".github/workflows/regenerate-references.yml:227": "path: ${{ runner.temp }}/release/",
  ".github/workflows/regenerate-references.yml:232": "name: yldot-generate-logs",
@@ -386,13 +387,18 @@
  "tests/yldot/harness/build.py:17": "# every BuildLimitWarning's message starts so: pytest -W \"error:<REPORTED>:UserWarning\" turns them into failures",
  "tests/yldot/harness/build.py:19": "REPORTED = \"reported, not failed\"",
  "tests/yldot/harness/process.py:155": "mode = os.environ.get(\"YLDOT_START_METHOD\") or (",
+ "tests/yldot/harness/store.py:286": "tol: the per-entry tolerances. With w_i = 1/tol_i (a sketch store's weights, AIUE-174) one entry moved by m * tol_i",
+ "tests/yldot/test_make_references_unit.py:417": "assert m[\"release\"] is not None, p.name",
+ "tests/yldot/test_variant_tolerances_unit.py:582": "assert s.manifest[\"release\"] is not None and s.variants(\"steady\")",
  "tests/yldot/tools/check_reference_change.py:935": "Path(json_out).write_text(json.dumps(dict(v, base=base, merge_base=mbase, head=head), indent=2, sort_keys=True) + \"\\n\")",
+ "tests/yldot/tools/fetch_data.py:145": "tag = m[\"release\"]",
  "tests/yldot/tools/fetch_data.py:23": "--check verifies only (the cache and the links), never downloads. A manifest without a release (a local preview) is",
  "tests/yldot/tools/make_references.py:1569": "p.add_argument(\"--only\", nargs=\"+\", metavar=\"VAR\", help=\"regenerate these variant ids or keys only\")",
  "tests/yldot/tools/make_references.py:606": "findings, failed, evaluated = [], {}, []",
  "tests/yldot/tools/make_references.py:789": "copying = bool(prune or pairs) # the kept entries' locality patterns are copied, not re-run (AIUE-95)",
  "tests/yldot/tools/measure_roundoff.py:66": "if __name__ == \"__main__\" and sys.argv[1:2] == [\"_worker\"]:",
  "tests/yldot/tools/measure_roundoff.py:70": "import uedge # noqa: F401",
+ "tests/yldot/tools/release_data.py:155": "\"\"\"The full SHA of target, if it is in origin/v9-develop's history or the head of an open PR into it.\"\"\"",
  "tests/yldot/tools/release_data.py:168": "raise Refused(\"--target {} ({}) is neither in origin/{} nor an open PR head into {}\".format(target, sha[:12], BASE,",
  "tests/yldot/tools/run_mutations.py:826": "\"-q\", \"-p\", \"no:cacheprovider\", \"-W\", \"error:{}:UserWarning\".format(hb.REPORTED), \"--junitxml\", str(out)]"
 }
