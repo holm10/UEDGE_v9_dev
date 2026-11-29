@@ -467,6 +467,31 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   prints G3 and G4 as `SKIP`, exit 0 when no gate fails; owner, 2026-11-20, T26 D2; `test_mutations_unit.py`);
   `gates DIR`; exit 3 = owner; run at the end of every phase, about 3 min per mutation; a range mutation about
   30 min, its locality runs on the owner families' column sets, macOS arm64, 2026-10-26, AIUE-101).
+  `impact.py` (epic T161 Phase 1, T263; `switch` and `regen-check` follow in T264) checks a result-moving change
+  against its declared impact: fenced ```` ```impact ```` blocks in a spec, plan or RCA (`Guard` `diff`, a switch
+  `<pkg>.<name>=<value>` or `all`; `Check` yldot and/or flag difference; `Configs`; `Families`, the others negative
+  controls; `Blocks`/`Flag blocks` in the mutation header's form; optional `Cells`, `Variant` (a base other than the
+  defaults, full stores only), `Variant blocks`, `Intermediate`, `Accepted` (owner acceptances, `unobservable`);
+  the module docstring holds the grammar). `parse DECLARATION` checks every block against the stored references and
+  the inventory (exit 1 refused). `diff --declaration FILE [--from-commit BASE] [--change REV] [--variants all|none]
+  [--owner-variants] [--jobs N] --out DIR`: one `Guard: diff` block; builds BASE (default the merge base with
+  `origin/v9-develop`) and then REV `--serial` in one scratch worktree and venv (`run_mutations.Scratch`), evaluates
+  after each build every referenced family's defaults (both configurations, diagnostics) and its judged variants and
+  sets (full stores; the owner families' only with `--owner-variants`), every comparison against a stored reference
+  (SENSITIVE its own, EQSET its own through `Store.check_eqset`, INERT the stored default or a based set's base;
+  MARGINAL, INVALID, EXCLUDED and sets on such a base not judged, counted), and judges REV's runs with `judge` on
+  `run_mutations.fired`: a fired block outside the declaration, in an undeclared part or configuration, or in a
+  negative control is `unexpected`, a primary block that does not fire in the family's base run is `missed`
+  (also when only some primaries fire, where `run_mutations.verdict` says unexpected). The base build is the
+  baseline: a run that fails or fires there is excluded with its reason (on macOS `-O3`: d_c `bbb.mvolcur`, d_mols_tg
+  `bbb.rsigpl`, slab_phi `bbb.icnucx`, the `BuildLimitWarning` cases). Stale-build rule: every extension's SHA-256
+  (each package's `*py*.so` and `uedgeC`) and the build record's `git_sha` and `git_dirty` (every extension's SHA-256
+  changes at each build, even of a `bbb/`-only change, T263 probe). Refused (exit 1) when tests/yldot differs from
+  REV's or the references at BASE, REV and in the working tree differ. Writes `impact.md` (the owner's table, the
+  variant counts per family, every problem with family, run, block, largest |diff|/tol, first intermediate and cells)
+  and `impact.json` (working documents, never committed), and prints `Impact: <declaration> diff diff exit <code>
+  sha256 <digest of impact.md>`. Exit 3 = owner. One run with the full-store variants (7,772 runs per build) took 7 min
+  17 s at `--jobs 8` on macOS arm64, two builds of about 87 s each (T263 smoke run, 2026-11-29). `test_impact_unit.py`.
   `sketch_sensitivity.py` (PRD §7.11 d, AIUE-92): `run <family>... --from-collection DIR | --from-store` per
   sketch-store block the weighted single-entry threshold δ_b/w_i (bisection-checked), R_i = δ_b/(tol_i·w_i) against
   R_max = 2·c·sqrt(N) (a block over it is an owner finding), the worst cell's multiple per region and, with
@@ -667,6 +692,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `tests/yldot/test_mutations_unit.py` the mutation set (headers, single-line diffs, `git apply --check` against the
   tree, so a change to a mutated line fails until its patch is refreshed; the composition), the `Variant` key's
   checks and `run_mutations.py`'s verdicts and gates (no build, about 2 s),
+  `tests/yldot/test_impact_unit.py` `impact.py`'s declaration parser and refusals, `judge` on synthetic results and
+  its agreement with `run_mutations.verdict` where both define a case, the S2 mutations' translated headers against
+  the stored references, the variant selection, the stale-build rule and the report (no build, about 4 s; T263),
   `tests/yldot/test_setup_refusals.py` the setup's refusal of neighbour indices outside `0:nx+1`: the half slab
   (`isgrdsym = 0`, `ixpt1 = -1`) with `nycore = 1` and `isfixlb` 0 or 1 stops in `set_indirect_address`, and runs
   with `isfixlb = 2` or `nycore = 0`; each case a fresh process under a hard timeout, about 2 s (T226),
