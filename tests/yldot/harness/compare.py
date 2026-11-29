@@ -161,7 +161,8 @@ def midplane_nxc(grid):
     """The centre index nxc of an up/down-symmetric (geometry = dnbot) grid, from the grid's nxleg and nxcore:
     nxc = nxleg(1,1) + nxcore(1,1) (bbb/geometry.m:756, igrid = 1; owner, 2026-11-28, T14). The ix = nxc and nxc+1
     columns are the guard cells of the midplane symmetry cut. The rule assumes nxxpt = nxomit = 0 (bbb/geometry.m:756-765),
-    which the grid data does not hold; the family's intake checks com.nxc. Any other geometry: IndexTruthError."""
+    which the grid data does not hold and the suite does not check (dnbot_d: com.nxc = 30, nxxpt = nxomit = 0 after
+    its deck, T14 probes). Any other geometry: IndexTruthError."""
     geometry = grid_geometry(grid)
     if geometry != "dnbot":
         raise IndexTruthError("nxc (the midplane cut) is defined only for geometry = dnbot, the grid has {!r}; {}"
@@ -236,7 +237,8 @@ def derived_ranges(spec):
     slab half mesh (symmetry boundary at ix = 0, one leg): core 1..nxcore, outer leg nxcore+1..nxcore+nxleg;
     closed rows 1..nycore.
     Up/down-symmetric half (geometry = dnbot; owner, 2026-11-28, T14): the mhdgeo = 1 rule with the core split at the
-    midplane guard columns nxc, nxc+1: inner core ixpt1+1..nxc-1, outer core nxc+2..ixpt2.
+    midplane guard columns nxc, nxc+1: inner core ixpt1+1..nxc-1, outer core nxc+2..ixpt2. The up rows at nxc-1 are
+    algebraic too (bbb/pandf_boundary.m:246) but stay core: the guard columns are nxc and nxc+1 only (owner).
     Double null (owner, 2026-10-21), upper X-point primary: half 1 (ixlb(1) = 0..ixrb(1)) runs from the lower inner
     plate over ixpt1(1) (lower X-point) and ixpt2(1) (upper) to the upper inner plate, half 2 (ixlb(2)..ixrb(2)) from
     the upper outer plate over ixpt1(2) (upper) and ixpt2(2) (lower) to the lower outer plate. Each leg and core side
