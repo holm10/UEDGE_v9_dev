@@ -36,10 +36,13 @@ EQUATIONS = (("ni", "idxn", "isnionxy"), ("up", "idxu", "isuponxy"), ("te", "idx
 # (mask array, on switch, per-cell off switch) of setonxy (bbb/odesetup.m:644-664): mask = on * (1 - off)
 SWITCHES = tuple((m, m[:-2], m[:-4] + "offxy") for _, _, m in EQUATIONS)
 REGIONS = ("guard", "core", "pf", "inner_leg", "sol", "outer_leg", "pf_upper", "pf_lower", "sol_between",
-           "lower_inner_leg", "upper_inner_leg", "upper_outer_leg", "lower_outer_leg")
+           "lower_inner_leg", "upper_inner_leg", "upper_outer_leg", "lower_outer_leg",
+           "pf_a", "pf_b", "between")  # the last three: snowflake105 (owner, 2026-11-28, T21); appended, so the
+                                       # blocks of the other families keep their order
 DNULL_SOURCE = {"ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"}  # one value per mesh half
 DNULL_IX = ("ix_lower_inner_leg", "ix_inner_core", "ix_upper_inner_leg", "ix_upper_outer_leg", "ix_outer_core",
             "ix_lower_outer_leg")
+SF105_IX = ("ix_a1", "ix_x", "ix_core", "ix_b1", "ix_b2", "ix_a2")  # snowflake105's poloidal segments, in ix order
 RULE_OWN, RULE_REGION, RULE_FAMILY = 0, 1, 2  # tol_i from sigma_i, the region floor, the eq/species fallback
 # first_difference's array-scaled threshold for Store.check reports: max|a-b| / max|a| over an array. Between macOS
 # runs and the Linux-built references the largest is 3.5e-10 (d_only, d_c; owner, 2026-10-22, AIUE-89)
@@ -162,6 +165,41 @@ def is_dnull(spec):
     return set(spec["source"]) == DNULL_SOURCE
 
 
+def is_snowflake105(spec):
+    """A two-half mesh whose [regions] name the snowflake105 rule (rule = "snowflake105"; owner, 2026-11-28, T21)."""
+    return is_dnull(spec) and spec.get("rule") == "snowflake105"
+
+
+def derived_ranges_sf105(spec):
+    """snowflake105 (owner, 2026-11-28, T21), from the cut map of bbb/odesetup.m (geometry == "snowflake105"): cut 1
+    at ixpt1(1) and cut 4 at ixpt2(2) for iy <= iysptrx1(1) (= iysptrx2(2), the inner separatrix yi); cut 2 at
+    ixpt2(1) and cut 3 at ixpt1(2) for iy <= iysptrx2(1) (= iysptrx1(2), the outer separatrix yo > yi). The poloidal
+    segments: a1 = ixlb(1)+1..ixpt1(1), x = ixpt1(1)+1..ixpt2(1), core = ixpt2(1)+1..ixpt1(2), b1 = ixpt1(2)+1..ixrb(1),
+    b2 = ixlb(2)+1..ixpt2(2), a2 = ixpt2(2)+1..ixrb(2). Rows 1..yi chain a1 > a2 (pf_a) and b2 > x > b1 (pf_b), rows
+    yi+1..yo chain a1, x > b1 and b2, a2 (between); core is a closed ring for rows 1..yo; rows yo+1..ny are open (sol)."""
+    s = recorded_source(spec)
+    ny = int(spec["ny"])
+    lb, rb, p1, p2, y1, y2 = (s[k] for k in ("ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"))
+    yi, yo = y1[0], y2[0]
+    if lb[0] != 0 or y2[1] != yi or y1[1] != yo or not yi < yo or not p1[0] < p2[0] < p1[1] < rb[0] < lb[1] < p2[1]:
+        raise IndexTruthError("[regions] snowflake105 source {}: the rule needs ixlb(1) = 0, iysptrx1(1) = iysptrx2(2) "
+                              "< iysptrx2(1) = iysptrx1(2) and ixpt1(1) < ixpt2(1) < ixpt1(2) < ixrb(1) < ixlb(2) < "
+                              "ixpt2(2); {}".format(s, OWNER))
+    return {"ix_a1": [lb[0] + 1, p1[0]], "ix_x": [p1[0] + 1, p2[0]], "ix_core": [p2[0] + 1, p1[1]],
+            "ix_b1": [p1[1] + 1, rb[0]], "ix_b2": [lb[1] + 1, p2[1]], "ix_a2": [p2[1] + 1, rb[1]],
+            "iy_inner": [1, yi], "iy_between": [yi + 1, yo], "iy_open": [yo + 1, ny]}
+
+
+def region_of_sf105(ix, iy, spec):
+    if iy in span(spec["iy_open"]):
+        return "sol"
+    if ix in span(spec["ix_core"]):
+        return "core"
+    if iy in span(spec["iy_between"]):
+        return "between"
+    return "pf_a" if ix in span(spec["ix_a1"]) or ix in span(spec["ix_a2"]) else "pf_b"
+
+
 def derived_ranges(spec):
     """The ranges the owner's rule gives from the recorded source values (owner, 2026-10-20):
     mhdgeo = 1: inner leg 1..ixpt1, core ixpt1+1..ixpt2, outer leg ixpt2+1..nx; closed rows 1..iysptrx;
@@ -173,6 +211,8 @@ def derived_ranges(spec):
     is the interior between those cuts. Rows 1..su are closed (su = iysptrx2(1), the upper separatrix), su+1..sl lie
     between the separatrices (sl = iysptrx1(1)), sl+1..ny are open."""
     src, nx, ny = spec["source"], int(spec["nx"]), int(spec["ny"])
+    if is_snowflake105(spec):
+        return derived_ranges_sf105(spec)
     if set(src) == DNULL_SOURCE:
         s = recorded_source(spec)
         lb, rb, p1, p2, y1, y2 = (s[k] for k in ("ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"))
@@ -230,7 +270,7 @@ def region_of(ix, iy, spec):
     if is_dnull(spec):
         if ix in guard_ix(spec) or iy in (0, ny + 1):
             return "guard"
-        return region_of_dnull(ix, iy, spec)
+        return region_of_sf105(ix, iy, spec) if is_snowflake105(spec) else region_of_dnull(ix, iy, spec)
     if ix in (0, nx + 1) or iy in (0, ny + 1):
         return "guard"
     if iy in span(spec["iy_closed"]):
@@ -266,8 +306,11 @@ def check_regions(spec, grid=None):
             errors.append("{} = {}, the owner's rule gives {} from source {}".format(key, spec[key], want,
                                                                                     spec["source"]))
     dnull = is_dnull(spec)
-    ix_keys = DNULL_IX if dnull else ("ix_inner_leg", "ix_core", "ix_outer_leg")
-    iy_keys = ("iy_closed", "iy_between", "iy_open") if dnull else ("iy_closed", "iy_open")
+    if is_snowflake105(spec):
+        ix_keys, iy_keys = SF105_IX, ("iy_inner", "iy_between", "iy_open")
+    else:
+        ix_keys = DNULL_IX if dnull else ("ix_inner_leg", "ix_core", "ix_outer_leg")
+        iy_keys = ("iy_closed", "iy_between", "iy_open") if dnull else ("iy_closed", "iy_open")
     ix_interior = sorted(set(range(1, nx + 1)) - guard_ix(spec))
     if sorted(i for k in ix_keys for i in span(spec[k])) != ix_interior:
         errors.append("the ix ranges do not partition 1..{}{}".format(
