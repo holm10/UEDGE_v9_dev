@@ -802,7 +802,11 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   16 rate-file parts), `inert` 544, `rest` 420; counts by `--collect-only` under a manifest naming its release assets,
   which makes its variant tests nightly, `tests/yldot/test_variants.py:53-57`; its rest leg as one would take about
   80-115 min on CI, estimated from local junit times and dnull_imp2's Mac-to-CI ratio, measured with the deck's
-  earlier `premeth = "banded"`, whose children were about five times slower), 22 legs in all (8 shards as
+  earlier `premeth = "banded"`, whose children were about five times slower; first CI run with `"ilut"`, 46303795886
+  at 251e9d7c, pytest wall: `locality-gp` 24.5 min and `locality-iu` 22.3 on a Xeon 6975P-C, `locality-en-rates`
+  19.6 on an EPYC 9V45, `inert` 5.4 on a Xeon 8573C, `rest` 3.5 on a 6975P-C; its slowest test 730 s,
+  `methp=44` on a 6975P-C, about 985 s on a 7763 at 1.35x, 1.8x under `--timeout 1800`; the whole run 40 min, set by
+  imp7's `locality-ip`, whose slowest test took 1448 s on a 7763), 22 legs in all (8 shards as
   one leg; 17 before T21, run 46231730737). `common` has
   no nightly test, and its exit 5 is accepted (a family shard's is not). `--dist worksteal` is needed: xdist's
   default schedule first hands each worker a run of consecutive tests, which put all 20 imp7 locality tests (6-7 min
