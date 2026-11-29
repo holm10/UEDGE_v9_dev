@@ -56,7 +56,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   needs the mirrored mesh: T236.
   The limiter family `limiter_d` (T15; owner, 2026-11-29) runs `com.islimon = 1`: d_only's deck on the circular
   annulus (`mhdgeo = 2`, 16 x 10, `ix_lim = 8`, `iy_lims = 5`, neq 1512) that `torangrd` generated once, committed
-  as `gridue` and read with `gengrid = 0` (`tools/make_limiter_family.py grid` regenerates it). The gridue route keeps
+  as `gridue` and read with `gengrid = 0` (`tools/make_limiter_family.py grid` regenerates it, byte for byte on macOS arm64; another platform may differ
+  in the last digit, presumed, not probed). The gridue route keeps
   `ixmnbcl = ixmxbcl = 1`, so the SOL ends at sheath plates at ix = 0 and nx+1 with the limiter between them (the
   generator sets both to 0 for `mhdgeo = 2`, `bbb/odesetup.m:126-127`). Its reference state is UEDGE's `restart = 0`
   profile, not relaxed (`make_limiter_family.py start`): no limiter time step converges (T249), and the suite needs
