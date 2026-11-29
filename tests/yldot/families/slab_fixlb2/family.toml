@@ -7,7 +7,7 @@
 name = "slab_fixlb2"
 grid = "generated"  # slab mesh generated from the grd.* settings in input.py; no grid file
 store = "full"
-rate_files = ["rates.adpak", "rates.strahl", "eh.dat", "atmc.dat", "nwfits", "ehr1.dat", "ehr2.dat", "thin.dat", "thickLyA.dat", "thickAllLy.dat", "ehrtau.dat", "b2frates", "ehr5.dat", "mist_c.synthetic"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir in input.py;
+rate_files = ["ehr2.dat", "mist_c.synthetic", "thin.dat"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir in input.py; the default reads ehr2.dat, the com.istabon variant thin.dat, bbb.isimpon=2 mist_c.synthetic (test_rate_file_reads.py; tracker T16);
                 # relative paths: every evaluation must run with the family directory as cwd
 neq = 4522
 
@@ -16,39 +16,39 @@ family = "slab_phi"  # this suite's family; its [source] records the original ca
 input = "slab_phi's input.py, then the block 'Half slab with a fixed left boundary' (com.isgrdsym = 0, com.nycore[0] = 1, bbb.isfixlb[0] = 2, bbb.isnfmiy = 0: no left X-point, bug T243)"
 state = "slab_phi's reference_state.h5 (as below), mapped and relaxed by tools/make_half_slab_state.py"
 state_sha256 = "8ffb1bd5537b9964d8c4065c1f253da882f60cb9f3ef44ccaa836db8895c39f8"
-generator = "tools/make_half_slab_state.py map slab_fixlb2, then relax --wall 1200 (defaults: dt0 1e-10, max-fail 40): 15 steps to t = 3.543e-07 s, stopped by the sanity guard (nis[0] above 2x the start's maximum, at the plate)"
+generator = "tools/make_half_slab_state.py map slab_fixlb2, then relax --wall 1200 (defaults: dt0 1e-10, max-fail 40): 11 steps to t = 3.517e-07 s, stopped by the sanity guard (nis[0] above 2x the start's maximum, at the plate); every zero written +0.0"
 generator_commit = "99d673981f71b07b36df956e3e6b496e6653cb65"  # the sources built; the tool is this branch's
 
 [reference_state]
 file = "reference_state.h5"
-origin = "slab_phi's state mapped onto the half slab by distance to the plate and relaxed 15 time steps (t = 3.543e-07 s), not converged (owner, 2026-11-28, T16 decision 2); re-saved after one exmain, a round-trip fixed point (AIUE-140)"
+origin = "slab_phi's state mapped onto the half slab by distance to the plate and relaxed 11 time steps (t = 3.517e-07 s), not converged (owner, 2026-11-28, T16 decision 2); re-saved after one exmain, a round-trip fixed point (AIUE-140)"
 norm = "nksol max |sfscal*yldot| <= ftol"
 ftol = 1e-08
-fmax = 1.6255e-01
-fnrm_l2 = 4.6353e-01
+fmax = 1.6182e-01
+fnrm_l2 = 4.6214e-01
 converged = false  # information only, gates nothing (owner, 2026-11-28, T16)
 build_commit = "99d673981f71b07b36df956e3e6b496e6653cb65"
 build = "serial"
 uedge_ver = "8.1.2-beta.0"
 
 [perturbation]
-sigma = 0.15  # outside the default list 0.02/0.03/0.05: at 0.05 ni[1] reaches only 4.46 (0.07: 6.12, 0.1: 8.62); owner, 2026-11-28 (T16)
+sigma = 0.15  # outside the default list 0.02/0.03/0.05: at 0.05 ni[1] reaches only 4.47 (0.07: 6.14, 0.1: 8.65); owner, 2026-11-28 (T16)
 seed = 16002
 rule = "every (equation, species) block: RMS(raw yldot at base) / RMS(at reference) >= 10"
-min_block_ratio = 12.71
+min_block_ratio = 12.82
 floors = "te, ti >= temin*ev; tg >= tgmin*ev; ng >= 0.1*ngbackg(igsp); impurity ni >= 0.1*nzbackg(ifld)"
 near_floor_factor = 1.1
 near_floor_tes = { reference = 0, base = 0 }
 near_floor_tis = { reference = 0, base = 0 }
 near_floor_tgs = { reference = 0, base = 0 }
 near_floor_ngs = { reference = 0, base = 0 }
-base_state_sha256 = "919d0cf21475db61e1951d7bf9225b4815a36d76d88ace96ea3e44b7ba722772"
-reference_state_sha256 = "f55d22684f5bb673ec540a48f448a45b544e177a4f5985782936273a80a0d353"
-base_state_data_sha256 = "66bf9bde2eaa0cde2f9fbff7c73be6469b3c3300feb1cfe989e0fd386df47709"
-reference_state_data_sha256 = "b1175fe8a6b6b453340960813c20f8538f915a1b0a18f4e835a9d1ccd7d8ee89"
-source_state_sha256 = "78f2830ca9613fb8986f857ac357c8e65ed7702ffd3e4a78b3e0a2487a33fa5d"
+base_state_sha256 = "8c3b0a31cbfe56dbd8ab74185a243911b30c9e9ba8df6d5863781fb718b09806"
+reference_state_sha256 = "26fd70d164938c169c35028d46c7cdab173c2424941c51fcdd594c7b02384d08"
+base_state_data_sha256 = "1187832c106fd802ece89fe05634db17ee9531f370ed9197f7de69b713d734ac"
+reference_state_data_sha256 = "41782d641205dce6f661d29e3996f477f853bd8d5250fe06f626c7bb2ded1586"
+source_state_sha256 = "a74a94b0014083b55c9cccab6b79692241ceffa3b539b582d09d18c64fe91b22"
 roundtrip_fixed_point = true  # both states: one exmain changes no saved entry (AIUE-140)
-roundtrip_changes_source = { nis = 0, ups = 34, tes = 0, tis = 0, phis = 0, ngs = 0, tgs = 0 }
+roundtrip_changes_source = { nis = 0, ups = 36, tes = 2, tis = 0, phis = 0, ngs = 0, tgs = 0 }
 
 [limiter_report]
 flalfe_qr_ge_1_reference = 61
@@ -73,11 +73,11 @@ steady_plus_minus_rows = 0
 gated_rows = 0
 flags = { ishosor = 0, ismcnon = 0 }
 reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
-child_wall_s = { steady = 0.094, timestep = 0.1066 }
-eval_in_child_s = { steady = 0.0723, timestep = 0.0839 }
-pandf_s = 9.29e-04
+child_wall_s = { steady = 0.1508, timestep = 0.161 }
+eval_in_child_s = { steady = 0.1314, timestep = 0.3823 }
+pandf_s = 7.82e-04
 n_variants = { steady = 1330, timestep = 9 }
-sweep_cpu_s = 126
+sweep_cpu_s = 202
 
 [regions]  # the half-mesh rule (owner, 2026-10-20, AIUE-83): symmetry boundary at ix = 0, one leg; core 1..nxcore,
            # leg nxcore+1..nx, closed rows 1..nycore (tests/yldot/harness/compare.py:164-195). ixpt1 = -1, ixpt2 = 8.

@@ -59,6 +59,18 @@ class Stop(Exception):
 # ---------------------------------------------------------------- mapping (pure, unit-tested)
 
 
+def plus_zero(a):
+    """a with every zero as +0.0. The flow's sign flip makes -0.0 of slab_phi's zeros (the up = 0 rows), and a -0.0 in
+    a saved state fails the harness's bitwise ylodt == y_c check of the timestep configuration (test_smoke.py; T16)."""
+    a = np.asarray(a, dtype=float)
+    return np.where(a == 0, 0.0, a)
+
+
+def snapshot(pkg):
+    """{saved name: plus_zero copy of the live array} of pkg (bbb, or a stand-in with the live names) after a step."""
+    return {v: plus_zero(getattr(pkg, LIVE[v])) for v in STATE_VARS}
+
+
 def interp_profile(x, xp, fp, log):
     """np.interp of fp(xp) at x, log-linear when asked and every fp > 0; xp increasing."""
     if log and np.all(fp > 0):
@@ -96,6 +108,7 @@ def map_state(src, zs, rs, zh, rh):
                 res[:, iy, s] = interp_profile(dh, ds, col[:, iy], log)
         if name == "ups":
             res = -res
+        res = plus_zero(res)
         out[name] = res if a.ndim == 3 else res[:, :, 0]
     return out
 
@@ -200,7 +213,7 @@ def worker(job):
         except Exception as e:  # noqa: BLE001  (a stop inside the step: a failed step)
             good, why = False, ["exmain: {}".format(e)]
         if good:
-            new = {v: np.array(getattr(bbb, LIVE[v])).copy() for v in STATE_VARS}
+            new = snapshot(bbb)
             why = guard_failures(new, bounds)
             good = not why
         if good:

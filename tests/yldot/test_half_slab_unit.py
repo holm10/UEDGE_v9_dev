@@ -6,6 +6,7 @@ negative case.
 """
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -108,3 +109,19 @@ def test_guard_passes_inside_and_flags_outside():
     nan = {k: v.copy() for k, v in start.items()}
     nan["tes"][2, 2] = np.nan
     assert hs.guard_failures(nan, b) == ["tes[0] not finite"]
+
+
+def test_zeros_are_written_positive():
+    zs, rs, _, src = source()
+    src["ups"][:, 1, :] = 0.0  # an up = 0 row: -res would make it -0.0
+    zh, rh = slab(4, 3, 1.0, plate_left=False)
+    out = hs.map_state(src, zs, rs, zh, rh)
+    zero = out["ups"] == 0
+    assert zero.any() and not np.signbit(out["ups"][zero]).any()
+    assert np.signbit(hs.plus_zero(np.array([-0.0, 1.0]))).tolist() == [False, False]
+    assert hs.plus_zero(np.array([-2.0, 3.0])).tolist() == [-2.0, 3.0]
+    live = SimpleNamespace(**{n: np.array([-0.0, 1.0]) for n in hs.LIVE.values()})  # bbb after a relax step
+    snap = hs.snapshot(live)
+    assert sorted(snap) == sorted(hs.STATE_VARS) and not any(np.signbit(a).any() for a in snap.values())
+    live.up[1] = 5.0
+    assert snap["ups"][1] == 1.0  # a copy, not the live array

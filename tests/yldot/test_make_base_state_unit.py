@@ -169,3 +169,14 @@ def test_make_keeps_the_rule_for_the_others(monkeypatch, tmp_path):
     with pytest.raises(mb.Stop) as e:
         Fake(monkeypatch, tmp_path, {0.02: (9.0, 1.0)}).make("0.02", ["idxtg[0]"])
     assert e.value.code == 5
+
+
+def test_zeros_are_written_positive():
+    """Tracker T16: a -0.0 in a saved state becomes +0.0 in ylodt (bbb/odesolve.m:152), so states are written with +0.0."""
+    a = np.array([[-0.0, 0.0], [-1.5, 2.0]])
+    out = mb.plus_zero(a)
+    assert not np.signbit(out[0]).any() and out.tolist() == [[0.0, 0.0], [-1.5, 2.0]]
+    assert np.signbit(a[0, 0])  # the input is untouched
+    pkg = SimpleNamespace(**{v: np.array([-0.0, 1.0]) for v in mb.STATE_VARS})  # what the worker saves
+    mb.positive_state(pkg)
+    assert all(not np.signbit(getattr(pkg, v)).any() for v in mb.STATE_VARS)
