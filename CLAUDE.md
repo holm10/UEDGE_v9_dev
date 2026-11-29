@@ -59,7 +59,7 @@ There is no linter, formatter, or type checker, and CI runs none. Compiler warni
 | `.claude/context/physics-workflow.md` | Adding new physics (the spec → implement → review agent pipeline) |
 | `.claude/context/branching.md` | Creating a branch or worktree, committing, writing a plan, review, RCA or epic document (where it goes), or touching both `.claude/`/`CLAUDE.md` and product code |
 | `.claude/context/physics-models.md` | Planning, specifying, implementing or reviewing anything that touches an equation or model (index of models, switches, routines, specs) |
-| `.claude/context/python-layer.md` | Editing `src/uedge/*.py` (save/restore, `rundt`, balance, packaging) |
+| `.claude/context/python-layer.md` | Editing `src/uedge/*.py` (save/restore, `rundt`, balance, packaging), or advancing, relaxing or continuing a state in time or in a parameter (`rundt`'s time-dependent and continuation solvers) |
 | `.claude/context/process-tiers.md` | Coordinating tickets or an epic: tiers S/M/L, review rounds, fresh fixers, model mix, report caps, session SOP |
 | `.claude/context/boundary-conditions.md` | Reading, testing, documenting or changing a boundary condition (`bbb/pandf_boundary.m`, `setwallbcarrays`, the `Bcond` group in `bbb/bbb.v`): what each selector value does, the per-cell wall arrays, out-of-range values, known issues (the only live copy; Confluence page 25067521 is a frozen archive copy, 2026-11-18, now in the tracker's `docs/archive/confluence/`) |
 | `.claude/context/jacobian-locality.md` | Reasoning about the finite-difference Jacobian's window (`xlinc`, `xrinc`, `yinc`, `isjaccorall`), a yldot locality result, or a coupling that the local evaluation misses (catalogue of known non-local stencils) |
