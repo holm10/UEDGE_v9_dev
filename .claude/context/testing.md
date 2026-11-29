@@ -635,7 +635,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   checks and `run_mutations.py`'s verdicts and gates (no build, about 2 s),
   `tests/yldot/test_setup_refusals.py` the setup's refusal of neighbour indices outside `0:nx+1`: the half slab
   (`isgrdsym = 0`, `ixpt1 = -1`) with `nycore = 1` and `isfixlb` 0 or 1 stops in `set_indirect_address`, and runs
-  with `isfixlb = 2` or `nycore = 0`; each case a fresh process under a hard timeout, about 2 s (T226).
+  with `isfixlb = 2` or `nycore = 0`; each case a fresh process under a hard timeout, about 2 s (T226),
+  `tests/yldot/test_limiter_setup.py` the limiter (`islimon = 1`) setup on a generated toroidal annulus: it passes
+  `sfsetnk` (the `iy = ny` closure), stops in `ueinit` with `tg` evolved at the limiter, and passes `ueinit` with `tg`
+  off at `ix_lim`; each case a fresh process under a hard timeout, about 2 s (T225).
 
 ## Serial old-vs-new bitwise check (required for Fortran, `.v` and `ppp/` changes)
 

@@ -22,7 +22,7 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
   `ti` and `ng` (`bbb/pandf_boundary.m:5109`). `phi` at `iy = ny` keeps the interior potential equation, which
   `calc_rhs` does not mask. Whether `iy = ny` should get the SOL limiter equations again, as before 37ba8249, is T228.
   - `limiter_patch` has no `tg` condition, so `ueinit` refuses `islimon` with an evolved `tg` (`bbb/odesetup.m:1228`;
-    T229).
+    T229; tested in `tests/yldot/test_limiter_setup.py`).
   - Still empty: the SOL `ng` rows at `iy < ny` of a gas species `igsp > nhgsp`, unless `isimpon` is 4..7 with
     `nzspt ≥ 1` (T225 plan review).
 - Each option writes the guard row of `yldot`, as `nurlx*·(target − value)/norm` or as a flux balance.
