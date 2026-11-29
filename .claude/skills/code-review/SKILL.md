@@ -70,8 +70,13 @@ the defaults rule applies.
   changed`, HIGH when it requires `Test criteria: loosened` (as it does for any harness or test code under
   `tests/yldot/`, too), MEDIUM otherwise. Run the guard where you have a shell
   (`validate` step 3); in CI without one, list the paths. In a physics or bug-fix PR, the description must carry every
-  declaration the guard requires (`CLAUDE.md` → Hard rules), and its `<family>:<id>` list must match the cases the
-  plan, spec or RCA says move.
+  declaration the guard requires (`CLAUDE.md` → Hard rules), and its moved cases must match the cases the plan, spec
+  or RCA says move. A family may be declared by its `<family>:<id>` items or by one digest line in their place
+  (`.claude/context/testing.md` → Reference guard → Digest lines; T18). The guard checks only a digest line's count
+  and hash, and prints no items for a family a digest line covers, so take that family's items from the `reference
+  guard` job's summary (the collapsed "changed items of <family>" block) or, with a shell, from the `items` key of
+  `check … --json <file>` (`validate` step 3's command with `--json <file>` added), and compare them with the planned cases
+  (`tests/yldot/tools/check_reference_change.py:935`; T170).
 
 ### 6. Python layer (`src/uedge/`)
 - Logic errors, exception handling, save/restore format compatibility (old flat, UETOOLS, `uedge.hdf5`).

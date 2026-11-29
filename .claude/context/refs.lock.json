@@ -386,6 +386,7 @@
  "tests/yldot/harness/build.py:17": "# every BuildLimitWarning's message starts so: pytest -W \"error:<REPORTED>:UserWarning\" turns them into failures",
  "tests/yldot/harness/build.py:19": "REPORTED = \"reported, not failed\"",
  "tests/yldot/harness/process.py:155": "mode = os.environ.get(\"YLDOT_START_METHOD\") or (",
+ "tests/yldot/tools/check_reference_change.py:935": "Path(json_out).write_text(json.dumps(dict(v, base=base, merge_base=mbase, head=head), indent=2, sort_keys=True) + \"\\n\")",
  "tests/yldot/tools/fetch_data.py:23": "--check verifies only (the cache and the links), never downloads. A manifest without a release (a local preview) is",
  "tests/yldot/tools/make_references.py:1569": "p.add_argument(\"--only\", nargs=\"+\", metavar=\"VAR\", help=\"regenerate these variant ids or keys only\")",
  "tests/yldot/tools/make_references.py:606": "findings, failed, evaluated = [], {}, []",
