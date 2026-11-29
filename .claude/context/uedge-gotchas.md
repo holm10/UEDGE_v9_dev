@@ -100,6 +100,15 @@ AIUE-216).
 ## Test tooling
 
 - **Importing the yldot harness pins OpenMP to one thread.** `tests/yldot/__init__.py` and `tests/yldot/harness/__init__.py` set `OMP_NUM_THREADS=1` at import (`tests/yldot/harness/__init__.py:10`), and libgomp reads it once, while `import uedge` runs (macOS links gcc's libgomp too; probed 2026-10-22: setting it after the import changes nothing). A process that imports anything under `tests/yldot/` before `uedge` is single-threaded whatever its caller set, and `ppp` quietly lowers a larger `ppp.Nthreads` to what is available (`ppp/omp_parallel.F90:299-302`). A multi-threaded run through the yldot tools starts a child with `OMP_NUM_THREADS` in its environment, imports `uedge` before `yldot.harness`, sets `ppp.Nthreads` itself, and checks the effective `ppp.Nthreads` after the run (`tests/yldot/tools/measure_roundoff.py:66-70`, AIUE-87).
+- **The yldot `Runner`'s forkserver keeps the environment of its first start** (T192, T213). In forkserver mode (the
+  default where available, `tests/yldot/harness/process.py:155`), the server starts once per process, at the first
+  `start()`, and every child forks from it, so an environment variable the caller sets between evaluations never
+  reaches a child: T192's probes set perturbation variables per entry and had to be redone with a control file the
+  parent rewrites and the child reads. Pass a per-run setting through such a file (read, for example, by an
+  `evaluate(pre='module:function')` hook, which runs in the child), or run with `YLDOT_START_METHOD=spawn` (probed
+  2026-11-28 with plain `multiprocessing`, Python 3.14.3: a variable set after the first start reached a spawn child,
+  not a forkserver one). The forkserver's heap layout follows the environment size at that first start too
+  (presumed, from T192's CI probe run 45867784394).
 - **pytest's `-W` cannot name a warning class from `tests/yldot`.** `-W` (and `filterwarnings` in an ini) imports the
   warning's class before `tests/` is on the path, so `-W error::yldot.<module>.<Class>` fails ("Failed to import
   filter module 'yldot'"; AIUE-96, AIUE-189). Give such warnings a fixed message prefix and filter on it with a

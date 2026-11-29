@@ -823,7 +823,11 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   wall on a 9V45, run 40617746891) and an estimated 6-7 h on a 7763, 9V74 or 8370C, so it needed `cpu: "9V45|6973P"`
   and a manual re-dispatch after each refusal (AIUE-211, AIUE-239). The filter stays a test device, e.g. to force a
   slow runner. `gh run view --log` has no CPU line until
-  the job ends (T39). Several families in one dispatch still run one process each, N families at a time, so an
+  the job ends (T39). While a run is in progress, `gh run view --log` (and `--log-failed`) refuses ("run … is still in
+  progress"). A job of that run that has finished is read with `gh api --allow-escape-sequences
+  repos/holm10/UEDGE_v9_dev/actions/jobs/<job id>/logs > <file>` (job ids from `gh run view <run> --repo
+  holm10/UEDGE_v9_dev --json jobs`; without the flag gh refuses the log's escape sequences, so write it to a file); a
+  job still running gives `HTTP 404` until it ends (probed 2026-11-28 on run 46194001497; T145, T178; T218). Several families in one dispatch still run one process each, N families at a time, so an
   owner family that shares a job runs its evaluations one after another, at the pre-T19 cost. An `--only` dispatch
   re-runs each owner
   family's default and its stored variant locality patterns (only `--prune` and `--rename` copy them,
@@ -851,7 +855,22 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   artifact: copy `tests/yldot/references/*.manifest.json` to a scratch directory and lay the artifact's manifests over
   them (it holds only the families the run regenerated, `.github/workflows/regenerate-references.yml:214-227`), then
   check that set, so the owner approves knowing the result; a wrong release is immutable and uses its N (AIUE-239,
-  T38). Push nothing to a PR branch between a publishing dispatch and the end of its `publish` job: `--gate` publishes
+  T38). The `--checkbounds` audit (modes sweep, only and rename) leaves its result in the run's artifact
+  `yldot-generate-logs` (`.github/workflows/regenerate-references.yml:232`: `build-audit.log` and
+  `audit/<family>.audit.json`): its `findings` (owner problems, such as a default that fails under the audit) must be
+  empty or explained, and its `failed` (every variant whose audit run failed: INVALID `bounds-check:` on a runtime
+  error, a finding when the serial build classifies it other than INVALID) is checked against the plan's expected set
+  (`tests/yldot/tools/make_references.py:606`; T178, T187). To run the suite against a `yldot-generated` artifact
+  before its publish (a local preview): write each regenerated family's manifest with `release` set to null through
+  `harness.manifest` (`mf.loads`, then `mf.dumps`; `json.load` plus `validate` fails on the encoded values), and
+  replace each of its `references/<f>.h5` symlinks by a copy of the artifact's file. `rm` the link first: a `cp` onto
+  it writes through into `.data/<tag>/` and overwrites the cached release (probed 2026-11-28); if that happened,
+  delete the overwritten `.data/<tag>/` file and re-run `fetch_data.py`, which otherwise refuses it. `fetch_data.py` skips a
+  manifest without a release (`tests/yldot/tools/fetch_data.py:23`), so the copies stay. Afterwards restore the
+  manifests from git, remove the copies and re-link with `fetch_data.py` (T20's script `task5.sh`, kept in
+  `../uedge-wt/data/T20/work/`). T20 measured, on macOS arm64 for the five small families, about 9 min of generate for
+  a rename dispatch, about 17 min for an `--only` of 25 entries, and 16 s for a `coverage.sh new` restricted to 41 tests
+  (T223). Push nothing to a PR branch between a publishing dispatch and the end of its `publish` job: `--gate` publishes
   only a commit in `v9-develop` or the current head of an open PR, so a new push refuses the dispatched commit
   (`tests/yldot/tools/release_data.py:168`), and a refused publish needs a new dispatch from the new head (AIUE-257:
   run 43377154953's publish was refused; the re-dispatch 43451194928 and a second approval added about 1.5 h; T46).
