@@ -174,7 +174,7 @@ def test_loop_range_from_bcl():
 
 @pytest.mark.toml_only
 @pytest.mark.parametrize("family", ["d_only", "d_mols", "ortho", "d_c", "slab_phi", "large_dd2c", "dnull_imp2",
-                                    "imp7", "d_mols_tg", "d_only_tg"])
+                                    "imp7", "d_mols_tg", "d_only_tg", "sf105_imp6"])
 def test_family_regions_counts(family):
     spec = family_regions(family)
     check_regions(spec)
@@ -241,6 +241,51 @@ def test_dnull_connected_has_no_band():
 def test_bad_dnull_regions_rejected(key, value, word):
     with pytest.raises(IndexTruthError, match=word):
         check_regions(dict(DNULL, **{key: value}))
+
+
+# A snowflake105 mesh (owner, 2026-11-28, T21), nx = 14, ny = 6: half 1 ix 0..7 (guard 7 = ixrb(1)+1), half 2
+# ix 8..15 (guard 8 = ixlb(2)); inner separatrix iy = 2 (iysptrx1(1) = iysptrx2(2)), outer iy = 4
+SF105 = {"nx": 14, "ny": 6, "rule": "snowflake105", "ix_a1": [1, 1], "ix_x": [2, 2], "ix_core": [3, 4],
+         "ix_b1": [5, 6], "ix_b2": [9, 11], "ix_a2": [12, 14], "iy_inner": [1, 2], "iy_between": [3, 4],
+         "iy_open": [5, 6],
+         "source": {"ixlb": [0, 8], "ixrb": [6, 14], "ixpt1": [1, 4], "ixpt2": [2, 11], "iysptrx1": [2, 4],
+                    "iysptrx2": [4, 2]},
+         "cells": {"guard": 56, "core": 8, "pf_a": 8, "pf_b": 12, "between": 20, "sol": 24}}
+
+
+def test_sf105_region_of_synthetic():
+    g, a, b, c, w, s = "guard", "pf_a", "pf_b", "core", "between", "sol"
+    inner = [g, a, b, c, c, b, b, g, g, b, b, b, a, a, a, g]
+    between = [g, w, w, c, c, w, w, g, g, w, w, w, w, w, w, g]
+    open_ = [g, s, s, s, s, s, s, g, g, s, s, s, s, s, s, g]
+    for iy, want in ((1, inner), (2, inner), (3, between), (4, between), (5, open_), (6, open_)):
+        assert [region_of(ix, iy, SF105) for ix in range(16)] == want, iy
+    assert {region_of(ix, iy, SF105) for ix in range(16) for iy in (0, 7)} == {"guard"}
+    assert region_cells(SF105) == {r: SF105["cells"].get(r, 0) for r in REGIONS}
+    check_regions(SF105)
+    check_regions(SF105, dnull_grid(SF105))
+
+
+@pytest.mark.parametrize("key,value,word", [
+    ("ix_core", [3, 5], "the owner's rule gives"),
+    ("iy_between", [3, 5], "the owner's rule gives"),
+    ("cells", dict(SF105["cells"], pf_b=11), "differ from the recorded cells"),
+    ("source", dict(SF105["source"], iysptrx1=[4, 2], iysptrx2=[2, 4]), "rule needs"),  # the outer one inside
+    ("source", dict(SF105["source"], iysptrx2=[4, 3]), "rule needs"),
+    ("source", dict(SF105["source"], ixpt2=[1, 11]), "rule needs"),  # no x segment
+    ("source", dict(SF105["source"], ixlb=[1, 8]), "rule needs")])
+def test_bad_sf105_regions_rejected(key, value, word):
+    with pytest.raises(IndexTruthError, match=word):
+        check_regions(dict(SF105, **{key: value}))
+
+
+def test_sf105_needs_its_rule():
+    """Without rule = "snowflake105" the same source is read by the double-null rule, which refuses it (the outer
+    separatrix iysptrx2(1) lies beyond iysptrx1(1)); with it, a missing segment key is reported."""
+    with pytest.raises(IndexTruthError, match="upper X-point primary"):
+        check_regions({k: v for k, v in SF105.items() if k != "rule"})
+    with pytest.raises(IndexTruthError, match=r"\['ix_x'\] missing"):
+        check_regions({k: v for k, v in SF105.items() if k != "ix_x"})
 
 
 def test_dnull_regions_against_live_grid():

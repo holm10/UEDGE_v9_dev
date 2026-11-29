@@ -1,0 +1,128 @@
+# yldot suite family (epic AIUE-9, PRD section 4/6/7.1), an owner case. Written by tracker T21 (owner family intake as
+# AIUE-91; make_base_state.py, round-trip re-save: AIUE-140; [regions]: owner, 2026-11-28).
+# Release assets (gridue.hdf5, inputs.h5, both states, sigma.h5) are not in git: their SHA-256s are in
+# references/sf105_imp6.manifest.json only; tools/fetch_data.py fetches them.
+# D + inertial D atoms + C 1+..6+ as ion species (isimpon=6), drifts and potential on, nonorthogonal snowflake105
+# 69x28 (nxpt=2); the owner's case, masked: no trace of its origin is kept here (owner, 2026-11-28, T21)
+
+[family]
+name = "sf105_imp6"
+grid = "gridue.hdf5"
+store = "sketch"  # as the other owner families
+rate_files = ["ehr2.dat", "thin.dat", "C_rates.synthetic"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir;
+                # relative paths: every evaluation must run with the family directory as cwd
+neq = 29820
+
+[source]
+owner = "epic owner"
+delivered = "2026-11-28"
+case = "owner case, masked (owner, 2026-11-28, T21)"
+input = "input.yaml (UETOOLS)"
+grid = "gridue.hdf5"
+grid_sha256 = "b3b78e95fa9214c46b6b9ecf8377501420e682ccc6af51ceca53c549e5b012a2"
+state = "state.h5"
+state_sha256 = "0aebed830a8d2235a82d27e2a19119bcfc406b1e1bc83268465cc68b2e1a0934"
+inputs = "inputs.h5"
+inputs_sha256 = "f414d1a9d087d93e7d43b53b8890bb66c19f909a48f46946a49fa54f81b85f74"
+masked = "the files above are the masked working copies (owner, 2026-11-28): gridue.hdf5 holds only what src/uedge/gridue.py reads, runid = sf105_imp6; state.h5 only restore/bbb nis, ups, tes, tis, ngs, tgs, phis; inputs.h5 only diffusivities/bbb; no attributes"
+input_changes = "UETOOLS (uetools.Case.convert.write_py) wrote the deck as Python; normal form: bbb.restart=1, the state restore and the solver's rate paths removed; aph.aphdir, api.apidir set to ../../data; com.mcfilename = C_rates.synthetic (T169); ppp.OMP* commented out (imp7); diffusivities read from inputs.h5 (all 14 datasets, the loop of large_dd2c and imp7). Checked at planning: every bbb/com/api/aph/grd/flx variable equal to the UETOOLS-loaded case but paths, names, timers and solver work arrays, and yldot bit-identical in all 29820 rows. Two departures from the case since, owner decisions: com.redopltvtag = 1 (2026-11-29, record Q1; the plate corner's macOS FMA spread) and bbb.premeth = \"ilut\" (2026-11-29; the case's \"banded\" took 4.1 GB per child; yldot and yldot_J bit-identical)"
+
+[reference_state]
+file = "reference_state.h5"
+origin = "owner case, masked, relaxed 4 time steps on the family grid (dtreal 1.25e-9, 2.5e-9, 2.5e-9, 5e-9 s; owner, 2026-11-28: masking only, a few steps), no reconvergence; re-saved after one exmain, a round-trip fixed point (AIUE-140)"
+relaxed_sha256 = "f104606416e506653ef85dc886cc5409500c6edd52d1f70145fed0c52083cc82"  # the relaxed state, make_base_state's --source
+norm = "nksol max |sfscal*yldot| <= ftol"
+ftol = 1e-08
+fmax = 1.4912e+00  # with the synthetic rate files (T169)
+fnrm_l2 = 3.2827e+01
+converged = false  # information only, gates nothing; not converged, accepted (owner, 2026-11-28)
+build_commit = "99d673981f71"  # the Fortran measured (T21 changes none)
+build = "serial"
+uedge_ver = "8.1.2-beta.0"
+
+[perturbation]
+sigma = 0.05
+seed = 21105
+rule = "every (equation, species) block: RMS(raw yldot at base) / RMS(at reference) >= 10"
+min_block_ratio = 15.08  # over the blocks not accepted
+accepted_ratio = { "idxn[6]" = 1.419 }  # the owner's exception (2026-11-28, T21): C5+ continuity (ion slot 7, zi = 5); its reference residual is large and the draw barely moves it
+floors = "te, ti >= temin*ev; tg >= tgmin*ev; ng >= 0.1*ngbackg(igsp); impurity ni >= 0.1*nzbackg(ifld)"
+near_floor_factor = 1.1
+near_floor_tes = { reference = 0, base = 0 }
+near_floor_tis = { reference = 0, base = 0 }
+near_floor_tgs = { reference = 0, base = 0 }
+near_floor_ngs = { reference = 0, base = 0 }
+near_floor_nis_imp = { reference = 0, base = 0 }
+base_state_sha256 = "bbcd5d1bf84727fc9faf10a88c91a85668e24cf31bbee146d35070c619dc065e"
+reference_state_sha256 = "987a9bad78327f0a4b6d4a0bc0fb01d4190d5b2e9f16c1ad7a75b41854d451d4"
+base_state_data_sha256 = "edd1ee7552820ce05b374166281b30161af2d40fed92a34e995054fe5313692b"
+reference_state_data_sha256 = "4525f062ea96e135d78a27e0018d67f8de679a1510189fb613731b174330c44f"
+source_state_sha256 = "f104606416e506653ef85dc886cc5409500c6edd52d1f70145fed0c52083cc82"
+roundtrip_fixed_point = true  # both states: one exmain changes no saved entry (AIUE-140)
+roundtrip_changes_source = { nis = 0, ups = 132, tes = 2, tis = 2, phis = 0, ngs = 0, tgs = 4 }
+
+[limiter_report]
+flalfe_qr_ge_1_reference = 4
+flalfe_qr_ge_1_base = 415
+
+[evaluation]  # measured ([history]): W = P = 1, no child reuse (owner rule, 2026-10-21, AIUE-86)
+w = 1  # exmain warm-up count, PRD section 6 step 5
+p = 1  # pandf repeats, steps 8 and 8b
+child_reuse = false  # one fresh child per evaluation (owner, 2026-10-21, AIUE-86)
+timeout_s = 120  # per child
+dt_timestep_s = 1e-6  # timestep configuration, step 6c
+
+[history]
+measured = "2026-11-29"  # tools/measure_history.py run (T21), M4 Pro, deck with com.redopltvtag = 1 and premeth = "ilut" (owner, 2026-11-29)
+build = "T21-serial"  # 438815e4 (b48222dd Fortran), --serial, one thread, Darwin arm64
+uedge_ver = "8.1.2-beta.0"
+w_sweep = { steady = [0, 0], timestep = [0, 0] }
+p_sweep = { steady = [0, 0], timestep = [0, 0] }
+control_two_processes = { steady = 0, timestep = 0 }
+flag_sequence = { steady = 0, timestep = 0 }
+steady_plus_minus_rows = 0
+gated_rows = 0
+flags = { ishosor = 0, ismcnon = 0 }
+reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
+child_wall_s = { steady = 0.5218, timestep = 0.7131 }  # one Runner child (forkserver), median of 5 (premeth "banded": 2.8072, 3.4634)
+child_wall_intake_s = 26.1  # test_intake_fmax (T21); limit 5 x timeout_s
+child_wall_isdtsfscal_s = 25.6  # the bbb.isdtsfscal variant (sfsetnk Jacobian; T224 factor 4), max of 2
+eval_in_child_s = { steady = 0.5344, timestep = 0.7406 }
+pandf_s = 1.13e-02
+n_variants = { steady = 1328, timestep = 9 }
+sweep_cpu_s = 699  # n_variants x child_wall_s
+
+[regions]
+# owner, 2026-11-28 (T21, task 4): snowflake105, nxpt = 2. From the poloidal chains ix -> ixp1(ix, iy): iy 1-8 hold
+# the chains 1-10 > 63-69 and 58-62 > 11 > 46-55, iy 9-14 the chains 1-11 > 46-55 and 58-69, iy 15-28 1-55 and 58-69;
+# ix 12-45 is a closed ring for iy <= 14 (isixcore 12-45). Legs are not split out. The cut between the mesh halves
+# (ixrb(1)+1 = 56, ixlb(2) = 57) is guard.
+rule = "snowflake105"  # harness/compare.py derived_ranges_sf105 (T21)
+guard = "ix in {0, ixrb(1)+1, ixlb(2), nx+1} or iy in {0, ny+1}"
+nx = 69
+ny = 28
+ix_a1 = [1, 10]  # ixlb(1)+1..ixpt1(1)
+ix_x = [11, 11]  # ixpt1(1)+1..ixpt2(1), the one-cell segment
+ix_core = [12, 45]  # ixpt2(1)+1..ixpt1(2) (isixcore)
+ix_b1 = [46, 55]  # ixpt1(2)+1..ixrb(1)
+ix_b2 = [58, 62]  # ixlb(2)+1..ixpt2(2)
+ix_a2 = [63, 69]  # ixpt2(2)+1..ixrb(2)
+iy_inner = [1, 8]  # 1..iysptrx1(1): pf_a (a1, a2), pf_b (b2 > x > b1), core
+iy_between = [9, 14]  # iysptrx1(1)+1..iysptrx2(1): between, core
+iy_open = [15, 28]  # iysptrx2(1)+1..ny: sol
+source = { ixlb = [0, 57], ixrb = [55, 69], ixpt1 = [10, 45], ixpt2 = [11, 62], iysptrx1 = [8, 14], iysptrx2 = [14, 8] }  # mhdgeo = 1, nxpt = 2: com.*, per mesh half
+cells = { guard = 254, core = 476, pf_a = 136, pf_b = 128, between = 198, sol = 938 }
+
+[locality]  # PRD 7.5 nightly tier; owner, 2026-11-29: delta_loc 1e-6 as the other owner families, with the entries near M_loc accepted as their two causes (T21 record Q4 C; the te(58,14) cut-corner entries checked in T250)
+delta_loc = 1e-6
+m_loc = 100.0
+columns = "special"  # the special cells (AIUE-101 Q1) and the seeded interior sample, for the default
+sample = 300
+seed = 20261128
+variants = "meth"  # the bbb.meth* variants, on the special cells (AIUE-101 Q2)
+calibration = "D3 over 1e-6, 1e-5, 1e-4, 1e-3 on the special cells' columns plus 300 seeded interior ones (11528 columns, 0 stale; serial -O3 macOS build of 99d67398's Fortran, the deck with com.redopltvtag = 1, tolerances of T21's host preview): both range mutations score far above 10*M_loc outside the default pattern at every delta (range_loop_bound 1.46e+06, range_window_coupling 1.91e+03 at 1e-6), but no delta leaves the stored pattern clear of 3x of M_loc (35, 133, 309, 580 entries within it), so D3 qualifies none; 1e-6, the smallest, as large_dd2c, dnull_imp2 and imp7. At 1e-6: 326 stored entries, 22 above M_loc (largest 2.6e+04): 20 the nonog signature (ti two cells right, from ti or ni; 11 of them above 3*M_loc) and 2 te one cell left (te(58,14) from ni and te at (59,14), 357 and 646, the half-2 cut corner); within 3x of M_loc (M_loc/3 to 3*M_loc) 35: 31 nonog (ti from ti or ni, dix 2), 4 te(1,12) from phi (ix 0-1, iy 11 and 13, 40-41)"
+near_margin = "the default entries within 3x of M_loc are the nonog signature and the te-one-cell-inside-the-window entries (causes); owner, 2026-11-29 (T21 Q4)"
+
+[locality.causes]  # the causes of the default pattern (jacobian-locality.md, catalogue 1 and 2)
+nonog = "isnonog = 1: the neutral heat-conductivity 4-point average in feixy (bbb/pandf_plasma_energy.m:476-477, noted at :458-459) reaches cell ix-1, so ti two cells away in ix (and iy +-1) responds to ni and ti at the perturbed cell, one cell beyond xrinc = 1. By design (owner, 2026-10-22, AIUE-100 D2)."
+te_ix_minus_1 = "te(58,14) from ni and te at (59,14) (scores 357 and 646 at 1e-6, above M_loc, stored and asserted) and te(1,12) from phi at (0-1,11) and (0-1,13) (40-41, near M_loc): te one cell inside the window, as large_dd2c's te_ix_minus_1 (jacobian-locality.md, catalogue 2), not the nonog signature. Accepted by the owner, 2026-11-29 (T21 Q4 C); the term behind te(58,14) at the snowflake105 cut corner is traced in T250 (catalogued cause or missed stencil)."

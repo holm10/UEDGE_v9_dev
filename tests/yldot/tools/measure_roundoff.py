@@ -119,8 +119,13 @@ OWNER_ANSWERS = (
     "AIUE-92 collections, so the other families' sigma is unchanged; their 42 new floor groups over 10 % are accepted "
     "with the PRD 7.4 floor unchanged; tg rises from 2.544e-10 to 9.273e-9, set by d_only_tg, and the others stay: "
     "accepted",
+    "2026-11-28, T21 (owner, 2026-11-29: the agent's proposal kept, T21 record Q1, Q2): sf105_imp6 (snowflake105) "
+    "is added from its own collections (mac-serial and mac-noopt of 99d67398's Fortran, linux-serial at 4a11ecec, the "
+    "deck with com.redopltvtag = 1) to T22's input set, so the other families' sigma is unchanged; no rtol moves "
+    "(without com.redopltvtag the corner ix = 1, iy = 28 would raise ti by 36 % and phi by 1 %); its 56 new floor "
+    "groups over 10 % are accepted with the PRD 7.4 floor unchanged",
 )
-OWNER_ITEMS_ANSWERED = 332  # the owner items of the run those answers cover (166 floor groups per configuration)
+OWNER_ITEMS_ANSWERED = 388  # the owner items of the run those answers cover (194 floor groups per configuration)
 
 
 class Stop(Exception):
