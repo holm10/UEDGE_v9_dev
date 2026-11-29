@@ -139,7 +139,7 @@ reason = "family-level: right-boundary symmetry point (isfixlb's twin); no famil
 ["bbb.rlimiter"]
 values = [0.01]
 families = ["slab_fixlb2"]
-reason = "limiter position at ix = 0 for isfixlb = 2 (bbb/bbb.v:722); the default 1e20 m lies beyond every yylb, so the yylb > rlimiter branches (bbb/pandf_boundary.m:3037-3111) need a value inside slab_fixlb2's yylb range (-0.0005..0.045 m): 0.01 m puts the rows iy >= 11 beyond it (tracker T16)"
+reason = "limiter position at ix = 0 for isfixlb = 2 (bbb/bbb.v:722); the default 1e20 m lies beyond every yylb, so the yylb > rlimiter branches (bbb/pandf_boundary.m:3037-3111) need a value inside slab_fixlb2's yylb range (-0.0005..0.045 m): 0.01 m puts the rows iy >= 10 beyond it (tracker T16)"
 
 ["bbb.isnfmiy"]
 values = [0]
