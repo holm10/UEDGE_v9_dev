@@ -91,7 +91,11 @@ by resuming the long agent), rounds 2+ as verification rounds.
 ## 5. Regression coverage
 
 The regression suite is the yldot suite (`tests/yldot`, epic AIUE-9). Do not
-add tests for the fix here. Record in the report the exact case (input deck/script and settings) that reproduces the
+add tests for the fix here, except for a refusal or a guard (an `xerrab` on a condition): its test of the condition
+goes with the fix, in `tests/yldot/` (owner, AIUE-225: test the condition), as a test file, not a new family or an
+intake ticket. A new or edited test file is a loosening for the reference guard: declare `Test criteria: changed` and `Test criteria: loosened` (T226's PR #149). A case that can hang
+runs in a child process under a hard timeout, since a Fortran hang never returns to Python
+(`tests/yldot/test_setup_refusals.py:52`; T226, T232). Record in the report the exact case (input deck/script and settings) that reproduces the
 bug, and, when a yldot family or variant shows it, the family, configuration and variant id. A case no family covers
 becomes its own intake ticket (a new family), not part of the fix.
 

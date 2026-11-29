@@ -65,8 +65,13 @@ module, not them.
 
 - Fatal: `call xerrab('Error in subroutine <name>: <text>')` (`Error in function <name>:` in a function), which
   returns control to the Python/BASIS prompt; do not `stop`. A number or file name that identifies the cause is
-  composed in, through a plain local `character*256` buffer or a concatenated argument (`api/fimp.m:166-168`
-  `mcrates`; AIUE-239, owner D3). An element of a Forthon string array (`Filename`, e.g. `mcfilename`) set from
+  composed in, through a plain local `character*<n>` buffer or a concatenated argument (`api/fimp.m:166-168`
+  `mcrates`; AIUE-239, owner D3). Size the buffer for the fixed text plus each value's widest form, with margin:
+  `i0` of a default integer is 11 characters (`-2147483648`), a string its declared length (a file name is
+  `character*256`, `api/fimp.m:269`), a real its edit descriptor's width. Then `call xerrab(trim(buf))`. An internal
+  write past the buffer stops with "Fortran runtime error: End of record" and ends the process instead of raising the
+  message (gfortran probe, 2026-11-28; T226's plan review found a 245-character message in a `character*256`; T233).
+  An element of a Forthon string array (`Filename`, e.g. `mcfilename`) set from
   Python is NUL-padded, which `trim` keeps and which ends the message: cut it at `index(s//char(0), char(0)) - 1`
   first (`api/fimp.m` `readmc`; scalars are blank-padded, probed; the Python side is in `uedge-gotchas.md` → Running
   UEDGE from Python). Older stops read `'*** message ***'` (`bbb/pandf_plasma_continuity.m:29`); new
