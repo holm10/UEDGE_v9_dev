@@ -16,8 +16,10 @@ give for the masks and the grid, and the masks equal the product setonxy forms f
 Regions: the [regions] table of family.toml, confirmed by the epic owner per family (2026-10-20, AIUE-83 ticket
 page): guard, core, pf, inner_leg, sol, outer_leg. A double null (nxpt = 2, owner, 2026-10-21, AIUE-91 ticket page)
 has one private-flux region per X-point, the band between the two separatrices and four legs instead: guard, core,
-pf_upper, pf_lower, sol_between, sol, lower_inner_leg, upper_inner_leg, upper_outer_leg, lower_outer_leg. Guard rows
-are compared under the same rule as interior rows (decision 20).
+pf_upper, pf_lower, sol_between, sol, lower_inner_leg, upper_inner_leg, upper_outer_leg, lower_outer_leg. An
+up/down-symmetric half (geometry = dnbot, owner, 2026-11-28, T14) has the single-null regions, with the two midplane
+guard columns nxc, nxc+1 of the symmetry cut counted as guard. Guard rows are compared under the same rule as interior
+rows (decision 20).
 
 Every failure that needs the epic owner raises IndexTruthError or ToleranceEscalation; nothing is masked.
 """
@@ -43,6 +45,8 @@ DNULL_SOURCE = {"ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"}  # one
 DNULL_IX = ("ix_lower_inner_leg", "ix_inner_core", "ix_upper_inner_leg", "ix_upper_outer_leg", "ix_outer_core",
             "ix_lower_outer_leg")
 SF105_IX = ("ix_a1", "ix_x", "ix_core", "ix_b1", "ix_b2", "ix_a2")  # snowflake105's poloidal segments, in ix order
+MIDPLANE_SOURCE = {"ixpt1", "ixpt2", "iysptrx", "nxc"}  # geometry = dnbot: a single null cut at the midplane (T14)
+MIDPLANE_IX = ("ix_inner_leg", "ix_core_inner", "ix_core_outer", "ix_outer_leg")
 RULE_OWN, RULE_REGION, RULE_FAMILY = 0, 1, 2  # tol_i from sigma_i, the region floor, the eq/species fallback
 # first_difference's array-scaled threshold for Store.check reports: max|a-b| / max|a| over an array. Between macOS
 # runs and the Linux-built references the largest is 3.5e-10 (d_only, d_c; owner, 2026-10-22, AIUE-89)
@@ -146,10 +150,32 @@ def span(r):
     return range(first, last + 1)
 
 
+def grid_geometry(grid):
+    """com.geometry of a grid dict (state.GRID; '' when the dict has none), stripped."""
+    g = grid.get("geometry", "")
+    g = g.item() if isinstance(g, np.ndarray) else g
+    return (g.decode(errors="replace") if isinstance(g, bytes) else str(g)).strip()
+
+
+def midplane_nxc(grid):
+    """The centre index nxc of an up/down-symmetric (geometry = dnbot) grid, from the grid's nxleg and nxcore:
+    nxc = nxleg(1,1) + nxcore(1,1) (bbb/geometry.m:756, igrid = 1; owner, 2026-11-28, T14). The ix = nxc and nxc+1
+    columns are the guard cells of the midplane symmetry cut. The rule assumes nxxpt = nxomit = 0 (bbb/geometry.m:756-765),
+    which the grid data does not hold; the family's intake checks com.nxc. Any other geometry: IndexTruthError."""
+    geometry = grid_geometry(grid)
+    if geometry != "dnbot":
+        raise IndexTruthError("nxc (the midplane cut) is defined only for geometry = dnbot, the grid has {!r}; {}"
+                              .format(geometry, OWNER))
+    nxleg, nxcore = np.asarray(grid["nxleg"]), np.asarray(grid["nxcore"])
+    return int(nxleg[0, 0]) + int(nxcore[0, 0])
+
+
 def source_value(grid, key, dnull=False):
     """The live grid value behind a [regions] source key; for a double null, the values of both mesh halves."""
     if dnull:
         return [int(v) for v in np.asarray(grid[key]).flat[:2]]
+    if key == "nxc":
+        return midplane_nxc(grid)
     getters = {"ixpt1": lambda g: g["ixpt1"].flat[0], "ixpt2": lambda g: g["ixpt2"].flat[0],
                "iysptrx": lambda g: g["iysptrx"], "nxcore": lambda g: g["nxcore"][0, 1],
                "nxleg": lambda g: g["nxleg"][0, 1], "nycore": lambda g: g["nycore"][0]}
@@ -200,11 +226,17 @@ def region_of_sf105(ix, iy, spec):
     return "pf_a" if ix in span(spec["ix_a1"]) or ix in span(spec["ix_a2"]) else "pf_b"
 
 
+def is_midplane(spec):
+    return set(spec["source"]) == MIDPLANE_SOURCE
+
+
 def derived_ranges(spec):
     """The ranges the owner's rule gives from the recorded source values (owner, 2026-10-20):
     mhdgeo = 1: inner leg 1..ixpt1, core ixpt1+1..ixpt2, outer leg ixpt2+1..nx; closed rows 1..iysptrx;
     slab half mesh (symmetry boundary at ix = 0, one leg): core 1..nxcore, outer leg nxcore+1..nxcore+nxleg;
     closed rows 1..nycore.
+    Up/down-symmetric half (geometry = dnbot; owner, 2026-11-28, T14): the mhdgeo = 1 rule with the core split at the
+    midplane guard columns nxc, nxc+1: inner core ixpt1+1..nxc-1, outer core nxc+2..ixpt2.
     Double null (owner, 2026-10-21), upper X-point primary: half 1 (ixlb(1) = 0..ixrb(1)) runs from the lower inner
     plate over ixpt1(1) (lower X-point) and ixpt2(1) (upper) to the upper inner plate, half 2 (ixlb(2)..ixrb(2)) from
     the upper outer plate over ixpt1(2) (upper) and ixpt2(2) (lower) to the lower outer plate. Each leg and core side
@@ -225,6 +257,13 @@ def derived_ranges(spec):
                 "ix_upper_inner_leg": [p2[0] + 1, rb[0]], "ix_upper_outer_leg": [lb[1] + 1, p1[1]],
                 "ix_outer_core": [p1[1] + 1, p2[1]], "ix_lower_outer_leg": [p2[1] + 1, rb[1]],
                 "iy_closed": [1, su], "iy_between": [su + 1, sl] if sl > su else [], "iy_open": [sl + 1, ny]}
+    if set(src) == MIDPLANE_SOURCE:
+        a, b, c, n = (int(src[k]) for k in ("ixpt1", "ixpt2", "iysptrx", "nxc"))
+        if not (a + 1 <= n - 1 and n + 2 <= b):
+            raise IndexTruthError("[regions] midplane source {}: the rule needs ixpt1 < nxc-1 and nxc+2 <= ixpt2 (the cut "
+                                  "inside the core); {}".format(dict(src), OWNER))
+        return {"ix_inner_leg": [1, a], "ix_core_inner": [a + 1, n - 1], "ix_core_outer": [n + 2, b],
+                "ix_outer_leg": [b + 1, nx], "iy_closed": [1, c], "iy_open": [c + 1, ny]}
     if set(src) == {"ixpt1", "ixpt2", "iysptrx"}:
         a, b, c = int(src["ixpt1"]), int(src["ixpt2"]), int(src["iysptrx"])
         return {"ix_inner_leg": [1, a], "ix_core": [a + 1, b], "ix_outer_leg": [b + 1, nx], "iy_closed": [1, c],
@@ -233,17 +272,20 @@ def derived_ranges(spec):
         a, b, c = int(src["nxcore"]), int(src["nxleg"]), int(src["nycore"])
         return {"ix_inner_leg": [], "ix_core": [1, a], "ix_outer_leg": [a + 1, a + b], "iy_closed": [1, c],
                 "iy_open": [c + 1, ny]}
-    raise IndexTruthError("[regions] source {} is neither (ixpt1, ixpt2, iysptrx), (nxcore, nxleg, nycore) nor {}: {}"
-                          .format(sorted(src), sorted(DNULL_SOURCE), OWNER))
+    raise IndexTruthError("[regions] source {} is neither (ixpt1, ixpt2, iysptrx), {}, (nxcore, nxleg, nycore) nor {}: "
+                          "{}".format(sorted(src), sorted(MIDPLANE_SOURCE), sorted(DNULL_SOURCE), OWNER))
 
 
 def guard_ix(spec):
-    """The guard columns: 0 and nx+1, and for a double null also the cut between the halves, ixrb(1)+1 and ixlb(2)
-    (owner, 2026-10-21)."""
+    """The guard columns: 0 and nx+1, for a double null also the cut between the halves, ixrb(1)+1 and ixlb(2)
+    (owner, 2026-10-21), and for an up/down-symmetric half the midplane cut, nxc and nxc+1 (owner, 2026-11-28, T14)."""
     nx = int(spec["nx"])
     if is_dnull(spec):
         s = spec["source"]
         return {0, int(s["ixrb"][0]) + 1, int(s["ixlb"][1]), nx + 1}
+    if is_midplane(spec):
+        n = int(spec["source"]["nxc"])
+        return {0, n, n + 1, nx + 1}
     return {0, nx + 1}
 
 
@@ -271,13 +313,15 @@ def region_of(ix, iy, spec):
         if ix in guard_ix(spec) or iy in (0, ny + 1):
             return "guard"
         return region_of_sf105(ix, iy, spec) if is_snowflake105(spec) else region_of_dnull(ix, iy, spec)
-    if ix in (0, nx + 1) or iy in (0, ny + 1):
+    if ix in guard_ix(spec) or iy in (0, ny + 1):
         return "guard"
+    core = (span(spec["ix_core_inner"]), span(spec["ix_core_outer"])) if is_midplane(spec) else (span(spec["ix_core"]),)
+    in_core = any(ix in r for r in core)
     if iy in span(spec["iy_closed"]):
-        return "core" if ix in span(spec["ix_core"]) else "pf"
+        return "core" if in_core else "pf"
     if ix in span(spec["ix_inner_leg"]):
         return "inner_leg"
-    if ix in span(spec["ix_core"]):
+    if in_core:
         return "sol"
     return "outer_leg"
 
@@ -305,16 +349,17 @@ def check_regions(spec, grid=None):
         if [int(v) for v in spec[key]] != want:
             errors.append("{} = {}, the owner's rule gives {} from source {}".format(key, spec[key], want,
                                                                                     spec["source"]))
-    dnull = is_dnull(spec)
+    dnull, midplane = is_dnull(spec), is_midplane(spec)
     if is_snowflake105(spec):
         ix_keys, iy_keys = SF105_IX, ("iy_inner", "iy_between", "iy_open")
     else:
-        ix_keys = DNULL_IX if dnull else ("ix_inner_leg", "ix_core", "ix_outer_leg")
+        ix_keys = DNULL_IX if dnull else MIDPLANE_IX if midplane else ("ix_inner_leg", "ix_core", "ix_outer_leg")
         iy_keys = ("iy_closed", "iy_between", "iy_open") if dnull else ("iy_closed", "iy_open")
     ix_interior = sorted(set(range(1, nx + 1)) - guard_ix(spec))
     if sorted(i for k in ix_keys for i in span(spec[k])) != ix_interior:
         errors.append("the ix ranges do not partition 1..{}{}".format(
-            nx, " without the guard columns {}".format(sorted(guard_ix(spec) - {0, nx + 1})) if dnull else ""))
+            nx, " without the guard columns {}".format(sorted(guard_ix(spec) - {0, nx + 1}))
+            if dnull or midplane else ""))
     if sorted(i for k in iy_keys for i in span(spec[k])) != list(range(1, ny + 1)):
         errors.append("the iy ranges do not partition 1..{}".format(ny))
     if not errors:
@@ -333,12 +378,14 @@ def check_regions(spec, grid=None):
             errors.append("recorded {} differ from the live grid {}".format(rec, live))
         if live_dnull:
             scheme = DNULL_SOURCE
+        elif int(grid["mhdgeo"]) == 1:
+            scheme = MIDPLANE_SOURCE if grid_geometry(grid) == "dnbot" else {"ixpt1", "ixpt2", "iysptrx"}
         else:
-            scheme = {"ixpt1", "ixpt2", "iysptrx"} if int(grid["mhdgeo"]) == 1 else {"nxcore", "nxleg", "nycore"}
+            scheme = {"nxcore", "nxleg", "nycore"}
         if set(spec["source"]) != scheme:
-            errors.append("mhdgeo = {}{} but [regions] source is {}".format(
+            errors.append("mhdgeo = {}{}{} but [regions] source is {}".format(
                 int(grid["mhdgeo"]), ", nxpt = {}".format(int(grid["nxpt"])) if int(grid["mhdgeo"]) == 1 else "",
-                sorted(spec["source"])))
+                ", geometry = dnbot" if scheme == MIDPLANE_SOURCE else "", sorted(spec["source"])))
         if scheme == {"nxcore", "nxleg", "nycore"} and (grid["nxcore"][0, 0] != 0 or grid["nxleg"][0, 0] != 0):
             errors.append("the half-mesh rule needs nxcore[0,0] = nxleg[0,0] = 0, the grid has {}, {}".format(
                 int(grid["nxcore"][0, 0]), int(grid["nxleg"][0, 0])))

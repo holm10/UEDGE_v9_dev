@@ -97,6 +97,8 @@ def special_columns(data):
         radial      iy in {0, 1, ny, ny+1}
         separatrix  iy in {s, s+1} for every distinct s of iysptrx1(jx), iysptrx2(jx)
         cuts        ix in {ixptK(jx), ixptK(jx)+1} for iy <= iysptrxK(jx), K = 1, 2
+        midplane    geometry = dnbot only: ix in nxc-1..nxc+2, every iy, the up/down-symmetry cut's guard columns and
+                    their neighbours, nxc as compare.midplane_nxc (owner, 2026-11-28, T14)
     iysptrxK(jx) pairs with ixptK(jx) (the gridue header, doc/pdf/Snowflake_mapping_rpt_Rensink_Rognlien.pdf; the
     xccuts test, bbb/pandf.m:113-119). The X-point cells and the corners fall inside."""
     g = data["grid"]
@@ -112,6 +114,10 @@ def special_columns(data):
     for xpt, sep in ((arr("ixpt1"), sp1), (arr("ixpt2"), sp2)):
         for a, s in zip(xpt, sep):
             mask |= np.isin(ix, [a, a + 1]) & (iy <= s)
+    from .compare import grid_geometry, midplane_nxc  # here: compare imports process, which imports state and this
+    if grid_geometry(g) == "dnbot":
+        nxc = midplane_nxc(g)
+        mask |= np.isin(ix, [nxc - 1, nxc, nxc + 1, nxc + 2])
     return np.flatnonzero(mask).astype(np.int64)
 
 

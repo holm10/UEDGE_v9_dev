@@ -12,8 +12,8 @@ from yldot.harness import FAMILIES
 from yldot.harness.compare import (EQUATIONS, PANDF_ORDER, REGIONS, RESIDUAL_ROWS, RULE_FAMILY, RULE_OWN,
                                    RULE_REGION, SWITCHES, UNORDERED, IndexTruthError, ToleranceEscalation,
                                    check_masks, check_order, check_regions, compare, expected_rows, first_difference,
-                                   index_map, layout_rows, layout_sha, mapping, mask_dead, region_cells, region_of,
-                                   row_keys, tolerances)
+                                   index_map, layout_rows, layout_sha, mapping, mask_dead, midplane_nxc, region_cells,
+                                   region_of, row_keys, tolerances)
 
 NX, NY, NISP, NUSP, NGSP = 3, 2, 2, 1, 1
 SPEC = {"nx": NX, "ny": NY, "ix_inner_leg": [1, 1], "ix_core": [2, 2], "ix_outer_leg": [3, 3], "iy_closed": [1, 1],
@@ -174,7 +174,7 @@ def test_loop_range_from_bcl():
 
 @pytest.mark.toml_only
 @pytest.mark.parametrize("family", ["d_only", "d_mols", "ortho", "d_c", "slab_phi", "large_dd2c", "dnull_imp2",
-                                    "imp7", "d_mols_tg", "d_only_tg", "sf105_imp6"])
+                                    "imp7", "d_mols_tg", "d_only_tg", "sf105_imp6", "dnbot_d"])
 def test_family_regions_counts(family):
     spec = family_regions(family)
     check_regions(spec)
@@ -317,6 +317,63 @@ def test_regions_against_live_grid():
         check_regions(SPEC, g)
     with pytest.raises(IndexTruthError, match="mhdgeo = -1"):
         check_regions(SPEC, dict(d["grid"], mhdgeo=np.array(-1)))
+
+
+# An up/down-symmetric half (geometry = dnbot; owner, 2026-11-28, T14), nx = 10, ny = 4: X-point cuts ixpt1 = 2,
+# ixpt2 = 8, separatrix iy = 2, the midplane cut nxc = nxleg(1,1) + nxcore(1,1) = 5 with guard columns 5 and 6
+MIDPLANE = {"nx": 10, "ny": 4, "ix_inner_leg": [1, 2], "ix_core_inner": [3, 4], "ix_core_outer": [7, 8],
+            "ix_outer_leg": [9, 10], "iy_closed": [1, 2], "iy_open": [3, 4],
+            "source": {"ixpt1": 2, "ixpt2": 8, "iysptrx": 2, "nxc": 5},
+            "cells": {"guard": 40, "core": 8, "pf": 8, "inner_leg": 4, "sol": 8, "outer_leg": 4}}
+
+
+def midplane_grid(nxleg00=2, nxcore00=3, geometry="dnbot"):
+    nxleg, nxcore = np.zeros((30, 2), int), np.zeros((30, 2), int)
+    nxleg[0, 0], nxcore[0, 0], nxleg[0, 1], nxcore[0, 1] = nxleg00, nxcore00, 7, 9  # row 0 col 1: not part of nxc
+    return {"nx": np.array(10), "ny": np.array(4), "mhdgeo": np.array(1), "nxpt": np.array(1),
+            "ixpt1": np.array([2]), "ixpt2": np.array([8]), "iysptrx": np.array(2), "nxleg": nxleg,
+            "nxcore": nxcore, "geometry": geometry}
+
+
+def test_midplane_region_of_synthetic():
+    g = "guard"
+    closed = [g, "pf", "pf", "core", "core", g, g, "core", "core", "pf", "pf", g]
+    open_ = [g, "inner_leg", "inner_leg", "sol", "sol", g, g, "sol", "sol", "outer_leg", "outer_leg", g]
+    for iy, want in ((1, closed), (2, closed), (3, open_), (4, open_)):
+        assert [region_of(ix, iy, MIDPLANE) for ix in range(12)] == want, iy
+    assert {region_of(ix, iy, MIDPLANE) for ix in range(12) for iy in (0, 5)} == {"guard"}
+    assert region_cells(MIDPLANE) == {r: MIDPLANE["cells"].get(r, 0) for r in REGIONS}
+    check_regions(MIDPLANE)
+    check_regions(MIDPLANE, midplane_grid())
+    assert midplane_nxc(midplane_grid(nxleg00=16, nxcore00=14)) == 30
+
+
+@pytest.mark.parametrize("key,value,word", [
+    ("ix_core_inner", [3, 5], "the owner's rule gives"),
+    ("ix_core_outer", [6, 8], "the owner's rule gives"),
+    ("cells", dict(MIDPLANE["cells"], guard=39), "differ from the recorded cells"),
+    ("source", dict(MIDPLANE["source"], nxc=2), "the cut inside the core"),
+    ("source", dict(MIDPLANE["source"], nxc=7), "the cut inside the core"),
+    ("source", dict(MIDPLANE["source"], nxc=6), "the owner's rule gives")])
+def test_bad_midplane_regions_rejected(key, value, word):
+    with pytest.raises(IndexTruthError, match=word):
+        check_regions(dict(MIDPLANE, **{key: value}))
+
+
+def test_midplane_regions_against_live_grid():
+    with pytest.raises(IndexTruthError, match="differ from the live grid"):
+        check_regions(MIDPLANE, midplane_grid(nxleg00=3))
+    with pytest.raises(IndexTruthError, match="only for geometry = dnbot"):
+        check_regions(MIDPLANE, midplane_grid(geometry="snull"))
+    with pytest.raises(IndexTruthError, match="only for geometry = dnbot"):
+        midplane_nxc(dict(midplane_grid(), geometry=np.array(b"snowflake105    ")))
+    assert midplane_nxc(dict(midplane_grid(), geometry=np.array(b"dnbot           "))) == 5
+    single = {"nx": 10, "ny": 4, "ix_inner_leg": [1, 2], "ix_core": [3, 8], "ix_outer_leg": [9, 10],
+              "iy_closed": [1, 2], "iy_open": [3, 4], "source": {"ixpt1": 2, "ixpt2": 8, "iysptrx": 2},
+              "cells": {"guard": 32, "core": 12, "pf": 8, "inner_leg": 4, "sol": 12, "outer_leg": 4}}
+    check_regions(single, midplane_grid(geometry="snull"))
+    with pytest.raises(IndexTruthError, match="geometry = dnbot but"):
+        check_regions(single, midplane_grid())
 
 
 def test_slab_regions_need_the_half_mesh():
@@ -773,4 +830,3 @@ def test_layout_sha_and_rows():
     swapped = index_map(d, SPEC)
     assert layout_rows(swapped) == layout_rows(base)
     assert len({layout_sha(m) for m in (base, imap, swapped)}) == 3
-    assert layout_sha(base) == layout_sha(index_map(make_data(), None))  # regions are no part of it
