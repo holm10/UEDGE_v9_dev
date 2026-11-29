@@ -661,6 +661,66 @@ ti = { max_abs = 0.0, max_ref = 1017146.8249599969, s = 0.0, max_rel = 0.0 }
 tg = { max_abs = 0.0, max_ref = 10660881.007146874, s = 0.0, max_rel = 0.0 }
 phi = { max_abs = 0.0, max_ref = 138243957.28583843, s = 0.0, max_rel = 0.0 }
 
+[raw.dnbot_d.steady.mac_vs_linux]
+ni = { max_abs = 0.003470301628112793, max_ref = 1053706474.5536801, s = 3.293423464615906e-12, max_rel = 8.923307965618327e-07 }
+up = { max_abs = 0.009701132774353027, max_ref = 1466372924.7568274, s = 6.6157336995033465e-12, max_rel = 1.4376571146791757e-07 }
+te = { max_abs = 0.002284705638885498, max_ref = 35372212857.91482, s = 6.459040739302451e-14, max_rel = 1.3591266420889242e-08 }
+ti = { max_abs = 0.0006084385677240789, max_ref = 188539135.64011064, s = 3.227120807880892e-12, max_rel = 2.0520797407264162e-08 }
+
+[raw.dnbot_d.steady.o0_vs_o3]
+ni = { max_abs = 0.0034704208374023438, max_ref = 1053706474.5536801, s = 3.2935365979148176e-12, max_rel = 8.923307965618327e-07 }
+up = { max_abs = 0.009701132774353027, max_ref = 1466372924.7568274, s = 6.6157336995033465e-12, max_rel = 1.4376571001581376e-07 }
+te = { max_abs = 0.002284705638885498, max_ref = 35372212857.91482, s = 6.459040739302451e-14, max_rel = 1.3591266420889242e-08 }
+ti = { max_abs = 0.0006084385677240789, max_ref = 188539135.64011064, s = 3.227120807880892e-12, max_rel = 2.0520797407264162e-08 }
+
+[raw.dnbot_d.steady."same_build:linux-serial"]
+ni = { max_abs = 0.0, max_ref = 1053706474.5565035, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 1466372924.7568269, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 35372212857.914825, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 188539135.64016184, s = 0.0, max_rel = 0.0 }
+
+[raw.dnbot_d.steady."same_build:mac-noopt"]
+ni = { max_abs = 0.0, max_ref = 1053706474.5565035, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 1466372924.7568269, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 35372212857.914825, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 188539135.64016184, s = 0.0, max_rel = 0.0 }
+
+[raw.dnbot_d.steady."same_build:mac-serial"]
+ni = { max_abs = 0.0, max_ref = 1053706474.5536801, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 1466372924.7568274, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 35372212857.91482, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 188539135.64011064, s = 0.0, max_rel = 0.0 }
+
+[raw.dnbot_d.timestep.mac_vs_linux]
+ni = { max_abs = 0.003470301628112793, max_ref = 1053706474.5536801, s = 3.293423464615906e-12, max_rel = 2.9486049508914665e-08 }
+up = { max_abs = 0.009701132774353027, max_ref = 1466477358.6500795, s = 6.615262565855845e-12, max_rel = 1.4376571146791757e-07 }
+te = { max_abs = 0.002284705638885498, max_ref = 35372284414.65299, s = 6.459027672917436e-14, max_rel = 1.3591266420889242e-08 }
+ti = { max_abs = 0.0006084385677240789, max_ref = 188593106.13635927, s = 3.2261972889091553e-12, max_rel = 2.0520797407264162e-08 }
+
+[raw.dnbot_d.timestep.o0_vs_o3]
+ni = { max_abs = 0.0034704208374023438, max_ref = 1053706474.5536801, s = 3.2935365979148176e-12, max_rel = 2.9486064751645395e-08 }
+up = { max_abs = 0.009701132774353027, max_ref = 1466477358.6500795, s = 6.615262565855845e-12, max_rel = 1.4376571001581376e-07 }
+te = { max_abs = 0.002284705638885498, max_ref = 35372284414.65299, s = 6.459027672917436e-14, max_rel = 1.3591266420889242e-08 }
+ti = { max_abs = 0.0006084385677240789, max_ref = 188593106.13635927, s = 3.2261972889091553e-12, max_rel = 2.0520797407264162e-08 }
+
+[raw.dnbot_d.timestep."same_build:linux-serial"]
+ni = { max_abs = 0.0, max_ref = 1053706474.5565035, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 1466477358.650079, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 35372284414.653, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 188593106.13641047, s = 0.0, max_rel = 0.0 }
+
+[raw.dnbot_d.timestep."same_build:mac-noopt"]
+ni = { max_abs = 0.0, max_ref = 1053706474.5565035, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 1466477358.650079, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 35372284414.653, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 188593106.13641047, s = 0.0, max_rel = 0.0 }
+
+[raw.dnbot_d.timestep."same_build:mac-serial"]
+ni = { max_abs = 0.0, max_ref = 1053706474.5536801, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 1466477358.6500795, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 35372284414.65299, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 188593106.13635927, s = 0.0, max_rel = 0.0 }
+
 [raw.dnull_imp2.steady.debug_vs_o3]
 ni = { max_abs = 0.14422380924224854, max_ref = 1433228206.098666, s = 1.0062864282781211e-10, max_rel = 1.663889950710198e-06 }
 up = { max_abs = 3.111320063471794, max_ref = 19578664564.06274, s = 1.589138040182128e-10, max_rel = 5.8673388200793154e-08 }
@@ -1379,6 +1439,12 @@ sha256 = "265a306c23912321f15967884f8a5a5aa0376041d78e30b53fdfc4cd8fc206a4"
 steady = { entries = 480, zero = 150, max = 0.015917494893074036 }
 timestep = { entries = 480, zero = 150, max = 0.015917494893074036 }
 
+[sigma.dnbot_d]
+file = "families/dnbot_d/sigma.h5"
+sha256 = "6a35a30ad2ba533bf9711e4ebdfaea02a597faeaeec210a54af5008bc4894416"
+steady = { entries = 18216, zero = 2284, max = 0.009701132774353027 }
+timestep = { entries = 18216, zero = 2284, max = 0.009701132774353027 }
+
 [sigma.dnull_imp2]
 file = "families/dnull_imp2/sigma.h5"
 sha256 = "0720df9ab2fb36c56cb9a553647921efc4052eb4317181e7a014645ebfdfebd5"
@@ -1464,6 +1530,7 @@ answers = [
   "2026-10-23, AIUE-92: up rises from 1.505e-8 to 1.589e-8, set by dnull_imp2 up[2] on its wall ring iy = ny (-O3 arm64 against -O0 and Linux, 2.3e-8 of the entry): accepted", 
   "2026-11-24, T22: d_mols_tg and d_only_tg (the gas-temperature families) are added from their own collections (mac-serial and mac-noopt at d124e4f4, linux-serial at 25a44a0e, whose compiled Fortran equals d124e4f4) to the AIUE-92 collections, so the other families' sigma is unchanged; their 42 new floor groups over 10 % are accepted with the PRD 7.4 floor unchanged; tg rises from 2.544e-10 to 9.273e-9, set by d_only_tg, and the others stay: accepted", 
   "2026-11-28, T21 (owner, 2026-11-29: the agent's proposal kept, T21 record Q1, Q2): sf105_imp6 (snowflake105) is added from its own collections (mac-serial and mac-noopt of 99d67398's Fortran, linux-serial at 4a11ecec, the deck with com.redopltvtag = 1) to T22's input set, so the other families' sigma is unchanged; no rtol moves (without com.redopltvtag the corner ix = 1, iy = 28 would raise ti by 36 % and phi by 1 %); its 56 new floor groups over 10 % are accepted with the PRD 7.4 floor unchanged"
+  "2026-11-29, T14: dnbot_d (the up/down-symmetric owner family, deck with com.redopltvtag = 1) is added from its own collections (mac-serial and mac-noopt at 2a829af2, linux-serial at 2a829af2 in the pinned image) to the T22 input set, so the other families' sigma is unchanged and no rtol moves; its 30 floor groups over 10 % (15 per configuration) are accepted with the PRD 7.4 floor unchanged (owner, 2026-11-28 and 2026-11-29)"
 ]
 
 [findings]
