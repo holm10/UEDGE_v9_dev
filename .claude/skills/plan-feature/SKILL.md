@@ -198,6 +198,14 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    - **A build's input set** (a stamp, a hash list, a rebuild trigger): list every kind of file the compiler reads
      that make does not track (headers, `.inc`, generated includes) from the sources' include lines, not from the
      build files (T27 missed `.v`/`.h`, then `.inc`; T186).
+   - **A skip or reuse rule** (an earlier build counted, a step skipped, a cache or result reused): list every input
+     the reused artifact depends on, not only those the rule names (its build options, untracked files in the paths
+     it reads, the refs it compares and whether they exist, an editable or a plain install; a build's include kinds
+     as "A build's input set" says), then ask what else would change the artifact (the toolchain, environment
+     variables, the working directory), and probe one negative case per input before the review. A check whose pass is an
+     empty output also checks the command's exit status, so a failed command does not read as a pass (T171: three
+     inputs found only by review round 1, among them an unknown sha whose `git diff` exits 128 with nothing on
+     stdout; T235).
    - **A new family's preview** is compared with a second build of the same commit (`--noopt`) over every variant
      before the PR; each entry that differs by more than its tolerance is listed and is an owner question before the
      dispatch (T22: `d_mols_tg-bbb.sigvi_floor` was round-off-dominated, seen only on the CI artifact after a 2 h
