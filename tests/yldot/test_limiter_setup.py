@@ -80,9 +80,12 @@ def test_limiter_tg_refused(tmp_path):
 def test_limiter_tg_off_at_limiter_not_refused(tmp_path):
     """tg off at ix_lim: the refusal's condition (tg on at both ix_lim and ix_lim+1) is false, so ueinit passes.
 
-    What follows is not judged here: on this grid an evolved tg stops later in sfsetnk with islimon = 0 too.
+    The run gets past ueinit to the Jacobian setup; whether that passes is not judged here: tg switched off in one
+    column (istgoffxy) leaves an empty tg row at ix = 16, iy = 11 in sfsetnk, with or without the limiter, before T225
+    too.
     """
     p = run_deck(tmp_path, istgon=1, tgoff_lim=1)
     out = p.stdout + p.stderr
     assert REFUSAL not in out, out[-2000:]
     assert "Error in subroutine ueinit" not in out, out[-2000:]
+    assert p.returncode == 0 or "Error in subroutine sfsetnk" in out, out[-2000:]  # got past ueinit
