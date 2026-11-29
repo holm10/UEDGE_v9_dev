@@ -626,7 +626,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `tests/yldot/test_tolerances.py` `tolerances.toml` against `sigma.h5` and a live evaluation per family,
   `tests/yldot/test_mutations_unit.py` the mutation set (headers, single-line diffs, `git apply --check` against the
   tree, so a change to a mutated line fails until its patch is refreshed; the composition), the `Variant` key's
-  checks and `run_mutations.py`'s verdicts and gates (no build, about 2 s).
+  checks and `run_mutations.py`'s verdicts and gates (no build, about 2 s),
+  `tests/yldot/test_setup_refusals.py` the setup's refusal of neighbour indices outside `0:nx+1`: the half slab
+  (`isgrdsym = 0`, `ixpt1 = -1`) with `nycore = 1` and `isfixlb` 0 or 1 stops in `set_indirect_address`, and runs
+  with `isfixlb = 2` or `nycore = 0`; each case a fresh process under a hard timeout, about 2 s (T226).
 
 ## Serial old-vs-new bitwise check (required for Fortran, `.v` and `ppp/` changes)
 

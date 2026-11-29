@@ -2134,6 +2134,7 @@ Use(Indices_domain_dcg) # ndomain,isddcon
 Use(Npes_mpi)           # mype
 c     local variables --
       integer ix,iy,jx
+      character*512 xerrmsg   # the xerrab message (T226)
 
 c...  Set cut indices (duplicative for now, but used for snowflake)
       ixcut1 = ixpt1(1)
@@ -2505,6 +2506,27 @@ c...  Special fix for core-only cases
          ixm1(1,ny+1) = ixpt2(1)
          ixp1(nx,ny+1) = 1
       endif
+
+c...  Refuse neighbour indices outside 0:nx+1 (T226). A cut at
+c...  ixpt1 = -1 (generated slab with isgrdsym = 0, or nxomit) with
+c...  iysptrx1 > 0 stays multiply connected unless isfixlb or
+c...  isfixrb = 2 resets it: ixm1 points at ix = -1, ixp1 wraps into
+c...  the left guard cell (nphygeo reads angfx(-1), walsor never ends).
+      do iy = 0, ny+1
+         do ix = 0, nx+1
+            if (ixm1(ix,iy) < 0 .or. ixm1(ix,iy) > nx+1 .or.
+     .          ixp1(ix,iy) < 0 .or. ixp1(ix,iy) > nx+1) then
+               write (xerrmsg,'(a,6(a,i0),a)')
+     .            'Error in subroutine set_indirect_address: ',
+     .            'ixm1/ixp1 outside 0:nx+1 at ix=', ix, ' iy=', iy,
+     .            ' (ixm1=', ixm1(ix,iy), ' ixp1=', ixp1(ix,iy),
+     .            '); ixpt1=', ixpt1(1), ' iysptrx1=', iysptrx1(1),
+     .            '; needs isfixlb = 2 or isfixrb = 2'//
+     .            ' (generated slab: or nycore = 0)'
+               call xerrab(trim(xerrmsg))
+            endif
+         enddo
+      enddo
 
       return
       end  # end of subroutine set_indirect_address
