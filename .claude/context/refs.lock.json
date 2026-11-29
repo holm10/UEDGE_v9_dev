@@ -178,6 +178,7 @@
  "bbb/pandf_boundary.m:2121": "yldot(iv3) = nurlxp*( (phi(ix,1) - phi(ix,0)) -",
  "bbb/pandf_boundary.m:2124": "if (isnewpot==-1) then",
  "bbb/pandf_boundary.m:2135": "if (isnewpot==-2) then # phi is constant on core boundary",
+ "bbb/pandf_boundary.m:218": "if (isfixlb(1).eq.2 .or. isfixrb(1).eq.2) then",
  "bbb/pandf_boundary.m:2231": "if(isngonxy(ixrb(jx),0,igsp)==1) then",
  "bbb/pandf_boundary.m:2239": "if(istgonxy(ixrb(jx),0,igsp)==1) then",
  "bbb/pandf_boundary.m:2254": "if (isnewpot*isphion.eq.1 .and. j3.le.3) then",
