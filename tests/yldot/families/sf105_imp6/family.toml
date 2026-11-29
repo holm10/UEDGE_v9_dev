@@ -112,3 +112,17 @@ iy_between = [9, 14]  # iysptrx1(1)+1..iysptrx2(1): between, core
 iy_open = [15, 28]  # iysptrx2(1)+1..ny: sol
 source = { ixlb = [0, 57], ixrb = [55, 69], ixpt1 = [10, 45], ixpt2 = [11, 62], iysptrx1 = [8, 14], iysptrx2 = [14, 8] }  # mhdgeo = 1, nxpt = 2: com.*, per mesh half
 cells = { guard = 254, core = 476, pf_a = 136, pf_b = 128, between = 198, sol = 938 }
+
+[locality]  # PRD 7.5 nightly tier; delta_loc 1e-6 as the other owner families (PROVISIONAL, T21 record Q4: the agent's while the owner is away, 2026-11-28)
+delta_loc = 1e-6
+m_loc = 100.0
+columns = "special"  # the special cells (AIUE-101 Q1) and the seeded interior sample, for the default
+sample = 300
+seed = 20261128
+variants = "meth"  # the bbb.meth* variants, on the special cells (AIUE-101 Q2)
+calibration = "D3 over 1e-6, 1e-5, 1e-4, 1e-3 on the special cells' columns plus 300 seeded interior ones (11528 columns, 0 stale; serial -O3 macOS build of 99d67398's Fortran, the deck with com.redopltvtag = 1, tolerances of T21's host preview): both range mutations score far above 10*M_loc outside the default pattern at every delta (range_loop_bound 1.46e+06, range_window_coupling 1.91e+03 at 1e-6), but no delta leaves the stored pattern clear of 3x of M_loc (35, 133, 309, 580 entries within it), so D3 qualifies none; 1e-6, the smallest, as large_dd2c, dnull_imp2 and imp7. At 1e-6: 326 stored entries, 13 above M_loc (largest 2.6e+04): 11 the nonog signature (ti two cells right of ti), 2 te one cell left (te(58,14) from ni and te at (59,14), the half-2 cut corner); within 3x of M_loc 35: 31 nonog (ti from ti or ni, dix 2), 4 te from phi (ix 0-1, iy 11-13, diy 1)"
+near_margin = "the default entries within 3x of M_loc are the nonog signature and the te-one-cell-inside-the-window entries (causes); PROVISIONAL, T21 Q4"
+
+[locality.causes]  # the causes of the default pattern (jacobian-locality.md, catalogue 1 and 2)
+nonog = "isnonog = 1: the neutral heat-conductivity 4-point average in feixy (bbb/pandf_plasma_energy.m:476-477, noted at :458-459) reaches cell ix-1, so ti two cells away in ix (and iy +-1) responds to ni and ti at the perturbed cell, one cell beyond xrinc = 1. By design (owner, 2026-10-22, AIUE-100 D2)."
+te_ix_minus_1 = "te(58,14) from ni and te at (59,14) (scores 357 and 646 at 1e-6, above M_loc, stored and asserted) and te(1,12) from phi at (0-1,11) and (0-1,13) (40-41, near M_loc): te one cell inside the window, as large_dd2c's te_ix_minus_1 (jacobian-locality.md, catalogue 2), not the nonog signature; unattributed. PROVISIONAL, T21 Q4"
