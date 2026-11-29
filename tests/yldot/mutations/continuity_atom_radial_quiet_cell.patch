@@ -28,8 +28,8 @@ Description: factor 2 on the atom's radial flux divergence (zi = 0 branch of cal
  (18,1): no other small family then had an interior cell at ix = 18 (d_c's nx is 16), so the code is inactive
  there. The half slabs slab_fixlb2 and slab_fixlb1 (tracker T16; nx = 32, ixpt2 = 8) have (18,1) in their outer
  leg (iy = 1 private flux in slab_fixlb2, iysptrx = 1; SOL in slab_fixlb1, iysptrx = 0), with sigma = 0 for
- ni[2] there in both configurations as in slab_phi: two more quiet-cell sites, caught at 2.9e7 and 3.6e7 times
- the tolerance, ni[2] only at (18,1) (run at 7fa0b57e); slab_fixlb1 (neq 4284, slab_phi 4522) is now the
+ ni[2] there in both configurations as in slab_phi: two more quiet-cell sites, caught at 2.9e7 and 3.5e7 times
+ the tolerance, ni[2] only at (18,1) (run at 2cff32ea); slab_fixlb1 (neq 4284, slab_phi 4522) is now the
  smallest referenced family, so it runs first (the inner loop). Coupled blocks: rscalf (bbb/oderhs.m:575-660) carries yldot(ni[2]) into up[2] (at ix 17 and 18)
  and, through cftiexclg, into ti[1]; not te (zi = 0). In the owner families (18,1) is an interior core cell
  with sigma > 0 (6e-13 to 1e-12), so the site is active there as an ordinary single-cell fault (owner,
