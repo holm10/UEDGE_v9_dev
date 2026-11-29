@@ -5,7 +5,7 @@ iy = ny rows had no equation and sfsetnk stopped ("Jacobian row = 0"). Since T22
 zero radial gradient, and ueinit refuses islimon with tg evolved at the limiter surface (limiter_patch has no tg
 condition; T229). Each case runs the T225 reproducer, a generated 16 x 10 toroidal annulus (mhdgeo = 2), in a fresh
 process under a hard timeout, since a Fortran loop never returns to Python; HOME in tmp_path (no .uedgerc.py), the
-synthetic rate files of tests/yldot/data. No yldot family runs islimon = 1 yet (overrides.toml, T15).
+synthetic rate files of tests/yldot/data. The yldot family limiter_d runs islimon = 1 on a gridue annulus (T15).
 """
 import json
 import os
