@@ -134,8 +134,12 @@ OWNER_ANSWERS = (
     "the compiled Fortran of 99d67398) to the input set of T22, T21 and T14, so the other families' sigma is "
     "unchanged; their new floor groups over 10 % (21 and 35 per configuration at first, 21 and 34 with the final "
     "states, every block and region) are accepted with the PRD 7.4 floor unchanged; no rtol changes",
+    "2026-11-29, T15: limiter_d (the limiter family) is added from its own collections (mac-serial and mac-noopt at "
+    "a70736d5, linux-serial at a70736d5) to the input set of T22, T21, T14 and T16, so the other families' sigma is "
+    "unchanged; its 26 new floor groups over 10 % (13 per configuration) are accepted with the PRD 7.4 floor "
+    "unchanged; no rtol moves",
 )
-OWNER_ITEMS_ANSWERED = 528  # the owner items of the run those answers cover (264 floor groups per configuration)
+OWNER_ITEMS_ANSWERED = 554  # the owner items of the run those answers cover (277 floor groups per configuration)
 
 
 class Stop(Exception):
