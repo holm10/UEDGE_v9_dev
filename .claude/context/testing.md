@@ -37,8 +37,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   normal form. It is masked: its files keep no trace of the case's origin, and its state was relaxed four time steps
   on the family grid before `make_base_state` (masking only). Its deck sets `com.redopltvtag = 1`, as imp7's, against
   a macOS -O3 spread at the plate corner ix = 1, iy = 28. Its base state misses the ratio rule in the C5+ continuity
-  block, accepted by the owner. Its `[regions]` use the snowflake105 rule (Comparator, below). Its children are the
-  slowest of the owner families (2.8 s steady, about 3,760 CPU-s for the sweep on an M4 Pro).
+  block, accepted by the owner. Its `[regions]` use the snowflake105 rule (Comparator, below). Its deck sets
+  `bbb.premeth = "ilut"` (owner, 2026-11-29): with the owner's `"banded"`, the band across the snowflake cuts made one
+  child 4.1 GB, and four at once starved the 16 GB CI runners (generate run 46284318611 and three PR-tier jobs lost
+  their runner); `"ilut"` gives 1.3 GB and bit-identical yldot and yldot_J in the steady, timestep and intake
+  evaluations. Its child takes 0.52 s steady, about 700 CPU-s for the sweep on an M4 Pro.
   The seven small families (`d_mols_tg` and `d_only_tg` added by T22) keep all their files in git; the four owner
   families (`large_dd2c`, `dnull_imp2`, `imp7`, AIUE-91; `sf105_imp6`, T21) keep only `input.py` and `family.toml` there: their grid, `inputs.h5`, states and `sigma.h5` are
   release assets of the release their manifest names (`yldot-data-v13` since AIUE-101; owner, 2026-10-22, D6),
@@ -794,7 +797,8 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   `locality-gp` 8, `locality-iu` 7, `locality-en-rates` 21 (the other 5 locality tests incl. the base test and the
   16 rate-file parts), `inert` 544, `rest` 420; counts by `--collect-only` under a manifest naming its release assets,
   which makes its variant tests nightly, `tests/yldot/test_variants.py:53-57`; its rest leg as one would take about
-  80-115 min on CI, estimated from local junit times and dnull_imp2's Mac-to-CI ratio), 22 legs in all (8 shards as
+  80-115 min on CI, estimated from local junit times and dnull_imp2's Mac-to-CI ratio, measured with the deck's
+  earlier `premeth = "banded"`, whose children were about five times slower), 22 legs in all (8 shards as
   one leg; 17 before T21, run 46231730737). `common` has
   no nightly test, and its exit 5 is accepted (a family shard's is not). `--dist worksteal` is needed: xdist's
   default schedule first hands each worker a run of consecutive tests, which put all 20 imp7 locality tests (6-7 min
