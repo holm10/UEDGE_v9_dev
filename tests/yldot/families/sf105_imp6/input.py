@@ -32,7 +32,7 @@ bbb.cngtgx=0
 bbb.cngtgy=0
 
 # ==== SOLVER ====
-bbb.premeth="banded"
+bbb.premeth="ilut"  # as dnull_imp2 and imp7 (owner, 2026-11-29, T21): "banded" over the snowflake cut's wide band took 4.1 GB per child and starved the 16 GB CI runners; yldot and yldot_J bit-identical
 bbb.lenplufac=1000
 bbb.lfililut=600
 
