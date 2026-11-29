@@ -830,3 +830,4 @@ def test_layout_sha_and_rows():
     swapped = index_map(d, SPEC)
     assert layout_rows(swapped) == layout_rows(base)
     assert len({layout_sha(m) for m in (base, imap, swapped)}) == 3
+    assert layout_sha(base) == layout_sha(index_map(make_data(), None))  # regions are no part of it
