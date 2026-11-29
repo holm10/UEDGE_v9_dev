@@ -42,8 +42,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   child 4.1 GB, and four at once starved the 16 GB CI runners (generate run 46284318611 and three PR-tier jobs lost
   their runner); `"ilut"` gives 1.3 GB and bit-identical yldot and yldot_J in the steady, timestep and intake
   evaluations. Its child takes 0.52 s steady, about 700 CPU-s for the sweep on an M4 Pro.
-  The seven small families (`d_mols_tg` and `d_only_tg` added by T22) keep all their files in git; the four owner
-  families (`large_dd2c`, `dnull_imp2`, `imp7`, AIUE-91; `sf105_imp6`, T21) keep only `input.py` and `family.toml` there: their grid, `inputs.h5`, states and `sigma.h5` are
+  `dnbot_d` (T14; owner, 2026-11-28) is the up/down-symmetric owner family: `geometry = dnbot`, `com.isudsym = 1`,
+  the lower half 64x44 with the midplane cut at nxc = 30 (guard columns 30, 31), D with inertial atoms, neq 18216. Its
+  case is masked (no trace of its origin is kept), its state relaxed five time steps on the family grid before
+  `make_base_state`, its deck sets `com.redopltvtag = 1` (as imp7's: without it macOS `-O3` raised the ni and ti
+  rtol of every family) and `idxn[0]` misses the ratio rule (`accepted_ratio`).
+  The seven small families (`d_mols_tg` and `d_only_tg` added by T22) keep all their files in git; the five owner
+  families (`large_dd2c`, `dnull_imp2`, `imp7`, AIUE-91; `sf105_imp6`, T21; `dnbot_d`, T14) keep only `input.py` and `family.toml` there: their grid, `inputs.h5`, states and `sigma.h5` are
   release assets of the release their manifest names (`yldot-data-v13` since AIUE-101; owner, 2026-10-22, D6),
   gitignored, with their SHA-256s only in `references/<f>.manifest.json` (owner, 2026-10-21); a manifest naming
   release assets under `families/<f>/` is what makes an owner family (`manifest.owner_family`). `conftest.py` fetches every manifest's release assets at the start of the session
@@ -132,14 +137,17 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `yldot_J`, and the `intake` configuration (`issfon=1` at `reference_state.h5`, no variant) returning `yldot` and
   `sfscal`; every configuration also returns `idx*`, `igyl`, the `is<eq>onxy` masks and the grid indices.
 - **Comparator** `tests/yldot/harness/compare.py`: maps every row to (equation, species, ix, iy, region) from those
-  arrays only, checked as a bijection (`IndexTruthError`). Regions follow one of four rules, chosen by the
+  arrays only, checked as a bijection (`IndexTruthError`). Regions follow one of five rules, chosen by the
   `[regions]` source keys and checked against the live grid: single null (ixpt1, ixpt2, iysptrx), slab half mesh
   (nxcore, nxleg, nycore), double null (`nxpt = 2`, upper X-point primary: ixlb, ixrb, ixpt1, ixpt2, iysptrx1,
   iysptrx2 per mesh half; guard also at the cut, ix = ixrb(1)+1 and ixlb(2); regions pf_upper, pf_lower,
   sol_between and four legs; owner, 2026-10-21, AIUE-91), or snowflake105 (the double-null keys plus `rule =
   "snowflake105"`, which that rule refuses since iysptrx2(1) > iysptrx1(1): six poloidal segments from the cut map of
   `bbb/odesetup.m:2335-2369`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21;
-  `tests/yldot/harness/compare.py:168-200`). The species in a label is Fortran's 1-based `ifld`/`igsp`.
+  `tests/yldot/harness/compare.py:168-200`), or up/down-symmetric half (`geometry = dnbot`: ixpt1,
+  ixpt2, iysptrx, nxc; the single-null regions with the core split at the midplane cut, whose columns nxc and nxc+1
+  are guard; nxc = nxleg(1,1) + nxcore(1,1) from the grid, `compare.midplane_nxc`, which assumes nxxpt = nxomit = 0;
+  owner, 2026-11-28, T14). The species in a label is Fortran's 1-based `ifld`/`igsp`.
   Then the PRD §7.4 per-entry tolerance (σ = 0 floors,
   `ToleranceEscalation`), the full-vector comparator and the first differing diagnostic in `pandf` order. Each
   failing-row line of its report names the label, ref, new, diff, tol, ratio = |diff|/tol and rel = diff/|ref|
@@ -256,12 +264,14 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   with a variant and in the timestep configuration. `[locality]` adds `columns` (`"all"`, or `"special"` with
   `sample` and `seed`: `special_columns`, the owner's rule for any `nxpt` from the live grid, plates
   `ixlb/ixrb(jx)` and +1, radial rows 0, 1, ny, ny+1, separatrix rows `s, s+1` of every `iysptrx1/2(jx)`, cuts
-  `ixptK(jx)`, +1 for iy ≤ `iysptrxK(jx)`, plus `sample` interior columns by `PCG64(seed).random_raw`; variants use
-  the special cells only), `variants` (`"all"` SENSITIVE/INERT/MARGINAL, `"listed"` `bbb.meth*` and
+  `ixptK(jx)`, +1 for iy ≤ `iysptrxK(jx)`, for `geometry = dnbot` the midplane cut ix nxc−1..nxc+2 on every row
+  (owner, 2026-11-28, T14), plus `sample` interior columns by `PCG64(seed).random_raw`; variants use the special
+  cells only), `variants` (`"all"` SENSITIVE/INERT/MARGINAL, `"listed"` `bbb.meth*` and
   `WINDOW_INPUTS`, `"meth"`), optional `excluded` (owner exclusions with their cause: `bbb.isupgon` in the 8x4
   families, `pandf` not repeatable after it, AIUE-208) and `near_margin` (the owner's acceptance of default entries
   within 3× of M_loc). The owner families run δ = 1e-6 on the special cells plus 300 seeded columns (8236 / 8252 /
-  9036): D3 qualified no δ, their near-margin entries are the nonog signature (owner, 2026-10-25); the 3× rule
+  9036; dnbot_d 4956): D3 qualified no δ, their near-margin entries are the nonog signature (owner, 2026-10-25; dnbot_d
+  2026-11-29, T14); the 3× rule
   calibrates δ on the default pattern only, variant patterns are stored and asserted as they are.
 - **Mutations** (PRD §7.8, decision 25) `tests/yldot/mutations/*.patch`: 38 patches. PRD §7.8's 27 (AIUE-89,
   AIUE-90): a sign flip, a factor 2 and a dropped term per equation, the X-point off-by-one, a wrong `cf*` multiplier,
@@ -465,12 +475,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   where σ_i = 0). The Linux side is `tests/yldot/linux/` (Ubuntu 24.04 amd64 by digest, exact apt and pip pins;
   `collect.sh` builds a `git archive` of one commit; `generate.sh`, run from the mounted `tests/`, does the same for
   `make_references.py`, and refuses (exit 2) a build whose extensions call libmvec, AIUE-211). macOS `-O3` is the outlier the serial pairs measure. Since AIUE-92 it covered all eight
-  families, since T22 ten (the Tg families' own collections added to AIUE-92's, so the eight keep their sigma) and
+  families, since T22 ten (the Tg families' own collections added to AIUE-92's, so the eight keep their sigma),
   since T21 eleven (sf105_imp6's own collections added to T22's set, `../uedge-wt/data/T21/analyze-in-v2/`; no rtol
-  moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until T22, owner-accepted rise) and `up` 1.589e-8
-  (dnull_imp2's atoms on its wall ring);
-  imp7 and sf105_imp6 set none (`com.redopltvtag = 1`, AIUE-170; without it sf105_imp6's plate corner would have
-  raised `ti` 36 %, T21). Its collections are kept in `../uedge-wt/data/AIUE-92/`. AIUE-92's are
+  moved) and since T14 twelve (dnbot_d's own, `../uedge-wt/data/T14/analyze-in/`; no rtol moved): `tg` 9.273e-9
+  (d_only_tg; 2.544e-10 from large_dd2c until T22, owner-accepted rise) and `up` 1.589e-8 (dnull_imp2's atoms on its
+  wall ring);
+  imp7, sf105_imp6 and dnbot_d set none (`com.redopltvtag = 1`, AIUE-170; without it sf105_imp6's plate corner would
+  have raised `ti` 36 %, T21). Its collections are kept in `../uedge-wt/data/AIUE-92/`. AIUE-92's are
   runs with the real rate tables; T169 kept the file and every `sigma.h5` for the synthetic ones (owner, D2): with
   them every spread of mac-serial, mac-noopt and linux-serial is at most 0.0114 of its tolerance, in the eight families
   of that time (`../uedge-wt/data/T169/roundoff-final`; measured before T22's `tg` rise).
@@ -807,7 +818,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   19.6 on an EPYC 9V45, `inert` 5.4 on a Xeon 8573C, `rest` 3.5 on a 6975P-C; its slowest test 730 s,
   `methp=44` on a 6975P-C, about 985 s on a 7763 at 1.35x, 1.8x under `--timeout 1800`; the whole run 40 min, set by
   imp7's `locality-ip`, whose slowest test took 1448 s on a 7763), 22 legs in all (8 shards as
-  one leg; 17 before T21, run 46231730737). `common` has
+  one leg; 17 before T21, run 46231730737; 23 with dnbot_d's one leg, T14). `common` has
   no nightly test, and its exit 5 is accepted (a family shard's is not). `--dist worksteal` is needed: xdist's
   default schedule first hands each worker a run of consecutive tests, which put all 20 imp7 locality tests (6-7 min
   each) on one worker (imp7 shard, macOS arm64 `-n 4`, 2026-10-28: 7303 s with `load`, 2314 s with `worksteal`).
@@ -815,6 +826,10 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   large_dd2c 740 s then 450 s, dnull_imp2 490 s then 600 s, imp7 850-900 s then 1255-1267 s (runs 42718886354 and
   42739703331, 2026-11-09/10: 72 min with large_dd2c as one leg, 63.7 min with imp7 as two legs of 3 rounds each),
   hence the splits. With 15 legs (2026-11-10, before the families added since) the run took 41.7 min (run 42747608872, slowest leg imp7/locality-ip 39.6 min).
+  dnbot_d (T14) runs as one leg: its 994 nightly items took 8.3 min at `-n 4` worksteal on macOS arm64 (31.4
+  worker-min, locality 20.3; its locality tests 3.7× cheaper than dnull_imp2's), about 20 min on CI by dnull_imp2's
+  Mac-to-EPYC 7763 ratio (2.8 for locality, 216 s vs about 600 s, run 46269049848); estimated, not yet a CI run
+  (`../uedge-wt/data/T14/leg-timing/`).
   Each leg logs its runner's CPU model: that run drew six (AMD EPYC 7763, 9V74, 9V45; Intel Xeon 8370C, 8573C,
   6973P-C), and the slowest test, imp7 `methi=44` at 1488 s on a Xeon 8370C, is only 1.2× under `--timeout 1800`
   (owner: keep 1800, 2026-11-10; a timeout goes back to the owner).
