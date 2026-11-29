@@ -20,6 +20,7 @@ bbb.mhdgeo=1
 bbb.gengrid=0
 com.geometry="snowflake105"
 com.isnonog=1
+com.redopltvtag=1  # extrapolate the plate mesh angles, as imp7 (AIUE-170): without it the corner ix=1 iy=28 carries the macOS -O3 (FMA) spread that would raise rtol ti 36 % (T21; provisional, owner question)
 com.isgriduehdf5=1
 bbb.GridFileName="gridue.hdf5"
 
