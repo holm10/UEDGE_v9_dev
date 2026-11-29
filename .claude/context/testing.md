@@ -32,8 +32,15 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   the owner's settings (cftiexclg 0, the atoms' Tg boundary options 2/4/4/4/4, the drift heating on) to its deck. The
   base state of `d_mols_tg` misses the ratio rule in its two Tg blocks, accepted by the owner
   (`accepted_ratio` in `family.toml`).
-  The seven small families (`d_mols_tg` and `d_only_tg` added by T22) keep all their files in git; the three owner families (`large_dd2c`, `dnull_imp2`,
-  `imp7`, AIUE-91) keep only `input.py` and `family.toml` there: their grid, `inputs.h5`, states and `sigma.h5` are
+  `sf105_imp6` (T21; owner, 2026-11-28) is the only snowflake family: the owner's `snowflake105` case (D, inertial
+  D atoms, C 1+..6+ as ion species, drifts and potential on, 69x28, `nxpt = 2`, neq 29820), its UETOOLS deck in
+  normal form. It is masked: its files keep no trace of the case's origin, and its state was relaxed four time steps
+  on the family grid before `make_base_state` (masking only). Its deck sets `com.redopltvtag = 1`, as imp7's, against
+  a macOS -O3 spread at the plate corner ix = 1, iy = 28. Its base state misses the ratio rule in the C5+ continuity
+  block, accepted by the owner. Its `[regions]` use the snowflake105 rule (Comparator, below). Its children are the
+  slowest of the owner families (2.8 s steady, about 3,760 CPU-s for the sweep on an M4 Pro).
+  The seven small families (`d_mols_tg` and `d_only_tg` added by T22) keep all their files in git; the four owner
+  families (`large_dd2c`, `dnull_imp2`, `imp7`, AIUE-91; `sf105_imp6`, T21) keep only `input.py` and `family.toml` there: their grid, `inputs.h5`, states and `sigma.h5` are
   release assets of the release their manifest names (`yldot-data-v13` since AIUE-101; owner, 2026-10-22, D6),
   gitignored, with their SHA-256s only in `references/<f>.manifest.json` (owner, 2026-10-21); a manifest naming
   release assets under `families/<f>/` is what makes an owner family (`manifest.owner_family`). `conftest.py` fetches every manifest's release assets at the start of the session
@@ -118,11 +125,14 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `yldot_J`, and the `intake` configuration (`issfon=1` at `reference_state.h5`, no variant) returning `yldot` and
   `sfscal`; every configuration also returns `idx*`, `igyl`, the `is<eq>onxy` masks and the grid indices.
 - **Comparator** `tests/yldot/harness/compare.py`: maps every row to (equation, species, ix, iy, region) from those
-  arrays only, checked as a bijection (`IndexTruthError`). Regions follow one of three rules, chosen by the
+  arrays only, checked as a bijection (`IndexTruthError`). Regions follow one of four rules, chosen by the
   `[regions]` source keys and checked against the live grid: single null (ixpt1, ixpt2, iysptrx), slab half mesh
-  (nxcore, nxleg, nycore), or double null (`nxpt = 2`, upper X-point primary: ixlb, ixrb, ixpt1, ixpt2, iysptrx1,
+  (nxcore, nxleg, nycore), double null (`nxpt = 2`, upper X-point primary: ixlb, ixrb, ixpt1, ixpt2, iysptrx1,
   iysptrx2 per mesh half; guard also at the cut, ix = ixrb(1)+1 and ixlb(2); regions pf_upper, pf_lower,
-  sol_between and four legs; owner, 2026-10-21, AIUE-91). The species in a label is Fortran's 1-based `ifld`/`igsp`.
+  sol_between and four legs; owner, 2026-10-21, AIUE-91), or snowflake105 (the double-null keys plus `rule =
+  "snowflake105"`, which that rule refuses since iysptrx2(1) > iysptrx1(1): six poloidal segments from the cut map of
+  `bbb/odesetup.m:2319-2353`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21;
+  `tests/yldot/harness/compare.py:168-200`). The species in a label is Fortran's 1-based `ifld`/`igsp`.
   Then the PRD §7.4 per-entry tolerance (σ = 0 floors,
   `ToleranceEscalation`), the full-vector comparator and the first differing diagnostic in `pandf` order. Each
   failing-row line of its report names the label, ref, new, diff, tol, ratio = |diff|/tol and rel = diff/|ref|
@@ -448,10 +458,12 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   where σ_i = 0). The Linux side is `tests/yldot/linux/` (Ubuntu 24.04 amd64 by digest, exact apt and pip pins;
   `collect.sh` builds a `git archive` of one commit; `generate.sh`, run from the mounted `tests/`, does the same for
   `make_references.py`, and refuses (exit 2) a build whose extensions call libmvec, AIUE-211). macOS `-O3` is the outlier the serial pairs measure. Since AIUE-92 it covered all eight
-  families, and since T22 ten (the Tg families' own collections added to AIUE-92's, so the eight keep their sigma):
-  `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until T22, owner-accepted rise) and `up` 1.589e-8 (dnull_imp2's
-  atoms on its wall ring);
-  imp7 sets none (`com.redopltvtag = 1`, AIUE-170). Its collections are kept in `../uedge-wt/data/AIUE-92/`. AIUE-92's are
+  families, since T22 ten (the Tg families' own collections added to AIUE-92's, so the eight keep their sigma) and
+  since T21 eleven (sf105_imp6's own collections added to T22's set, `../uedge-wt/data/T21/analyze-in-v2/`; no rtol
+  moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until T22, owner-accepted rise) and `up` 1.589e-8
+  (dnull_imp2's atoms on its wall ring);
+  imp7 and sf105_imp6 set none (`com.redopltvtag = 1`, AIUE-170; without it sf105_imp6's plate corner would have
+  raised `ti` 36 %, T21). Its collections are kept in `../uedge-wt/data/AIUE-92/`. AIUE-92's are
   runs with the real rate tables; T169 kept the file and every `sigma.h5` for the synthetic ones (owner, D2): with
   them every spread of mac-serial, mac-noopt and linux-serial is at most 0.0114 of its tolerance, in the eight families
   of that time (`../uedge-wt/data/T169/roundoff-final`; measured before T22's `tg` rise).
@@ -566,7 +578,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   (runtime per shard: the ticket's Validation record)
   and 47 min on `--noopt`, one process; update these figures only when a ticket moves the count or the runtime by more than
   about 10 %, the exact count goes in the ticket's Validation record; about 7 min of the runtime are
-  `test_variants.py`, about 35 s the three owner families' `test_states`, `test_index_truth` and `test_history` runs
+  `test_variants.py`, about 35 s the owner families' (three before T21) `test_states`, `test_index_truth` and `test_history` runs
   (about 250 s before T12 dropped their unused `issfon = 1` evaluations; the PR tier then: 6,766 tests, 14.5 min
   serial, 152 s wall with `-n 8`, serial build, Darwin arm64, 2026-11-18, T12); with `-n 8` before T12: 325 s wall on
   that machine, 2026-10-25, AIUE-103):
