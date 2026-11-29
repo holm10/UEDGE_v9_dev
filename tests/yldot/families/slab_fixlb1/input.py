@@ -171,6 +171,8 @@ bbb.rlx=.4
 com.isgrdsym = 0
 com.nycore[0] = 0
 bbb.isfixlb[0] = 1
+bbb.isnfmiy = 0         # no X-point correction: the half slab has no left X-point (ixpt1 = -1), and isnfmiy = 1
+                        # indexes ix = -1 (bbb/pandf_plasma_momentum.m:313-353; bug T243; owner, 2026-11-28)
 # The fixed values (owner, 2026-11-28, T16 decision 4): the mapped start state's peak at ix = 0
 # (tests/yldot/tools/make_half_slab_state.py map), no flow through the symmetry plane; default widths and yylb0.
 bbb.nib[0] = 2.0e19     # ions [m**-3]

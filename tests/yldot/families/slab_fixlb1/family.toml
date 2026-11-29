@@ -14,7 +14,7 @@ neq = 4284
 
 [source]
 family = "slab_phi"  # this suite's family; its [source] records the original case
-input = "slab_phi's input.py, then the block 'Half slab with a fixed left boundary' (com.isgrdsym = 0, com.nycore[0] = 0, bbb.isfixlb[0] = 1, nib/upb/teb/tib as the owner chose: the mapped state's peak at ix = 0, upb 0)"
+input = "slab_phi's input.py, then the block 'Half slab with a fixed left boundary' (com.isgrdsym = 0, com.nycore[0] = 0, bbb.isfixlb[0] = 1, bbb.isnfmiy = 0: no left X-point, bug T243, nib/upb/teb/tib as the owner chose: the mapped state's peak at ix = 0, upb 0)"
 state = "slab_phi's reference_state.h5 (as below), mapped and relaxed by tools/make_half_slab_state.py"
 state_sha256 = "8ffb1bd5537b9964d8c4065c1f253da882f60cb9f3ef44ccaa836db8895c39f8"
 generator = "tools/make_half_slab_state.py map slab_fixlb1, then relax --wall 1200 (defaults: dt0 1e-10, max-fail 40): 19 steps to t = 3.010e-07 s, stopped by the sanity guard (nis[0] above 2x the start's maximum, at the plate)"
@@ -22,11 +22,11 @@ generator_commit = "99d673981f71b07b36df956e3e6b496e6653cb65"  # the sources bui
 
 [reference_state]
 file = "reference_state.h5"
-origin = "slab_phi's state mapped onto the half slab by distance to the plate and relaxed 19 time steps (t = 3.01e-07 s), not converged (owner, 2026-11-28, T16 decision 2); re-saved after one exmain, a round-trip fixed point (AIUE-140)"
+origin = "slab_phi's state mapped onto the half slab by distance to the plate and relaxed 19 time steps (t = 3.010e-07 s), not converged (owner, 2026-11-28, T16 decision 2); re-saved after one exmain, a round-trip fixed point (AIUE-140)"
 norm = "nksol max |sfscal*yldot| <= ftol"
 ftol = 1e-08
-fmax = 1.4267e-01
-fnrm_l2 = 5.5904e-01
+fmax = 1.4266e-01
+fnrm_l2 = 5.5945e-01
 converged = false  # information only, gates nothing (owner, 2026-11-28, T16)
 build_commit = "99d673981f71b07b36df956e3e6b496e6653cb65"
 build = "serial"
@@ -43,13 +43,13 @@ near_floor_tes = { reference = 0, base = 0 }
 near_floor_tis = { reference = 0, base = 0 }
 near_floor_tgs = { reference = 0, base = 0 }
 near_floor_ngs = { reference = 0, base = 0 }
-base_state_sha256 = "85615790a7e038adaf32c797680c5b06591621f626314e4fb0d0804fb507c0c2"
-reference_state_sha256 = "9fb0a4e310eb71c5540bd355023f19c3485d703f32661f9fe76649e52e5f9006"
-base_state_data_sha256 = "1020afe919a51004cbdab07adf8dccce0aaf3689dea6fb38ca2cd51744b27a9b"
-reference_state_data_sha256 = "563714e49325e94775b70677fbe3b9984affc4ef845255a62637b587e77cef33"
-source_state_sha256 = "bae3e15b332afe0ce2e0e37d8a94452b7371f09df06701aecc57ee60b342c46d"
+base_state_sha256 = "ec18acee33f3b75fa409dc7cd0d050fd0a2b7b15b78b5d860431bdc3b4085fac"
+reference_state_sha256 = "90dcc693bb41e289a19c0201f70108a2cc894a110952f37225b6c1c59c76449e"
+base_state_data_sha256 = "717f29c05e698a0f0669995eba36dab309542768c2b4ba84c41cbf9b5a125ec8"
+reference_state_data_sha256 = "9ca42c2684189a303f3dac53932fc6d2d4e4d08d5d32849f32c12187fb1eecaa"
+source_state_sha256 = "975a1fa5b3992c1f3b815989dccf4af03e8edf8d26b8d0e74c67df9be94a537c"
 roundtrip_fixed_point = true  # both states: one exmain changes no saved entry (AIUE-140)
-roundtrip_changes_source = { nis = 0, ups = 46, tes = 0, tis = 2, phis = 0, ngs = 0, tgs = 2 }
+roundtrip_changes_source = { nis = 0, ups = 43, tes = 0, tis = 0, phis = 0, ngs = 0, tgs = 0 }
 
 [limiter_report]
 flalfe_qr_ge_1_reference = 96
@@ -74,11 +74,11 @@ steady_plus_minus_rows = 0
 gated_rows = 0
 flags = { ishosor = 0, ismcnon = 0 }
 reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
-child_wall_s = { steady = 0.1324, timestep = 0.1379 }
-eval_in_child_s = { steady = 0.085, timestep = 0.135 }
-pandf_s = 8.31e-04
-n_variants = { steady = 1328, timestep = 9 }
-sweep_cpu_s = 177
+child_wall_s = { steady = 0.0955, timestep = 0.1069 }
+eval_in_child_s = { steady = 0.0689, timestep = 0.0828 }
+pandf_s = 8.27e-04
+n_variants = { steady = 1330, timestep = 9 }
+sweep_cpu_s = 128
 
 [regions]  # the half-mesh rule (owner, 2026-10-20, AIUE-83): symmetry boundary at ix = 0, one leg; core 1..nxcore,
            # leg nxcore+1..nx, closed rows 1..nycore, none here (tests/yldot/harness/compare.py:164-195). ixpt1 = -1, ixpt2 = 8.
