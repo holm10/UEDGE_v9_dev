@@ -51,7 +51,8 @@ INTAKE_TIMEOUT_FACTOR = 5
 # factor of its keys; times the locality factor too): bbb.isdtsfscal = 1 makes exmain call sfsetnk
 # (bbb/odesolve.m:303), which builds a full finite-difference Jacobian. Owner, 2026-11-28, T224 D1-D2: at least 2x
 # margin on the slowest CI runner (AMD EPYC 7763, 4 workers); there imp7's child took 115.5 s of 120 (run
-# 46163196484) and large_dd2c's 82.4 s (run 46150207410); 4 also covers the -O0 coverage build (D3)
+# 46163196484) and large_dd2c's 82.4 s (run 46150207410); 4 also covers the -O0 coverage build (D3). It scales an
+# explicit timeout= too: make_references.py and variant_tolerances.py pass 5 x timeout_s, so 20 x for these children
 VARIANT_TIMEOUT_FACTORS = {"bbb.isdtsfscal": 4}
 START_ENV = {"UEDGE_BANNER": "0", "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
              "GFORTRAN_UNBUFFERED_PRECONNECTED": "y"}  # the last one: Fortran output reaches the log before a crash
