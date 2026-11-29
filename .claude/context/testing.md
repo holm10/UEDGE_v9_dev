@@ -47,7 +47,14 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   case is masked (no trace of its origin is kept), its state relaxed five time steps on the family grid before
   `make_base_state`, its deck sets `com.redopltvtag = 1` (as imp7's: without it macOS `-O3` raised the ni and ti
   rtol of every family) and `idxn[0]` misses the ratio rule (`accepted_ratio`).
-  The seven small families (`d_mols_tg` and `d_only_tg` added by T22) keep all their files in git; the five owner
+  The half-slab families (T16; owner, 2026-11-28) run slab_phi's generated slab with `com.isgrdsym = 0` (the
+  symmetry plane at ix = 0, the plate at ix = nx+1) for the family-level `bbb.isfixlb`: `slab_fixlb2` (`nycore = 1`,
+  `isfixlb = 2`, the symmetry point, neq 4522) and `slab_fixlb1` (`nycore = 0`, `isfixlb = 1`, fixed profiles from
+  `nib`/`upb`/`teb`/`tib` at ix = 0, neq 4284). No such deck starts from flat profiles, so their states come from
+  `tests/yldot/tools/make_half_slab_state.py` (slab_phi's state mapped by distance to the plate, a few guarded time steps, not
+  converged); `bbb.isfixlb` stays EXCLUDED with its old reason text, which every manifest stores (owner). `bbb.isfixrb`
+  needs the mirrored mesh: T236.
+  The nine small families (`d_mols_tg` and `d_only_tg` added by T22, `slab_fixlb2` and `slab_fixlb1` by T16) keep all their files in git; the five owner
   families (`large_dd2c`, `dnull_imp2`, `imp7`, AIUE-91; `sf105_imp6`, T21; `dnbot_d`, T14) keep only `input.py` and `family.toml` there: their grid, `inputs.h5`, states and `sigma.h5` are
   release assets of the release their manifest names (`yldot-data-v13` since AIUE-101; owner, 2026-10-22, D6),
   gitignored, with their SHA-256s only in `references/<f>.manifest.json` (owner, 2026-10-21); a manifest naming
@@ -311,7 +318,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   --fixed-point-only`, an `issfon = 0` finite check of yldot and the round trip only, which `test_states.py` runs (T12);
   `make`, which re-saves both states after one `exmain`, refuses one that is not a fixed point, and takes
   `--accept-ratio BLOCK` for a block the owner lets miss the ratio rule, refused when the block is unknown or meets the
-  rule (T22)); `intake_check.py` (per-row
+  rule (T22)); `make_half_slab_state.py` (`map`, `relax`, `fmax`: the half-slab families' source states, Families
+  above; `relax` keeps the last time step whose ni, te and ti stay within [0.5x min, 2x max] of the start; T16);
+  `intake_check.py` (per-row
   scaled residuals at `reference_state.h5`, tables for the owner; its one flag, exit 3, is `fmax_problem`, the rule
   `test_intake.py` applies; T25); `measure_history.py` (`run`:
   W and P from exmain/pandf repeats in fresh processes, the -1 → +1 → -1 flag sequence, steady +1 vs -1 with the
@@ -383,7 +392,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   takes new weights w = 1/tol of the new default instead, so there a moved default or a tolerance change moves
   `sketch_weight` and, with the same N and blocks, leaves the thresholds c·sqrt(N) as they are, `tests/yldot/harness/store.py:286`; T22, T203): regenerate in
   full after one, AIUE-99 review; it takes every following word (`nargs="+"`,
-  `tests/yldot/tools/make_references.py:1571`), so name the families first: `generate … d_only ortho --only
+  `tests/yldot/tools/make_references.py:1572`), so name the families first: `generate … d_only ortho --only
   bbb.isfixrb`, AIUE-198; the copied entries keep their `reason` text, so an `--only` release's provenance commit is
   where only the regenerated entries were computed, AIUE-98, AIUE-206)
   and `--full` (dense vectors for localization). `--prune` and `--rename OLD=NEW…` (AIUE-95; owner, 2026-10-28, D1;
@@ -895,7 +904,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   owner family that shares a job runs its evaluations one after another, at the pre-T19 cost. An `--only` dispatch
   re-runs each owner
   family's default and its stored variant locality patterns (only `--prune` and `--rename` copy them,
-  `tests/yldot/tools/make_references.py:791`), so run
+  `tests/yldot/tools/make_references.py:792`), so run
   42760918518 (`--only bbb.newapi` on d_c, large_dd2c and imp7, AMD EPYC 7763) spent 9315 s in large_dd2c's children
   and 18549 s in imp7's (22 evaluations each) and took 316 of the 350 minutes: dispatch imp7 alone, where its
   locality runs also go `--jobs` at a time (AIUE-242, T19), three
@@ -925,7 +934,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   `audit/<family>.audit.json`): its `findings` (owner problems, such as a default that fails under the audit) must be
   empty or explained, and its `failed` (every variant whose audit run failed: INVALID `bounds-check:` on a runtime
   error, a finding when the serial build classifies it other than INVALID) is checked against the plan's expected set
-  (`tests/yldot/tools/make_references.py:608`; T178, T187). To run the suite against a `yldot-generated` artifact
+  (`tests/yldot/tools/make_references.py:609`; T178, T187). To run the suite against a `yldot-generated` artifact
   before its publish (a local preview): first run `fetch_data.py` with the installed manifests, since a family whose
   manifest has no release is skipped whole, its unchanged `families/<f>/*.h5` assets too
   (`tests/yldot/tools/fetch_data.py:145`; T23: `test_sensitive[large_dd2c-set:lg-pfphi1]` errored on a clone that had
