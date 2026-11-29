@@ -21,6 +21,7 @@ bbb.gengrid=0
 bbb.GridFileName="gridue.hdf5"
 com.isgriduehdf5=1
 com.isudsym=1
+com.redopltvtag=1  # extrapolate the plate mesh angles: macOS -O3 spread at the outer plate otherwise (AIUE-170's fix; owner, 2026-11-29, T14)
 com.nxleg[0,:]=[16, 2]  # nxleg(1,1:2): the deck's row 0 (nxc = nxleg(1,1)+nxcore(1,1) = 30)
 com.nxcore[0,:]=[14, 4]  # nxcore(1,1:2)
 

@@ -23,15 +23,15 @@ grid = "gridue.hdf5"  # masked: the runid blanked, no attributes
 grid_sha256 = "e80b801d41259c142cf9b30e422af5cfdcff936e8fc7786ba179723339566ae3"
 state = "state.h5"  # masked: restore/bbb only; computed on another mesh, restored by index on purpose (owner, 2026-11-28)
 state_sha256 = "636c9fbe23e52849ad271727b8656b4fe9c3c84146258f7ea8b4701a5afda33a"
-input_changes = "normal form of the UETOOLS deck (UETOOLS' load and input.py give bit-identical yldot, 18216 of 18216 rows, T14 planning probe): bbb.restart=1 and the state restore removed; aph.aphdir, api.apidir set to ../../data; geometry = dnbot (owner, 2026-11-28; the deck had snull with isudsym = 1); bbb.ncore[0] = 5e19 (the yaml's 5.e19, read as a string by YAML); com.nxleg[0,:] = [16, 2] and com.nxcore[0,:] = [14, 4], the yaml's row 0 (UETOOLS fills the arrays in another order; nxleg(1,1), nxcore(1,1) and yldot are the same); bbb.cngflox set once, to the deck's effective 1 (it set 0, then 1); bbb.wgasi as run (a repeated yaml key keeps only wgasi[1] = 0.2); diffusivities read from inputs.h5, uniform as in the owner's arrays (dif_use, kye_use, kyi_use 0.5, tray_use 0, difni 0.5 from index 1, travis 1, fcdif 1)"
+input_changes = "normal form of the UETOOLS deck (UETOOLS' load and input.py give bit-identical yldot, 18216 of 18216 rows, T14 planning probe): bbb.restart=1 and the state restore removed; aph.aphdir, api.apidir set to ../../data; geometry = dnbot (owner, 2026-11-28; the deck had snull with isudsym = 1); com.redopltvtag = 1 added (owner, 2026-11-29: without it macOS -O3 differs from -O0 and Linux at the outer plate by 1.2e-9 of the ni block, AIUE-170's mechanism, and would raise the ni and ti rtol of every family); bbb.ncore[0] = 5e19 (the yaml's 5.e19, read as a string by YAML); com.nxleg[0,:] = [16, 2] and com.nxcore[0,:] = [14, 4], the yaml's row 0 (UETOOLS fills the arrays in another order; nxleg(1,1), nxcore(1,1) and yldot are the same); bbb.cngflox set once, to the deck's effective 1 (it set 0, then 1); bbb.wgasi as run (a repeated yaml key keeps only wgasi[1] = 0.2); diffusivities read from inputs.h5, uniform as in the owner's arrays (dif_use, kye_use, kyi_use 0.5, tray_use 0, difni 0.5 from index 1, travis 1, fcdif 1)"
 
 [reference_state]
 file = "reference_state.h5"
-origin = "owner case state, masked, relaxed 5 time steps of dtreal 1e-8 s on this grid (the first halved once; owner, 2026-11-28, T14), then re-saved after one exmain, a round-trip fixed point (AIUE-140)"
+origin = "owner case state, masked, relaxed 5 time steps on this grid (owner, 2026-11-28, T14: dtreal 1e-8 s, halved on a failed step: 2.5e-9, 3.1e-10, then 3 x 1e-8 s), then re-saved after one exmain, a round-trip fixed point (AIUE-140)"
 norm = "nksol max |sfscal*yldot| <= ftol"
 ftol = 1e-08
-fmax = 1.1461e+00  # with the synthetic rate files (T169)
-fnrm_l2 = 7.6640e+00
+fmax = 1.1298e+00  # with the synthetic rate files (T169)
+fnrm_l2 = 7.8423e+00
 converged = false  # information only, gates nothing (owner: a converged state is not needed, 2026-11-28)
 build_commit = "99d673981f71b07b36df956e3e6b496e6653cb65"  # the Fortran measured
 build = "serial"
@@ -41,19 +41,19 @@ uedge_ver = "8.1.2-beta.0"
 sigma = 0.02
 seed = 14030
 rule = "every (equation, species) block: RMS(raw yldot at base) / RMS(at reference) >= 10"
-min_block_ratio = 16.45  # over the blocks not accepted
-accepted_ratio = { "idxn[0]" = 1.708 }  # the owner's exceptions to the rule (--accept-ratio): the relaxed reference is far from balance in ni (rms 5.6e5); 2.30 at sigma 0.03, 3.59 at 0.05 (owner, 2026-11-28, T14)
+min_block_ratio = 14.56  # over the blocks not accepted
+accepted_ratio = { "idxn[0]" = 1.687 }  # the owner's exceptions to the rule (--accept-ratio): the relaxed reference is far from balance in ni (rms 5.8e5); 2.30 at sigma 0.03, 3.59 at 0.05 with the first deck (owner, 2026-11-28, T14)
 floors = "te, ti >= temin*ev; tg >= tgmin*ev; ng >= 0.1*ngbackg(igsp); impurity ni >= 0.1*nzbackg(ifld)"
 near_floor_factor = 1.1
 near_floor_tes = { reference = 0, base = 0 }
 near_floor_tis = { reference = 0, base = 0 }
 near_floor_tgs = { reference = 0, base = 0 }
 near_floor_ngs = { reference = 0, base = 0 }
-base_state_sha256 = "0e9310e9352f61c943d2b42d5ae73a0e71f194d47d4d3e85caab5373782ffac0"
-reference_state_sha256 = "455a95806490255da1d888b150fb4a602e250c0a13d24942a02dbc0dfee382a7"
-base_state_data_sha256 = "532182023b2eaac46168f1b851153d5f3afddf8ba32048dfedb09e7845b3f51b"
-reference_state_data_sha256 = "57fb5d7d7450df62484f64ab4eec8cba17ceb925029a104b99d8f45c8fd07240"
-source_state_sha256 = "e3c2f4fe53f9f42d6f4278ba232e44b5a3cfd9a5fe93776a4f30240cd4f6b254"
+base_state_sha256 = "e16f63fad93ac491316e08a3ae0545c20c5204699b6c51b59b67d39a6e13adab"
+reference_state_sha256 = "8131d00e0773280b21e56383077cc0f0bdc4f6ce3e2dc3578f18a17fb3d1f403"
+base_state_data_sha256 = "a008be128c7ded8d0a4699143353e4c70608f2f391cb3004a9dcb90f26bf3851"
+reference_state_data_sha256 = "c9e9bdd813cd0f84bf59003ad44fddbd41c9ffd2b870a7d127b49282b40da3f5"
+source_state_sha256 = "87d93b3d1baec4311a6c5434483076cfa1423c45f7f9a19abecb73476deb422d"
 roundtrip_fixed_point = true  # both states: one exmain changes no saved entry (AIUE-140)
 roundtrip_changes_source = { nis = 0, ups = 0, tes = 0, tis = 0, phis = 0, ngs = 0, tgs = 0 }
 
@@ -68,8 +68,8 @@ timeout_s = 120  # per child
 dt_timestep_s = 1e-6  # timestep configuration, step 6c
 
 [history]  # tools/measure_history.py run (T14): rows that differ bit for bit, yldot plus yldot_J
-measured = "2026-11-28"
-build = "T21-serial"  # 99d67398 Fortran, --serial, one thread, Darwin arm64 (M4 Pro); tests/ on the T14 branch
+measured = "2026-11-29"
+build = "T14-serial"  # 99d67398 Fortran (the T14 branch changes none), --serial, one thread, Darwin arm64 (M4 Pro)
 uedge_ver = "8.1.2-beta.0"
 w_sweep = { steady = [0, 0], timestep = [0, 0] }  # exmain x 1 vs 2, 2 vs 3, each in a fresh process (p = 1)
 p_sweep = { steady = [0, 0], timestep = [0, 0] }  # pandf x 1 vs 2, 2 vs 3 (w = 1)
@@ -79,7 +79,7 @@ steady_plus_minus_rows = 0  # steady yldot_J vs yldot
 gated_rows = 0  # of those, removed by ishosor = 0 (the only flag-gated branch active in steady)
 flags = { ishosor = 0, ismcnon = 0 }
 reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"  # one process; report only
-child_wall_s = { steady = 0.3786, timestep = 0.4702 }  # one Runner child (forkserver), median of 5
+child_wall_s = { steady = 0.2859, timestep = 0.3648 }  # one Runner child (forkserver), median of 5
 
 [regions]
 # owner, 2026-11-28 (T14): the dnbot rule (harness/compare.py, derived_ranges): the single-null regions, with the
