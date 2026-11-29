@@ -1,0 +1,104 @@
+# yldot suite family (epic AIUE-9; tracker T16, owner, 2026-11-28): slab_phi's generated slab as a half slab
+# (com.isgrdsym = 0: the symmetry plane za0 at ix = 0, the plate at ix = nx+1) with bbb.isfixlb = 1, fixed
+# profiles (nib, upb, teb, tib) at ix = 0, and no core region (com.nycore[0] = 0). The deck is slab_phi's with the
+# block at the end of input.py. The state is slab_phi's mapped onto the half slab and relaxed a few time steps, not
+# converged.
+
+[family]
+name = "slab_fixlb1"
+grid = "generated"  # slab mesh generated from the grd.* settings in input.py; no grid file
+store = "full"
+rate_files = ["rates.adpak", "rates.strahl", "eh.dat", "atmc.dat", "nwfits", "ehr1.dat", "ehr2.dat", "thin.dat", "thickLyA.dat", "thickAllLy.dat", "ehrtau.dat", "b2frates", "ehr5.dat", "mist_c.synthetic"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir in input.py;
+                # relative paths: every evaluation must run with the family directory as cwd
+neq = 4284
+
+[source]
+family = "slab_phi"  # this suite's family; its [source] records the original case
+input = "slab_phi's input.py, then the block 'Half slab with a fixed left boundary' (com.isgrdsym = 0, com.nycore[0] = 0, bbb.isfixlb[0] = 1, nib/upb/teb/tib as the owner chose: the mapped state's peak at ix = 0, upb 0)"
+state = "slab_phi's reference_state.h5 (as below), mapped and relaxed by tools/make_half_slab_state.py"
+state_sha256 = "8ffb1bd5537b9964d8c4065c1f253da882f60cb9f3ef44ccaa836db8895c39f8"
+generator = "tools/make_half_slab_state.py map slab_fixlb1, then relax --wall 1200 (defaults: dt0 1e-10, max-fail 40): 19 steps to t = 3.010e-07 s, stopped by the sanity guard (nis[0] above 2x the start's maximum, at the plate)"
+generator_commit = "99d673981f71b07b36df956e3e6b496e6653cb65"  # the sources built; the tool is this branch's
+
+[reference_state]
+file = "reference_state.h5"
+origin = "slab_phi's state mapped onto the half slab by distance to the plate and relaxed 19 time steps (t = 3.01e-07 s), not converged (owner, 2026-11-28, T16 decision 2); re-saved after one exmain, a round-trip fixed point (AIUE-140)"
+norm = "nksol max |sfscal*yldot| <= ftol"
+ftol = 1e-08
+fmax = 1.4267e-01
+fnrm_l2 = 5.5904e-01
+converged = false  # information only, gates nothing (owner, 2026-11-28, T16)
+build_commit = "99d673981f71b07b36df956e3e6b496e6653cb65"
+build = "serial"
+uedge_ver = "8.1.2-beta.0"
+
+[perturbation]
+sigma = 0.05  # the smallest of 0.02/0.03/0.05 that passes (0.02: 4.42, 0.03: 6.56 in ni[1])
+seed = 16001
+rule = "every (equation, species) block: RMS(raw yldot at base) / RMS(at reference) >= 10"
+min_block_ratio = 10.91
+floors = "te, ti >= temin*ev; tg >= tgmin*ev; ng >= 0.1*ngbackg(igsp); impurity ni >= 0.1*nzbackg(ifld)"
+near_floor_factor = 1.1
+near_floor_tes = { reference = 0, base = 0 }
+near_floor_tis = { reference = 0, base = 0 }
+near_floor_tgs = { reference = 0, base = 0 }
+near_floor_ngs = { reference = 0, base = 0 }
+base_state_sha256 = "85615790a7e038adaf32c797680c5b06591621f626314e4fb0d0804fb507c0c2"
+reference_state_sha256 = "9fb0a4e310eb71c5540bd355023f19c3485d703f32661f9fe76649e52e5f9006"
+base_state_data_sha256 = "1020afe919a51004cbdab07adf8dccce0aaf3689dea6fb38ca2cd51744b27a9b"
+reference_state_data_sha256 = "563714e49325e94775b70677fbe3b9984affc4ef845255a62637b587e77cef33"
+source_state_sha256 = "bae3e15b332afe0ce2e0e37d8a94452b7371f09df06701aecc57ee60b342c46d"
+roundtrip_fixed_point = true  # both states: one exmain changes no saved entry (AIUE-140)
+roundtrip_changes_source = { nis = 0, ups = 46, tes = 0, tis = 2, phis = 0, ngs = 0, tgs = 2 }
+
+[limiter_report]
+flalfe_qr_ge_1_reference = 96
+flalfe_qr_ge_1_base = 204
+
+[evaluation]  # measured (tracker T16, [history]); W = P = 1, no child reuse (owner rule, 2026-10-21)
+w = 1  # exmain warm-up count, PRD section 6 step 5
+p = 1  # pandf repeats, steps 8 and 8b
+child_reuse = false  # one fresh child per evaluation (owner, 2026-10-21, AIUE-86)
+timeout_s = 120  # per child
+dt_timestep_s = 1e-6  # timestep configuration, step 6c
+
+[history]  # tools/measure_history.py run (tracker T16): rows that differ bit for bit, yldot plus yldot_J
+measured = "2026-11-28"
+build = "T16-serial"  # this branch at 99d67398, --serial, one thread, Darwin arm64
+uedge_ver = "8.1.2-beta.0"
+w_sweep = { steady = [0, 0], timestep = [0, 0] }
+p_sweep = { steady = [0, 0], timestep = [0, 0] }
+control_two_processes = { steady = 0, timestep = 0 }
+flag_sequence = { steady = 0, timestep = 0 }
+steady_plus_minus_rows = 0
+gated_rows = 0
+flags = { ishosor = 0, ismcnon = 0 }
+reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
+child_wall_s = { steady = 0.1324, timestep = 0.1379 }
+eval_in_child_s = { steady = 0.085, timestep = 0.135 }
+pandf_s = 8.31e-04
+n_variants = { steady = 1328, timestep = 9 }
+sweep_cpu_s = 177
+
+[regions]  # the half-mesh rule (owner, 2026-10-20, AIUE-83): symmetry boundary at ix = 0, one leg; core 1..nxcore,
+           # leg nxcore+1..nx, closed rows 1..nycore, none here (tests/yldot/harness/compare.py:164-195). ixpt1 = -1, ixpt2 = 8.
+guard = "ix in {0, nx+1} or iy in {0, ny+1}"
+nx = 32
+ny = 16
+ix_inner_leg = []
+ix_core = [1, 8]
+ix_outer_leg = [9, 32]
+iy_closed = [1, 0]  # empty: nycore = 0 (the rule's [1, nycore]; span() reads it as no rows)
+iy_open = [1, 16]  # SOL and leg
+source = { nxcore = 8, nxleg = 24, nycore = 0 }  # com.nxcore[0,1], nxleg[0,1], nycore[0]
+cells = { guard = 100, core = 0, pf = 0, inner_leg = 0, sol = 128, outer_leg = 384 }
+
+[locality]  # PRD 7.5 (AIUE-100); owner, 2026-10-22: delta_loc and m_loc by rule D3, causes D2
+delta_loc = 1e-6
+m_loc = 100.0
+columns = "all"  # every column (AIUE-101 Q1: the small families)
+variants = "listed"  # as slab_phi: the bbb.meth* variants and the window inputs store a pattern (AIUE-101 Q3)
+calibration = "inherited from slab_phi (D3), not recalibrated: delta_loc and m_loc are one value for all small families."
+
+[locality.causes]  # the causes of the default pattern
+pending = "measured at the host preview (tracker T16, task 7); replaced by the measured causes before the release"

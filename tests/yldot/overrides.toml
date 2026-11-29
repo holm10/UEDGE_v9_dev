@@ -136,6 +136,11 @@ reason = "family-level: fixed left-boundary setup; no family yet (AIUE-173); own
 exclude = true
 reason = "family-level: right-boundary symmetry point (isfixlb's twin); no family yet (AIUE-173); owner 2026-10-24 (AIUE-99)"
 
+["bbb.rlimiter"]
+values = [0.01]
+families = ["slab_fixlb2"]
+reason = "limiter position at ix = 0 for isfixlb = 2 (bbb/bbb.v:722); the default 1e20 m lies beyond every yylb, so the yylb > rlimiter branches (bbb/pandf_boundary.m:3037-3111) need a value inside slab_fixlb2's yylb range (-0.0005..0.045 m): 0.01 m puts the rows iy >= 11 beyond it (tracker T16)"
+
 # ---------------------------------------------------------------- build-dependent results (owner 2026-10-24, AIUE-99)
 # At -O0 these variants crash or give garbage in the owner families while the Linux references pass: excluded until
 # their bug is fixed, which removes these entries and regenerates them with make_references.py --only.
