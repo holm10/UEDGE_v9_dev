@@ -491,7 +491,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   variant counts per family, every problem with family, run, block, largest |diff|/tol, first intermediate and cells)
   and `impact.json` (working documents, never committed), and prints `Impact: <declaration> diff diff exit <code>
   sha256 <digest of impact.md>`. Exit 3 = owner. One run with the full-store variants (7,772 runs per build) took 7 min
-  17 s at `--jobs 8` on macOS arm64, two builds of about 87 s each (T263 smoke run, 2026-11-29). `test_impact_unit.py`.
+  17 s at `--jobs 8` on macOS arm64, two builds of about 87 s each (T263 smoke run, 2026-11-29); 16 runs at `--jobs 6`
+  took 463-631 s each (T263 S2/S3). Declarations translated from a mutation header describe the defaults only:
+  timestep and equation-switch variants then fire undeclared blocks (exit 3, T263). `test_impact_unit.py`.
   `sketch_sensitivity.py` (PRD §7.11 d, AIUE-92): `run <family>... --from-collection DIR | --from-store` per
   sketch-store block the weighted single-entry threshold δ_b/w_i (bisection-checked), R_i = δ_b/(tol_i·w_i) against
   R_max = 2·c·sqrt(N) (a block over it is an owner finding), the worst cell's multiple per region and, with
