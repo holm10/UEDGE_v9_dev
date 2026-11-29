@@ -1,0 +1,28 @@
+{
+  "external": {
+    "families/dnbot_d/base_state.h5": {
+      "bytes": 228832,
+      "sha256": "e16f63fad93ac491316e08a3ae0545c20c5204699b6c51b59b67d39a6e13adab"
+    },
+    "families/dnbot_d/gridue.hdf5": {
+      "bytes": 990408,
+      "sha256": "e80b801d41259c142cf9b30e422af5cfdcff936e8fc7786ba179723339566ae3"
+    },
+    "families/dnbot_d/inputs.h5": {
+      "bytes": 151416,
+      "sha256": "787decf1ccebc6730a7142f7de36fbb4fc95e3865a82229efa0e2016a01b9c43"
+    },
+    "families/dnbot_d/reference_state.h5": {
+      "bytes": 228832,
+      "sha256": "8131d00e0773280b21e56383077cc0f0bdc4f6ce3e2dc3578f18a17fb3d1f403"
+    },
+    "families/dnbot_d/sigma.h5": {
+      "bytes": 338128,
+      "sha256": "6a35a30ad2ba533bf9711e4ebdfaea02a597faeaeec210a54af5008bc4894416"
+    }
+  },
+  "family": "dnbot_d",
+  "release": "yldot-data-v36",
+  "schema": 1,
+  "store": "sketch"
+}
