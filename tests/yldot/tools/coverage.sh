@@ -14,9 +14,11 @@
 #     YLDOT_START_METHOD=spawn is exported;
 #   - processes running at once merge their counts into the same .gcda files exactly, so pytest -n is safe;
 #   - no pytest --timeout (owner, 2026-11-10, D4): -O0 --coverage runs 2.3-2.8x slower than -O3; a test killed early
-#     would under-report. The harness's own child timeouts (family.toml timeout_s) are unchanged; a child it kills
-#     writes no counts, so the run lists the tests whose JUnit record has a "no result after" message and a nonzero
-#     count is reported as a failure.
+#     would under-report. The harness's own child timeouts are not scaled for this build: family.toml timeout_s, times
+#     the harness's factors (process.py; bbb.isdtsfscal x 4: per tracker T224's issue, it was the only child killed
+#     in the -O0 runs of AIUE-246, T22 and T20; owner, 2026-11-28, T224 D3: no separate coverage scale); a child it
+#     kills writes no counts, so the run lists the tests whose JUnit record has a "no result after" message and a
+#     nonzero count is reported as a failure.
 # Exit codes: 0 done (test failures are recorded in the .meta, not fatal), 1 a check failed (no counts written, a
 # harness timeout), 2 usage or a refused setup.
 set -uo pipefail

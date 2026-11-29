@@ -44,8 +44,16 @@ EVALUATION_DEFAULTS = {"w": 2, "p": 2, "timeout_s": 120.0, "dt_timestep_s": 1e-6
 LOCALITY_TIMEOUT_FACTOR = 30
 # the timeout of an intake evaluation, in units of the family's timeout_s: the intake's exmain with issfon = 1 builds
 # and factors the Jacobian, 25-30x a steady child (owner, 2026-11-12, AIUE-288 D1: imp7's intake took up to 114 s of
-# 120 on CI amd64 with 4 workers, 30 s alone on macOS arm64); steady, timestep and variant children keep timeout_s
+# 120 on CI amd64 with 4 workers, 30 s alone on macOS arm64); steady and timestep children keep timeout_s, and variant
+# children keep it unless VARIANT_TIMEOUT_FACTORS lists a key they assign
 INTAKE_TIMEOUT_FACTOR = 5
+# the timeout of a variant child that assigns one of these keys, in units of the family's timeout_s (the largest
+# factor of its keys; times the locality factor too): bbb.isdtsfscal = 1 makes exmain call sfsetnk
+# (bbb/odesolve.m:303), which builds a full finite-difference Jacobian. Owner, 2026-11-28, T224 D1-D2: at least 2x
+# margin on the slowest CI runner (AMD EPYC 7763, 4 workers); there imp7's child took 115.5 s of 120 (run
+# 46163196484) and large_dd2c's 82.4 s (run 46150207410); 4 also covers the -O0 coverage build (D3). It scales an
+# explicit timeout= too: make_references.py and variant_tolerances.py pass 5 x timeout_s, so 20 x for these children
+VARIANT_TIMEOUT_FACTORS = {"bbb.isdtsfscal": 4}
 START_ENV = {"UEDGE_BANNER": "0", "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
              "GFORTRAN_UNBUFFERED_PRECONNECTED": "y"}  # the last one: Fortran output reaches the log before a crash
 EXIT_GRACE_S = 30.0
@@ -170,7 +178,8 @@ class Runner:
         its dict), applied in its phase with d read live; replay: a recorded applied value (variants.encode form;
         for a combination set, {key: encode form})
         used instead of the rules. timeout: seconds, default from family.toml, times LOCALITY_TIMEOUT_FACTOR for
-        locality over a column set and INTAKE_TIMEOUT_FACTOR for the intake configuration. locality: delta_loc,
+        locality over a column set and INTAKE_TIMEOUT_FACTOR for the intake configuration, and for a variant that
+        assigns a key of VARIANT_TIMEOUT_FACTORS times that key's factor (the largest of its keys). locality: delta_loc,
         which adds the locality protocol (PRD 7.5, state.py step 8c) to the evaluation (steady or timestep, with or without a
         variant); columns: the columns it perturbs, None for all, 0-based columns, or a [locality] table
         (locality.select_columns, resolved in the child on the live grid)."""
@@ -201,6 +210,8 @@ class Runner:
             timeout *= LOCALITY_TIMEOUT_FACTOR
         elif config == INTAKE:
             timeout *= INTAKE_TIMEOUT_FACTOR
+        if spec is not None:
+            timeout *= max(VARIANT_TIMEOUT_FACTORS.get(k, 1) for k in v.keys)
         with tempfile.TemporaryDirectory(prefix="yldot-child-") as tmp:
             job = {"family": str(fdir), "config": config, "mode": self.mode, "w": int(ev["w"]), "p": int(ev["p"]),
                    "dt": float(ev["dt_timestep_s"]), "diagnostics": bool(diagnostics), "pre": pre, "post": post,
