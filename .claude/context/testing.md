@@ -61,7 +61,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   generator sets both to 0 for `mhdgeo = 2`, `bbb/odesetup.m:126-127`). Its reference state is UEDGE's `restart = 0`
   profile, not relaxed (`make_limiter_family.py start`): no limiter time step converges (T249), and the suite needs
   none. Five blocks miss the ratio rule, accepted (`accepted_ratio`); `[regions]` takes the `mhdgeo = 1` rule
-  (`ixpt1 = 0`, `ixpt2 = nx`: no legs).
+  (`ixpt1 = 0`, `ixpt2 = nx`: no legs). `overrides.toml` lists every coded value of the limiter selectors
+  (`islbcn`, `islbcu`, `islbce`, `islbci`, `islbcp`) and `recycml = -10` in `limiter_d` only (owner, 2026-11-29).
+  Its shard takes 195 of `limiter_patch`'s 281 executable lines (`--coverage` at 086a1812): untaken are the `islbcg`
+  options (no `ng` evolved), the sputtering blocks (`isimpon` 4..7, not reachable with D only) and the `tg` rows
+  `ueinit` refuses (T225); `bbb.isupgon` is excluded from its locality scope as in d_only (AIUE-208).
   The ten small families (`d_mols_tg` and `d_only_tg` added by T22, `slab_fixlb2` and `slab_fixlb1` by T16, `limiter_d` by T15) keep all their files in git; the five owner
   families (`large_dd2c`, `dnull_imp2`, `imp7`, AIUE-91; `sf105_imp6`, T21; `dnbot_d`, T14) keep only `input.py` and `family.toml` there: their grid, `inputs.h5`, states and `sigma.h5` are
   release assets of the release their manifest names (`yldot-data-v13` since AIUE-101; owner, 2026-10-22, D6),
