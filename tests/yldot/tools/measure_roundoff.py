@@ -129,8 +129,13 @@ OWNER_ANSWERS = (
     "the input set of T22 and T21, so the other families' sigma is unchanged and no rtol moves; its 30 floor groups "
     "over 10 % (15 per configuration) are accepted with the PRD 7.4 floor unchanged (owner, 2026-11-28 and "
     "2026-11-29)",
+    "2026-11-28, T16: slab_fixlb2 and slab_fixlb1 (the half-slab families) are added from their own collections "
+    "(mac-serial and mac-noopt with the families of f801188e, linux-serial at f801188e, all with the compiled "
+    "Fortran of 99d67398) to the AIUE-92 and T22 collections, so the other families' sigma is unchanged; their 56 new floor groups "
+    "over 10 % per configuration (21 and 35, every block and region) are accepted with the PRD 7.4 floor unchanged; "
+    "no rtol changes",
 )
-OWNER_ITEMS_ANSWERED = 418  # the owner items of the run those answers cover (209 floor groups per configuration)
+OWNER_ITEMS_ANSWERED = 530  # the owner items of the run those answers cover (265 floor groups per configuration)
 
 
 class Stop(Exception):
