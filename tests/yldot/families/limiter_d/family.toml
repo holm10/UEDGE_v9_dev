@@ -101,7 +101,10 @@ delta_loc = 1e-6
 m_loc = 100.0
 columns = "all"  # every column (AIUE-101 Q1: the small families)
 variants = "all"  # as d_only, the deck's source: every SENSITIVE, INERT and MARGINAL variant stores a pattern (AIUE-101 Q3)
-calibration = "inherited from the small families (D3), not recalibrated: delta_loc and m_loc are one value for all small families. Default pattern at the host preview: to be filled."
+calibration = "inherited from the small families (D3), not recalibrated: delta_loc and m_loc are one value for all small families. Default pattern at the host and Linux previews of d02fb067: 0 entries, none within 3x of M_loc. Variant entries within 3x of M_loc there (the same on both): bbb.xrinc 458, bbb.ispsorave 121, bbb.isflxvar 77, bbb.isimpon=6 14, bbb.cf2ef 6, bbb.iseesorave 3, bbb.isphicore0 2; asserted as stored."
 
 [locality.causes]  # the causes of the default pattern
-pending = "to be filled from the host preview (tracker T15)"
+none = "the default pattern is empty: no column moves a row outside the window at delta_loc = 1e-6 (host and Linux previews of d02fb067, 2026-11-29, tracker T15)"
+
+[locality.excluded]  # owner decisions (decision 23): variants left out of the locality scope, with the cause
+"bbb.isupgon" = "isupgon(1) 1 -> 0 after the restore (POST) leaves pandf non-repeatable: every full evaluation at the same yl moves 128 interior rows by the same amount (largest 1858), so the locality f00 cannot reproduce; the mechanism of d_only's entry (bug AIUE-208). Its yldot variant test is unchanged. Owner, 2026-11-29 (T15)."
