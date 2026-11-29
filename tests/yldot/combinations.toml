@@ -1120,7 +1120,7 @@ assign = { "bbb.istgon" = 1, "bbb.rlimiter" = 0.01 }
 families = ["slab_fixlb2"]
 reason = "gas temperature at ix = 0 beyond rlimiter under isfixlb = 2: tg fixed at tgwall (3111-3114)"
 
-["set:isfixlb2-ng-is1dgbx"]
-assign = { "bbb.isngon" = 1, "bbb.is1D_gbx" = 1 }
+["set:isfixlb2-ng-rlimiter-is1dgbx"]
+assign = { "bbb.isngon" = 1, "bbb.rlimiter" = 0.01, "bbb.is1D_gbx" = 1 }
 families = ["slab_fixlb2"]
-reason = "gas density at ix = 0 with is1D_gbx = 1: dng/dx = 0 overrides the isfixlb rows (3098-3099)"
+reason = "gas density at ix = 0 with is1D_gbx = 1: dng/dx = 0 overrides the flux balance beyond rlimiter (3098-3099); without rlimiter it equals isfixlb = 2's own row there (owner, 2026-11-29)"
