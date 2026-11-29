@@ -7,6 +7,7 @@ from uedge.hdf5 import hdf5_restore
 casename = "dnbot_d"
 aph.aphdir = "../../data"   # shared rate files, tests/yldot/data (AIUE-91)
 api.apidir = "../../data"   # shared rate files, tests/yldot/data (AIUE-91)
+com.coronalimpfname = "../../data/mist_c.synthetic"  # for the isimpon=2 variant, Post93 layout, Z=6; not actual data (T169, T17; owner, 2026-11-29, T14)
 
 # ==== SPECIES ====
 com.ngsp=1

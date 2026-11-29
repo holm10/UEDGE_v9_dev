@@ -9,7 +9,7 @@
 name = "dnbot_d"
 grid = "gridue.hdf5"
 store = "sketch"  # as the other owner families
-rate_files = ["ehr2.dat", "thin.dat"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir;
+rate_files = ["ehr2.dat", "thin.dat", "mist_c.synthetic"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir / com.coronalimpfname;
                 # relative paths: every evaluation must run with the family directory as cwd
 neq = 18216
 
@@ -23,7 +23,7 @@ grid = "gridue.hdf5"  # masked: the runid blanked, no attributes
 grid_sha256 = "e80b801d41259c142cf9b30e422af5cfdcff936e8fc7786ba179723339566ae3"
 state = "state.h5"  # masked: restore/bbb only; computed on another mesh, restored by index on purpose (owner, 2026-11-28)
 state_sha256 = "636c9fbe23e52849ad271727b8656b4fe9c3c84146258f7ea8b4701a5afda33a"
-input_changes = "normal form of the UETOOLS deck (UETOOLS' load and input.py give bit-identical yldot, 18216 of 18216 rows, T14 planning probe): bbb.restart=1 and the state restore removed; aph.aphdir, api.apidir set to ../../data; geometry = dnbot (owner, 2026-11-28; the deck had snull with isudsym = 1); com.redopltvtag = 1 added (owner, 2026-11-29: without it macOS -O3 differs from -O0 and Linux at the outer plate by 1.2e-9 of the ni block, AIUE-170's mechanism, and would raise the ni and ti rtol of every family); bbb.ncore[0] = 5e19 (the yaml's 5.e19, read as a string by YAML); com.nxleg[0,:] = [16, 2] and com.nxcore[0,:] = [14, 4], the yaml's row 0 (UETOOLS fills the arrays in another order; nxleg(1,1), nxcore(1,1) and yldot are the same); bbb.cngflox set once, to the deck's effective 1 (it set 0, then 1); bbb.wgasi as run (a repeated yaml key keeps only wgasi[1] = 0.2); diffusivities read from inputs.h5, uniform as in the owner's arrays (dif_use, kye_use, kyi_use 0.5, tray_use 0, difni 0.5 from index 1, travis 1, fcdif 1)"
+input_changes = "normal form of the UETOOLS deck (UETOOLS' load and input.py give bit-identical yldot, 18216 of 18216 rows, T14 planning probe): bbb.restart=1 and the state restore removed; aph.aphdir, api.apidir set to ../../data; com.coronalimpfname = ../../data/mist_c.synthetic, read only by the isimpon variants (owner, 2026-11-29, as every other family, T169, T17); geometry = dnbot (owner, 2026-11-28; the deck had snull with isudsym = 1); com.redopltvtag = 1 added (owner, 2026-11-29: without it macOS -O3 differs from -O0 and Linux at the outer plate by 1.2e-9 of the ni block, AIUE-170's mechanism, and would raise the ni and ti rtol of every family); bbb.ncore[0] = 5e19 (the yaml's 5.e19, read as a string by YAML); com.nxleg[0,:] = [16, 2] and com.nxcore[0,:] = [14, 4], the yaml's row 0 (UETOOLS fills the arrays in another order; nxleg(1,1), nxcore(1,1) and yldot are the same); bbb.cngflox set once, to the deck's effective 1 (it set 0, then 1); bbb.wgasi as run (a repeated yaml key keeps only wgasi[1] = 0.2); diffusivities read from inputs.h5, uniform as in the owner's arrays (dif_use, kye_use, kyi_use 0.5, tray_use 0, difni 0.5 from index 1, travis 1, fcdif 1)"
 
 [reference_state]
 file = "reference_state.h5"
