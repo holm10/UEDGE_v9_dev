@@ -27,6 +27,10 @@ AIUE-216).
     Errors and output; `api/fimp.m` `readmc`, `api/inelrates.m` `inelinput`).
   - `open(file=…)` works anyway: the impurity families open their rate files from such a name every run (`api/fimp.m`
     `readmc`).
+- **UEDGE has a time-dependent and a continuation solver; don't loop `exmain` by hand** (owner, 2026-11-28, T21). To
+  advance or relax a state in time use `rundt` with `t_stop`; to move an input towards a target use
+  `continuation_solve` (`.claude/context/python-layer.md` → Solvers). A hand-written `exmain` loop recomputes setup,
+  Jacobian and preconditioner on every call and cost T21 about 45 min for four steps of about 1e-8 s.
 - **Several cases in one Python process** behave differently from a fresh process, by design (owner, 2026-10-21). Check a multi-case run against a fresh process:
   - A second deck's grid is read only if `bbb.newgeo = 1` is set before its `exmain`. `ueinit` sets `newgeo = 0` after reading a grid (`bbb/odesetup.m:1199-1201`) and the decks never set it, so without it the new state runs on the old mesh.
   - Settings the first deck sets and the second does not reset carry over. Example: nonog's `com.isnonog = 1` carried into orthogonal_unittest gives fnrm 1.35 vs 0.128 fresh, with the state copied exactly. When only the mesh should differ, use one deck for both cases.
