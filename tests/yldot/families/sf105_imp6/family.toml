@@ -73,8 +73,8 @@ timeout_s = 120  # per child
 dt_timestep_s = 1e-6  # timestep configuration, step 6c
 
 [history]
-measured = "2026-11-28"  # tools/measure_history.py run (T21), M4 Pro idle, deck with com.redopltvtag = 1
-build = "T21-serial"  # 99d67398 Fortran, --serial, one thread, Darwin arm64
+measured = "2026-11-29"  # tools/measure_history.py run (T21), M4 Pro, deck with com.redopltvtag = 1 and premeth = "ilut" (owner, 2026-11-29)
+build = "T21-serial"  # 438815e4 (b48222dd Fortran), --serial, one thread, Darwin arm64
 uedge_ver = "8.1.2-beta.0"
 w_sweep = { steady = [0, 0], timestep = [0, 0] }
 p_sweep = { steady = [0, 0], timestep = [0, 0] }
@@ -84,13 +84,13 @@ steady_plus_minus_rows = 0
 gated_rows = 0
 flags = { ishosor = 0, ismcnon = 0 }
 reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
-child_wall_s = { steady = 2.8072, timestep = 3.4634 }  # one Runner child (forkserver), median of 5
-child_wall_intake_s = 36.8  # test_intake_fmax (T21); limit 5 x timeout_s
-child_wall_isdtsfscal_s = 34.0  # the bbb.isdtsfscal variant (sfsetnk Jacobian; T224 factor 4), max of 2
-eval_in_child_s = { steady = 4.1571, timestep = 5.4327 }
-pandf_s = 1.32e-02
+child_wall_s = { steady = 0.5218, timestep = 0.7131 }  # one Runner child (forkserver), median of 5 (premeth "banded": 2.8072, 3.4634)
+child_wall_intake_s = 26.1  # test_intake_fmax (T21); limit 5 x timeout_s
+child_wall_isdtsfscal_s = 25.6  # the bbb.isdtsfscal variant (sfsetnk Jacobian; T224 factor 4), max of 2
+eval_in_child_s = { steady = 0.5344, timestep = 0.7406 }
+pandf_s = 1.13e-02
 n_variants = { steady = 1328, timestep = 9 }
-sweep_cpu_s = 3759  # n_variants x child_wall_s
+sweep_cpu_s = 699  # n_variants x child_wall_s
 
 [regions]
 # owner, 2026-11-28 (T21, task 4): snowflake105, nxpt = 2. From the poloidal chains ix -> ixp1(ix, iy): iy 1-8 hold
