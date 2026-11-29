@@ -1225,6 +1225,22 @@ c...  Calculate parallel connection length along B
          endif
       endif
 
+c ... Stop if idalg would flag limiter tg rows: limiter_patch has no tg
+c ... boundary condition, so those rows would have no equation. After
+c ... nphygeo, which sets ix_lim for a generated flux grid (setlimindex)
+      if (islimon .ne. 0) then
+         do igsp = 1, ngsp
+            do iy = 1, ny
+               if (istgonxy(ix_lim,iy,igsp)*
+     .             istgonxy(ix_lim+1,iy,igsp) .eq. 1) then
+                  call xerrab('Error in subroutine ueinit: islimon'//
+     .               ' with istgon = 1 is not supported (limiter_patch'//
+     .               ' has no tg boundary condition)')
+               endif
+            enddo
+         enddo
+      endif
+
 c...  rescale magnetic field quantities with b0
       call s2scal (nx+2, ny+2, abs(b0/b0old), btot, 1, nx+2)
       call s2scal (nx+2, ny+2, sign(1.,b0/b0old), rbfbt, 1, nx+2)
