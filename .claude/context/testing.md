@@ -60,7 +60,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   slab_fixlb2's and slab_fixlb1's generated mesh mirrored and shifted to R0 = 100 m into a committed `gridue.hdf5`,
   read with `mhdgeo = 1` (`[regions]` rule `mirrored_half`, `tests/yldot/harness/compare.py`), and mirrors T16's reference states.
   The decks reverse `b0` and scale `pcoree`/`pcorei` by the core-area ratio 628.31539 (2 pi R), so the mirrored state
-  balances as T16's (agent, provisional). `tests/yldot/tools/mirror_check.py` compares each with its T16 twin row by
+  balances as T16's (owner, 2026-11-30). `tests/yldot/tools/mirror_check.py` compares each with its T16 twin row by
   row (boundary-conditions.md → isfixlb/isfixrb); `bbb.isfixrb` stays EXCLUDED with its old reason text.
   The limiter family `limiter_d` (T15; owner, 2026-11-29) runs `com.islimon = 1`: d_only's deck on the circular
   annulus (`mhdgeo = 2`, 16 x 10, `ix_lim = 8`, `iy_lims = 5`, neq 1512) that `torangrd` generated once, committed
