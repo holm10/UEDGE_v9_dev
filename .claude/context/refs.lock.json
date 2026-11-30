@@ -84,6 +84,7 @@
  "bbb/convert.m:345": "call remark(\"*** ni is negative - calculation stopped\")",
  "bbb/exmain.c:117": "act.sa_handler = int_handler;",
  "bbb/exmain.c:71": "act.sa_handler = int_handler;",
+ "bbb/geometry.m:1123": "ix_last_core_cell = ixpt2(nxpt)",
  "bbb/geometry.m:2366": "write(*,*) ' fy search failure at ix,iy = ',ix,iy",
  "bbb/geometry.m:2372": "write(*,*) ' fy search failure at ix,iy = ',ix,iy",
  "bbb/geometry.m:2795": "else # large isgindx if-test",

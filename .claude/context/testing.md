@@ -631,8 +631,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   multi-line `if`) on its continuation lines. T240's run of dnbot_d and sf105_imp6 without the locality tests (`-m
   "" -k "(dnbot_d or sf105_imp6) and not test_locality"`, 2013 passed in 21 min at `--jobs 10`, M4 Pro, coverage
   build of 87da103d; `../uedge-wt/data/T240/intakes/`) took every line T14's and T21's records list as taken and none
-  they list as untaken (T21's `geometry.m:1123` is dnbot_d's `else` branch; T21's `odesetup.m:2319-2353` at 99d67398
-  is 2335-2369 at 87da103d). Facts it relies on
+  they list as untaken (T21's `geometry.m:1123` is dnbot_d's `else` branch; the snowflake105 neighbour block T21
+  cites by its 99d67398 lines is `bbb/odesetup.m:2335-2369` at 87da103d). Facts it relies on
   (AIUE-107 probes, macOS arm64, gcov 15): harness children keep counts only under `YLDOT_START_METHOD=spawn`, which
   it sets (forkserver children leave none); concurrent processes merge `.gcda` counts exactly; it passes no pytest
   `--timeout`, but a harness child timeout still kills a child, which then writes no counts (listed, exit 1);
