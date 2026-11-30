@@ -76,7 +76,7 @@ the defaults rule applies.
   and hash, and prints no items for a family a digest line covers, so take that family's items from the `reference
   guard` job's summary (the collapsed "changed items of <family>" block) or, with a shell, from the `items` key of
   `check … --json <file>` (`validate` step 3's command with `--json <file>` added), and compare them with the planned cases
-  (`tests/yldot/tools/check_reference_change.py:935`; T170).
+  (the `json_out` write in `check()` of `tests/yldot/tools/check_reference_change.py`; T170).
 
 ### 6. Python layer (`src/uedge/`)
 - Logic errors, exception handling, save/restore format compatibility (old flat, UETOOLS, `uedge.hdf5`).
