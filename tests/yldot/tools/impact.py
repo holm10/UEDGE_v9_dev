@@ -43,23 +43,28 @@ continues the previous key, one entry per line for the list keys):
     Guard          diff (a bug fix: the only block of its file), <pkg>.<name>=<number> (a tagged +input/+maybeinput
                    variable of the inventory, the value that turns the guard on), or all (every guard on: required with
                    two or more switch guards, and its Families and blocks cover the union of theirs)
-    Check          yldot, flag difference, or both (comma-separated): the parts the change may move
+    Check          yldot, flag difference, or both (comma-separated): the parts the change may move; a part with
+                   no Blocks / Flag blocks key of its own moves only in the runs that Variant blocks names (never
+                   on the defaults) and needs a Variant blocks entry
     Configs        the configurations where the check fires (steady, timestep)
     Families       the families where the code runs in some judged run; the others are negative controls
     Blocks         (list; when Check names yldot) <family>: primary <eq[sp]>, ...[; coupled <eq[sp]>, ...]
-    Flag blocks    (list; when Check names flag difference) the same for the flag difference yldot_J - yldot
-    Cells          (list, optional) <family>: <eq[sp]> (ix,iy), ...: the primary block fails only in these cells
+    Flag blocks    (list; when Check names flag difference) the same for the flag difference yldot_J - yldot;
+                   either key may be left out when a Variant blocks entry covers its part
+    Cells          (list, optional) <family>: <eq[sp]> (ix,iy), ...: the primary block fails only in these cells,
+                   in every checked part where that block fires (not only the part whose key lists it)
     Variant        (list, optional) <family>: <variant id>, or one bare <variant id> for every family: the base of
                    that family's blocks instead of the defaults; a stored SENSITIVE, EQSET or INERT entry of a full
                    store whose configuration is in Configs
     Variant blocks (list, optional) <family> <variant id>: <eq[sp]>, ...: blocks that variant may move besides the
-                   family's primary and coupled ones
+                   family's primary and coupled ones (in every checked part of that run: the entry names no
+                   part, so it is the way a part that moves only in a variant is declared)
     Intermediate   (optional) the first differing intermediate expected on the defaults, or none, with optional
                    per-family exceptions (run_mutations.parse_intermediate's form); absent: reported, not judged
     Accepted       (list, optional) <family> <eq[sp]> (<who, date, why>): an owner acceptance (the block moved to
                    coupled, or a dropped primary; never a primary); unobservable (<who, date, ticket>): the guard has
                    no primary block in any family (a coverage gap, checked by the guards-off proof only)
-    Description    free text: the route of every coupled block (rscalf, an intermediate another residual reads, a
+    Description    free text (not empty): the route of every coupled block (rscalf, an intermediate another residual reads, a
                    boundary row that reads the changed quantity)
 Species are Fortran's 1-based ifld/igsp, as in the mutation headers.
 
@@ -73,7 +78,9 @@ Judging (judge), per family and run (the defaults, or a variant id), the fired b
     flag (the defaults only: no variant stores diagnostics); a primary that does not fire in another variant is not
     a miss (the variant may switch the term off);
   - verdict crash (failed on the change, ok on the baseline) > unexpected > missed > expected; excluded when every
-    configuration of the run failed or fired on the baseline. A guard whose base runs were all excluded is missed.
+    configuration of the run failed or fired on the baseline. A guard whose base runs were all excluded is missed,
+    and so is a declared configuration that no base run of a family with a primary block judged (a declaration
+    problem, exit 3).
 Owner acceptance: the tool never widens a declaration; an Accepted line, mirrored by an Owner entry in the ticket
 record's Decisions, is the only way past an unexpected or missed block, and accepted blocks are listed apart.
 
@@ -251,6 +258,8 @@ def parse_variant(entries, families):
 
 def build(keys, source):
     """The Impact of one block's keys; ValueError on a malformed entry."""
+    if not keys["Description"].strip():
+        raise ValueError("Description is empty: it must give the route of every coupled block")
     d = Impact(source, keys, guard=keys["Guard"], description=keys["Description"])
     d.check = rm.split_list(keys["Check"])
     d.configs = rm.split_list(keys["Configs"])
@@ -387,8 +396,8 @@ def block_problems(d, fx):
         if f not in fx.stores:
             out.append("Families: {} is not a family with references".format(f))
     for part, key in PART_KEYS.items():
-        if part in d.check and key not in d.keys:
-            out.append("Check names {} but {} is missing".format(part, key))
+        if part in d.check and key not in d.keys and not d.variant_blocks:
+            out.append("Check names {} but {} is missing (and no Variant blocks entry covers it)".format(part, key))
         if part not in d.check and key in d.keys:
             out.append("{} given but Check does not name {}".format(key, part))
     named = set()
@@ -546,6 +555,7 @@ def judge_run(d, family, name, result, baseline):
                 config, r.get("status"), r.get("message", ""))})
         else:
             ok[config] = r
+    out["judged_configs"] = sorted(ok)
     if not ok and not out["problems"]:
         out["verdict"] = "excluded"
         return out
@@ -625,13 +635,24 @@ def judge(d, family, runs, baseline, not_judged=None):
 
 
 def guard_missed(d, results):
-    """A declaration-level problem when no base run of a family with a primary block was judged (all excluded or not
-    run): the guard's primary blocks were never checked."""
+    """A declaration-level problem (text, or None) when no base run of a family with a primary block was judged (all
+    excluded or not run), or when a declared configuration was judged in no such base run: the guard's primary
+    blocks were never checked there."""
     with_primary = [f for f in d.families if any(d.primary(p, f) for p in d.blocks)]
     if not with_primary:
         return None
     judged = [f for f in with_primary if results.get(f, {}).get("base_verdict") not in ("excluded", "not run", None)]
-    return None if judged else "no base run of {} was judged (excluded or not run)".format(with_primary)
+    if not judged:
+        return "no base run of {} was judged (excluded or not run)".format(with_primary)
+    seen = set()
+    for f in with_primary:
+        r = results.get(f, {})
+        seen |= set(r.get("runs", {}).get(r.get("base"), {}).get("judged_configs", []))
+    lost = [c for c in d.configs if c not in seen]
+    if lost:
+        return "no base run judged in {} (declared in Configs; excluded, not run or not evaluated)".format(
+            ", ".join(lost))
+    return None
 
 
 def exit_code(results, declaration_problems=()):

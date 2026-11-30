@@ -222,6 +222,23 @@ def test_block_refusals(over, match):
         assert any(match in p for p in found), found
 
 
+def test_variant_only_part_declared():
+    """A part with no key of its own moves only in the variants Variant blocks names: Blocks alone parses then."""
+    over = {"Check": "yldot, flag difference"}
+    vb = {"Variant blocks": ["fa bbb.istepfc=4: te[1]"]}
+    assert refused(block(**over, **vb)) == []
+    assert any("Flag blocks is missing" in p for p in refused(block(**over)))
+    # the converse stays: a key for a part Check does not name
+    assert any("Check does not name flag difference" in p
+               for p in refused(block(**vb, **{"Flag blocks": ["fa: primary te[1]"]})))
+
+
+@pytest.mark.parametrize("value", ["", "   "])
+def test_empty_description_refused(value):
+    with pytest.raises(ValueError, match="Description is empty"):
+        decls(block(Description=value))
+
+
 def test_unobservable_accepted():
     assert refused(block(Guard="bbb.cfnew=1", Blocks=["fa: primary ; coupled te[1]"],
                          Accepted=["unobservable (owner, 2026-11-29, T999)"])) == []
@@ -410,6 +427,40 @@ def test_variant_base():
     assert r["runs"]["defaults"]["verdict"] == "expected"  # fired within its blocks: allowed, not required
 
 
+def test_variant_only_part_judged():
+    """Check yldot + flag difference, Flag blocks absent, Variant blocks naming te[1] for one variant: the flag
+    difference may fire that block in that variant only, and the part-agnostic entry stays so."""
+    text = block(Check="yldot, flag difference", **{"Variant blocks": ["fa bbb.istepfc=4: te[1]"]})
+    v = "bbb.istepfc=4"
+    r = judged(text, "fa", {"defaults": run(yldot=TE), v: run(("steady",), yldot=TE, flag=TE)})
+    assert r["verdict"] == "expected", r
+    r = judged(text, "fa", {"defaults": run(yldot=TE, flag=TE)})  # the same block on the defaults
+    assert r["verdict"] == "unexpected"
+    assert any("flag difference: te[1] fired outside" in p["text"] for p in r["runs"]["defaults"]["problems"])
+    r = judged(text, "fa", {"defaults": run(yldot=TE), v: run(("steady",), yldot=TE, flag={"ti[1]": [[1, 1]]})})
+    assert r["verdict"] == "unexpected" and r["runs"]["defaults"]["verdict"] == "expected"
+    assert any("ti[1]" in p["text"] for p in r["runs"][v]["problems"])
+
+
+def test_cells_only_in_the_base_run():
+    text = block(Cells=["fa: te[1] (1,1)"])
+    r = judged(text, "fa", {"defaults": run(yldot={"te[1]": [[1, 1]]}), "bbb.istepfc=4": run(("steady",), yldot=TE)})
+    assert r["runs"]["bbb.istepfc=4"]["verdict"] == "expected" and r["verdict"] == "expected"
+
+
+def test_intermediate_only_on_the_defaults():
+    text = block(Configs="steady", Variant=["bbb.istepfc=4"], Intermediate="resee")
+    r = judged(text, "fa", {"defaults": run(("steady",)), "bbb.istepfc=4": run(("steady",), yldot=TE)})
+    assert r["base"] == "bbb.istepfc=4" and r["flags"] == [] and r["verdict"] == "expected"
+
+
+def test_undeclared_configuration_is_not_missed():
+    """A base run that evaluated a configuration outside Configs, with no primary firing there, is not missed."""
+    defaults = {"steady": run(("steady",), yldot=TE)["steady"], "timestep": run(("timestep",))["timestep"]}
+    r = judged(block(Configs="steady"), "fa", {"defaults": defaults})
+    assert r["verdict"] == "expected" and r["runs"]["defaults"]["problems"] == []
+
+
 def test_negative_control_variant_fires():
     r = judged(block(), "fb", {"defaults": QUIET, "bbb.istepfc=4": run(("steady",), yldot=TE)})
     assert r["base_verdict"] == "expected" and r["runs"]["bbb.istepfc=4"]["verdict"] == "unexpected"
@@ -437,7 +488,23 @@ def test_guard_missed_when_no_base_run_judged():
     d = decls(block(Families="fa, fb", Blocks=["fa: primary te[1]", "fb: primary te[1]"]))[0]
     excluded = {"base_verdict": "excluded"}
     assert impact.guard_missed(d, {"fa": excluded, "fb": {"base_verdict": "not run"}})
-    assert impact.guard_missed(d, {"fa": excluded, "fb": {"base_verdict": "expected"}}) is None
+    whole = impact.judge(d, "fa", {"defaults": run(yldot=TE)}, {"defaults": run()})
+    assert impact.guard_missed(d, {"fa": excluded, "fb": whole}) is None
+
+
+def test_guard_missed_declared_config_never_judged():
+    """A declared configuration whose base runs were excluded in every family with a primary block is a declaration
+    problem (exit 3), although the verdicts read expected."""
+    d = decls(block(Families="fa, fb", Blocks=["fa: primary te[1]", "fb: primary ; coupled ni[1]"]))[0]
+    base = {"steady": run(("steady",), yldot={"te[1]": [[1, 1]]})["steady"], "timestep": run(("timestep",))["timestep"]}
+    fa = impact.judge(d, "fa", {"defaults": run(yldot=TE)}, {"defaults": base})
+    fb = impact.judge(d, "fb", {"defaults": QUIET}, {"defaults": run()})  # judged, but has no primary block
+    assert fa["verdict"] == "expected" and fa["runs"]["defaults"]["judged_configs"] == ["timestep"]
+    found = impact.guard_missed(d, {"fa": fa, "fb": fb})
+    assert found and "steady" in found and "timestep" not in found
+    assert impact.exit_code({"fa": fa, "fb": fb}, [found]) == 3
+    whole = impact.judge(d, "fa", {"defaults": run(yldot=TE)}, {"defaults": run()})
+    assert impact.guard_missed(d, {"fa": whole, "fb": fb}) is None
 
 
 def test_exit_code():
@@ -509,6 +576,15 @@ def test_partial_primary_differs_from_run_mutations():
     ("bbb.marg", (None, "MARGINAL")), ("bbb.inv", (None, "INVALID")), ("bbb.excl", (None, "EXCLUDED"))])
 def test_reference_of(vid, want):
     assert impact.reference_of(VARIABLES, vid) == want
+
+
+def test_reference_of_based_inert_chain():
+    v = {"e": entry("EQSET"), "ie": entry("INERT", base="e"), "i": entry("INERT"), "ii": entry("INERT", base="i"),
+         "iii": entry("INERT", base="ii"), "x": entry("INERT", base="gone")}
+    assert impact.reference_of(v, "ie") == ("eqset", "e")  # a based INERT set on an EQSET base: that base's reference
+    assert impact.reference_of(v, "ii") == ("default", None)
+    assert impact.reference_of(v, "iii") == (None, "INERT, base ii INERT")  # one link only
+    assert impact.reference_of(v, "x") == (None, "INERT, base gone not stored")
 
 
 def test_selection():
