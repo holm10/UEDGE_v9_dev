@@ -470,8 +470,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `impact.py` (epic T161 Phase 1, T263; `switch` and `regen-check` follow in T264) checks a result-moving change
   against its declared impact: fenced ```` ```impact ```` blocks in a spec, plan or RCA (`Guard` `diff`, a switch
   `<pkg>.<name>=<value>` or `all`; `Check` yldot and/or flag difference; `Configs`; `Families`, the others negative
-  controls; `Blocks`/`Flag blocks` in the mutation header's form; optional `Cells`, `Variant` (a base other than the
-  defaults, full stores only), `Variant blocks`, `Intermediate`, `Accepted` (owner acceptances, `unobservable`);
+  controls; `Blocks`/`Flag blocks` in the mutation header's form; optional `Cells` (limits the named primary block in every checked part where it fires), `Variant` (a base other than the
+  defaults, full stores only), `Variant blocks` (part-agnostic; a part with no `Blocks`/`Flag blocks` key of its own is declared by it alone and moves only in those variants), `Intermediate`, `Accepted` (owner acceptances, `unobservable`);
   the module docstring holds the grammar). `parse DECLARATION` checks every block against the stored references and
   the inventory (exit 1 refused). `diff --declaration FILE [--from-commit BASE] [--change REV] [--variants all|none]
   [--owner-variants] [--jobs N] --out DIR`: one `Guard: diff` block; builds BASE (default the merge base with
@@ -490,8 +490,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   REV's or the references at BASE, REV and in the working tree differ. Writes `impact.md` (the owner's table, the
   variant counts per family, every problem with family, run, block, largest |diff|/tol, first intermediate and cells)
   and `impact.json` (working documents, never committed), and prints `Impact: <declaration> diff diff exit <code>
-  sha256 <digest of impact.md>`. Exit 3 = owner. One run with the full-store variants (7,772 runs per build) took 7 min
-  17 s at `--jobs 8` on macOS arm64, two builds of about 87 s each (T263 smoke run, 2026-11-29); 16 runs at `--jobs 6`
+  sha256 <digest of impact.md>`. Exit 3 = owner; also a declared configuration that no base run of a family with a
+  primary block judged, and an empty `Description`. One run with the full-store variants (7,772 runs per build, measured
+  before sf105_imp6 was added, at 70495819, ten families) took 7 min
+  17 s at `--jobs 8` on macOS arm64, two builds of about 87 s each (T263 smoke run, 2026-11-29); after the rebase (eleven
+  families) an api change with `--variants none` took 196 s at `--jobs 6`; 16 runs at `--jobs 6`
   took 463-631 s each (T263 S2/S3). Declarations translated from a mutation header describe the defaults only:
   timestep and equation-switch variants then fire undeclared blocks (exit 3, T263). `test_impact_unit.py`.
   `sketch_sensitivity.py` (PRD §7.11 d, AIUE-92): `run <family>... --from-collection DIR | --from-store` per
