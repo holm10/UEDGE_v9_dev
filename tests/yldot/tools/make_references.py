@@ -146,6 +146,7 @@ CAPS_MB = {"d_only": 2, "ortho": 2, "d_mols": 3, "d_c": 7, "slab_phi": 9,  # ref
            "d_mols_tg": 3, "d_only_tg": 2,  # 2.33 and 1.28 MB at T22's prototype sweep (tracker T22)
            "slab_fixlb2": 9, "slab_fixlb1": 9,  # 6.72 and 6.44 MB at the host preview of 6360ffd4 (tracker T16)
            "limiter_d": 3,  # 2.55 MB at the previews of 086a1812, locality data included (tracker T15)
+           "slab_fixrb2": 9, "slab_fixrb1": 9,  # their mirrors, the same neq (tracker T236; sizes from task 7's preview)
            "large_dd2c": 14, "dnull_imp2": 13, "imp7": 14,  # owner, 2026-10-24 (AIUE-99; 9 MB in AIUE-92 B4)
            "sf105_imp6": 13,  # the owner families' 13 MB (AIUE-99); 10.61 MB at T21's host preview sweep (tracker T21)
            "dnbot_d": 6}  # 5.33 MB at T14's host preview with locality (tracker T14)
