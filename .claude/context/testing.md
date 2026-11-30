@@ -753,7 +753,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
     line `Impact: not applicable <justification>` with the justification on the same line (a regeneration without a
     result-moving code change: new rate files, tolerances). Form (`parse_impact`): the source a `docs/physics_specs/….md`
     or a tracker `docs/…/record.md` path, the mode `diff`, `switch` or `regen` (`diff` and `switch` lines are
-    accepted beside a `regen` line, never alone), `exit 0`, a 64-digit hex digest. Every Impact line counts, anywhere
+    accepted beside a `regen` line, never alone), `<guard or diff>` the guard's switch (`bbb.cfnewterm`) or the word
+    `diff` (any token, not checked), `exit 0`, a 64-digit hex digest. Every Impact line counts, anywhere
     outside comments and fences, backticks and `**` ignored; a line that starts with `Impact:` but is not in that form
     is a note and covers nothing, so the check fails only when no valid `regen` or not-applicable line is left. The
     guard checks presence and form only: the reviewer checks the report against the digest. It applies to the PRs
