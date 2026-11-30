@@ -1367,6 +1367,86 @@ ti = { max_abs = 0.0, max_ref = 188058072.54939252, s = 0.0, max_rel = 0.0 }
 ng = { max_abs = 0.0, max_ref = 646221232.786844, s = 0.0, max_rel = 0.0 }
 phi = { max_abs = 0.0, max_ref = 1217754073355.8406, s = 0.0, max_rel = 0.0 }
 
+[raw.sf75_imp6.steady.mac_vs_linux]
+ni = { max_abs = 0.009291782975196838, max_ref = 1022442536.827738, s = 9.087829037342101e-12, max_rel = 7.426745080620991e-08 }
+up = { max_abs = 1.3054444789886475, max_ref = 22743085013.723663, s = 5.7399621827949656e-11, max_rel = 7.695122355186504e-09 }
+te = { max_abs = 0.10382246226072311, max_ref = 890348145.0271372, s = 1.1660883761099843e-10, max_rel = 1.2627314008519335e-08 }
+ti = { max_abs = 0.0028621815145015717, max_ref = 57966728.550896496, s = 4.937628163694786e-11, max_rel = 3.925546766271217e-08 }
+ng = { max_abs = 0.00450640544295311, max_ref = 1575473370.4139788, s = 2.8603501192590678e-12, max_rel = 4.067145351750237e-08 }
+phi = { max_abs = 4.348974227905273, max_ref = 1527428567793.088, s = 2.8472521200706026e-12, max_rel = 1.890848205730319e-09 }
+
+[raw.sf75_imp6.steady.o0_vs_o3]
+ni = { max_abs = 0.009291719645261765, max_ref = 1022442536.827738, s = 9.087767097494342e-12, max_rel = 7.426745080620991e-08 }
+up = { max_abs = 1.3054444789886475, max_ref = 22743085013.723663, s = 5.7399621827949656e-11, max_rel = 7.695122355186504e-09 }
+te = { max_abs = 0.10382243990898132, max_ref = 890348145.0271372, s = 1.1660881250650204e-10, max_rel = 1.2627314008519335e-08 }
+ti = { max_abs = 0.0028621815145015717, max_ref = 57966728.550896496, s = 4.937628163694786e-11, max_rel = 3.925544567530601e-08 }
+ng = { max_abs = 0.004506412893533707, max_ref = 1575473370.4139788, s = 2.8603548483650856e-12, max_rel = 4.067145351750237e-08 }
+phi = { max_abs = 4.348974227905273, max_ref = 1527428567793.088, s = 2.8472521200706026e-12, max_rel = 1.890848205730319e-09 }
+
+[raw.sf75_imp6.steady."same_build:linux-serial"]
+ni = { max_abs = 0.0, max_ref = 1022442536.827738, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 22743085013.72362, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 890348145.0269237, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 57966728.550916314, s = 0.0, max_rel = 0.0 }
+ng = { max_abs = 0.0, max_ref = 1575473370.4139788, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1527428567793.0872, s = 0.0, max_rel = 0.0 }
+
+[raw.sf75_imp6.steady."same_build:mac-noopt"]
+ni = { max_abs = 0.0, max_ref = 1022442536.827738, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 22743085013.72362, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 890348145.0269237, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 57966728.550916314, s = 0.0, max_rel = 0.0 }
+ng = { max_abs = 0.0, max_ref = 1575473370.4139788, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1527428567793.0872, s = 0.0, max_rel = 0.0 }
+
+[raw.sf75_imp6.steady."same_build:mac-serial"]
+ni = { max_abs = 0.0, max_ref = 1022442536.827738, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 22743085013.723663, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 890348145.0271372, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 57966728.550896496, s = 0.0, max_rel = 0.0 }
+ng = { max_abs = 0.0, max_ref = 1575473370.4139788, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1527428567793.088, s = 0.0, max_rel = 0.0 }
+
+[raw.sf75_imp6.timestep.mac_vs_linux]
+ni = { max_abs = 0.009291782975196838, max_ref = 1022442536.827738, s = 9.087829037342101e-12, max_rel = 3.3691890661876574e-08 }
+up = { max_abs = 1.3054444789886475, max_ref = 22743172709.08416, s = 5.739940050084666e-11, max_rel = 4.276015656038899e-09 }
+te = { max_abs = 0.10382246226072311, max_ref = 890519623.0570573, s = 1.165863834693635e-10, max_rel = 1.1485967407654268e-08 }
+ti = { max_abs = 0.0028621815145015717, max_ref = 57987617.008063905, s = 4.935849517843697e-11, max_rel = 2.723788576727814e-09 }
+ng = { max_abs = 0.00450640544295311, max_ref = 1575473370.4139788, s = 2.8603501192590678e-12, max_rel = 1.5981198496880104e-08 }
+phi = { max_abs = 4.348974227905273, max_ref = 1527428567793.088, s = 2.8472521200706026e-12, max_rel = 1.890848205730319e-09 }
+
+[raw.sf75_imp6.timestep.o0_vs_o3]
+ni = { max_abs = 0.009291719645261765, max_ref = 1022442536.827738, s = 9.087767097494342e-12, max_rel = 3.3691890661876574e-08 }
+up = { max_abs = 1.3054444789886475, max_ref = 22743172709.08416, s = 5.739940050084666e-11, max_rel = 4.276015656038899e-09 }
+te = { max_abs = 0.10382243990898132, max_ref = 890519623.0570573, s = 1.1658635836970123e-10, max_rel = 1.1485967407654268e-08 }
+ti = { max_abs = 0.0028621815145015717, max_ref = 57987617.008063905, s = 4.935849517843697e-11, max_rel = 2.723788576727814e-09 }
+ng = { max_abs = 0.004506412893533707, max_ref = 1575473370.4139788, s = 2.8603548483650856e-12, max_rel = 1.5981198496880104e-08 }
+phi = { max_abs = 4.348974227905273, max_ref = 1527428567793.088, s = 2.8472521200706026e-12, max_rel = 1.890848205730319e-09 }
+
+[raw.sf75_imp6.timestep."same_build:linux-serial"]
+ni = { max_abs = 0.0, max_ref = 1022442536.827738, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 22743172709.084118, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 890519623.0568438, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 57987617.00808372, s = 0.0, max_rel = 0.0 }
+ng = { max_abs = 0.0, max_ref = 1575473370.4139788, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1527428567793.0872, s = 0.0, max_rel = 0.0 }
+
+[raw.sf75_imp6.timestep."same_build:mac-noopt"]
+ni = { max_abs = 0.0, max_ref = 1022442536.827738, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 22743172709.084118, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 890519623.0568438, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 57987617.00808372, s = 0.0, max_rel = 0.0 }
+ng = { max_abs = 0.0, max_ref = 1575473370.4139788, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1527428567793.0872, s = 0.0, max_rel = 0.0 }
+
+[raw.sf75_imp6.timestep."same_build:mac-serial"]
+ni = { max_abs = 0.0, max_ref = 1022442536.827738, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 22743172709.08416, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 890519623.0570573, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 57987617.008063905, s = 0.0, max_rel = 0.0 }
+ng = { max_abs = 0.0, max_ref = 1575473370.4139788, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1527428567793.088, s = 0.0, max_rel = 0.0 }
+
 [raw.slab_fixlb1.steady.mac_vs_linux]
 ni = { max_abs = 0.0006316900253295898, max_ref = 334537866.4765894, s = 1.8882467087587375e-12, max_rel = 1.6833792306220366e-11 }
 up = { max_abs = 5.803629755973816e-05, max_ref = 18164749549.05107, s = 3.194995747286259e-15, max_rel = 1.3108033486812627e-11 }
@@ -1831,6 +1911,12 @@ sha256 = "aa22cce57e10ddc67364610aa911ce87ffb75e72c26275121fe53f75ca314691"
 steady = { entries = 29820, zero = 3908, max = 3.466355800628662 }
 timestep = { entries = 29820, zero = 3908, max = 3.466355800628662 }
 
+[sigma.sf75_imp6]
+file = "families/sf75_imp6/sigma.h5"
+sha256 = "5bfc33e30c0fb0800a96c6e9a448d9b572de74e30f78c5bece13e6891e87d58c"
+steady = { entries = 29820, zero = 3949, max = 4.348974227905273 }
+timestep = { entries = 29820, zero = 3949, max = 4.348974227905273 }
+
 [sigma.slab_fixlb1]
 file = "families/slab_fixlb1/sigma.h5"
 sha256 = "89b9706ea49589886b3932d491ab70e10bbc77e3594309f919d028629001a194"
@@ -1896,11 +1982,11 @@ timestep = { entries = 4522, zero = 1668, max = 0.000652313232421875 }
 "slab_phi.timestep.n4" = { status = "ok", nthreads = 4, parallel_pandf1 = 1, vs_serial_build = { rows = 0, max_abs = 0.0, max_rel = 0.0 }, vs_pandf = { rows = 0, max_abs = 0.0, max_rel = 0.0 } }
 
 [floor]  # PRD 7.4 floor report: (equation, species, region) groups with sigma = 0 in more than floor_limit of their entries
-over_limit = { d_c = { steady = 17, timestep = 17 }, d_mols = { steady = 11, timestep = 11 }, d_mols_tg = { steady = 12, timestep = 12 }, d_only = { steady = 8, timestep = 8 }, d_only_tg = { steady = 9, timestep = 9 }, dnbot_d = { steady = 15, timestep = 15 }, dnull_imp2 = { steady = 13, timestep = 13 }, imp7 = { steady = 17, timestep = 17 }, large_dd2c = { steady = 23, timestep = 23 }, limiter_d = { steady = 13, timestep = 13 }, ortho = { steady = 23, timestep = 23 }, sf105_imp6 = { steady = 28, timestep = 28 }, slab_fixlb1 = { steady = 21, timestep = 21 }, slab_fixlb2 = { steady = 34, timestep = 34 }, slab_fixrb1 = { steady = 21, timestep = 21 }, slab_fixrb2 = { steady = 35, timestep = 35 }, slab_phi = { steady = 33, timestep = 33 } }
+over_limit = { d_c = { steady = 17, timestep = 17 }, d_mols = { steady = 11, timestep = 11 }, d_mols_tg = { steady = 12, timestep = 12 }, d_only = { steady = 8, timestep = 8 }, d_only_tg = { steady = 9, timestep = 9 }, dnbot_d = { steady = 15, timestep = 15 }, dnull_imp2 = { steady = 13, timestep = 13 }, imp7 = { steady = 17, timestep = 17 }, large_dd2c = { steady = 23, timestep = 23 }, limiter_d = { steady = 13, timestep = 13 }, ortho = { steady = 23, timestep = 23 }, sf105_imp6 = { steady = 28, timestep = 28 }, sf75_imp6 = { steady = 29, timestep = 29 }, slab_fixlb1 = { steady = 21, timestep = 21 }, slab_fixlb2 = { steady = 34, timestep = 34 }, slab_fixrb1 = { steady = 21, timestep = 21 }, slab_fixrb2 = { steady = 35, timestep = 35 }, slab_phi = { steady = 33, timestep = 33 } }
 
 [owner]  # items_raised must equal items_answered: new owner items need new answers
-items_raised = 666
-items_answered = 666
+items_raised = 724
+items_answered = 724
 answers = [
   "2026-10-22, AIUE-87: every floor group over 10 % (sigma = 0 in rows bitwise identical across the serial builds) is accepted with the PRD 7.4 floor unchanged; d_mols phi[1] guard ix=7 iy=0 (ref -37.6) gets k*sigma_min,r = 1.5e-3*|ref| from the ix=9 guard cells, and keeps the floor: AIUE-150 (no code change) found two base-state noise draws that nearly match in a dphi/dy = 0 boundary row", 
   "2026-10-22, AIUE-87: the --debug bounds-check stop at bbb/pandf_plasma_energy.m:603 (ng(ix,iy,2) with ngsp = 1) is bug AIUE-145", 
@@ -1913,7 +1999,8 @@ answers = [
   "2026-11-29, T14: dnbot_d (the up/down-symmetric owner family, deck with com.redopltvtag = 1) is added from its own collections (mac-serial and mac-noopt, and linux-serial in the pinned image, all of 99d67398's Fortran) to the input set of T22 and T21, so the other families' sigma is unchanged and no rtol moves; its 30 floor groups over 10 % (15 per configuration) are accepted with the PRD 7.4 floor unchanged (owner, 2026-11-28 and 2026-11-29)", 
   "2026-11-28, T16: slab_fixlb2 and slab_fixlb1 (the half-slab families) are added from their own collections (mac-serial and mac-noopt with the states written with +0.0 zeros, linux-serial in the pinned image, all with the compiled Fortran of 99d67398) to the input set of T22, T21 and T14, so the other families' sigma is unchanged; their new floor groups over 10 % (21 and 35 per configuration at first, 21 and 34 with the final states, every block and region) are accepted with the PRD 7.4 floor unchanged; no rtol changes", 
   "2026-11-29, T15: limiter_d (the limiter family) is added from its own collections (mac-serial and mac-noopt at a70736d5, linux-serial at a70736d5) to the input set of T22, T21, T14 and T16, so the other families' sigma is unchanged; its 26 new floor groups over 10 % (13 per configuration) are accepted with the PRD 7.4 floor unchanged; no rtol moves", 
-  "2026-11-30, T236 (owner, in session): slab_fixrb2 and slab_fixrb1 (the mirrored half-slab families) are added from their own collections (mac-serial and mac-noopt, linux-serial in the pinned image, all with the compiled Fortran of 5a29d8e7) to the input set of T16 and T15, so the other families' sigma is unchanged and no rtol moves; their 56 new floor groups per configuration (35 and 21, as their T16 twins' 34 and 21) are accepted with the PRD 7.4 floor unchanged"
+  "2026-11-30, T236 (owner, in session): slab_fixrb2 and slab_fixrb1 (the mirrored half-slab families) are added from their own collections (mac-serial and mac-noopt, linux-serial in the pinned image, all with the compiled Fortran of 5a29d8e7) to the input set of T16 and T15, so the other families' sigma is unchanged and no rtol moves; their 56 new floor groups per configuration (35 and 21, as their T16 twins' 34 and 21) are accepted with the PRD 7.4 floor unchanged", 
+  "2026-11-30, T237 (owner, in session): sf75_imp6 (snowflake75, sf105_imp6 mirrored) is added from its own collections (mac-serial and mac-noopt of d35883d1, linux-serial in the pinned image at a3d4ae99, all with the compiled Fortran of 5a29d8e7) to T236's input set, so the other families' sigma is unchanged and no rtol moves; its 58 new floor groups over 10 % (29 per configuration: sf105_imp6's 28 with up[2] pf_b mirrored to pf_a, plus ni[4] core at 50 of 476) are accepted with the PRD 7.4 floor unchanged"
 ]
 
 [findings]
