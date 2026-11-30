@@ -1,11 +1,12 @@
-"""Line and branch coverage of bbb/pandf*.F from gcovr JSON, and the comparison of two runs (epic AIUE-9, PRD
-section 7.10; AIUE-107).
+"""Line and branch coverage of .F files from gcovr JSON, and the comparison of two runs (epic AIUE-9, PRD
+section 7.10; AIUE-107; T240).
 
 Usage:
-    python coverage_compare.py --src REPO NEW.json [--old OLD.json] [--out DIR]
+    python coverage_compare.py --src REPO NEW.json [--old OLD.json] [--out DIR] [--tag TAG]
 
 NEW.json and OLD.json are `gcovr --json` reports of one coverage build (`pip install . -C
-"--build-option=--coverage"`), written by tools/coverage.sh. Per report: lines executed, branches taken at least once
+"--build-option=--coverage"`), written by tools/coverage.sh: new.json (bbb/pandf*.F, no tag) and new-grid.json (the
+grid-setup files bbb/geometry.F, bbb/odesetup.F, grd/grdread.F, com/comutil.F, --tag grid; T240). Per report: lines executed, branches taken at least once
 (gcovr's branch metric, the one the retirement gate uses) and branches executed (gcov -b's "Branches executed": the
 branch's line ran), per .F file and in total. With --old: the branches OLD takes and NEW does not ("old-only") and the
 reverse, keyed by (file, line, position of the branch among that line's branches), each old-only branch with its .F
@@ -14,12 +15,14 @@ build, so the key is stable between two runs of the same build. Compare only rep
 instrumented lines or branch counts differ are refused, but two builds with the same line and branch structure are
 not detected (check the build records in the runs' .meta files).
 
-The .F -> .m map is approximate (PRD 7.10): setup.py's MPPL conversion keeps each pandf file's line count but moves
-declarations (MoveDecs) and rewrites '#' comments to '!'. A .F line maps to the same .m line when the two are equal
-after that rewrite and whitespace normalisation, else to the one .m line with that normalised text, else "unmapped"
-(AIUE-107 planning: 5315 same line, 393 unique elsewhere, 247 unmapped of 5955 instrumented lines).
+The .F -> .m map is approximate (PRD 7.10): setup.py's MPPL conversion keeps each file's line count (pandf, and the
+four grid files, T240 probe) but moves declarations (MoveDecs) and rewrites '#' comments to '!'. A .F line maps to the
+same .m line when the two are equal after that rewrite and whitespace normalisation, else to the one .m line with that
+normalised text, else "unmapped" (AIUE-107 planning: 5315 same line, 393 unique elsewhere, 247 unmapped of 5955
+instrumented pandf lines).
 
-Writes DIR/summary.md (and DIR/old_only.json with --old); prints the totals and, with --old, the gate line
+Writes DIR/summary.md (and DIR/old_only.json with --old), or summary-TAG.md and old_only-TAG.json with --tag; prints
+the totals and, with --old, the gate line
     GATE: new branches taken >= old: yes|no; old-only branches: N (on L lines)
 The gate's outcome is the owner's to accept (PRD 12 Phase 4); this tool only reports it.
 
@@ -54,7 +57,7 @@ def load(path):
             lines[n] = (count + entry["count"], branches + [b["count"] for b in entry.get("branches", [])])
         out[f["file"]] = lines
     if not out:
-        fail("{}: no files (was the report filtered to bbb/pandf*.F?)".format(path))
+        fail("{}: no files (did the gcovr filter match no .F file?)".format(path))
     return out
 
 
@@ -77,7 +80,7 @@ def norm(text):
 
 
 class SourceMap:
-    """The approximate .F -> .m line map of one pandf file (module docstring)."""
+    """The approximate .F -> .m line map of one .F file (module docstring)."""
 
     def __init__(self, src, ffile):
         self.f = (src / ffile).read_text(errors="replace").split("\n")
@@ -139,12 +142,17 @@ def main(argv=None):
     ap.add_argument("--old", help="gcovr JSON report of the suite to compare against")
     ap.add_argument("--src", required=True, help="repository root the reports' paths are relative to")
     ap.add_argument("--out", help="directory for summary.md and old_only.json (default: the new report's)")
+    ap.add_argument("--tag", help="name the outputs summary-TAG.md and old_only-TAG.json (coverage.sh: grid)")
     args = ap.parse_args(argv)
+    if args.tag is not None and not args.tag.replace("_", "").replace("-", "").isalnum():
+        fail("--tag {!r}: letters, digits, '-' and '_' only".format(args.tag))
+    sfx = "-" + args.tag if args.tag else ""
     src = Path(args.src).resolve()
     out = Path(args.out) if args.out else Path(args.new).resolve().parent
     out.mkdir(parents=True, exist_ok=True)
     new = load(args.new)
-    md = ["# pandf*.F coverage", "", "New report: `{}`".format(args.new), ""]
+    title = "# Coverage ({}): {}".format(args.tag, ", ".join(sorted(new))) if args.tag else "# pandf*.F coverage"
+    md = [title, "", "New report: `{}`".format(args.new), ""]
     rows, acc_new = table(new)
     md += ["## New"] + [""] + rows + [""]
     print("new: lines {}/{} ({}), branches taken {}/{} ({}), executed {} ({})".format(
@@ -164,7 +172,7 @@ def main(argv=None):
             sm = maps[name]
             records.append({"file": name, "line": n, "branch": k, "old_count": co, "m_file": sm.mname,
                             "m_line": sm.mline(n), "text": sm.text(n)})
-        (out / "old_only.json").write_text(json.dumps(records, indent=1) + "\n")
+        (out / "old_only{}.json".format(sfx)).write_text(json.dumps(records, indent=1) + "\n")
         lines_old_only = Counter((r["file"], r["line"]) for r in records)
         unmapped = sum(1 for r in records if r["m_line"] is None)
         md += ["## Comparison", "",
@@ -185,8 +193,8 @@ def main(argv=None):
         md += ["", gate]
         print("new-only branches: {}".format(len(new_only)))
         print(gate)
-    (out / "summary.md").write_text("\n".join(md) + "\n")
-    print("wrote " + str(out / "summary.md"))
+    (out / "summary{}.md".format(sfx)).write_text("\n".join(md) + "\n")
+    print("wrote " + str(out / "summary{}.md".format(sfx)))
     return 0
 
 
