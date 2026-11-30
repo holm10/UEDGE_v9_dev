@@ -617,7 +617,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   of that time (`../uedge-wt/data/T169/roundoff-final`; measured before T22's `tg` rise).
 - **Coverage** (PRD §7.10, AIUE-107) `tests/yldot/tools/coverage.sh` and `coverage_compare.py`: line and branch
   coverage of `bbb/pandf*.F` under the yldot suite, and of the grid-setup files where the geometry switches act
-  (`bbb/geometry.F`, `bbb/odesetup.F`, `grd/grdread.F`, `com/comutil.F`; owner, 2026-11-29, T240). Needs a coverage build of the checkout (`pip install . -C
+  (the `.F` files generated from `bbb/geometry.m`, `bbb/odesetup.m`, `grd/grdread.m`, `com/comutil.m`; owner, 2026-11-29, T240). Needs a coverage build of the checkout (`pip install . -C
   "--build-option=--coverage"`, AIUE-105: serial, `-O0 --coverage`; it refuses any other build by its record) and
   gcovr in the venv. `coverage.sh new OUTDIR [--jobs N] [-- PYTEST ARGS]` runs the PR tier, then the nightly tier
   (or only the given arguments) and writes `new.json` (gcovr, pandf only, as before T240), `new.txt`, `new.meta`
