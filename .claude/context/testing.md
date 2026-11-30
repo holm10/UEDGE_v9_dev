@@ -122,6 +122,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   SENSITIVE, 651 INERT, 9 MARGINAL, 7 INVALID, 49 EXCLUDED, 12 EQSET; 6.44 MB), every class as on the macOS host
   previews, `bbb.newaph` INVALID through the Linux-only `--checkbounds` stop as in slab_phi and d_c (AIUE-229);
   generate 14.5 min on a Xeon 6975P-C (child wall 468 s and 432 s over 1305 and 1301 evaluations).
+  `v39` (run 46356210291 from 23c510ae, T15) holds limiter_d's first sweep: 1024 variants (319 SENSITIVE, 621
+  INERT, 19 MARGINAL, 4 INVALID, 50 EXCLUDED, 11 EQSET; 2.55 MB of its 3 MB cap), the reference file bit-identical to
+  the Linux image preview of 086a1812 and every class as on the macOS host preview; the `--checkbounds` audit 0
+  findings (the 4 INVALID are setup refusals); generate 22.5 min on an AMD EPYC 9V74 (child wall 3867 s over 2281
+  evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -673,11 +678,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   default's tol_i, INVALID re-run with the rules and still INVALID for the same kind of reason (`classify`; a `bounds-check:` entry instead pins its `serial build:` outcome, the class and for INVALID the reason kind, `invalid_problem`, owner D5; an entry in `NOT_REPRODUCIBLE`, whose serial outcome follows the heap layout, accepts each outcome listed there: d_mols `set:plate-mol-zerograd` SENSITIVE or INVALID `error`, until T109's fix, `test_not_reproducible` enforcing the removal; owner, 2026-11-27, T192, CI probe run 45867784394); an owner
   family's are `nightly` (the variant locality tests are `nightly` for every family, `test_locality.py`); plus `tests/yldot/harness/build.py`'s FMA rule and the installed record (7,849 tests in
   the PR tier, 119 of them `test_eqset`; the whole PR tier, 9,421 tests, took 7 min at `-n 7` on macOS arm64 with
-  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` four `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,
-  d_mols_tg `bbb.rsigpl` (T22; d_mols_tg's `bbb.sigvi_floor` no longer since it applies 1e-18, T201) and slab_fixlb1
-  `bbb.icnucx` (2.49, T16's PR tier with v38, 11,575 passed in 8 min at `-n auto` on an M4 Pro), and in the
-  nightly tier two, dnull_imp2 `bbb.thetar` (1.69) and d_mols_tg `bbb.rsigpl`'s locality test (T17's local nightly
-  with v31, stopped in imp7's tail: 7,899 passed); none on `--noopt`, AIUE-99);
+  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` five `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,
+  d_mols_tg `bbb.rsigpl` (T22; d_mols_tg's `bbb.sigvi_floor` no longer since it applies 1e-18, T201), slab_fixlb1
+  `bbb.icnucx` (2.49, T16's PR tier with v38, 11,575 passed in 8 min at `-n auto` on an M4 Pro) and limiter_d
+  `bbb.icnucx` (2.66, T15's shard with v39, 987 passed), and in the
+  nightly tier three, dnull_imp2 `bbb.thetar` (1.69), d_mols_tg `bbb.rsigpl`'s locality test (T17's local nightly
+  with v31, stopped in imp7's tail: 7,899 passed) and limiter_d `bbb.icnucx`'s locality test (2.66, T15's leg with
+  v39); none on `--noopt`, AIUE-99);
   `tests/yldot/test_smoke.py` the smoke test, `tests/yldot/test_compare_unit.py` the
   comparator's unit tests, `tests/yldot/test_inventory.py` index truth per family and, from the git-tracked files
   (AIUE-96): every manifest holds exactly `variants.plan()`'s ids with its EXCLUDED ones (an owner family's too,
@@ -872,7 +879,8 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   `methp=44` on a 6975P-C, about 985 s on a 7763 at 1.35x, 1.8x under `--timeout 1800`; the whole run 40 min, set by
   imp7's `locality-ip`, whose slowest test took 1448 s on a 7763), 22 legs in all (8 shards as
   one leg; 17 before T21, run 46231730737; 23 with dnbot_d's one leg, T14; 25 with slab_fixlb2's and slab_fixlb1's,
-  one leg each, T16, `tests/yldot/tools/shards.py` lists them). `common` has
+  one leg each, T16; 26 with limiter_d's one leg, T15: 974 nightly items, 6.3 min at `-n 4` worksteal on an M4 Pro
+  with v39, slowest test 5.6 s; `tests/yldot/tools/shards.py` lists them). `common` has
   no nightly test, and its exit 5 is accepted (a family shard's is not). `--dist worksteal` is needed: xdist's
   default schedule first hands each worker a run of consecutive tests, which put all 20 imp7 locality tests (6-7 min
   each) on one worker (imp7 shard, macOS arm64 `-n 4`, 2026-10-28: 7303 s with `load`, 2314 s with `worksteal`).
