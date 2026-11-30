@@ -1,0 +1,111 @@
+# yldot suite family (epic T11), an owner case, masked (owner, 2026-11-28, T14): written with make_base_state.py
+# from the owner's state relaxed on this grid; [regions]: owner, 2026-11-28 (the dnbot rule, harness/compare.py).
+# Release assets (gridue.hdf5, inputs.h5, both states) are not in git: their SHA-256s are in
+# references/dnbot_d.manifest.json only; tools/fetch_data.py fetches them.
+# D, no impurities, up/down-symmetric lower half (geometry = dnbot, com.isudsym = 1), 64x44, the midplane symmetry
+# cut at nxc = 30 (guard columns 30, 31)
+
+[family]
+name = "dnbot_d"
+grid = "gridue.hdf5"
+store = "sketch"  # as the other owner families
+rate_files = ["ehr2.dat", "thin.dat", "mist_c.synthetic"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir / com.coronalimpfname;
+                # relative paths: every evaluation must run with the family directory as cwd
+neq = 18216
+
+[source]
+owner = "epic owner"
+delivered = "2026-11-28"
+case = "owner case, masked (owner, 2026-11-28, T14): no trace of its origin is kept"
+input = "input.yaml"  # the owner's UETOOLS deck, masked
+input_sha256 = "f9a947f6350822c0e7c2220e4c93495b6299f6475358656a612bbbc0f9aedf9e"
+grid = "gridue.hdf5"  # masked: the runid blanked, no attributes
+grid_sha256 = "e80b801d41259c142cf9b30e422af5cfdcff936e8fc7786ba179723339566ae3"
+state = "state.h5"  # masked: restore/bbb only; computed on another mesh, restored by index on purpose (owner, 2026-11-28)
+state_sha256 = "636c9fbe23e52849ad271727b8656b4fe9c3c84146258f7ea8b4701a5afda33a"
+input_changes = "normal form of the UETOOLS deck (UETOOLS' load and input.py give bit-identical yldot, 18216 of 18216 rows, T14 planning probe): bbb.restart=1 and the state restore removed; aph.aphdir, api.apidir set to ../../data; com.coronalimpfname = ../../data/mist_c.synthetic, read only by the isimpon variants (owner, 2026-11-29, as every other family, T169, T17); geometry = dnbot (owner, 2026-11-28; the deck had snull with isudsym = 1); com.redopltvtag = 1 added (owner, 2026-11-29: without it macOS -O3 differs from -O0 and Linux at the outer plate by 1.2e-9 of the ni block, AIUE-170's mechanism, and would raise the ni and ti rtol of every family); bbb.ncore[0] = 5e19 (the yaml's 5.e19, read as a string by YAML); com.nxleg[0,:] = [16, 2] and com.nxcore[0,:] = [14, 4], the yaml's row 0 (UETOOLS fills the arrays in another order; nxleg(1,1), nxcore(1,1) and yldot are the same); bbb.cngflox set once, to the deck's effective 1 (it set 0, then 1); bbb.wgasi as run (a repeated yaml key keeps only wgasi[1] = 0.2); diffusivities read from inputs.h5, uniform as in the owner's arrays (dif_use, kye_use, kyi_use 0.5, tray_use 0, difni 0.5 from index 1, travis 1, fcdif 1)"
+
+[reference_state]
+file = "reference_state.h5"
+origin = "owner case state, masked, relaxed 5 time steps on this grid (owner, 2026-11-28, T14: dtreal 1e-8 s, halved on a failed step: 2.5e-9, 3.1e-10, then 3 x 1e-8 s), then re-saved after one exmain, a round-trip fixed point (AIUE-140)"
+norm = "nksol max |sfscal*yldot| <= ftol"
+ftol = 1e-08
+fmax = 1.1298e+00  # with the synthetic rate files (T169)
+fnrm_l2 = 7.8423e+00
+converged = false  # information only, gates nothing (owner: a converged state is not needed, 2026-11-28)
+build_commit = "99d673981f71b07b36df956e3e6b496e6653cb65"  # the Fortran measured
+build = "serial"
+uedge_ver = "8.1.2-beta.0"
+
+[perturbation]
+sigma = 0.02
+seed = 14030
+rule = "every (equation, species) block: RMS(raw yldot at base) / RMS(at reference) >= 10"
+min_block_ratio = 14.56  # over the blocks not accepted
+accepted_ratio = { "idxn[0]" = 1.687 }  # the owner's exceptions to the rule (--accept-ratio): the relaxed reference is far from balance in ni (rms 5.8e5); 2.30 at sigma 0.03, 3.59 at 0.05 with the first deck (owner, 2026-11-28, T14)
+floors = "te, ti >= temin*ev; tg >= tgmin*ev; ng >= 0.1*ngbackg(igsp); impurity ni >= 0.1*nzbackg(ifld)"
+near_floor_factor = 1.1
+near_floor_tes = { reference = 0, base = 0 }
+near_floor_tis = { reference = 0, base = 0 }
+near_floor_tgs = { reference = 0, base = 0 }
+near_floor_ngs = { reference = 0, base = 0 }
+base_state_sha256 = "e16f63fad93ac491316e08a3ae0545c20c5204699b6c51b59b67d39a6e13adab"
+reference_state_sha256 = "8131d00e0773280b21e56383077cc0f0bdc4f6ce3e2dc3578f18a17fb3d1f403"
+base_state_data_sha256 = "a008be128c7ded8d0a4699143353e4c70608f2f391cb3004a9dcb90f26bf3851"
+reference_state_data_sha256 = "c9e9bdd813cd0f84bf59003ad44fddbd41c9ffd2b870a7d127b49282b40da3f5"
+source_state_sha256 = "87d93b3d1baec4311a6c5434483076cfa1423c45f7f9a19abecb73476deb422d"
+roundtrip_fixed_point = true  # both states: one exmain changes no saved entry (AIUE-140)
+roundtrip_changes_source = { nis = 0, ups = 0, tes = 0, tis = 0, phis = 0, ngs = 0, tgs = 0 }
+
+[limiter_report]
+note = "isflxlde != 0: not computed"
+
+[evaluation]  # measured ([history]): W = P = 1, no child reuse (owner rule, 2026-10-21, AIUE-86)
+w = 1  # exmain warm-up count, PRD section 6 step 5
+p = 1  # pandf repeats, steps 8 and 8b
+child_reuse = false  # one fresh child per evaluation (owner, 2026-10-21, AIUE-86)
+timeout_s = 120  # per child
+dt_timestep_s = 1e-6  # timestep configuration, step 6c
+
+[history]  # tools/measure_history.py run (T14): rows that differ bit for bit, yldot plus yldot_J
+measured = "2026-11-29"
+build = "T14-serial"  # 99d67398 Fortran (the T14 branch changes none), --serial, one thread, Darwin arm64 (M4 Pro)
+uedge_ver = "8.1.2-beta.0"
+w_sweep = { steady = [0, 0], timestep = [0, 0] }  # exmain x 1 vs 2, 2 vs 3, each in a fresh process (p = 1)
+p_sweep = { steady = [0, 0], timestep = [0, 0] }  # pandf x 1 vs 2, 2 vs 3 (w = 1)
+control_two_processes = { steady = 0, timestep = 0 }  # w = p = 1 in two processes
+flag_sequence = { steady = 0, timestep = 0 }  # one more pandf at -1 and at +1 after step 8b, same process
+steady_plus_minus_rows = 0  # steady yldot_J vs yldot
+gated_rows = 0  # of those, removed by ishosor = 0 (the only flag-gated branch active in steady)
+flags = { ishosor = 0, ismcnon = 0 }
+reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"  # one process; report only
+child_wall_s = { steady = 0.2859, timestep = 0.3648 }  # one Runner child (forkserver), median of 5
+
+[regions]
+# owner, 2026-11-28 (T14): the dnbot rule (harness/compare.py, derived_ranges): the single-null regions, with the
+# midplane symmetry cut nxc = nxleg(1,1) + nxcore(1,1) = 30 and nxc+1 = 31 as guard columns; the halves are not the
+# same size (the grid as delivered)
+guard = "ix in {0, nxc, nxc+1, nx+1} or iy in {0, ny+1}"
+nx = 64
+ny = 44
+ix_inner_leg = [1, 16]  # 1..ixpt1
+ix_core_inner = [17, 29]  # ixpt1+1..nxc-1
+ix_core_outer = [32, 40]  # nxc+2..ixpt2
+ix_outer_leg = [41, 64]  # ixpt2+1..nx
+iy_closed = [1, 17]  # core and private flux: 1..iysptrx
+iy_open = [18, 44]  # SOL and legs: iysptrx+1..ny
+source = { ixpt1 = 16, ixpt2 = 40, iysptrx = 17, nxc = 30 }  # com.ixpt1(1), com.ixpt2(1), com.iysptrx; nxc from com.nxleg, com.nxcore
+cells = { guard = 308, core = 374, pf = 680, inner_leg = 432, sol = 594, outer_leg = 648 }
+
+[locality]  # PRD 7.5 nightly tier (AIUE-101); owner, 2026-11-29 (T14): delta_loc 1e-6 with the entries near M_loc accepted
+delta_loc = 1e-6
+m_loc = 100.0
+columns = "special"  # the special cells (AIUE-101 Q1; the midplane cut ix nxc-1..nxc+2, T14) and the seeded interior sample, for the default
+sample = 300
+seed = 20261128
+variants = "meth"  # the bbb.meth* variants, on the special cells (AIUE-101 Q2)
+calibration = "D3 over 1e-6, 1e-5, 1e-4, 1e-3 on the special cells' columns plus 300 seeded interior ones (serial -O3 macOS build of 99d67398's Fortran, AIUE-101's run_cal.py and d3_table.py; 4956 columns, 0 stale): D3 qualifies no delta, as in the other owner families (the stored pattern is never clear of 3x of M_loc). Stored / above M_loc / within 3x of M_loc: 439/14/23 at 1e-6, 942/87/181 at 1e-5, 1318/439/466 at 1e-4, 1621/942/402 at 1e-3; the largest stored score at 1e-6 is 4.03e+03. At 1e-6 every entry at or above M_loc/3 (26) has the nonog signature, none touches the midplane cut (ix 29-32). The range mutations outside the pattern: range_loop_bound 6.29e+07 at every delta; range_window_coupling 743 at 1e-6 (caught, 7.4 x M_loc), 7.38e+03 at 1e-5, 6.91e+04 at 1e-4, 6.43e+05 at 1e-3. The owner chose 1e-6 (2026-11-29, T14)."
+near_margin = "the default entries within 3x of M_loc are the by-design nonog signature (causes); owner, 2026-11-29 (T14)"
+
+[locality.causes]  # the by-design causes of the default pattern
+nonog = "isnonog = 1: the neutral heat-conductivity 4-point average in feixy (bbb/pandf_plasma_energy.m:476-477, noted at :458-459) reaches cell ix-1, so ti two cells away in ix (and iy +-1) responds to ni and ti at the perturbed cell, one cell beyond xrinc = 1. By design (owner, 2026-10-22, AIUE-100 D2); every entry at or above M_loc/3 here has this signature (T14 calibration)."

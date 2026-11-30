@@ -58,6 +58,8 @@ tests/yldot/families/imp7/*.h5
 tests/yldot/families/imp7/*.hdf5
 tests/yldot/families/sf105_imp6/*.h5
 tests/yldot/families/sf105_imp6/*.hdf5
+tests/yldot/families/dnbot_d/*.h5
+tests/yldot/families/dnbot_d/*.hdf5
 
 # gcov outputs of the --coverage build (AIUE-105, AIUE-107)
 *.gcno

@@ -296,6 +296,30 @@ def test_special_columns_double_null():
     assert (10, 25) in special  # ixpt1(1) = 10 pairs with iysptrx1(1) = 30
 
 
+def midplane_data(geometry="dnbot"):
+    """A synthetic up/down-symmetric half: nx = 10, ny = 6, ixpt1 = 2, ixpt2 = 8, separatrix iy = 2, nxc = 2 + 3 = 5;
+    one row per cell."""
+    nx, ny = 10, 6
+    nxleg, nxcore = np.zeros((30, 2), int), np.zeros((30, 2), int)
+    nxleg[0, 0], nxcore[0, 0] = 2, 3
+    igyl = np.array([(ix, iy) for iy in range(ny + 2) for ix in range(nx + 2)])
+    grid = {"nx": nx, "ny": ny, "nxpt": 1, "ixlb": [0], "ixrb": [nx], "ixpt1": [2], "ixpt2": [8], "iysptrx1": [2],
+            "iysptrx2": [2], "nxleg": nxleg, "nxcore": nxcore, "geometry": geometry}
+    return {"neq": len(igyl), "igyl": igyl, "grid": grid}
+
+
+def test_special_columns_midplane():
+    """geometry = dnbot (owner, 2026-11-28, T14): ix nxc-1..nxc+2 = 4..7 are special on every row; another geometry
+    with the same indices leaves the interior rows iy = 4, 5 of those columns out."""
+    for geometry, want in (("dnbot", True), ("snull", False)):
+        data = midplane_data(geometry)
+        cols = L.special_columns(data)
+        special = {tuple(c) for c in data["igyl"][cols].tolist()}
+        assert all(((ix, iy) in special) == want for ix in range(4, 8) for iy in (4, 5)), geometry
+        assert (3, 4) not in special and (8, 5) not in special
+        assert {(ix, 0) for ix in range(12)} <= special
+
+
 def test_select_columns_sample():
     data = index_data("d_c")
     special = L.special_columns(data)

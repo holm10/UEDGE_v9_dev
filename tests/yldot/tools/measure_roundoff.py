@@ -124,8 +124,13 @@ OWNER_ANSWERS = (
     "deck with com.redopltvtag = 1) to T22's input set, so the other families' sigma is unchanged; no rtol moves "
     "(without com.redopltvtag the corner ix = 1, iy = 28 would raise ti by 36 % and phi by 1 %); its 56 new floor "
     "groups over 10 % are accepted with the PRD 7.4 floor unchanged",
+    "2026-11-29, T14: dnbot_d (the up/down-symmetric owner family, deck with com.redopltvtag = 1) is added from its "
+    "own collections (mac-serial and mac-noopt, and linux-serial in the pinned image, all of 99d67398's Fortran) to "
+    "the input set of T22 and T21, so the other families' sigma is unchanged and no rtol moves; its 30 floor groups "
+    "over 10 % (15 per configuration) are accepted with the PRD 7.4 floor unchanged (owner, 2026-11-28 and "
+    "2026-11-29)",
 )
-OWNER_ITEMS_ANSWERED = 388  # the owner items of the run those answers cover (194 floor groups per configuration)
+OWNER_ITEMS_ANSWERED = 418  # the owner items of the run those answers cover (209 floor groups per configuration)
 
 
 class Stop(Exception):
