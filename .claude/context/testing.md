@@ -135,6 +135,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   the Linux image preview of 086a1812 and every class as on the macOS host preview; the `--checkbounds` audit 0
   findings (the 4 INVALID are setup refusals); generate 22.5 min on an AMD EPYC 9V74 (child wall 3867 s over 2281
   evaluations).
+  `v40` (run 46438483231 from 1f031c2e, T236) holds the mirrored half-slab families' first sweep: slab_fixrb2 1012
+  variants (281 SENSITIVE, 652 INERT, 12 MARGINAL, 7 INVALID, 46 EXCLUDED, 14 EQSET; 6.83 MB) and slab_fixrb1 1011
+  (281 SENSITIVE, 652 INERT, 10 MARGINAL, 7 INVALID, 49 EXCLUDED, 12 EQSET; 6.47 MB), every class and default as on
+  the Linux image preview of 746db073, and slab_fixlb2 again for its new `com.isnonog=1` (SENSITIVE; 1013 variants,
+  6.77 MB; every other class and every default dataset's SHA-256 as in v38); the `--checkbounds` audit 0 findings,
+  its 7 failures per family the 7 INVALID (`bbb.newaph` the Linux-only stop, AIUE-229); generate 17.7 min on a Xeon
+  6975P-C (child wall 601 s, 572 s and 608 s over 1304, 1299 and 1307 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -545,8 +552,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   since T21 eleven (sf105_imp6's own collections added to T22's set, `../uedge-wt/data/T21/analyze-in-v2/`; no rtol
   moved), since T14 twelve (dnbot_d's own added to T21's set, `../uedge-wt/data/T14/analyze-in-v2/`; no rtol
   moved), since T16 fourteen (slab_fixlb2's and slab_fixlb1's own added to T14's set,
-  `../uedge-wt/data/T16/analyze-in-v2/`; no rtol moved) and since T236 sixteen (slab_fixrb2's and slab_fixrb1's own
-  added to T16's set, `../uedge-wt/data/T236/analyze-in/`; no rtol moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until
+  `../uedge-wt/data/T16/analyze-in-v2/`; no rtol moved), since T15 fifteen (limiter_d's own added to T16's set,
+  `../uedge-wt/data/T15/analyze-in-v2/`; no rtol moved) and since T236 seventeen (slab_fixrb2's and slab_fixrb1's
+  own added to T15's set, `../uedge-wt/data/T236/analyze-in-v3/`; no rtol moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until
   T22, owner-accepted rise) and `up` 1.589e-8 (dnull_imp2's atoms on its wall ring);
   imp7, sf105_imp6 and dnbot_d set none (`com.redopltvtag = 1`, AIUE-170; without it sf105_imp6's plate corner would
   have raised `ti` 36 %, T21). Its collections are kept in `../uedge-wt/data/AIUE-92/`. AIUE-92's are
@@ -706,14 +714,18 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   default's tol_i, INVALID re-run with the rules and still INVALID for the same kind of reason (`classify`; a `bounds-check:` entry instead pins its `serial build:` outcome, the class and for INVALID the reason kind, `invalid_problem`, owner D5; an entry in `NOT_REPRODUCIBLE`, whose serial outcome follows the heap layout, accepts each outcome listed there: d_mols `set:plate-mol-zerograd` SENSITIVE or INVALID `error`, until T109's fix, `test_not_reproducible` enforcing the removal; owner, 2026-11-27, T192, CI probe run 45867784394); an owner
   family's are `nightly` (the variant locality tests are `nightly` for every family, `test_locality.py`); plus `tests/yldot/harness/build.py`'s FMA rule and the installed record (7,849 tests in
   the PR tier, 119 of them `test_eqset`; the whole PR tier, 9,421 tests, took 7 min at `-n 7` on macOS arm64 with
-  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` five `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,
+  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` seven `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,
   d_mols_tg `bbb.rsigpl` (T22; d_mols_tg's `bbb.sigvi_floor` no longer since it applies 1e-18, T201), slab_fixlb1
   `bbb.icnucx` (2.49, T16's PR tier with v38, 11,575 passed in 8 min at `-n auto` on an M4 Pro) and limiter_d
-  `bbb.icnucx` (2.66, T15's shard with v39, 987 passed), a sixth expected once T236's families are released,
-  slab_fixrb1 `bbb.thetar` (2.08 against their Linux preview, T236's replay), and in the
+  `bbb.icnucx` (2.66, T15's shard with v39, 987 passed), slab_fixrb1 `bbb.thetar` (2.08) and slab_fixrb2
+  `com.isnonog=1` (8.02; T236's shards with v40, slab_fixrb2, slab_fixrb1, slab_fixlb2 and common 4369 passed in 6 min
+  at `-n 10` on an M4 Pro), and in the
   nightly tier three, dnull_imp2 `bbb.thetar` (1.69), d_mols_tg `bbb.rsigpl`'s locality test (T17's local nightly
   with v31, stopped in imp7's tail: 7,899 passed) and limiter_d `bbb.icnucx`'s locality test (2.66, T15's leg with
-  v39); none on `--noopt`, AIUE-99);
+  v39); none on `--noopt` (AIUE-99) except slab_fixrb2 `com.isnonog=1`, which fails there at 7.66 (two entries,
+  `ti[1]` at (9,10) and `up[1]` at (4,2), relative 1.9e-7 and 4.1e-8 against v40's Linux values; its twin in
+  slab_fixlb2 reproduces; the mesh's non-orthogonality is not the cause, `angfx` being the same on both meshes;
+  cause open, kept by the owner, 2026-11-30, T236's follow-up), so a `--noopt` or `--coverage` run fails that test);
   `tests/yldot/test_smoke.py` the smoke test, `tests/yldot/test_compare_unit.py` the
   comparator's unit tests, `tests/yldot/test_inventory.py` index truth per family and, from the git-tracked files
   (AIUE-96): every manifest holds exactly `variants.plan()`'s ids with its EXCLUDED ones (an owner family's too,
