@@ -418,6 +418,45 @@ def test_slab_regions_need_the_half_mesh():
         check_regions(spec, dict(grid, nxleg=nxleg))
 
 
+def mirrored_half(half):
+    """slab_fixlb2's [regions] under the mirrored half-mesh rule (T236 Q4): leg 1..24, core 25..32."""
+    return dict(half, rule="mirrored_half", ix_core=[25, 32], ix_outer_leg=[1, 24])
+
+
+def mirrored_grid(**kw):
+    nxcore, nxleg, nycore = np.zeros((30, 2), int), np.zeros((30, 2), int), np.zeros(30, int)
+    nxcore[0, 1], nxleg[0, 1], nycore[0] = 8, 24, 1
+    g = {"nx": 32, "ny": 17, "mhdgeo": np.array(1), "nxpt": np.array(1), "ixpt1": np.array([24]),
+         "ixpt2": np.array([33]), "nxcore": nxcore, "nxleg": nxleg, "nycore": nycore}
+    g.update(kw)
+    return g
+
+
+def test_mirrored_half_mesh_regions_are_the_mirror_of_the_half_mesh():
+    half = family_regions("slab_fixlb2")
+    spec = mirrored_half(half)
+    check_regions(spec, mirrored_grid())
+    for ix in range(34):
+        for iy in range(19):
+            assert region_of(ix, iy, spec) == region_of(33 - ix, iy, half), (ix, iy)
+    assert region_of(1, 5, spec) == "outer_leg" and region_of(25, 1, spec) == "core"
+
+
+def test_mirrored_half_mesh_rule_refusals():
+    half = family_regions("slab_fixlb2")
+    spec = mirrored_half(half)
+    with pytest.raises(IndexTruthError, match="the owner's rule gives"):
+        check_regions(dict(half, rule="mirrored_half"))  # the unmirrored ranges under the mirrored rule
+    with pytest.raises(IndexTruthError, match="the owner's rule gives"):
+        check_regions({k: v for k, v in spec.items() if k != "rule"})  # the mirrored ranges without the rule
+    with pytest.raises(IndexTruthError, match="knows only"):
+        check_regions(dict(half, rule="mirror"))
+    with pytest.raises(IndexTruthError, match="mirrored half-mesh rule needs"):
+        check_regions(spec, mirrored_grid(ixpt2=np.array([32])))
+    with pytest.raises(IndexTruthError, match="mirrored half-mesh rule needs"):
+        check_regions(spec, mirrored_grid(mhdgeo=np.array(-1)))
+
+
 # ---------------------------------------------------------------- tolerances
 
 
