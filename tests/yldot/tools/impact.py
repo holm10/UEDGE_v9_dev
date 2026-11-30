@@ -45,7 +45,7 @@ continues the previous key, one entry per line for the list keys):
                    two or more switch guards, and its Families and blocks cover the union of theirs)
     Check          yldot, flag difference, or both (comma-separated): the parts the change may move; a part with
                    no Blocks / Flag blocks key of its own moves only in the runs that Variant blocks names (never
-                   on the defaults) and needs a Variant blocks entry
+                   on the defaults) and needs a Variant blocks entry (any one, of any family, waives the refusal)
     Configs        the configurations where the check fires (steady, timestep)
     Families       the families where the code runs in some judged run; the others are negative controls
     Blocks         (list; when Check names yldot) <family>: primary <eq[sp]>, ...[; coupled <eq[sp]>, ...]
