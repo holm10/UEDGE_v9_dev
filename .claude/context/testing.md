@@ -104,6 +104,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   bootstrap; `v37` (run 46319053263 from 6c7d19a3, T14) is dnbot_d's first sweep from them: 1009 variants (300
   SENSITIVE, 644 INERT, 6 MARGINAL, 4 INVALID, 45 EXCLUDED, 10 EQSET), every class as on the macOS host previews,
   reference file 5.33 MB, generate 22 min on a Xeon 6975P-C (child wall 2978 s over 1311 evaluations).
+  `v38` (run 46335395886 from 44f7e121, T16) holds the half-slab families' first sweep: slab_fixlb2 1013 variants
+  (281 SENSITIVE, 654 INERT, 9 MARGINAL, 7 INVALID, 47 EXCLUDED, 15 EQSET; 6.74 MB) and slab_fixlb1 1011 (283
+  SENSITIVE, 651 INERT, 9 MARGINAL, 7 INVALID, 49 EXCLUDED, 12 EQSET; 6.44 MB), every class as on the macOS host
+  previews, `bbb.newaph` INVALID through the Linux-only `--checkbounds` stop as in slab_phi and d_c (AIUE-229);
+  generate 14.5 min on a Xeon 6975P-C (child wall 468 s and 432 s over 1305 and 1301 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -650,8 +655,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   default's tol_i, INVALID re-run with the rules and still INVALID for the same kind of reason (`classify`; a `bounds-check:` entry instead pins its `serial build:` outcome, the class and for INVALID the reason kind, `invalid_problem`, owner D5; an entry in `NOT_REPRODUCIBLE`, whose serial outcome follows the heap layout, accepts each outcome listed there: d_mols `set:plate-mol-zerograd` SENSITIVE or INVALID `error`, until T109's fix, `test_not_reproducible` enforcing the removal; owner, 2026-11-27, T192, CI probe run 45867784394); an owner
   family's are `nightly` (the variant locality tests are `nightly` for every family, `test_locality.py`); plus `tests/yldot/harness/build.py`'s FMA rule and the installed record (7,849 tests in
   the PR tier, 119 of them `test_eqset`; the whole PR tier, 9,421 tests, took 7 min at `-n 7` on macOS arm64 with
-  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` three `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx` and
-  d_mols_tg `bbb.rsigpl` (T22; d_mols_tg's `bbb.sigvi_floor` no longer since it applies 1e-18, T201), and in the
+  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` four `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,
+  d_mols_tg `bbb.rsigpl` (T22; d_mols_tg's `bbb.sigvi_floor` no longer since it applies 1e-18, T201) and slab_fixlb1
+  `bbb.icnucx` (2.49, T16's PR tier with v38, 11,575 passed in 8 min at `-n auto` on an M4 Pro), and in the
   nightly tier two, dnull_imp2 `bbb.thetar` (1.69) and d_mols_tg `bbb.rsigpl`'s locality test (T17's local nightly
   with v31, stopped in imp7's tail: 7,899 passed); none on `--noopt`, AIUE-99);
   `tests/yldot/test_smoke.py` the smoke test, `tests/yldot/test_compare_unit.py` the
