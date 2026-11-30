@@ -9,7 +9,8 @@ name: yldot nightly tier
 # hardware (4 workers; AIUE-104 ticket page). large_dd2c and dnull_imp2 run as two legs (11 locality tests, the rest);
 # imp7, the slowest, as five (four locality legs of 4-6 tests, at most 2 rounds each, and the rest); sf105_imp6 (T21;
 # owner, 2026-11-29, Q6) as five (two locality legs of 7-8 tests, the other 5 locality tests with the 16 rate-file
-# parts, the inert variants, and the rest). A family's -k
+# parts, the inert variants, and the rest), and sf75_imp6, its mirror at the same cost (T237; owner, 2026-11-30), with
+# the same five legs. A family's -k
 # expressions partition its shard: together its legs are exactly the shard. --dist worksteal: xdist's default
 # schedule hands each worker a run of consecutive tests first, which put all of imp7's locality tests on one worker.
 # Budget: <= 60 min wall for the whole run (PRD 7.9). The common shard has no nightly test today: its exit 5 ("no
@@ -104,6 +105,7 @@ jobs:
           - shard: large_dd2c
           - shard: dnull_imp2
           - shard: sf105_imp6
+          - shard: sf75_imp6
         include:   # applied after exclude: new combinations, complementary legs per family
           - shard: imp7
             leg: locality-g
@@ -145,6 +147,21 @@ jobs:
             leg: inert
             select: "test_inert"
           - shard: sf105_imp6
+            leg: rest
+            select: "not test_locality.py and not test_rate_file_reads.py and not test_inert"
+          - shard: sf75_imp6
+            leg: locality-gp
+            select: "test_locality.py and (methg or methp)"
+          - shard: sf75_imp6
+            leg: locality-iu
+            select: "test_locality.py and (methi or methu)"
+          - shard: sf75_imp6
+            leg: locality-en-rates
+            select: "(test_locality.py and not (methg or methp or methi or methu)) or test_rate_file_reads.py"
+          - shard: sf75_imp6
+            leg: inert
+            select: "test_inert"
+          - shard: sf75_imp6
             leg: rest
             select: "not test_locality.py and not test_rate_file_reads.py and not test_inert"
     env:
