@@ -100,6 +100,12 @@ def test_beyond_the_suite_tolerance():
     assert list(over) == [("idxte", 0, 3, 1)] and 90 < over[("idxte", 0, 3, 1)][2] < 110
     sigma[k[2]] = yl[k[1]] * 1e-9  # k * sigma = 1e-7 relative covers it
     assert mc.beyond_tolerance(pairs, yl, yr, sigma, rtol, 100.0) == {}
+    sigma[k[2]] = 0.0  # the threshold is tol itself: 1.5 x tol is beyond it, 0.5 x tol is not
+    yr[k[2]] = yl[k[1]] * (1 + 1.5e-10)
+    over = mc.beyond_tolerance(pairs, yl, yr, sigma, rtol, 100.0)
+    assert list(over) == [("idxte", 0, 3, 1)] and 1.4 < over[("idxte", 0, 3, 1)][2] < 1.6
+    yr[k[2]] = yl[k[1]] * (1 + 0.5e-10)
+    assert mc.beyond_tolerance(pairs, yl, yr, sigma, rtol, 100.0) == {}
 
 
 def test_parse_set():

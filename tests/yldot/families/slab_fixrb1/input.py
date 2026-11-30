@@ -204,10 +204,10 @@ bbb.nglfix = 1.e19              # slab_fixlb1's ngrfix (inactive: isnglf = isngr
 bbb.ngrfix = 1.e15              # slab_fixlb1's nglfix
 bbb.b0 = -1.                    # the field reversed with the mirror: the ExB drifts (cfyef = cf2ef = 0.6) then act on
                                 # the mirrored state as on slab_fixlb1's (T236 probe ref_rows.py: ni[0] RMS 6.968e5 at
-                                # the mirrored reference state as slab_fixlb1's, 1.745e8 with b0 = 1; agent, provisional)
+                                # the mirrored reference state as slab_fixlb1's, 1.745e8 with b0 = 1; owner, 2026-11-30, T236)
 # The core power for the same heat flux as slab_fixlb1's: its core boundary cells (isixcore 25..33, ix 0..8 on the
 # slab, though nycore = 0) are 628.31539 times larger here (com.area_core with 2 pi R, R ~ R0, vs the slab's unit
 # depth, bbb/geometry.m:600-601, 972-978; T236 probe area_core.py). Without it, the core power row
-# (bbb/pandf_boundary.m:1784-1802) reads -3.77e7 at the mirrored reference state (agent, provisional).
+# (bbb/pandf_boundary.m:1784-1802) reads -3.77e7 at the mirrored reference state (owner, 2026-11-30, T236).
 bbb.pcoree = 1.e5 * 628.31539   # [W]
 bbb.pcorei = 1.e5 * 628.31539   # [W]

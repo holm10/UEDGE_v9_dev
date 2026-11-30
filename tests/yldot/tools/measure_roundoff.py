@@ -138,7 +138,7 @@ OWNER_ANSWERS = (
     "a70736d5, linux-serial at a70736d5) to the input set of T22, T21, T14 and T16, so the other families' sigma is "
     "unchanged; its 26 new floor groups over 10 % (13 per configuration) are accepted with the PRD 7.4 floor "
     "unchanged; no rtol moves",
-    "2026-11-29, T236 (agent, provisional; owner to confirm): slab_fixrb2 and slab_fixrb1 (the mirrored half-slab "
+    "2026-11-30, T236 (owner, in session): slab_fixrb2 and slab_fixrb1 (the mirrored half-slab "
     "families) are added from their own collections (mac-serial and mac-noopt, linux-serial in the pinned image, all "
     "with the compiled Fortran of 5a29d8e7) to the input set of T16 and T15, so the other families' sigma is "
     "unchanged and no rtol moves; their 56 new floor groups per configuration (35 and 21, as their T16 twins' 34 and "

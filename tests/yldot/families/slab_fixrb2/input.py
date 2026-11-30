@@ -194,10 +194,10 @@ bbb.recycfrb = 0.98             # slab_fixlb2's recycflb
 bbb.nglfix = 1.e19              # slab_fixlb2's ngrfix (inactive: isnglf = isngrf = 0)
 bbb.ngrfix = 1.e15              # slab_fixlb2's nglfix
 bbb.b0 = -1.                    # the field reversed with the mirror: the ExB drifts (cfyef = cf2ef = 0.6) then act on
-                                # the mirrored state as on slab_fixlb2's (T236 probe ref_rows.py; agent, provisional)
+                                # the mirrored state as on slab_fixlb2's (T236 probe ref_rows.py; owner, 2026-11-30, T236)
 # The core power for the same heat flux as slab_fixlb2's: its core boundary is 628.31539 times larger here (com.area_core
 # 628.3155 m**2 with 2 pi R, R ~ R0, vs 1.0000001 with the slab's unit depth, bbb/geometry.m:600-601, 972-978; T236
 # probe area_core.py). Without it, the core power row (bbb/pandf_boundary.m:1784-1802) reads -3.77e7 at the mirrored
-# reference state and the ti block misses the base state's ratio rule (agent, provisional).
+# reference state and the ti block misses the base state's ratio rule (owner, 2026-11-30, T236).
 bbb.pcoree = 1.e5 * 628.31539   # [W]
 bbb.pcorei = 1.e5 * 628.31539   # [W]

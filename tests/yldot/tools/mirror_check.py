@@ -1,8 +1,9 @@
 """Mirror comparison of a slab_fixrb family with its T16 slab_fixlb family (tracker T236; owner, 2026-11-29, Q2).
 
 Usage (from anywhere):
-    python mirror_check.py <family> --from <T16 family> [--drifts off|on] [--bound 1e-10] [--table FILE]
-                           [--rows N] [--json FILE] [--set NAME=VALUE ...]
+    python mirror_check.py <family> --from <T16 family> [--drifts off|on] [--r0 R0] [--bound 1e-10]
+                           [--measure relative|tolerance] [--table FILE] [--rows N] [--json FILE]
+                           [--set NAME=VALUE ...]
 
 The question (owner, 2026-11-28): are bbb.isfixrb and bbb.isfixlb coded the same, so that the two boundaries are
 equivalent? A slab_fixrb family is its T16 family mirrored in ix (tools/make_mirror_family.py). The T16 family's
