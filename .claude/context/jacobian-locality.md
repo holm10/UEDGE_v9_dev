@@ -57,8 +57,10 @@ perturbed cell.
    are inside the window, but one array on the path is recomputed over a narrower range:
    - `fqp` at a plate face is extrapolated from the next face, `bbb/pandf_potencur.m:503-509` (left: `pre` and `te` at
      `ixlb+2`) and `bbb/pandf_potencur.m:527-533` (right: cell `ixrb−1`), and limited by the saturation current
-     (`bbb/pandf_potencur.m:511-524`, `bbb/pandf_potencur.m:535-548`; `fqpsatlb`/`fqpsatrb` hold `v2ce`, so `phi` at
-     iy ±1);
+     (`bbb/pandf_potencur.m:511-523`, `bbb/pandf_potencur.m:535-547`). With `isfdiax ≠ 0` (default 0) the saturation
+     current `fqpsatlb`/`fqpsatrb` holds `v2ce`, which brings in `phi` at iy ±1, and the diamagnetic plate flux
+     `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1138-1150`), which brings in `ni` and `te`
+     at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
      (`bbb/pandf_plasma_momentum.m:1116-1117`), and the friction part of Q_e in `seec` of the plate cell averages
      `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:920-924`);
@@ -67,10 +69,13 @@ perturbed cell.
      yc`, `bbb/pandf.m:172-188`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:69-137`). The
      plate-face `frice` keeps its unperturbed value.
 
-   Active with `isimpon = 6` or `7` and `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:610`) at every plate,
-   whatever the geometry. Stored default entries at δ = 1e-6 in te plate rows: sf105_imp6 81 of 326, 2 above M_loc
-   (`te(59,14) → te(58,14)` 646 and `ni(59,14) → te(58,14)` 357, half 2's left plate, `ixlb(2) = 57`; the band
-   holds `phi(0-1,11/13) → te(1,12)` 40-41, `fqp(0,12)` on the limiter); large_dd2c 35 of 184, all in the band
+   Active with `isimpon = 6` or `7` (not 5: `mombal` sets `fqp` itself and `calc_fqp2` is skipped) and
+   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:610`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
+   the geometry, as long as `cfnetap` and `frfqpn` are nonzero (both 1 by default); the iy ±1 part needs
+   `isfdiax ≠ 0` too (sf105_imp6, large_dd2c and imp7 set 1). Stored default entries at δ = 1e-6 in te plate rows:
+   sf105_imp6 81 of 326, 2 above M_loc (`te(59,14) → te(58,14)` 646 and `ni(59,14) → te(58,14)` 357, half 2's left
+   plate, `ixlb(2) = 57`; the band holds `phi(0-1,11/13) → te(1,12)` 40-41, `fqp(0,12)` at the saturation limit);
+   large_dd2c 35 of 184, all in the band
    (largest `te[1](2,1) → te[1](1,1)` 29.8 with the synthetic rate files, `yldot-data-v26`, T169; 38 with the real
    tables); imp7 none at δ = 1e-6. Earlier counts, not re-attributed one by one: large_dd2c 13 of 44 asserted entries
    at δ = 1e-5 and about 18 % of the 887 entries above 1 on the full grid at δ = 1e-6; imp7 3-17 entries from
