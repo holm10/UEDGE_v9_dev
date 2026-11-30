@@ -342,7 +342,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `isfixlb != 0` skips, and the set or variant mutations, whose set or value they do not store; T15: `limiter_d` in
   24 of 38 with d_only's blocks, its own `Cells` in `xpoint_neighbour_off_by_one`, where `ixm1(1,iy) = nx` in the
   annulus's periodic core, and the owner's `Intermediate` exception `limiter_d: none` in `potential_radial_dropped`,
-  the dropped term 1.6e-9 of `resphi`'s maximum at the limiter columns). The
+  the dropped term 1.6e-9 of `resphi`'s maximum at the limiter columns; T236: slab_fixrb2 and
+  slab_fixrb1 after their twins with the twins' blocks in those 18 of the 19 (Cells (18,1), sigma 0 in slab_fixrb2,
+  7.3e-12 in slab_fixrb1), in `range_window_coupling` both (4.89 and 3.51 times m_loc), and in the left-plate
+  `plate_atom_recycling_dropped` and `plate_te_sheath_factor2`, their plate being at ix = 0; the right-plate
+  `plate_bohm_sign` keeps them as controls; discovery run at da2b8d71, confirmed at ee880de1). The
   two range mutations
   (AIUE-100) are `initialize_ranges`' `i5` bound (`bbb/pandf.m:73`) and the point-wise `vsoree` copy
   (`bbb/pandf_plasma_energy.m:646`, a weak `te` self-coupling; owner, D1, after the `j5p` site proved window padding).
@@ -582,8 +586,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   the ix = 0 block (`bbb/pandf_boundary.m:3019`, to its `endif` at 3125) for ni, up, te, ti and phi under isfixlb 1 and
   2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
   through slab_fixlb2's three `set:isfixlb2-*` sets (owner, 2026-11-29, T16 Q5; at 2cff32ea, without them, those three
-  branches were untaken). Untaken: the `isfixrb = 2` side of that setup (T236) and the `ishymol` row (ngsp = 1 in these
-  families).
+  branches were untaken). Untaken: the `ishymol` row (ngsp = 1 in these families).
+  T236's mirrors (coverage build of 746db073, run at da2b8d71 on their host preview, both families' PR and nightly
+  plans, 2048 tests, 12 min at 6 workers on an M4 Pro, 2026-11-30; `../uedge-wt/data/T236/coverage/`; 1 failed:
+  slab_fixrb1's `bbb.thetar`, the -O0 build against the -O3 macOS preview) take the `isfixrb = 2` side of that setup
+  (`bbb/pandf_boundary.m:218`) and the ix = nx+1 block (`bbb/pandf_boundary.m:3733` to 3859), except its `ishymol`
+  row (3800-3806, ngsp = 1). The `isfixrb` lines of `bbb/geometry.m` (1473-1475, 1531-1533, 2084-2086) run only
+  under `isnonog = 1` (family-level, 0 in both T16's and T236's families) and stay untaken (gcov of the same build).
 - **Build flags** (PRD §8) `tests/yldot/tools/build_flags.py`: runs `setup.py` per option set on `linux` and `darwin`
   without building (Forthon's `FCompiler`, `setup()`, `os.system`, the `make` calls, `mppl2f90`, `check_output` and
   `build.run` stubbed; `argv` as pip passes `-C "--build-option=--<opt>"`) and records the `--fargs`/`--cargs` strings,
@@ -696,7 +705,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` five `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,
   d_mols_tg `bbb.rsigpl` (T22; d_mols_tg's `bbb.sigvi_floor` no longer since it applies 1e-18, T201), slab_fixlb1
   `bbb.icnucx` (2.49, T16's PR tier with v38, 11,575 passed in 8 min at `-n auto` on an M4 Pro) and limiter_d
-  `bbb.icnucx` (2.66, T15's shard with v39, 987 passed), and in the
+  `bbb.icnucx` (2.66, T15's shard with v39, 987 passed), a sixth expected once T236's families are released,
+  slab_fixrb1 `bbb.thetar` (2.08 against their Linux preview, T236's replay), and in the
   nightly tier three, dnull_imp2 `bbb.thetar` (1.69), d_mols_tg `bbb.rsigpl`'s locality test (T17's local nightly
   with v31, stopped in imp7's tail: 7,899 passed) and limiter_d `bbb.icnucx`'s locality test (2.66, T15's leg with
   v39); none on `--noopt`, AIUE-99);
