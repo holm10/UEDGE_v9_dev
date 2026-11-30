@@ -44,11 +44,14 @@ REGIONS = ("guard", "core", "pf", "inner_leg", "sol", "outer_leg", "pf_upper", "
 DNULL_SOURCE = {"ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"}  # one value per mesh half
 DNULL_IX = ("ix_lower_inner_leg", "ix_inner_core", "ix_upper_inner_leg", "ix_upper_outer_leg", "ix_outer_core",
             "ix_lower_outer_leg")
-SF105_IX = ("ix_a1", "ix_x", "ix_core", "ix_b1", "ix_b2", "ix_a2")  # snowflake105's poloidal segments, in ix order
+SF105_IX = ("ix_a1", "ix_x", "ix_core", "ix_b1", "ix_b2", "ix_a2")  # the snowflake rules' poloidal segments
+SF_IY = ("iy_inner", "iy_between", "iy_open")  # the snowflake rules' rows
 MIDPLANE_SOURCE = {"ixpt1", "ixpt2", "iysptrx", "nxc"}  # geometry = dnbot: a single null cut at the midplane (T14)
 MIDPLANE_IX = ("ix_inner_leg", "ix_core_inner", "ix_core_outer", "ix_outer_leg")
 HALF_SOURCE = {"nxcore", "nxleg", "nycore"}  # the slab half mesh, com.nxcore[0,1], nxleg[0,1], nycore[0]
 MIRRORED_HALF = "mirrored_half"  # its mirror in ix, read from a gridue with mhdgeo = 1 (owner, 2026-11-29, T236 Q4)
+SNOWFLAKE_RULES = ("snowflake105", "snowflake75")  # on the two-half source; each equals the com.geometry it reads
+KNOWN_RULES = ((DNULL_SOURCE, SNOWFLAKE_RULES), (HALF_SOURCE, (MIRRORED_HALF,)))  # the rules each source takes
 RULE_OWN, RULE_REGION, RULE_FAMILY = 0, 1, 2  # tol_i from sigma_i, the region floor, the eq/species fallback
 # first_difference's array-scaled threshold for Store.check reports: max|a-b| / max|a| over an array. Between macOS
 # runs and the Linux-built references the largest is 3.5e-10 (d_only, d_c; owner, 2026-10-22, AIUE-89)
@@ -194,9 +197,33 @@ def is_dnull(spec):
     return set(spec["source"]) == DNULL_SOURCE
 
 
+def checked_rule(spec):
+    """The [regions] rule key, or None. IndexTruthError for a rule its source does not take, which also refuses a
+    misspelt rule and a rule on a source that takes none (T21 handover, owner 2026-11-29; T237): KNOWN_RULES."""
+    rule = spec.get("rule")
+    if rule is None:
+        return None
+    src = set(spec["source"])
+    for source, rules in KNOWN_RULES:
+        if src == source:
+            if rule in rules:
+                return rule
+            raise IndexTruthError("[regions] rule {!r} with source {}: this source knows only {}; {}".format(
+                rule, sorted(src), list(rules), OWNER))
+    raise IndexTruthError("[regions] rule {!r} with source {}: this source takes no rule (rules exist only for {}); {}"
+                          .format(rule, sorted(src), [sorted(s) for s, _ in KNOWN_RULES], OWNER))
+
+
+def snowflake_rule(spec):
+    """The snowflake rule a two-half mesh's [regions] name (rule = "snowflake105", T21; "snowflake75", T237), or None
+    for the double-null rule; IndexTruthError for any other rule (checked_rule)."""
+    rule = checked_rule(spec)
+    return rule if rule in SNOWFLAKE_RULES else None
+
+
 def is_snowflake105(spec):
     """A two-half mesh whose [regions] name the snowflake105 rule (rule = "snowflake105"; owner, 2026-11-28, T21)."""
-    return is_dnull(spec) and spec.get("rule") == "snowflake105"
+    return snowflake_rule(spec) == "snowflake105"
 
 
 def derived_ranges_sf105(spec):
@@ -229,6 +256,41 @@ def region_of_sf105(ix, iy, spec):
     return "pf_a" if ix in span(spec["ix_a1"]) or ix in span(spec["ix_a2"]) else "pf_b"
 
 
+def derived_ranges_sf75(spec):
+    """snowflake75 (owner, 2026-11-30, T237), from the poloidal chains ix -> ixp1(ix, iy) of sf75_imp6's grid
+    (sf105_imp6's grid with each half reversed in ix and z mirrored, T238) under geometry = "snowflake75": the outer
+    separatrix yo = iysptrx1(1) = iysptrx2(1), the inner one yi = iysptrx1(2) = iysptrx2(2) < yo. The poloidal
+    segments: a1 = ixlb(1)+1..ixpt1(1), core = ixpt1(1)+1..ixpt2(1), x = ixpt2(1)+1..ixpt1(2), b1 = ixpt1(2)+1..ixrb(1),
+    b2 = ixlb(2)+1..ixpt2(2), a2 = ixpt2(2)+1..ixrb(2). Rows 1..yi chain a1 > x > a2 (pf_a) and b2 > b1 (pf_b), rows
+    yi+1..yo chain a1 > x, b1 and b2, a2 (between); core is a closed ring for rows 1..yo; rows yo+1..ny are open (sol).
+    The mirror image of snowflake105: the one-cell segment x lies in pf_a here, in pf_b there."""
+    s = recorded_source(spec)
+    ny = int(spec["ny"])
+    lb, rb, p1, p2, y1, y2 = (s[k] for k in ("ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"))
+    yo, yi = y1[0], y1[1]
+    if lb[0] != 0 or y2[0] != yo or y2[1] != yi or not yi < yo or not p1[0] < p2[0] < p1[1] < rb[0] < lb[1] < p2[1]:
+        raise IndexTruthError("[regions] snowflake75 source {}: the rule needs ixlb(1) = 0, iysptrx1(2) = iysptrx2(2) "
+                              "< iysptrx1(1) = iysptrx2(1) and ixpt1(1) < ixpt2(1) < ixpt1(2) < ixrb(1) < ixlb(2) < "
+                              "ixpt2(2); {}".format(s, OWNER))
+    return {"ix_a1": [lb[0] + 1, p1[0]], "ix_core": [p1[0] + 1, p2[0]], "ix_x": [p2[0] + 1, p1[1]],
+            "ix_b1": [p1[1] + 1, rb[0]], "ix_b2": [lb[1] + 1, p2[1]], "ix_a2": [p2[1] + 1, rb[1]],
+            "iy_inner": [1, yi], "iy_between": [yi + 1, yo], "iy_open": [yo + 1, ny]}
+
+
+def region_of_sf75(ix, iy, spec):
+    if iy in span(spec["iy_open"]):
+        return "sol"
+    if ix in span(spec["ix_core"]):
+        return "core"
+    if iy in span(spec["iy_between"]):
+        return "between"
+    return "pf_a" if any(ix in span(spec[k]) for k in ("ix_a1", "ix_x", "ix_a2")) else "pf_b"
+
+
+SNOWFLAKE = {"snowflake105": (derived_ranges_sf105, region_of_sf105),  # rule -> (derived ranges, region of a cell)
+             "snowflake75": (derived_ranges_sf75, region_of_sf75)}
+
+
 def is_midplane(spec):
     return set(spec["source"]) == MIDPLANE_SOURCE
 
@@ -257,8 +319,9 @@ def derived_ranges(spec):
     is the interior between those cuts. Rows 1..su are closed (su = iysptrx2(1), the upper separatrix), su+1..sl lie
     between the separatrices (sl = iysptrx1(1)), sl+1..ny are open."""
     src, nx, ny = spec["source"], int(spec["nx"]), int(spec["ny"])
-    if is_snowflake105(spec):
-        return derived_ranges_sf105(spec)
+    rule = snowflake_rule(spec)  # refuses a rule the source does not take (checked_rule)
+    if rule is not None:
+        return SNOWFLAKE[rule][0](spec)
     if set(src) == DNULL_SOURCE:
         s = recorded_source(spec)
         lb, rb, p1, p2, y1, y2 = (s[k] for k in ("ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"))
@@ -284,12 +347,9 @@ def derived_ranges(spec):
                 "iy_open": [c + 1, ny]}
     if set(src) == HALF_SOURCE:
         a, b, c = int(src["nxcore"]), int(src["nxleg"]), int(src["nycore"])
-        if is_mirrored_half(spec):
+        if is_mirrored_half(spec):  # any other rule on this source was refused above (checked_rule)
             return {"ix_inner_leg": [], "ix_core": [b + 1, b + a], "ix_outer_leg": [1, b], "iy_closed": [1, c],
                     "iy_open": [c + 1, ny]}
-        if spec.get("rule") is not None:
-            raise IndexTruthError("[regions] rule {!r} with source {}: the half mesh knows only {!r}; {}".format(
-                spec["rule"], sorted(src), MIRRORED_HALF, OWNER))
         return {"ix_inner_leg": [], "ix_core": [1, a], "ix_outer_leg": [a + 1, a + b], "iy_closed": [1, c],
                 "iy_open": [c + 1, ny]}
     raise IndexTruthError("[regions] source {} is neither (ixpt1, ixpt2, iysptrx), {}, (nxcore, nxleg, nycore) nor {}: "
@@ -332,7 +392,8 @@ def region_of(ix, iy, spec):
     if is_dnull(spec):
         if ix in guard_ix(spec) or iy in (0, ny + 1):
             return "guard"
-        return region_of_sf105(ix, iy, spec) if is_snowflake105(spec) else region_of_dnull(ix, iy, spec)
+        rule = snowflake_rule(spec)
+        return SNOWFLAKE[rule][1](ix, iy, spec) if rule is not None else region_of_dnull(ix, iy, spec)
     if ix in guard_ix(spec) or iy in (0, ny + 1):
         return "guard"
     core = (span(spec["ix_core_inner"]), span(spec["ix_core_outer"])) if is_midplane(spec) else (span(spec["ix_core"]),)
@@ -370,8 +431,9 @@ def check_regions(spec, grid=None):
             errors.append("{} = {}, the owner's rule gives {} from source {}".format(key, spec[key], want,
                                                                                     spec["source"]))
     dnull, midplane = is_dnull(spec), is_midplane(spec)
-    if is_snowflake105(spec):
-        ix_keys, iy_keys = SF105_IX, ("iy_inner", "iy_between", "iy_open")
+    rule = snowflake_rule(spec)
+    if rule is not None:
+        ix_keys, iy_keys = SF105_IX, SF_IY
     else:
         ix_keys = DNULL_IX if dnull else MIDPLANE_IX if midplane else ("ix_inner_leg", "ix_core", "ix_outer_leg")
         iy_keys = ("iy_closed", "iy_between", "iy_open") if dnull else ("iy_closed", "iy_open")
@@ -396,6 +458,8 @@ def check_regions(spec, grid=None):
         rec.update(recorded_source(spec))
         if live != rec:
             errors.append("recorded {} differ from the live grid {}".format(rec, live))
+        if rule is not None and grid_geometry(grid) != rule:  # a snowflake rule reads its own geometry's cut map (T237)
+            errors.append("rule {!r} but the grid has geometry {!r}".format(rule, grid_geometry(grid)))
         if live_dnull:
             scheme = DNULL_SOURCE
         elif is_mirrored_half(spec):

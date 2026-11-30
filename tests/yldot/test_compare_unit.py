@@ -293,7 +293,7 @@ def test_sf105_region_of_synthetic():
     assert {region_of(ix, iy, SF105) for ix in range(16) for iy in (0, 7)} == {"guard"}
     assert region_cells(SF105) == {r: SF105["cells"].get(r, 0) for r in REGIONS}
     check_regions(SF105)
-    check_regions(SF105, dnull_grid(SF105))
+    check_regions(SF105, sf_grid(SF105))
 
 
 @pytest.mark.parametrize("key,value,word", [
@@ -316,6 +316,82 @@ def test_sf105_needs_its_rule():
         check_regions({k: v for k, v in SF105.items() if k != "rule"})
     with pytest.raises(IndexTruthError, match=r"\['ix_x'\] missing"):
         check_regions({k: v for k, v in SF105.items() if k != "ix_x"})
+
+
+def sf_grid(spec):
+    """The live grid of a snowflake [regions] spec: the two-half grid with com.geometry = the rule (Forthon's padded
+    string, as state.GRID reads it)."""
+    return dict(dnull_grid(spec), geometry=np.array(spec["rule"].ljust(16).encode()))
+
+
+# A snowflake75 mesh (owner, 2026-11-30, T237), nx = 14, ny = 6: half 1 ix 0..7 (guard 7), half 2 ix 8..15 (guard 8);
+# segments a1 1, core 2-3, x 4, b1 5-6 | b2 9-11, a2 12-14; inner separatrix iy = 2 (iysptrx1(2) = iysptrx2(2)),
+# outer iy = 4 (iysptrx1(1) = iysptrx2(1))
+SF75 = {"nx": 14, "ny": 6, "rule": "snowflake75", "ix_a1": [1, 1], "ix_core": [2, 3], "ix_x": [4, 4],
+        "ix_b1": [5, 6], "ix_b2": [9, 11], "ix_a2": [12, 14], "iy_inner": [1, 2], "iy_between": [3, 4],
+        "iy_open": [5, 6],
+        "source": {"ixlb": [0, 8], "ixrb": [6, 14], "ixpt1": [1, 4], "ixpt2": [3, 11], "iysptrx1": [4, 2],
+                   "iysptrx2": [4, 2]},
+        "cells": {"guard": 56, "core": 8, "pf_a": 10, "pf_b": 10, "between": 20, "sol": 24}}
+
+
+def test_sf75_region_of_synthetic():
+    """pf_a chains a1 > x > a2 and pf_b b2 > b1 in the inner rows: the one-cell segment x is pf_a (in 105 it is
+    pf_b); the core sits between a1 and x."""
+    g, a, b, c, w, s = "guard", "pf_a", "pf_b", "core", "between", "sol"
+    inner = [g, a, c, c, a, b, b, g, g, b, b, b, a, a, a, g]
+    between = [g, w, c, c, w, w, w, g, g, w, w, w, w, w, w, g]
+    open_ = [g, s, s, s, s, s, s, g, g, s, s, s, s, s, s, g]
+    for iy, want in ((1, inner), (2, inner), (3, between), (4, between), (5, open_), (6, open_)):
+        assert [region_of(ix, iy, SF75) for ix in range(16)] == want, iy
+    assert {region_of(ix, iy, SF75) for ix in range(16) for iy in (0, 7)} == {"guard"}
+    assert region_cells(SF75) == {r: SF75["cells"].get(r, 0) for r in REGIONS}
+    check_regions(SF75)
+    check_regions(SF75, sf_grid(SF75))
+
+
+@pytest.mark.parametrize("key,value,word", [
+    ("ix_core", [2, 4], "the owner's rule gives"),
+    ("iy_between", [3, 5], "the owner's rule gives"),
+    ("cells", dict(SF75["cells"], pf_a=11), "differ from the recorded cells"),
+    ("source", dict(SF75["source"], iysptrx1=[2, 4], iysptrx2=[2, 4]), "rule needs"),  # the outer one inside
+    ("source", dict(SF75["source"], iysptrx2=[4, 3]), "rule needs"),
+    ("source", dict(SF75["source"], ixpt1=[1, 3]), "rule needs"),  # no x segment
+    ("source", dict(SF75["source"], ixlb=[1, 8]), "rule needs")])
+def test_bad_sf75_regions_rejected(key, value, word):
+    with pytest.raises(IndexTruthError, match=word):
+        check_regions(dict(SF75, **{key: value}))
+
+
+def test_sf75_needs_its_rule():
+    """Without the rule the double-null rule refuses the SF75 source; the snowflake105 rule refuses it too (its
+    separatrices pair the other way round)."""
+    with pytest.raises(IndexTruthError, match="upper X-point primary"):
+        check_regions({k: v for k, v in SF75.items() if k != "rule"})
+    with pytest.raises(IndexTruthError, match="snowflake105 source .* rule needs"):
+        check_regions(dict(SF75, rule="snowflake105"))
+
+
+def test_unknown_rule_refused():
+    """A rule its source does not take is refused, never read as the source's default rule (T21 handover, owner
+    2026-11-29; T237): a misspelt snowflake rule on the two-half source, a snowflake rule on a single-null source."""
+    with pytest.raises(IndexTruthError, match=r"'snowflake76'.*knows only \['snowflake105', 'snowflake75'\]"):
+        check_regions(dict(SF75, rule="snowflake76"))
+    with pytest.raises(IndexTruthError, match=r"'snowflake76'.*knows only"):
+        region_of(1, 1, dict(SF75, rule="snowflake76"))
+    with pytest.raises(IndexTruthError, match="'snowflake105'.*takes no rule"):
+        check_regions(dict(SPEC, rule="snowflake105"))
+    check_regions(SPEC)  # the controls: the same specs with their own rule or none
+    check_regions(SF105)
+
+
+def test_snowflake_rule_needs_its_geometry():
+    """A snowflake rule reads its own geometry's cut map, so the live grid must have that com.geometry (T237)."""
+    with pytest.raises(IndexTruthError, match="rule 'snowflake75' but the grid has geometry 'snowflake105'"):
+        check_regions(SF75, dict(sf_grid(SF75), geometry=np.array(b"snowflake105    ")))
+    with pytest.raises(IndexTruthError, match="rule 'snowflake105' but the grid has geometry ''"):
+        check_regions(SF105, dnull_grid(SF105))
+    check_regions(SF75, sf_grid(SF75))
 
 
 def test_dnull_regions_against_live_grid():
