@@ -1238,7 +1238,8 @@ def test_full_regeneration_fits_the_description_limit():
     items = {f: ["{}:bbb.variant_{:04d}".format(f, i) for i in range(1000)] for f in families}
     found = [guard.Finding("default", "p", "w", it) for its in items.values() for it in its]
     found.append(guard.Finding("loosened", "tests/yldot/harness/state.py", "test code"))  # as PR #75's workflow edit
-    head = "Test criteria: changed: c\nTest criteria: loosened: l\n" + REGEN + "\nDefault results: changed: regeneration\n"
+    head = ("Test criteria: changed: c\nTest criteria: loosened: l\n" + REGEN
+            + "\nDefault results: changed: regeneration\n")
     listed = head + "\n".join("- " + it for its in items.values() for it in its)
     assert len(listed) > 65536
     assert guard.judge(found, [], listed)["missing_items"] == []

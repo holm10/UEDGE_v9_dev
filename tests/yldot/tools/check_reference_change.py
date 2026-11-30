@@ -27,10 +27,11 @@ declaration lines in the PR description (owner decisions, 2026-10-22, AIUE-97 ti
                                  line (a regeneration without a result-moving code change: new rate files,
                                  tolerances). The declaration source is a docs/physics_specs/….md or a tracker
                                  docs/…/record.md path, the mode one of diff, switch and regen (diff and switch lines
-                                 are accepted beside a regen line, never alone), the digest 64 hex digits (the
-                                 SHA-256 of impact.py's report). Presence and form only: the guard never reads the
-                                 report or the declaration (owner D5, 2026-11-29, epic T161; T265)
-    Test criteria: changed      any change to the guarded set (tests/yldot/** and the four workflows) other than
+                                 are accepted beside a regen line, never alone), <guard or diff> the guard's switch
+                                 (bbb.cfnewterm) or the word diff (any token, not checked), the digest 64 hex digits
+                                 (the SHA-256 of impact.py's report). Presence and form only: the guard never reads
+                                 the report or the declaration (owner D5, 2026-11-29, epic T161; T265)
+    Test criteria: changed       any change to the guarded set (tests/yldot/** and the four workflows) other than
                                  manifests and new files under mutations/; with a justification
     Test criteria: loosened      a loosening (PRD 7.6: larger tolerances, changed sigma or stored sketch thresholds,
                                  changed or removed overrides or combination sets,
@@ -772,9 +773,9 @@ def impact_text(line):
 
 def parse_impact(body):
     """{"lines": [{"mode", "source", "target", "digest"}] of the well-formed Impact lines, "not_applicable": [their
-    justifications], "malformed": [the other Impact lines]}, every line of body counted. Well-formed: a docs/physics_specs/
-    ….md or docs/…/record.md source, a mode of diff, switch or regen, exit 0 and a 64-digit hex digest; not applicable
-    needs its justification on the same line."""
+    justifications], "malformed": [the other Impact lines]}, every line of body counted. Well-formed: a
+    docs/physics_specs/….md or docs/…/record.md source, a mode of diff, switch or regen, any guard-or-diff token,
+    exit 0 and a 64-digit hex digest; not applicable needs its justification on the same line."""
     out = {"lines": [], "not_applicable": [], "malformed": []}
     for line in body.splitlines():
         s = impact_text(line)
