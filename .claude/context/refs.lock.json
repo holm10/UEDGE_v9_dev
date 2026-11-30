@@ -413,7 +413,6 @@
  "tests/yldot/test_variant_tolerances_unit.py:582": "assert s.manifest[\"release\"] is not None and s.variants(\"steady\")",
  "tests/yldot/test_variants.py:53": "OWNER = {f for f in MANIFESTS if mf.owner_family(f)}",
  "tests/yldot/test_variants.py:57": "return [pytest.param(f, vid, id=\"{}-{}\".format(f, vid), marks=[pytest.mark.nightly] if f in OWNER else [])",
- "tests/yldot/tools/check_reference_change.py:935": "Path(json_out).write_text(json.dumps(dict(v, base=base, merge_base=mbase, head=head), indent=2, sort_keys=True) + \"\\n\")",
  "tests/yldot/tools/fetch_data.py:145": "tag = m[\"release\"]",
  "tests/yldot/tools/fetch_data.py:23": "--check verifies only (the cache and the links), never downloads. A manifest without a release (a local preview) is",
  "tests/yldot/tools/make_references.py:1573": "p.add_argument(\"--only\", nargs=\"+\", metavar=\"VAR\", help=\"regenerate these variant ids or keys only\")",
