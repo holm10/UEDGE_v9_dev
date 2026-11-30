@@ -111,3 +111,17 @@ iy_between = [9, 14]  # iysptrx1(2)+1..iysptrx1(1): between, core
 iy_open = [15, 28]  # iysptrx1(1)+1..ny: sol
 source = { ixlb = [0, 57], ixrb = [55, 69], ixpt1 = [10, 45], ixpt2 = [44, 64], iysptrx1 = [14, 8], iysptrx2 = [14, 8] }  # mhdgeo = 1, nxpt = 2: com.*, per mesh half
 cells = { guard = 254, core = 476, pf_a = 128, pf_b = 136, between = 198, sol = 938 }
+
+[locality]  # PRD 7.5 nightly tier; owner, 2026-11-30 (T237): as sf105_imp6's (T21 Q4 C), delta_loc 1e-6 with the entries near M_loc accepted as their two causes
+delta_loc = 1e-6
+m_loc = 100.0
+columns = "special"  # the special cells (AIUE-101 Q1) and the seeded interior sample, for the default
+sample = 300
+seed = 20261130
+variants = "meth"  # the bbb.meth* variants, on the special cells (AIUE-101 Q2)
+calibration = "D3 over 1e-6, 1e-5, 1e-4, 1e-3 on the special cells' columns plus 300 seeded interior ones (11528 columns, 0 stale; serial -O3 macOS build of 5a29d8e7's Fortran, tolerances of T237's host preview): both range mutations score far above 10*M_loc outside the default pattern at every delta (range_loop_bound 3.46e+06, range_window_coupling 1.59e+03 at 1e-6), but no delta leaves the stored pattern clear of 3x of M_loc (46, 142, 356, 619 entries within it), so D3 qualifies none; 1e-6, the smallest, as sf105_imp6 and the other owner families. At 1e-6: 362 stored entries, 32 above M_loc (largest 2.5e+05, ti(2,4) from ti(0,4)), all the nonog signature (ti two cells away in ix from ti or ni, 18 of them above 3*M_loc); within 3x of M_loc 46: 43 nonog, 3 te one cell inside the window (te(58,1) from te at (59,1), 51; te(69,8) from ni and te at (68,8), 46 and 84)"
+near_margin = "the default entries within 3x of M_loc are the nonog signature and the te-one-cell-inside-the-window entries (causes); owner, 2026-11-30 (T237), as sf105_imp6's (T21 Q4)"
+
+[locality.causes]  # the causes of the default pattern (jacobian-locality.md, catalogue 1 and 2)
+nonog = "isnonog = 1: the neutral heat-conductivity 4-point average in feixy (bbb/pandf_plasma_energy.m:476-477, noted at :458-459) reaches cell ix-1, so ti two cells away in ix (and iy +-1) responds to ni and ti at the perturbed cell, one cell beyond xrinc = 1. By design (owner, 2026-10-22, AIUE-100 D2)."
+te_ix_minus_1 = "te(58,1) from te at (59,1) (51 at 1e-6) and te(69,8) from ni and te at (68,8) (46, 84), all within 3x of M_loc, none above it: te one cell inside the window, as sf105_imp6's and large_dd2c's te_ix_minus_1 (jacobian-locality.md, catalogue 2), not the nonog signature. Accepted by the owner, 2026-11-30 (T237), as for sf105_imp6 (T21 Q4 C)."
