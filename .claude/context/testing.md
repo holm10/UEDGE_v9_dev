@@ -52,8 +52,16 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `isfixlb = 2`, the symmetry point, neq 4522) and `slab_fixlb1` (`nycore = 0`, `isfixlb = 1`, fixed profiles from
   `nib`/`upb`/`teb`/`tib` at ix = 0, neq 4284). No such deck starts from flat profiles, so their states come from
   `tests/yldot/tools/make_half_slab_state.py` (slab_phi's state mapped by distance to the plate, a few guarded time steps, not
-  converged); `bbb.isfixlb` stays EXCLUDED with its old reason text, which every manifest stores (owner). `bbb.isfixrb`
-  needs the mirrored mesh: T236.
+  converged); `bbb.isfixlb` stays EXCLUDED with its old reason text, which every manifest stores (owner).
+  Their mirrors (T236; owner, 2026-11-29) are the family-level `bbb.isfixrb`'s: `slab_fixrb2` (`isfixrb = 2`, neq 4522)
+  and `slab_fixrb1` (`isfixrb = 1`, neq 4284), the plate at ix = 0 and the isfixrb boundary at nx+1 (ixpt1, ixpt2 =
+  24, 33). UEDGE cannot generate that mesh (`mhdgeo = -1` always builds the core first, `bbb/geometry.m:508-510`, and
+  a negative `com.nxomit` is not applied to a generated mesh), so `tests/yldot/tools/make_mirror_family.py` writes
+  slab_fixlb2's and slab_fixlb1's generated mesh mirrored and shifted to R0 = 100 m into a committed `gridue.hdf5`,
+  read with `mhdgeo = 1` (`[regions]` rule `mirrored_half`, `tests/yldot/harness/compare.py`), and mirrors T16's reference states.
+  The decks reverse `b0` and scale `pcoree`/`pcorei` by the core-area ratio 628.31539 (2 pi R), so the mirrored state
+  balances as T16's (agent, provisional). `tests/yldot/tools/mirror_check.py` compares each with its T16 twin row by
+  row (boundary-conditions.md → isfixlb/isfixrb); `bbb.isfixrb` stays EXCLUDED with its old reason text.
   The limiter family `limiter_d` (T15; owner, 2026-11-29) runs `com.islimon = 1`: d_only's deck on the circular
   annulus (`mhdgeo = 2`, 16 x 10, `ix_lim = 8`, `iy_lims = 5`, neq 1512) that `torangrd` generated once, committed
   as `gridue` and read with `gengrid = 0` (`tools/make_limiter_family.py grid` regenerates it, byte for byte on macOS arm64; another platform may differ
@@ -67,7 +75,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   Its shard takes 195 of `limiter_patch`'s 281 executable lines (`--coverage` at 086a1812): untaken are the `islbcg`
   options (no `ng` evolved), the sputtering blocks (`isimpon` 4..7, not reachable with D only) and the `tg` rows
   `ueinit` refuses (T225); `bbb.isupgon` is excluded from its locality scope as in d_only (AIUE-208).
-  The ten small families (`d_mols_tg` and `d_only_tg` added by T22, `slab_fixlb2` and `slab_fixlb1` by T16, `limiter_d` by T15) keep all their files in git; the five owner
+  The twelve small families (`d_mols_tg` and `d_only_tg` added by T22, `slab_fixlb2` and `slab_fixlb1` by T16, `limiter_d` by T15, `slab_fixrb2` and `slab_fixrb1` by T236) keep all their files in git; the five owner
   families (`large_dd2c`, `dnull_imp2`, `imp7`, AIUE-91; `sf105_imp6`, T21; `dnbot_d`, T14) keep only `input.py` and `family.toml` there: their grid, `inputs.h5`, states and `sigma.h5` are
   release assets of the release their manifest names (`yldot-data-v13` since AIUE-101; owner, 2026-10-22, D6),
   gitignored, with their SHA-256s only in `references/<f>.manifest.json` (owner, 2026-10-21); a manifest naming
@@ -178,7 +186,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   sol_between and four legs; owner, 2026-10-21, AIUE-91), or snowflake105 (the double-null keys plus `rule =
   "snowflake105"`, which that rule refuses since iysptrx2(1) > iysptrx1(1): six poloidal segments from the cut map of
   `bbb/odesetup.m:2335-2369`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21;
-  `tests/yldot/harness/compare.py:195-227`), or up/down-symmetric half (`geometry = dnbot`: ixpt1,
+  `tests/yldot/harness/compare.py:197-229`), or up/down-symmetric half (`geometry = dnbot`: ixpt1,
   ixpt2, iysptrx, nxc; the single-null regions with the core split at the midplane cut, whose columns nxc and nxc+1
   are guard; nxc = nxleg(1,1) + nxcore(1,1) from the grid, `compare.midplane_nxc`, which assumes nxxpt = nxomit = 0;
   owner, 2026-11-28, T14). The species in a label is Fortran's 1-based `ifld`/`igsp`.
@@ -353,6 +361,12 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   above; `relax` keeps the last time step whose ni, te and ti stay within [0.5x min, 2x max] of the start; T16);
   `make_limiter_family.py` (`grid`: regenerates `limiter_d`'s annulus `gridue` with the deck's
   `gengrid` line set to 1, in a temporary directory, `--check` compares; `start`: the `restart = 0` source state; T15);
+  `make_mirror_family.py` (`grid`, `--check`: a T16 family's generated mesh mirrored in ix and shifted by R0 into the
+  mirrored family's `gridue.hdf5`, compared by dataset values, `grid_sha256` its digest; `state`: T16's reference
+  state mirrored, up faces ix -> nx-ix with the sign flipped; T236) and `mirror_check.py` (a slab_fixrb family against
+  its T16 twin run on the unmirrored mesh, drifts off by default, rows paired by the mirror maps, `--measure
+  tolerance` judges by the suite's row tolerance, `--set` for bisecting; a tool, not a test: its expected result
+  holds owner-filed asymmetries; T236);
   `intake_check.py` (per-row
   scaled residuals at `reference_state.h5`, tables for the owner; its one flag, exit 3, is `fmax_problem`, the rule
   `test_intake.py` applies; T25); `measure_history.py` (`run`:
@@ -524,8 +538,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   families, since T22 ten (the Tg families' own collections added to AIUE-92's, so the eight keep their sigma),
   since T21 eleven (sf105_imp6's own collections added to T22's set, `../uedge-wt/data/T21/analyze-in-v2/`; no rtol
   moved), since T14 twelve (dnbot_d's own added to T21's set, `../uedge-wt/data/T14/analyze-in-v2/`; no rtol
-  moved) and since T16 fourteen (slab_fixlb2's and slab_fixlb1's own added to T14's set,
-  `../uedge-wt/data/T16/analyze-in-v2/`; no rtol moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until
+  moved), since T16 fourteen (slab_fixlb2's and slab_fixlb1's own added to T14's set,
+  `../uedge-wt/data/T16/analyze-in-v2/`; no rtol moved) and since T236 sixteen (slab_fixrb2's and slab_fixrb1's own
+  added to T16's set, `../uedge-wt/data/T236/analyze-in/`; no rtol moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until
   T22, owner-accepted rise) and `up` 1.589e-8 (dnull_imp2's atoms on its wall ring);
   imp7, sf105_imp6 and dnbot_d set none (`com.redopltvtag = 1`, AIUE-170; without it sf105_imp6's plate corner would
   have raised `ti` 36 %, T21). Its collections are kept in `../uedge-wt/data/AIUE-92/`. AIUE-92's are
