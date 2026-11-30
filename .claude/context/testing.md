@@ -149,6 +149,12 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   6.77 MB; every other class and every default dataset's SHA-256 as in v38); the `--checkbounds` audit 0 findings,
   its 7 failures per family the 7 INVALID (`bbb.newaph` the Linux-only stop, AIUE-229); generate 17.7 min on a Xeon
   6975P-C (child wall 601 s, 572 s and 608 s over 1304, 1299 and 1307 evaluations).
+  `v41` (T237, hand publish, no references) holds sf75_imp6's grid, `inputs.h5`, states and `sigma.h5`, the same
+  bootstrap; `v42` (run 46477982300 from 0e82e4b1, T237) is sf75_imp6's first sweep from them: 1009 variants (397
+  SENSITIVE, 542 INERT, 7 MARGINAL, 9 INVALID, 39 EXCLUDED, 15 EQSET), every class as on the macOS `--noopt` host
+  preview (the `-O3` one has `bbb.fngxlb_use` MARGINAL), reference file 10.83 MB of its 13 MB cap; the `--checkbounds`
+  audit 0 findings, its 9 failures the 9 INVALID; generate 102 min on an AMD EPYC 9V74 (child wall 18617 s over 1414
+  evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -934,7 +940,8 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   one leg each, T16; 26 with limiter_d's one leg, T15: 974 nightly items, 6.3 min at `-n 4` worksteal on an M4 Pro
   with v39, slowest test 5.6 s; 28 with slab_fixrb2's and slab_fixrb1's, one leg each, T236: 39 nightly items each,
   as their twins' (`--collect-only -m nightly --yldot-shard`); 33 with sf75_imp6's five, T237, the same `-k` expressions
-  as sf105_imp6's (owner, 2026-11-30; its mirror at the same cost); `tests/yldot/tools/shards.py` lists them). `common` has
+  as sf105_imp6's (owner, 2026-11-30; its mirror at the same cost): 1000 nightly items in legs of 8, 7, 21, 542 and
+  422 with v42, sf105_imp6's 1000 as 8, 7, 21, 544 and 420; `tests/yldot/tools/shards.py` lists them). `common` has
   no nightly test, and its exit 5 is accepted (a family shard's is not). `--dist worksteal` is needed: xdist's
   default schedule first hands each worker a run of consecutive tests, which put all 20 imp7 locality tests (6-7 min
   each) on one worker (imp7 shard, macOS arm64 `-n 4`, 2026-10-28: 7303 s with `load`, 2314 s with `worksteal`).
