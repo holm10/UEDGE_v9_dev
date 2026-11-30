@@ -20,7 +20,17 @@ declaration lines in the PR description (owner decisions, 2026-10-22, AIUE-97 ti
                                  digest line in place of its items (the guard prints both). A variant's locality
                                  pattern goes with its prune or rename (identical slice) and needs no declaration of
                                  its own (owner, 2026-10-28, AIUE-95)
-    Test criteria: changed       any change to the guarded set (tests/yldot/** and the four workflows) other than
+    Impact:                      whenever Default results: changed is required (the change moves stored results: a
+                                 default, a stored variant's data or a locality pattern), at least one line
+                                 Impact: <declaration source> regen <guard or diff> exit 0 sha256 <report digest>,
+                                 or one line Impact: not applicable <justification>, the justification on the same
+                                 line (a regeneration without a result-moving code change: new rate files,
+                                 tolerances). The declaration source is a docs/physics_specs/….md or a tracker
+                                 docs/…/record.md path, the mode one of diff, switch and regen (diff and switch lines
+                                 are accepted beside a regen line, never alone), the digest 64 hex digits (the
+                                 SHA-256 of impact.py's report). Presence and form only: the guard never reads the
+                                 report or the declaration (owner D5, 2026-11-29, epic T161; T265)
+    Test criteria: changed      any change to the guarded set (tests/yldot/** and the four workflows) other than
                                  manifests and new files under mutations/; with a justification
     Test criteria: loosened      a loosening (PRD 7.6: larger tolerances, changed sigma or stored sketch thresholds,
                                  changed or removed overrides or combination sets,
@@ -34,7 +44,10 @@ pytest does not load (not *.py, conftest.py, *.ini, *.cfg, *.toml) is not guarde
 .pytest.toml or tox.ini in the repository root or tests/ is loosened, and so is a pyproject.toml or setup.cfg there when its pytest section
 ([tool.pytest] / [tool:pytest]) changes or either side does not parse (other edits of those two are not guarded).
 
-A line matches with leading list markers, '>' and surrounding ** or backticks ignored; the keywords are exact.
+A line matches with leading list markers, '>' and surrounding ** or backticks ignored; the keywords are exact. Only
+the first line of each of the three declarations counts; every Impact line counts, anywhere in the description (outside
+comments and fences; backticks and ** anywhere in it are ignored), and one that starts with Impact: but is not in the
+form is reported as a note and covers nothing.
 
 A digest line (owner, 2026-11-20, T18) declares all of one family's changed items at once, so that a full
 regeneration fits GitHub's 65,536-character description limit:
@@ -95,9 +108,11 @@ REFERENCES = GUARDED + "references/"
 WORKFLOWS = {".github/workflows/build-test-wheel.yml": "changed", ".github/workflows/nightly-tests.yml": "changed",
              ".github/workflows/reference-guard.yml": "loosened",
              ".github/workflows/regenerate-references.yml": "changed"}
-DEFAULT, CHANGED, LOOSENED = "default", "changed", "loosened"
-KEYWORDS = {DEFAULT: "Default results: changed", CHANGED: "Test criteria: changed",
+DEFAULT, IMPACT, CHANGED, LOOSENED = "default", "impact", "changed", "loosened"
+KEYWORDS = {DEFAULT: "Default results: changed", IMPACT: "Impact:", CHANGED: "Test criteria: changed",
             LOOSENED: "Test criteria: loosened"}
+ORDER = (DEFAULT, IMPACT, CHANGED, LOOSENED)  # the order of the required and present lists
+DECLARED = (DEFAULT, CHANGED, LOOSENED)  # the declarations parse_declarations reads; Impact lines: parse_impact
 CODEOWNER = "REQUIRED: CODEOWNER approval of tests/yldot/** (enforced by branch protection, AIUE-104)"
 MANIFEST_RE = re.compile(r"^references/([^/]+)\.manifest\.json$")
 FAMILY_TOML_RE = re.compile(r"^families/([^/]+)/family\.toml$")
@@ -730,10 +745,53 @@ PUNCT = " \t-:;,.–—"
 def declaration(line):
     """(requirement, rest of the line) if the line is a declaration, else None."""
     s = PREFIX.sub("", line, count=1).lstrip("*`")
-    for req, kw in KEYWORDS.items():
+    for req in DECLARED:
+        kw = KEYWORDS[req]
         if s.startswith(kw) and not s[len(kw):len(kw) + 1].isalnum():
             return req, s[len(kw):].lstrip("*`").strip(PUNCT)
     return None
+
+
+# the Impact line (owner D5, 2026-11-29, epic T161; T265)
+IMPACT_FORM = "Impact: <declaration source> regen <guard or diff> exit 0 sha256 <report digest>"
+IMPACT_MISSING = "{} (an Impact line of mode regen), or Impact: not applicable <justification>".format(IMPACT_FORM)
+IMPACT_RE = re.compile(r"^Impact:\s+(?P<source>\S+)\s+(?P<mode>\S+)\s+(?P<target>\S+)\s+exit\s+(?P<exit>\S+)"
+                       r"\s+sha256[:\s]\s*(?P<hex>\S+?)[\s.]*$")
+IMPACT_SOURCE_RE = re.compile(r"^docs/(?:physics_specs/\S+\.md|\S+/record\.md)$")
+IMPACT_MODES = ("diff", "switch", "regen")
+HEX64_RE = re.compile(r"^[0-9A-Fa-f]{64}$")
+NOT_APPLICABLE_RE = re.compile(r"^Impact:\s+not applicable(?!\w)(?P<rest>.*)$")
+
+
+def impact_text(line):
+    """The line without its list markers, '>', backticks and ** if it is an Impact line (it starts with the exact
+    keyword 'Impact:'), else None."""
+    s = PREFIX.sub("", line, count=1).replace("`", "").replace("**", "").strip()
+    return s if s.startswith(KEYWORDS[IMPACT]) else None
+
+
+def parse_impact(body):
+    """{"lines": [{"mode", "source", "target", "digest"}] of the well-formed Impact lines, "not_applicable": [their
+    justifications], "malformed": [the other Impact lines]}, every line of body counted. Well-formed: a docs/physics_specs/
+    ….md or docs/…/record.md source, a mode of diff, switch or regen, exit 0 and a 64-digit hex digest; not applicable
+    needs its justification on the same line."""
+    out = {"lines": [], "not_applicable": [], "malformed": []}
+    for line in body.splitlines():
+        s = impact_text(line)
+        if s is None:
+            continue
+        na = NOT_APPLICABLE_RE.match(s)
+        hit = IMPACT_RE.match(s)
+        if na:
+            why = na["rest"].strip(PUNCT)
+            out["not_applicable" if why else "malformed"].append(why or s)
+        elif hit and IMPACT_SOURCE_RE.match(hit["source"]) and hit["mode"] in IMPACT_MODES and hit["exit"] == "0" \
+                and HEX64_RE.match(hit["hex"]):
+            out["lines"].append({"mode": hit["mode"], "source": hit["source"], "target": hit["target"],
+                                 "digest": hit["hex"].lower()})
+        else:
+            out["malformed"].append(s)
+    return out
 
 
 def parse_declarations(body):
@@ -747,7 +805,7 @@ def parse_declarations(body):
         req, text = hit
         if not text:
             nxt = next((x for x in lines[i + 1:] if x.strip()), "")
-            if not declaration(nxt):
+            if not declaration(nxt) and impact_text(nxt) is None:
                 text = PREFIX.sub("", nxt, count=1).strip(PUNCT + "*`")
         out[req] = {"line": i, "justification": text}
     return out
@@ -818,21 +876,36 @@ def strip_noise(body):
 def judge(found, errors, body):
     """The verdict: a dict with required, present, missing, items, digests, missing_items, notes, codeowner_approval,
     errors. A family's items are declared when each is named below the Default results line, or when a digest line
-    there matches their count and SHA-256 (T18)."""
+    there matches their count and SHA-256 (T18). A change that needs Default results: changed also needs an Impact line
+    of mode regen, or Impact: not applicable with a justification (owner D5, T265); the verdict's impact is
+    parse_impact's."""
     body = strip_noise(body)
     required = {f.req for f in found if f.req}
     if LOOSENED in required:
         required.add(CHANGED)
+    if DEFAULT in required:
+        required.add(IMPACT)
     items = sorted({f.item for f in found if f.req == DEFAULT and f.item})
     digests = {family: digest(its) for family, its in by_family(items).items()}
     decl = parse_declarations(body)
+    impact = parse_impact(body)
+    if impact["lines"] or impact["not_applicable"]:
+        decl[IMPACT] = impact
     missing, notes, missing_items = [], [], []
-    for req in (DEFAULT, CHANGED, LOOSENED):
+    notes += ["an Impact line not in the form '{}' or 'Impact: not applicable <justification>': {}".format(
+        IMPACT_FORM.replace(" regen ", " <diff|switch|regen> "), s) for s in impact["malformed"]]
+    for req in ORDER:
         if req not in required:
             if req in decl:
                 notes.append("'{}' is declared but this change does not need it".format(KEYWORDS[req]))
             continue
-        if req not in decl:
+        if req == IMPACT:
+            if not (impact["not_applicable"] or any(x["mode"] == "regen" for x in impact["lines"])):
+                missing.append(IMPACT_MISSING)
+                if impact["lines"]:
+                    notes.append("the Impact lines have modes {}; one of mode regen is required".format(
+                        ", ".join(sorted({x["mode"] for x in impact["lines"]}))))
+        elif req not in decl:
             missing.append(KEYWORDS[req])
         elif req == DEFAULT:
             rest = "\n".join(body.splitlines()[decl[req]["line"]:])
@@ -847,10 +920,10 @@ def judge(found, errors, body):
             missing_items = [it for it in items if family_of(it) not in covered and not named(rest, it)]
         elif not decl[req]["justification"]:
             missing.append(KEYWORDS[req] + " (with a justification)")
-    return {"required": [KEYWORDS[r] for r in (DEFAULT, CHANGED, LOOSENED) if r in required],
-            "present": [KEYWORDS[r] for r in (DEFAULT, CHANGED, LOOSENED) if r in decl],
+    return {"required": [KEYWORDS[r] for r in ORDER if r in required],
+            "present": [KEYWORDS[r] for r in ORDER if r in decl],
             "missing": missing, "items": items, "digests": {f: list(d) for f, d in digests.items()},
-            "missing_items": missing_items, "notes": notes,
+            "missing_items": missing_items, "notes": notes, "impact": impact,
             "codeowner_approval": LOOSENED in required, "errors": errors,
             "findings": [f.as_dict() for f in found]}
 
