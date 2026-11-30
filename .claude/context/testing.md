@@ -715,7 +715,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   the head only as data (`git diff`/`git cat-file`, base side at the merge base, the PR description from `PR_BODY`
   without its comments and code fences) and prints which of `Default
   results: changed` (with every changed `<family>:<id>` below it, or a family's digest line in place of its items, see
-  below), `Test criteria: changed` and `Test criteria:
+  below, and with it an `Impact:` line, see below), `Test criteria: changed` and `Test criteria:
   loosened` (plus CODEOWNER approval) the change needs, by path class and by the manifest, `tolerances.toml`,
   `overrides.toml` and `family.toml` rules (owner, 2026-10-22, AIUE-97 archived ticket page; `[locality]`, AIUE-100: a new
   section is a change, `m_loc` monotone, `delta_loc` non-monotone, the record keys a change, and a changed or
@@ -746,6 +746,18 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
     its family only when count and hash both match; a line that does not match covers nothing and is a note, so one
     moved item more or less fails. Families may mix the two forms. On a missing item the guard prints both the items
     and each family's digest line to paste; the job summary lists every family's items in a collapsed block.
+  - **Impact line** (owner D5, 2026-11-29, epic T161; T265): whenever `Default results: changed` is required (every
+    moved stored result: a default, a stored variant's data, a locality pattern, an external file, a removed
+    manifest; not an addition, a prune of a class without data or an identical rename), the description also needs
+    at least one line `Impact: <declaration source> regen <guard or diff> exit 0 sha256 <report digest>`, or one
+    line `Impact: not applicable <justification>` with the justification on the same line (a regeneration without a
+    result-moving code change: new rate files, tolerances). Form (`parse_impact`): the source a `docs/physics_specs/….md`
+    or a tracker `docs/…/record.md` path, the mode `diff`, `switch` or `regen` (`diff` and `switch` lines are
+    accepted beside a `regen` line, never alone), `exit 0`, a 64-digit hex digest. Every Impact line counts, anywhere
+    outside comments and fences, backticks and `**` ignored; a line that starts with `Impact:` but is not in that form
+    is a note and covers nothing, so the check fails only when no valid `regen` or not-applicable line is left. The
+    guard checks presence and form only: the reviewer checks the report against the digest. It applies to the PRs
+    judged after T265's merge, since the CI job runs the default branch's copy.
 - **Tests** (the whole suite, `-m "not nightly"`: about 5,840 tests, none skipped once the data release stores the
   variant locality patterns (before it, `test_locality_variant` has no parameters), about 17 min, serial build, Darwin
   arm64, 2026-10-24 (AIUE-99; AIUE-101); `-m nightly`: the owner families' variant tests, about 2,880, about 37 min on
