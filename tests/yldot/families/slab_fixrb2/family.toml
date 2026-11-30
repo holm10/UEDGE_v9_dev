@@ -1,0 +1,108 @@
+# yldot suite family (epic AIUE-9; tracker T236, owner, 2026-11-29): slab_fixlb2's half slab mirrored in ix, the plate
+# at ix = 0 and the core next to the symmetry boundary at ix = nx+1, with bbb.isfixrb = 2, the symmetry point at
+# ix = nx+1, and one core row (the half-space problem at the right). UEDGE cannot generate this mesh (mhdgeo = -1
+# always builds the core first), so it is slab_fixlb2's generated mesh mirrored and shifted to R0 = 100 m, read from
+# gridue.hdf5 with mhdgeo = 1 (owner Q1). The deck is slab_fixlb2's with the block at the end of input.py; the state is
+# slab_fixlb2's reference state mirrored, not converged.
+
+[family]
+name = "slab_fixrb2"
+grid = "gridue"  # gridue.hdf5: slab_fixlb2's generated mesh mirrored (tools/make_mirror_family.py grid), gengrid = 0
+store = "full"
+rate_files = ["ehr2.dat", "mist_c.synthetic", "thin.dat"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir in input.py; the default reads ehr2.dat, the com.istabon variant thin.dat, bbb.isimpon=2 mist_c.synthetic (as slab_fixlb2, test_rate_file_reads.py);
+                # relative paths: every evaluation must run with the family directory as cwd
+neq = 4522
+
+[source]
+family = "slab_fixlb2"  # this suite's family, mirrored; its [source] records the original case
+input = "slab_fixlb2's input.py, then the block 'Mirrored half slab' (bbb.mhdgeo = 1, bbb.gengrid = 0, com.geometry = snull, com.isgriduehdf5 = 1, GridFileName gridue.hdf5, isfixlb = 0, isfixrb = 2, recycflb/recycfrb and nglfix/ngrfix swapped, b0 = -1, pcoree = pcorei = 1e5 * 628.31539 W)"
+grid = "tools/make_mirror_family.py grid slab_fixrb2 --from slab_fixlb2 (--r0 100): ixpt1/ixpt2 24/33, iysptrx1 1"
+grid_sha256 = "4cb604adf37007cb418c8583660c1f78ed4397be9ca42eae9406bfd17849dc17"  # make_mirror_family.digest over the datasets (names, dtypes, shapes, values), not the hdf5 file bytes
+state = "slab_fixlb2's reference_state.h5 mirrored by tools/make_mirror_family.py state (cells ix -> nx+1-ix, up faces ix -> nx-ix with the sign flipped, face nx+1 = 0; every zero +0.0)"
+state_sha256 = "26fd70d164938c169c35028d46c7cdab173c2424941c51fcdd594c7b02384d08"  # slab_fixlb2's reference_state.h5
+generator_commit = "5a29d8e7d0b5"  # the sources built; the tools are this branch's
+
+[reference_state]
+file = "reference_state.h5"
+origin = "slab_fixlb2's reference state mirrored in ix, not relaxed further (T16's relaxation, owner 2026-11-28, T16 decision 2); re-saved after one exmain, a round-trip fixed point (AIUE-140)"
+norm = "nksol max |sfscal*yldot| <= ftol"
+ftol = 1e-08
+fmax = 1.6183e-01
+fnrm_l2 = 4.6365e-01
+converged = false  # information only, gates nothing (owner, 2026-11-28, T16)
+build_commit = "5a29d8e7d0b5"
+build = "serial"
+uedge_ver = "8.1.2-beta.0"
+
+[perturbation]
+sigma = 0.05
+seed = 23602
+rule = "every (equation, species) block: RMS(raw yldot at base) / RMS(at reference) >= 10"
+min_block_ratio = 10.39
+floors = "te, ti >= temin*ev; tg >= tgmin*ev; ng >= 0.1*ngbackg(igsp); impurity ni >= 0.1*nzbackg(ifld)"
+near_floor_factor = 1.1
+near_floor_tes = { reference = 0, base = 0 }
+near_floor_tis = { reference = 0, base = 0 }
+near_floor_tgs = { reference = 0, base = 0 }
+near_floor_ngs = { reference = 0, base = 0 }
+base_state_sha256 = "84151e27dffe0a3e26ee1bed9ccf0f70c56b905f9fe1a112d16359722f1ba846"
+reference_state_sha256 = "2cd9da5661ee4e765c7ece95a1f0206563baf351a00b7db992fe6ebf9e2f68a3"
+base_state_data_sha256 = "565ab1c3cce7ac9541f4a648dec3a3cab7827122a79f23dd961226817d09c445"
+reference_state_data_sha256 = "3073c49df2533b8c152d6fd4e2a41538839c76355f0b2df3e31765c26dbc44a3"
+source_state_sha256 = "815ccba1305e0cfbc537f2dfa479cf916c3ebe48c19e85b1d64a46d91f24936d"
+roundtrip_fixed_point = true  # both states: one exmain changes no saved entry (AIUE-140)
+roundtrip_changes_source = { nis = 0, ups = 0, tes = 0, tis = 0, phis = 0, ngs = 0, tgs = 0 }
+
+[limiter_report]
+flalfe_qr_ge_1_reference = 61
+flalfe_qr_ge_1_base = 194
+
+[evaluation]  # W = P = 1, no child reuse (owner rule, 2026-10-21); measured below ([history])
+w = 1  # exmain warm-up count, PRD section 6 step 5
+p = 1  # pandf repeats, steps 8 and 8b
+child_reuse = false  # one fresh child per evaluation (owner, 2026-10-21, AIUE-86)
+timeout_s = 120  # per child
+dt_timestep_s = 1e-6  # timestep configuration, step 6c
+
+[history]  # tools/measure_history.py run (tracker T236): rows that differ bit for bit, yldot plus yldot_J
+measured = "2026-11-29"
+build = "T236-serial"  # this branch at 5a29d8e7, --serial, one thread, Darwin arm64
+uedge_ver = "8.1.2-beta.0"
+w_sweep = { steady = [0, 0], timestep = [0, 0] }
+p_sweep = { steady = [0, 0], timestep = [0, 0] }
+control_two_processes = { steady = 0, timestep = 0 }
+flag_sequence = { steady = 0, timestep = 0 }
+steady_plus_minus_rows = 0
+gated_rows = 0
+flags = { ishosor = 0, ismcnon = 0 }
+reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
+child_wall_s = { steady = 0.0763, timestep = 0.0882 }
+eval_in_child_s = { steady = 0.0795, timestep = 0.0675 }
+pandf_s = 7.82e-04
+n_variants = { steady = 1334, timestep = 9 }
+sweep_cpu_s = 103
+
+[regions]  # the mirrored half-mesh rule (owner, 2026-11-29, T236 Q4): plate at ix = 0, leg 1..nxleg, core
+           # nxleg+1..nx next to the symmetry boundary at nx+1, closed rows 1..nycore (tests/yldot/harness/compare.py);
+           # the leg keeps the half mesh's name outer_leg. ixpt1 = 24, ixpt2 = 33 (the gridue's).
+rule = "mirrored_half"
+guard = "ix in {0, nx+1} or iy in {0, ny+1}"
+nx = 32
+ny = 17
+ix_inner_leg = []
+ix_core = [25, 32]
+ix_outer_leg = [1, 24]
+iy_closed = [1, 1]  # core and private flux
+iy_open = [2, 17]  # SOL and leg
+source = { nxcore = 8, nxleg = 24, nycore = 1 }  # com.nxcore[0,1], nxleg[0,1], nycore[0] of the deck (slab_fixlb2's)
+cells = { guard = 102, core = 8, pf = 24, inner_leg = 0, sol = 128, outer_leg = 384 }
+
+[locality]  # PRD 7.5 (AIUE-100); owner, 2026-10-22: delta_loc and m_loc by rule D3, causes D2
+delta_loc = 1e-6
+m_loc = 100.0
+columns = "all"  # every column (AIUE-101 Q1: the small families)
+variants = "listed"  # as slab_phi and slab_fixlb2: the bbb.meth* variants and the window inputs store a pattern (AIUE-101 Q3)
+calibration = "inherited from slab_phi (D3), not recalibrated: delta_loc and m_loc are one value for all small families."
+
+[locality.causes]  # the causes of the default pattern
+none = "to be measured on the host preview (task 7)"
