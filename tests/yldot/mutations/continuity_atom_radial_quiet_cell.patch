@@ -7,17 +7,21 @@ Configs: steady, timestep
 Blocks: slab_fixlb1: primary ni[2]; coupled up[2], ti[1]
  slab_phi: primary ni[2]; coupled up[2], ti[1]
  slab_fixlb2: primary ni[2]; coupled up[2], ti[1]
+ slab_fixrb2: primary ni[2]; coupled up[2], ti[1]
+ slab_fixrb1: primary ni[2]; coupled up[2], ti[1]
  dnull_imp2: primary ni[2]; coupled up[2], ti[1]
  large_dd2c: primary ni[2]; coupled up[2], ti[1]
  imp7: primary ni[2]; coupled up[2], ti[1]
 Cells: slab_fixlb1: ni[2] (18,1)
  slab_phi: ni[2] (18,1)
  slab_fixlb2: ni[2] (18,1)
+ slab_fixrb2: ni[2] (18,1)
+ slab_fixrb1: ni[2] (18,1)
  dnull_imp2: ni[2] (18,1)
  large_dd2c: ni[2] (18,1)
  imp7: ni[2] (18,1)
 Intermediate: resco
-Families: slab_fixlb1, slab_phi, slab_fixlb2, dnull_imp2, large_dd2c, imp7
+Families: slab_fixlb1, slab_phi, slab_fixlb2, slab_fixrb2, slab_fixrb1, dnull_imp2, large_dd2c, imp7
 Source: bbb/pandf_plasma_continuity.m:1062 (at 8a67572)
 Description: factor 2 on the atom's radial flux divergence (zi = 0 branch of calc_plasma_particle_residuals) in one
  quiet cell only, ix = 18, iy = 1: slab_phi's pf region has the highest zero-sigma fraction of the small
@@ -30,7 +34,10 @@ Description: factor 2 on the atom's radial flux divergence (zi = 0 branch of cal
  leg (iy = 1 private flux in slab_fixlb2, iysptrx = 1; SOL in slab_fixlb1, iysptrx = 0), with sigma = 0 for
  ni[2] there in both configurations as in slab_phi: two more quiet-cell sites, caught at 2.9e7 and 3.5e7 times
  the tolerance, ni[2] only at (18,1) (run at 2cff32ea); slab_fixlb1 (neq 4284, slab_phi 4522) is now the
- smallest referenced family, so it runs first (the inner loop). Coupled blocks: rscalf (bbb/oderhs.m:575-660) carries yldot(ni[2]) into up[2] (at ix 17 and 18)
+ smallest referenced family, so it runs first (the inner loop). Their mirrors slab_fixrb2 and slab_fixrb1
+ (tracker T236; the plate at ix = 0) have (18,1) in their outer leg too (ix 1-24): sigma = 0 for ni[2] there in
+ slab_fixrb2 (a quiet-cell site), 7.3e-12 in slab_fixrb1 (an ordinary single-cell site); caught at 3.2e7 and 2.9e7
+ times the tolerance, ni[2] only at (18,1) (run at da2b8d71). Coupled blocks: rscalf (bbb/oderhs.m:575-660) carries yldot(ni[2]) into up[2] (at ix 17 and 18)
  and, through cftiexclg, into ti[1]; not te (zi = 0). In the owner families (18,1) is an interior core cell
  with sigma > 0 (6e-13 to 1e-12), so the site is active there as an ordinary single-cell fault (owner,
  2026-10-23, AIUE-92: listed with Cells (18,1); the quiet-cell site stays slab_phi's).

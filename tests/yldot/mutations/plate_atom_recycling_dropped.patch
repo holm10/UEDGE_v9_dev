@@ -9,15 +9,20 @@ Blocks: d_only: primary ni[2]
  d_c: primary ni[2]
  slab_phi: primary ni[2]
  d_only_tg: primary ni[2]
+ slab_fixrb2: primary ni[2]
+ slab_fixrb1: primary ni[2]
  limiter_d: primary ni[2]
  dnull_imp2: primary ni[2]
  imp7: primary ni[2]
 Intermediate: none
-Families: d_only, ortho, d_c, slab_phi, d_only_tg, limiter_d, dnull_imp2, imp7
+Families: d_only, ortho, d_c, slab_phi, d_only_tg, slab_fixrb2, slab_fixrb1, limiter_d, dnull_imp2, imp7
 Source: bbb/pandf_boundary.m:3177 (at b86d14b8)
 Description: drops the recycled ion flux recylb*fnix(,,1) from the left-plate inertial-atom density condition
  (isupgon(1) = 1, recylb > 0, ishymol = 0, left_boundary). d_mols, d_mols_tg and large_dd2c (ishymol = 1) take the
  molecular branch and are quiet controls. Owner-approved list, 2026-11-13 (AIUE-257 Task 9).
+ slab_fixrb2 and slab_fixrb1 (tracker T236; isfixlb = 0, the plate at ix = 0) are active: ni[2] fails only at the
+ plate, ix = 0, iy 1-17 and 1-16, caught at 6.1e8 and 2.4e8 times the tolerance (run at da2b8d71). Their mirror
+ twins slab_fixlb2 and slab_fixlb1 (isfixlb != 0 skips the left plate) are quiet controls.
 
 diff --git a/bbb/pandf_boundary.m b/bbb/pandf_boundary.m
 --- a/bbb/pandf_boundary.m
