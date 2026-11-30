@@ -51,16 +51,40 @@ perturbed cell.
    `cfneutsor_ei = 0` or `cftiexclg = 0` every column is bit-identical). **By design** (owner, 2026-10-22, AIUE-100
    D2): stored and asserted as the expected pattern; entries near M_loc are accepted as this signature (owner,
    2026-10-25, AIUE-101).
-2. **te one cell away, inside the window (large_dd2c, imp7).** `te` rows at dix ±1 (or diy ±1 from `phi`) respond to
-   `te`, `ni` or `phi`. These cells are inside the window, so some part of the te path is computed over a narrower
-   range than the window. large_dd2c: `te[1](2,1) → te[1](1,1)` scores 38 at δ = 1e-6
-   (29.8 with the synthetic rate files, `yldot-data-v26`, T169; the rest here is with the real tables); 13 of 44 asserted entries at
-   δ = 1e-5; about 18 % of the 887 entries above 1 on the full grid at δ = 1e-6. imp7: 3-17 entries from δ = 1e-5.
-   **Not investigated**; recorded as unattributed (`te_ix_minus_1` in `tests/yldot/families/large_dd2c/family.toml:109`; owner, 2026-10-25,
-   AIUE-101). The INGRID snowflake families (T300) show it at their plate cells, the cut plates included: 1-2
-   entries above M_loc per family at δ = 1e-6 (largest sf15a_imp6 te(39,8) from te(40,8), 228), on sf15_imp6 also
-   te(39,6) from phi at diy ±1 (104); the scores scale with δ, so they are real missed couplings (probe
-   `../uedge-wt/data/T300/calibrate/phi_te_probe.py`). Filed as T320 (owner, 2026-11-30).
+2. **`isimpon = 6, 7` with the potential on: the plate-face electron friction in the te row of a plate cell (bug
+   T291).** The `te` row of a plate cell (`ixlb+1`, `ixrb`) responds to `ni` and `te` one cell further in (`ixlb+2`,
+   `ixrb−1`, dix ∓1) and, where the plate-face current is saturated, to `phi` (and `ni`, `te`) at iy ±1. The cells
+   are inside the window, but one array on the path is recomputed over a narrower range:
+   - `fqp` at a plate face is extrapolated from the next face, `bbb/pandf_potencur.m:503-509` (left: `pre` and `te` at
+     `ixlb+2`) and `bbb/pandf_potencur.m:527-533` (right: cell `ixrb−1`), and limited by the saturation current
+     (`bbb/pandf_potencur.m:511-524`, `bbb/pandf_potencur.m:535-548`; `fqpsatlb`/`fqpsatrb` hold `v2ce`, so `phi` at
+     iy ±1);
+   - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
+     (`bbb/pandf_plasma_momentum.m:1116-1117`), and the friction part of Q_e in `seec` of the plate cell averages
+     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:920-924`);
+   - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
+     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:665-731`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
+     yc`, `bbb/pandf.m:172-188`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:69-137`). The
+     plate-face `frice` keeps its unperturbed value.
+
+   Active with `isimpon = 6` or `7` and `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:610`) at every plate,
+   whatever the geometry. Stored default entries at δ = 1e-6 in te plate rows: sf105_imp6 81 of 326, 2 above M_loc
+   (`te(59,14) → te(58,14)` 646 and `ni(59,14) → te(58,14)` 357, half 2's left plate, `ixlb(2) = 57`; the band
+   holds `phi(0-1,11/13) → te(1,12)` 40-41, `fqp(0,12)` on the limiter); large_dd2c 35 of 184, all in the band
+   (largest `te[1](2,1) → te[1](1,1)` 29.8 with the synthetic rate files, `yldot-data-v26`, T169; 38 with the real
+   tables); imp7 none at δ = 1e-6. Earlier counts, not re-attributed one by one: large_dd2c 13 of 44 asserted entries
+   at δ = 1e-5 and about 18 % of the 887 entries above 1 on the full grid at δ = 1e-6; imp7 3-17 entries from
+   δ = 1e-5 (AIUE-101, real tables). **Investigated** (T250, 2026-11-29, probes in `../uedge-wt/data/T250/`, serial
+   -O3 macOS build of 99d67398): on column `te(59,14)` the miss predicted from Δ`frice(57,14)` through `seec(58,14)`
+   equals the full − local `resee(58,14)` (1.594e-05); with `cfnetap = 0` every te plate-row mismatch is exactly 0
+   on the columns of the stored te plate-row entries (`ni` at ion slot 1): sf105_imp6 113 in 69 columns, |d|/|Δfull|
+   up to 0.145 with it on; large_dd2c 42 in 33 columns, up to 0.656; imp7 at both plates on sample columns. Earlier
+   recorded as unattributed (`te_ix_minus_1`; owner, 2026-10-25, AIUE-101). **A bug** (owner, 2026-11-29, T250): fix
+   ticket T291 (epic T107); default `yldot` is not affected, the stored locality patterns are. The INGRID snowflake
+   families (T300) show it at their plate cells, the cut plates included: 1-2 entries above M_loc per family at
+   δ = 1e-6 (largest sf15a_imp6 te(39,8) from te(40,8), 228), on sf15_imp6 also te(39,6) from phi at diy ±1 (104),
+   filed as T320 (owner, 2026-11-30); with `cfnetap = 0` each of T320's entries and sf75_imp6's three
+   (`te_ix_minus_1`, T237) is exactly 0 (T250 probe 8, build dbf92792), so they are this miss.
 3. **`isjaccorall = 0`: the core-boundary rows couple across all ix.** With the switch off: d_c `ni` rows at dix +1,
    diy −1, −2 from `ni`/`up` (82 above M_loc); slab_phi `ti`/`te` rows 3-4 cells right at iy 0 (20). Covered **by
    design** by the default 1 (`bbb/pandf.m:53-66`); the variant documents why the default matters (AIUE-101 variant
@@ -101,10 +125,11 @@ locality scope (owner, 2026-10-25). Bug AIUE-208 (Jira archive).
 
 | # | Item | Suggested next step |
 |---|---|---|
-| 2 | te one cell away inside the window (large_dd2c, imp7) | Compare every intermediate array full vs local on one column (the AIUE-100 method); find the narrower loop range |
 | 4 | `difgx4order` stencil beyond the window | Decide: widen the window when on, or document as a known approximation |
 | 5 | `ispsorave` misses inside the window | Probe the averaging range in the local evaluation |
 | 7 | `xlinc = 3` creates new misses at the window edge | Probe an edge cell; check the `i1`/`i2p` bounds (`bbb/pandf.m:67-77`) |
 
 Data: the probes, tables and scripts are in `../uedge-wt/data/AIUE-100/` and `../uedge-wt/data/AIUE-101/calibrate/`
-(`d3_table.txt`, `near_attr.txt`, `coupling_geometry.txt`, the Linux-image preview `linux-small/`).
+(`d3_table.txt`, `near_attr.txt`, `coupling_geometry.txt`, the Linux-image preview `linux-small/`); catalogue 2's
+probes in `../uedge-wt/data/T250/` (`README.md` lists them; the AIUE-100 method of comparing every intermediate array,
+full vs local, on one column is `probe2.py`, which flags the arrays `jacobian_reset` restores as stale).
