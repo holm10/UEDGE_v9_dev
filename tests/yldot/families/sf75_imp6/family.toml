@@ -1,0 +1,113 @@
+# yldot suite family (epic AIUE-9, PRD section 4/6/7.1), an owner family derived from sf105_imp6. Written by tracker
+# T237 (owner family intake as AIUE-91 and T21; make_base_state.py, round-trip re-save: AIUE-140; [regions]: owner,
+# 2026-11-30). Release assets (gridue.hdf5, inputs.h5, both states, sigma.h5) are not in git: their SHA-256s are in
+# references/sf75_imp6.manifest.json only; tools/fetch_data.py fetches them.
+# sf105_imp6's deck (D + inertial D atoms + C 1+..6+ as ion species, drifts and potential on, nonorthogonal, 69x28,
+# nxpt=2) with com.geometry = "snowflake75", on sf105_imp6's grid with each mesh half reversed in ix and z mirrored
+# (tracker T238; owner, 2026-11-30, T238 D1): the snowflake75 cut map and core ring on the same mesh
+
+[family]
+name = "sf75_imp6"
+grid = "gridue.hdf5"
+store = "sketch"  # as the other owner families
+rate_files = ["ehr2.dat", "thin.dat", "C_rates.synthetic"]  # synthetic, not actual data (T169), in ../../data (tests/yldot/data), through aph.aphdir / api.apidir;
+                # relative paths: every evaluation must run with the family directory as cwd
+neq = 29820
+
+[source]
+owner = "epic owner"
+delivered = "2026-11-30"
+case = "sf105_imp6 mirrored (owner, 2026-11-30, T238 D1; T237)"
+input = "families/sf105_imp6/input.py with com.geometry = snowflake75"
+grid = "gridue.hdf5"
+grid_sha256 = "bd6ec25aeedfed5217a50281d007fe5370c980fdb5f657905bfd1a6d218dee01"
+inputs = "inputs.h5"
+inputs_sha256 = "f414d1a9d087d93e7d43b53b8890bb66c19f909a48f46946a49fa54f81b85f74"  # sf105_imp6's, byte for byte
+derivation = "T238's sfgrid.py (make halfrev zmirror) on sf105_imp6's masked grid (yldot-data-v34): cells ix -> 56-ix in half 1 and 127-ix in half 2, the cell corners swapped east/west, zm, br and bphi negated; runid set to sf75_imp6, no attributes. inputs.h5 kept: its per-cell diffusivities are uniform in ix, so the permutation leaves it unchanged (T238)"
+input_changes = "sf105_imp6's deck with com.geometry = snowflake75 and casename sf75_imp6; nothing else"
+
+[reference_state]
+file = "reference_state.h5"
+origin = "sf105_imp6's reference state permuted with the grid (T238's sfstate.py make; up keeps its sign along ixp1) and relaxed with rundt for 1.07e-7 s on the family grid (T238, fmax 1.4912 -> 1.4611); re-saved after one exmain, a round-trip fixed point (AIUE-140)"
+relaxed_sha256 = "021e16ed122f72aed63b26f691180b3029da6796aac4a358f722a0e4d2394573"  # the relaxed state, attributes dropped (T237), make_base_state's --source
+norm = "nksol max |sfscal*yldot| <= ftol"
+ftol = 1e-08
+fmax = 1.4611e+00
+fnrm_l2 = 3.2147e+01
+converged = false  # information only, gates nothing; not converged, as sf105_imp6's (owner, 2026-11-28)
+build_commit = "d35883d11d24"  # the Fortran measured (T237 changes none)
+build = "serial"
+uedge_ver = "8.1.2-beta.0"
+
+[perturbation]
+sigma = 0.05
+seed = 21075
+rule = "every (equation, species) block: RMS(raw yldot at base) / RMS(at reference) >= 10"
+min_block_ratio = 16.6  # over the blocks not accepted
+accepted_ratio = { "idxn[6]" = 1.445 }  # the owner's exception (2026-11-30, T237), as sf105_imp6's: C5+ continuity (ion slot 7, zi = 5); ratios 1.08/1.18/1.45 at sigma 0.02/0.03/0.05; sigma 0.05 as sf105_imp6's (at 0.03 idxn[7] reached only 10.02)
+floors = "te, ti >= temin*ev; tg >= tgmin*ev; ng >= 0.1*ngbackg(igsp); impurity ni >= 0.1*nzbackg(ifld)"
+near_floor_factor = 1.1
+near_floor_tes = { reference = 0, base = 0 }
+near_floor_tis = { reference = 0, base = 0 }
+near_floor_tgs = { reference = 0, base = 0 }
+near_floor_ngs = { reference = 0, base = 0 }
+near_floor_nis_imp = { reference = 0, base = 0 }
+base_state_sha256 = "084796cf92ad2caacbba81666fd3f12165c9084893153ef2bab586dbb027e476"
+reference_state_sha256 = "4112b855618ce0e310c0ffe00c65703eba32149115cd7c3e6b4d1c2b4ea4f002"
+base_state_data_sha256 = "5d698d4d4f3503d4fb3f3f22de826289126104e00934c8e03a196d3d0f3e6a8b"
+reference_state_data_sha256 = "50309bf79d537a2a8f681b9eb2d2d85ebdff3bdad14c8b95ca549d3463119c8a"
+source_state_sha256 = "021e16ed122f72aed63b26f691180b3029da6796aac4a358f722a0e4d2394573"
+roundtrip_fixed_point = true  # both states: one exmain changes no saved entry (AIUE-140)
+roundtrip_changes_source = { nis = 0, ups = 0, tes = 0, tis = 0, phis = 0, ngs = 0, tgs = 0 }  # rundt's state is a fixed point already
+
+[limiter_report]
+flalfe_qr_ge_1_reference = 4
+flalfe_qr_ge_1_base = 395
+
+[evaluation]  # measured ([history]): W = P = 1, no child reuse (owner rule, 2026-10-21, AIUE-86)
+w = 1  # exmain warm-up count, PRD section 6 step 5
+p = 1  # pandf repeats, steps 8 and 8b
+child_reuse = false  # one fresh child per evaluation (owner, 2026-10-21, AIUE-86)
+timeout_s = 120  # per child
+dt_timestep_s = 1e-6  # timestep configuration, step 6c
+
+[history]
+measured = "2026-11-30"  # tools/measure_history.py run (T237), M4 Pro
+build = "T237-serial"  # d35883d1 (5a29d8e7 Fortran), --serial, one thread, Darwin arm64
+uedge_ver = "8.1.2-beta.0"
+w_sweep = { steady = [0, 0], timestep = [0, 0] }
+p_sweep = { steady = [0, 0], timestep = [0, 0] }
+control_two_processes = { steady = 0, timestep = 0 }
+flag_sequence = { steady = 0, timestep = 0 }
+steady_plus_minus_rows = 0
+gated_rows = 0
+flags = { ishosor = 0, ismcnon = 0 }
+reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
+child_wall_s = { steady = 0.5152, timestep = 0.7175 }  # one Runner child (forkserver), median of 5
+child_wall_intake_s = 25.1  # the intake child, max of 2 (T237 probes/child_times.py); limit 5 x timeout_s
+child_wall_isdtsfscal_s = 24.6  # the bbb.isdtsfscal variant (sfsetnk Jacobian; T224 factor 4), max of 2
+eval_in_child_s = { steady = 0.4649, timestep = 0.6639 }
+pandf_s = 1.06e-02
+n_variants = { steady = 1353, timestep = 9 }
+sweep_cpu_s = 703  # n_variants x child_wall_s
+
+[regions]
+# owner, 2026-11-30 (T237): snowflake75, nxpt = 2. From the poloidal chains ix -> ixp1(ix, iy) of the family grid:
+# iy 1-8 hold the chains 1-10 > 45 > 65-69 and 58-64 > 46-55, iy 9-14 the chains 1-10 > 45-55 and 58-69, iy 15-28
+# 1-55 and 58-69; ix 11-44 is a closed ring for iy <= 14 (isixcore 11-44). Legs are not split out. The cut between the
+# mesh halves (ixrb(1)+1 = 56, ixlb(2) = 57) is guard. The mirror image of sf105_imp6's: x (ix 45) lies in pf_a.
+rule = "snowflake75"  # harness/compare.py derived_ranges_sf75 (T237)
+guard = "ix in {0, ixrb(1)+1, ixlb(2), nx+1} or iy in {0, ny+1}"
+nx = 69
+ny = 28
+ix_a1 = [1, 10]  # ixlb(1)+1..ixpt1(1)
+ix_core = [11, 44]  # ixpt1(1)+1..ixpt2(1) (isixcore)
+ix_x = [45, 45]  # ixpt2(1)+1..ixpt1(2), the one-cell segment
+ix_b1 = [46, 55]  # ixpt1(2)+1..ixrb(1)
+ix_b2 = [58, 64]  # ixlb(2)+1..ixpt2(2)
+ix_a2 = [65, 69]  # ixpt2(2)+1..ixrb(2)
+iy_inner = [1, 8]  # 1..iysptrx1(2): pf_a (a1 > x > a2), pf_b (b2 > b1), core
+iy_between = [9, 14]  # iysptrx1(2)+1..iysptrx1(1): between, core
+iy_open = [15, 28]  # iysptrx1(1)+1..ny: sol
+source = { ixlb = [0, 57], ixrb = [55, 69], ixpt1 = [10, 45], ixpt2 = [44, 64], iysptrx1 = [14, 8], iysptrx2 = [14, 8] }  # mhdgeo = 1, nxpt = 2: com.*, per mesh half
+cells = { guard = 254, core = 476, pf_a = 128, pf_b = 136, between = 198, sol = 938 }

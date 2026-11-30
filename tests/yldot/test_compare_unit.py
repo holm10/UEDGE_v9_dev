@@ -174,8 +174,8 @@ def test_loop_range_from_bcl():
 
 @pytest.mark.toml_only
 @pytest.mark.parametrize("family", ["d_only", "d_mols", "ortho", "d_c", "slab_phi", "large_dd2c", "dnull_imp2",
-                                    "imp7", "d_mols_tg", "d_only_tg", "sf105_imp6", "dnbot_d", "slab_fixlb2",
-                                    "slab_fixlb1", "limiter_d"])
+                                    "imp7", "d_mols_tg", "d_only_tg", "sf105_imp6", "sf75_imp6", "dnbot_d",
+                                    "slab_fixlb2", "slab_fixlb1", "limiter_d"])
 def test_family_regions_counts(family):
     spec = family_regions(family)
     check_regions(spec)
