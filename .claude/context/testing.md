@@ -213,7 +213,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   explicit values, bounds, phase and configuration, each with a reason. Switches that pick the geometry, the topology
   or the species model (`isudsym`, `islimon`, `isfixlb`, `isnonog`, `mhdgeo`, `gengrid`, `ishymol`, and `isfixrb`
   since AIUE-99) are EXCLUDED as family-level and are covered only by families of their own (owner, 2026-10-23,
-  AIUE-159). `isoutwall`, `isch_sput` and `ipsputt_s` are EXCLUDED until their build-dependent results are fixed
+  AIUE-159); one exception, `com.isnonog = 1` in the half slabs slab_fixlb2 and slab_fixrb2, whose half-space
+  resets of the non-orthogonal stencil only it reaches (`rest_exclude` keeps the other families' entry; owner,
+  2026-11-30, T236). `isoutwall`, `isch_sput` and `ipsputt_s` are EXCLUDED until their build-dependent results are fixed
   (bug AIUE-195; owner, 2026-10-24, AIUE-99). `bbb.ziin` (the ion
   charge, integers only: `chkziin` in `allocate` and `ueinit` refuses any other) takes the `charge` rule, d+1 on the
   hydrogenic ion slots (`ziin > 0` among the first `com.nhsp`, read live), atoms and impurity charge states
@@ -592,7 +594,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   slab_fixrb1's `bbb.thetar`, the -O0 build against the -O3 macOS preview) take the `isfixrb = 2` side of that setup
   (`bbb/pandf_boundary.m:218`) and the ix = nx+1 block (`bbb/pandf_boundary.m:3733` to 3859), except its `ishymol`
   row (3800-3806, ngsp = 1). The `isfixrb` lines of `bbb/geometry.m` (1473-1475, 1531-1533, 2084-2086) run only
-  under `isnonog = 1` (family-level, 0 in both T16's and T236's families) and stay untaken (gcov of the same build).
+  under `isnonog = 1`: the variant `com.isnonog=1` of slab_fixrb2 takes them, and slab_fixlb2's the `isfixlb` twins
+  (gcov of the same build after one evaluation each, T236's `probes/nonog_cov.sh`; UEDGE remarks that `methg` is
+  not 66, not fatal).
 - **Build flags** (PRD §8) `tests/yldot/tools/build_flags.py`: runs `setup.py` per option set on `linux` and `darwin`
   without building (Forthon's `FCompiler`, `setup()`, `os.system`, the `make` calls, `mppl2f90`, `check_output` and
   `build.run` stubbed; `argv` as pip passes `-C "--build-option=--<opt>"`) and records the `--fargs`/`--cargs` strings,
