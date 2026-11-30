@@ -102,7 +102,7 @@ delta_loc = 1e-6
 m_loc = 100.0
 columns = "all"  # every column (AIUE-101 Q1: the small families)
 variants = "listed"  # as slab_phi and slab_fixlb1: the bbb.meth* variants and the window inputs store a pattern (AIUE-101 Q3)
-calibration = "inherited from slab_phi (D3), not recalibrated: delta_loc and m_loc are one value for all small families."
+calibration = "inherited from slab_phi (D3), not recalibrated: delta_loc and m_loc are one value for all small families. Default pattern at the host preview of 746db073: 0 entries, none within 3x of M_loc."
 
 [locality.causes]  # the causes of the default pattern
-none = "to be measured on the host preview (task 7)"
+none = "the default pattern is empty: no column moves a row outside the window at delta_loc = 1e-6 (host preview of 746db073, macOS arm64, 2026-11-30, tracker T236), as in its mirror twin slab_fixlb1. Variant patterns with entries within 3x of M_loc: bbb.xrinc 3398 and bbb.isjaccorall 8, the window inputs, asserted as stored"
