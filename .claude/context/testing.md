@@ -846,7 +846,8 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   19.6 on an EPYC 9V45, `inert` 5.4 on a Xeon 8573C, `rest` 3.5 on a 6975P-C; its slowest test 730 s,
   `methp=44` on a 6975P-C, about 985 s on a 7763 at 1.35x, 1.8x under `--timeout 1800`; the whole run 40 min, set by
   imp7's `locality-ip`, whose slowest test took 1448 s on a 7763), 22 legs in all (8 shards as
-  one leg; 17 before T21, run 46231730737; 23 with dnbot_d's one leg, T14). `common` has
+  one leg; 17 before T21, run 46231730737; 23 with dnbot_d's one leg, T14; 25 with slab_fixlb2's and slab_fixlb1's,
+  one leg each, T16, `tests/yldot/tools/shards.py` lists them). `common` has
   no nightly test, and its exit 5 is accepted (a family shard's is not). `--dist worksteal` is needed: xdist's
   default schedule first hands each worker a run of consecutive tests, which put all 20 imp7 locality tests (6-7 min
   each) on one worker (imp7 shard, macOS arm64 `-n 4`, 2026-10-28: 7303 s with `load`, 2314 s with `worksteal`).
