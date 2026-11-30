@@ -73,6 +73,22 @@ class Stop(Exception):
         self.code = code
 
 
+def plus_zero(a):
+    """a with every zero as +0.0. The round trip can re-save a zero as -0.0 (slab_fixlb2's ups at the corner ix = iy = 0,
+    tracker T16); exmain then sets ylodt = 0*yl + yloext (bbb/odesolve.m:152), which turns that -0.0 into +0.0, so
+    test_smoke.py's bitwise ylodt == y_c check of the timestep configuration fails. The fixed-point checks compare
+    values (changes()), so a state written this way stays a round-trip fixed point."""
+    a = np.asarray(a, dtype=float)
+    return np.where(a == 0, 0.0, a)
+
+
+def positive_state(pkg):
+    """Set each saved variable of pkg (bbb, or a stand-in with the same attributes) to plus_zero of itself, before
+    hdf5_save writes them."""
+    for v in STATE_VARS:
+        setattr(pkg, v, plus_zero(getattr(pkg, v)))
+
+
 def saved_vars(d):
     """The datasets hdf5_save writes for this build: STATE_VARS plus the optional ones present in d."""
     return STATE_VARS + [v for v in OPTIONAL_VARS if v in d]
@@ -137,6 +153,7 @@ def worker(job):
             print("exmain ended with iterm={}, not 1".format(int(bbb.iterm)), file=sys.stderr)
             return 2
         if job.get("save_to"):
+            positive_state(bbb)  # every zero as +0.0 (plus_zero): equal in value, so still a fixed point
             hdf5_save(job["save_to"], varlist=["bbb." + v for v in STATE_VARS])  # fresh list: hdf5_save appends
         for v in saved:
             out[v] = np.array(getattr(bbb, v)).copy()

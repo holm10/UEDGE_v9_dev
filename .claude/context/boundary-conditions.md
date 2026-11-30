@@ -118,7 +118,7 @@ The selectors with no `else` are listed under issue #14 below.
 | `ibctepl`/`ibctipl` (and `r`) (`bbb/pandf_boundary.m:3362`, `bbb/pandf_boundary.m:3393`) | 1 sheath transmission; 0 `tepltl`/`tipltl`; 2 zero gradient; else no equation |
 | `isph_sput`/`sputtlb` (`bbb/pandf_boundary.m:3505`, `bbb/pandf_boundary.m:3540`) | 1 physical, 2 + chemical from ions, 3 + chemical from H neutrals; sputt ≥ 0 flux balance, [−9.9, 0) albedo, < −9.9 `ngplatlb`; the last two only with `isph_sput = 0` (#26) |
 | `istglb`/`istgrb` (`bbb/pandf_boundary.m:3570`, `bbb/pandf_boundary.m:4303`) | 0 `tgwall`; 1 extrapolation; 2 `xerrab`; 3 Maxwellian; 4 half-Maxwellian (needs `isupgon`); 5 `cftgtipltl` (`+threadprivate`, not `+input`) |
-| `isfixlb`/`isfixrb` (`bbb/pandf_boundary.m:3019`, `bbb/pandf_boundary.m:3733`) | 1 fixed profiles, 2 symmetry point. Family-level: AIUE-173 |
+| `isfixlb`/`isfixrb` (`bbb/pandf_boundary.m:3019`, `bbb/pandf_boundary.m:3733`) | 1 fixed profiles, 2 symmetry point. Family-level: `isfixlb` 2 in `slab_fixlb2`, 1 in `slab_fixlb1` (half slab, T16; coverage: the block for ni, up, te, ti, phi, gas and tg taken, with its rlimiter branches and `is1D_gbx = 1` (the gas and tg ones through slab_fixlb2's `set:isfixlb2-*` sets), `testing.md` → Coverage); `isfixrb`: T236 |
 
 ## Known issues (page §7)
 

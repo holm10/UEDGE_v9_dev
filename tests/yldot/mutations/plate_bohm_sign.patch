@@ -11,11 +11,13 @@ Blocks: d_only: primary up[1]
  slab_phi: primary up[1]
  d_only_tg: primary up[1]
  d_mols_tg: primary up[1]
+ slab_fixlb2: primary up[1]
+ slab_fixlb1: primary up[1]
  dnull_imp2: primary up[1]
  large_dd2c: primary up[1]
  imp7: primary up[1]
 Intermediate: none
-Families: d_only, ortho, d_mols, d_c, slab_phi, d_only_tg, d_mols_tg, dnull_imp2, large_dd2c, imp7
+Families: d_only, ortho, d_mols, d_c, slab_phi, d_only_tg, d_mols_tg, slab_fixlb2, slab_fixlb1, dnull_imp2, large_dd2c, imp7
 Source: bbb/pandf_boundary.m:3983 (at b86d14b8)
 Description: sign of the sound speed in the simple Bohm condition of the right plate, ions (isbohmms = 0,
  right_boundary). isbohmms = 0 in every family (selector probe, AIUE-257), so all eight are active. Owner-approved
