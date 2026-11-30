@@ -25,6 +25,10 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
     T229; tested in `tests/yldot/test_limiter_setup.py`).
   - Still empty: the SOL `ng` rows at `iy < ny` of a gas species `igsp > nhgsp`, unless `isimpon` is 4..7 with
     `nzspt ≥ 1` (T225 plan review).
+  - Tested by the yldot family `limiter_d` (T15): d_only's deck on the circular annulus (`mhdgeo = 2`) read from
+    `gridue`, `ix_lim = 8`, `iy_lims = 5`, D ions and inertial atoms only, so the empty gas rows above do not arise
+    there (owner, 2026-11-29). A limiter case cannot take a time step: Newton makes no progress on `limiter_patch`'s
+    rows, from a converged state too (T249); the family's state is unrelaxed for that reason.
 - Each option writes the guard row of `yldot`, as `nurlx*·(target − value)/norm` or as a flux balance.
 - In a Jacobian evaluation a wall row is built only when the window reaches it: `j3`/`isextr*`, `j7`, and
   `xcnearlb`/`xcnearrb`/`openbox`.
