@@ -1,8 +1,8 @@
 # yldot suite family (epic AIUE-9; tracker T236, owner, 2026-11-29): slab_fixlb2's half slab mirrored in ix, the plate
 # at ix = 0 and the core next to the symmetry boundary at ix = nx+1, with bbb.isfixrb = 2, the symmetry point at
 # ix = nx+1, and one core row (the half-space problem at the right). UEDGE cannot generate this mesh (mhdgeo = -1
-# always builds the core first), so it is slab_fixlb2's generated mesh mirrored and shifted to R0 = 100 m, read from
-# gridue.hdf5 with mhdgeo = 1 (owner Q1). The deck is slab_fixlb2's with the block at the end of input.py; the state is
+# always builds the core first), so it is slab_fixlb2's generated mesh mirrored and shifted to R0 = 10 m, read from
+# gridue.hdf5 with mhdgeo = 1 (owner Q1; R0 = 10 m, not 100 m, since tracker T306, owner 2026-11-30). The deck is slab_fixlb2's with the block at the end of input.py; the state is
 # slab_fixlb2's reference state mirrored, not converged.
 
 [family]
@@ -15,12 +15,12 @@ neq = 4522
 
 [source]
 family = "slab_fixlb2"  # this suite's family, mirrored; its [source] records the original case
-input = "slab_fixlb2's input.py, then the block 'Mirrored half slab' (bbb.mhdgeo = 1, bbb.gengrid = 0, com.geometry = snull, com.isgriduehdf5 = 1, GridFileName gridue.hdf5, isfixlb = 0, isfixrb = 2, recycflb/recycfrb and nglfix/ngrfix swapped, b0 = -1, pcoree = pcorei = 1e5 * 628.31539 W)"
-grid = "tools/make_mirror_family.py grid slab_fixrb2 --from slab_fixlb2 (--r0 100): ixpt1/ixpt2 24/33, iysptrx1 1"
-grid_sha256 = "4cb604adf37007cb418c8583660c1f78ed4397be9ca42eae9406bfd17849dc17"  # make_mirror_family.digest over the datasets (names, dtypes, shapes, values), not the hdf5 file bytes
+input = "slab_fixlb2's input.py, then the block 'Mirrored half slab' (bbb.mhdgeo = 1, bbb.gengrid = 0, com.geometry = snull, com.isgriduehdf5 = 1, GridFileName gridue.hdf5, isfixlb = 0, isfixrb = 2, recycflb/recycfrb and nglfix/ngrfix swapped, b0 = -1, pcoree = pcorei = 1e5 * 62.828711 W)"
+grid = "tools/make_mirror_family.py grid slab_fixrb2 --from slab_fixlb2 --r0 10 (.venv-serial, --serial, macOS arm64; the generator is build-dependent at the ulp level, T306): ixpt1/ixpt2 24/33, iysptrx1 1"
+grid_sha256 = "76fc6144a94b6f73eebde9796155e76a82f20748c6e2184e0bdc3e489b9dac82"  # make_mirror_family.digest over the datasets (names, dtypes, shapes, values), not the hdf5 file bytes
 state = "slab_fixlb2's reference_state.h5 mirrored by tools/make_mirror_family.py state (cells ix -> nx+1-ix, up faces ix -> nx-ix with the sign flipped, face nx+1 = 0; every zero +0.0)"
 state_sha256 = "26fd70d164938c169c35028d46c7cdab173c2424941c51fcdd594c7b02384d08"  # slab_fixlb2's reference_state.h5
-generator_commit = "5a29d8e7d0b5"  # the sources built; the tools are this branch's
+generator_commit = "c0d3353bf4a4"  # the sources built (T306); the tools are this branch's
 
 [reference_state]
 file = "reference_state.h5"
@@ -28,9 +28,9 @@ origin = "slab_fixlb2's reference state mirrored in ix, not relaxed further (T16
 norm = "nksol max |sfscal*yldot| <= ftol"
 ftol = 1e-08
 fmax = 1.6183e-01
-fnrm_l2 = 4.6365e-01
+fnrm_l2 = 4.6368e-01  # on the R0 = 10 m mesh (T306); 4.6365e-01 at 100 m
 converged = false  # information only, gates nothing (owner, 2026-11-28, T16)
-build_commit = "5a29d8e7d0b5"
+build_commit = "c0d3353bf4a4"
 build = "serial"
 uedge_ver = "8.1.2-beta.0"
 
@@ -65,8 +65,8 @@ timeout_s = 120  # per child
 dt_timestep_s = 1e-6  # timestep configuration, step 6c
 
 [history]  # tools/measure_history.py run (tracker T236): rows that differ bit for bit, yldot plus yldot_J
-measured = "2026-11-29"
-build = "T236-serial"  # this branch at 5a29d8e7, --serial, one thread, Darwin arm64
+measured = "2026-11-30"
+build = "T306-serial"  # feature/v9-T306 at c0d3353b, --serial, one thread, Darwin arm64 (R0 = 10 m mesh)
 uedge_ver = "8.1.2-beta.0"
 w_sweep = { steady = [0, 0], timestep = [0, 0] }
 p_sweep = { steady = [0, 0], timestep = [0, 0] }
@@ -76,11 +76,11 @@ steady_plus_minus_rows = 0
 gated_rows = 0
 flags = { ishosor = 0, ismcnon = 0 }
 reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
-child_wall_s = { steady = 0.0763, timestep = 0.0882 }
-eval_in_child_s = { steady = 0.0795, timestep = 0.0675 }
-pandf_s = 7.82e-04
-n_variants = { steady = 1334, timestep = 9 }
-sweep_cpu_s = 103
+child_wall_s = { steady = 0.1174, timestep = 0.1241 }
+eval_in_child_s = { steady = 0.0926, timestep = 0.1258 }
+pandf_s = 9.22e-04
+n_variants = { steady = 1353, timestep = 9 }
+sweep_cpu_s = 160
 
 [regions]  # the mirrored half-mesh rule (owner, 2026-11-29, T236 Q4): plate at ix = 0, leg 1..nxleg, core
            # nxleg+1..nx next to the symmetry boundary at nx+1, closed rows 1..nycore (tests/yldot/harness/compare.py);

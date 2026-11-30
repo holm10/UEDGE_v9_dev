@@ -175,8 +175,11 @@ bbb.isnfmiy = 0         # no X-point correction: the half slab has no left X-poi
                         # indexes ix = -1 (bbb/pandf_plasma_momentum.m:313-353; bug T243; owner, 2026-11-28)
 
 # Mirrored half slab (tracker T236; owner, 2026-11-29, Q1): slab_fixlb2's mesh mirrored in ix, the plate at ix = 0 and
-# the core next to the symmetry boundary at ix = nx+1 (ixpt1 = 24, ixpt2 = 33), rm shifted to R0 = 100 m, read from
-# gridue.hdf5 (tools/make_mirror_family.py grid slab_fixrb2 --from slab_fixlb2). UEDGE cannot generate this mesh:
+# the core next to the symmetry boundary at ix = nx+1 (ixpt1 = 24, ixpt2 = 33), rm shifted to R0 = 10 m, read from
+# gridue.hdf5 (tools/make_mirror_family.py grid slab_fixrb2 --from slab_fixlb2 --r0 10). R0 = 10 m, not the tool's
+# default 100 m: at 100 m the file's coordinate rounding made the nonorthg stencil weights of com.isnonog = 1 large
+# enough (1.5e-11) for libm's one-ulp acos differences to move rows beyond tolerance between macOS and Linux (owner,
+# 2026-11-30, tracker T306; slab_fixrb1 stays at 100 m). UEDGE cannot generate this mesh:
 # mhdgeo = -1 always builds the core first (bbb/geometry.m:508-510) and reads no file. isfixrb = 2 makes ix = nx+1 a
 # symmetry point (bbb/odesetup.m:1210, bbb/geometry.m:1475, 1531, 2084, bbb/pandf_boundary.m:3733-3859). The block
 # overrides the lines above: isfixlb, the grid source, and every left/right input pair that differs in slab_fixlb2's
@@ -195,9 +198,10 @@ bbb.nglfix = 1.e19              # slab_fixlb2's ngrfix (inactive: isnglf = isngr
 bbb.ngrfix = 1.e15              # slab_fixlb2's nglfix
 bbb.b0 = -1.                    # the field reversed with the mirror: the ExB drifts (cfyef = cf2ef = 0.6) then act on
                                 # the mirrored state as on slab_fixlb2's (T236 probe ref_rows.py; owner, 2026-11-30, T236)
-# The core power for the same heat flux as slab_fixlb2's: its core boundary is 628.31539 times larger here (com.area_core
-# 628.3155 m**2 with 2 pi R, R ~ R0, vs 1.0000001 with the slab's unit depth, bbb/geometry.m:600-601, 972-978; T236
-# probe area_core.py). Without it, the core power row (bbb/pandf_boundary.m:1784-1802) reads -3.77e7 at the mirrored
-# reference state and the ti block misses the base state's ratio rule (owner, 2026-11-30, T236).
-bbb.pcoree = 1.e5 * 628.31539   # [W]
-bbb.pcorei = 1.e5 * 628.31539   # [W]
+# The core power for the same heat flux as slab_fixlb2's: its core boundary is 62.828711 times larger here (com.area_core
+# 62.828719 m**2 with 2 pi R, R ~ R0 = 10 m, vs 1.0000001 with the slab's unit depth, bbb/geometry.m:600-601, 972-978;
+# T236 probe area_core.py, re-probed at 10 m in T306). Without it, the core power row (bbb/pandf_boundary.m:1784-1802)
+# is far from balance at the mirrored reference state and the ti block misses the base state's ratio rule (owner,
+# 2026-11-30, T236; the factor follows R0, T306).
+bbb.pcoree = 1.e5 * 62.828711   # [W]
+bbb.pcorei = 1.e5 * 62.828711   # [W]
