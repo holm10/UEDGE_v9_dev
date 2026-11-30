@@ -173,8 +173,10 @@ exclude = true
 reason = "build-dependent: ipsputt_s=0 (below its 1-based index) differs 638x the sketch bound at -O0 in imp7; bug AIUE-195; owner 2026-10-24 (AIUE-99)"
 
 ["com.isnonog"]
-exclude = true
-reason = "family-level: covered by ortho (0) against the non-orthogonal families (1); owner 2026-10-23"
+values = [1]
+families = ["slab_fixlb2", "slab_fixrb2"]
+rest_exclude = "family-level: covered by ortho (0) against the non-orthogonal families (1); owner 2026-10-23"
+reason = "the half-space resets of the non-orthogonal stencil next to the cut under isfixlb = 2 or isfixrb = 2 (bbb/geometry.m:1471-1475, 1528-1533 inside isnonog >= 1, and nonorthg's angfx reset 2078-2086), reached only with isnonog = 1 on a half slab; owner, 2026-11-30 (tracker T236, coverage)"
 
 ["bbb.mhdgeo"]
 exclude = true
