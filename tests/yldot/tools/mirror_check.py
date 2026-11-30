@@ -95,6 +95,22 @@ def measure(pairs, yl, yr, floor=FLOOR):
     return out
 
 
+EQ = {"idxn": "ni", "idxu": "up", "idxte": "te", "idxti": "ti", "idxphi": "phi", "idxg": "ng", "idxtg": "tg"}
+
+
+def beyond_tolerance(pairs, yl, yr, sigma, rtol, k):
+    """{key: (a, b, |a-b| / tol)} of the pairs whose difference exceeds the suite's tolerance of the right row,
+    tol = max(rtol[eq] * max(|a|, |b|), k * sigma_j) (harness/compare.py's rule without the region floor, so at least
+    as strict; sigma from the right family's sigma.h5, steady)."""
+    out = {}
+    for key, i, j, sign in pairs:
+        a, b = float(yl[i]), sign * float(yr[j])
+        tol = max(rtol[EQ[key[0]]] * max(abs(a), abs(b)), k * float(sigma[j]), 1e-300)
+        if abs(a - b) > tol:
+            out[key] = (a, b, abs(a - b) / tol)
+    return out
+
+
 def load_table(path):
     with open(path, "rb") as f:
         return tomllib.load(f).get("row", [])
@@ -204,10 +220,21 @@ def compare(args):
     state_diff = [k for k in mm.STATE_VARS if not np.array_equal(want[k], right["state_" + k])]
     pairs, un_l, un_r = pair_rows(rows_of(left), rows_of(right), nx)
     meas = measure(pairs, left["yldot"], right["yldot"])
-    diffs = [m for m in meas if m[3] > args.bound]
+    if args.measure == "tolerance":
+        import h5py
+        with h5py.File(right_dir / "sigma.h5", "r") as f:
+            sigma = np.array(f["steady"]["sigma"])
+        with open(Path(__file__).resolve().parent.parent / "tolerances.toml", "rb") as f:
+            t = tomllib.load(f)
+        over = beyond_tolerance(pairs, left["yldot"], right["yldot"], sigma, t["rtol"], float(t["rule"]["k"]))
+        meas = [(m[0], m[1], m[2], over[m[0]][2] if m[0] in over else 0.0) for m in meas]
+        diffs = [m for m in meas if m[3] > 1.0]
+    else:
+        diffs = [m for m in meas if m[3] > args.bound]
+    thr = 1.0 if args.measure == "tolerance" else args.bound
     table = load_table(args.table) if args.table else []
     by_id = Counter(explain(m[0], table) for m in diffs) if table else Counter()
-    rep = {"family": args.family, "from": args.source, "drifts": args.drifts, "set": sets, "bound": args.bound,
+    rep = {"family": args.family, "from": args.source, "drifts": args.drifts, "set": sets, "measure": args.measure, "bound": thr,
            "r0": r0, "neq": [int(left["neq"]), int(right["neq"])],
            "cut": {"left": [int(left["ixpt1"]), int(left["ixpt2"])], "right": [int(right["ixpt1"]),
                                                                            int(right["ixpt2"])]},
@@ -217,7 +244,7 @@ def compare(args):
            "explained": {str(k): v for k, v in by_id.items()}}
     for blk in sorted({m[0][:2] for m in meas}):
         sel = [m for m in meas if m[0][:2] == blk]
-        d = [m for m in sel if m[3] > args.bound]
+        d = [m for m in sel if m[3] > thr]
         worst = max(sel, key=lambda m: m[3])
         name = "{}[{}]".format(*blk)
         rep["blocks"][name] = {"pairs": len(sel), "differences": len(d), "max": worst[3],
@@ -240,6 +267,8 @@ def main(argv):
         p.add_argument("--drifts", choices=("off", "on"), default="off")
         p.add_argument("--r0", type=float, default=mm.R0, help="the family's major radius shift [m]")
         p.add_argument("--bound", type=float, default=BOUND)
+        p.add_argument("--measure", choices=("relative", "tolerance"), default="relative",
+                       help="relative: --bound on the relative measure; tolerance: beyond the suite tolerance of the row")
         p.add_argument("--table", default=None)
         p.add_argument("--rows", type=int, default=12)
         p.add_argument("--json", default=None)

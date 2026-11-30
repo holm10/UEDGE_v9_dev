@@ -83,6 +83,25 @@ def test_table_assignment():
     assert mc.explain(("idxn", 0, 3, 0), table) is None  # another species
 
 
+def test_beyond_the_suite_tolerance():
+    idx, neq = idx_layout()
+    rows = mc.rows_of(idx)
+    pairs, _, _ = mc.pair_rows(rows, rows, NX)
+    yl = np.arange(1.0, neq + 1.0)
+    yr = np.empty(neq)
+    for key, i, j, sign in pairs:
+        yr[j] = sign * yl[i]
+    rtol = {"ni": 1e-10, "up": 1e-10, "te": 1e-10, "ti": 1e-10, "phi": 1e-10, "ng": 1e-10, "tg": 1e-10}
+    sigma = np.zeros(neq)
+    assert mc.beyond_tolerance(pairs, yl, yr, sigma, rtol, 100.0) == {}
+    k = next(p for p in pairs if p[0] == ("idxte", 0, 3, 1))
+    yr[k[2]] = yl[k[1]] * (1 + 1e-8)  # 100 x rtol
+    over = mc.beyond_tolerance(pairs, yl, yr, sigma, rtol, 100.0)
+    assert list(over) == [("idxte", 0, 3, 1)] and 90 < over[("idxte", 0, 3, 1)][2] < 110
+    sigma[k[2]] = yl[k[1]] * 1e-9  # k * sigma = 1e-7 relative covers it
+    assert mc.beyond_tolerance(pairs, yl, yr, sigma, rtol, 100.0) == {}
+
+
 def test_parse_set():
     assert mc.parse_set(["cpgx=0.0", "methu=22"]) == [("cpgx", 0.0), ("methu", 22)]
     try:
