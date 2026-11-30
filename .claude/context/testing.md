@@ -406,7 +406,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   annulus's periodic core, and the owner's `Intermediate` exception `limiter_d: none` in `potential_radial_dropped`,
   the dropped term 1.6e-9 of `resphi`'s maximum at the limiter columns; T236: slab_fixrb2 and
   slab_fixrb1 after their twins with the twins' blocks in those 18 of the 19 (Cells (18,1), sigma 0 in slab_fixrb2,
-  7.3e-12 in slab_fixrb1), in `range_window_coupling` both (4.89 and 3.51 times m_loc), and in the left-plate
+  7.3e-12 in slab_fixrb1), in `range_window_coupling` both (4.89 and 3.51 times m_loc; kept by the owner, T305), and in the left-plate
   `plate_atom_recycling_dropped` and `plate_te_sheath_factor2`, their plate being at ix = 0; the right-plate
   `plate_bohm_sign` keeps them as controls; discovery run at da2b8d71, confirmed at ee880de1). The
   two range mutations
