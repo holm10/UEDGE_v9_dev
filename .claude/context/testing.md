@@ -616,12 +616,23 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   them every spread of mac-serial, mac-noopt and linux-serial is at most 0.0114 of its tolerance, in the eight families
   of that time (`../uedge-wt/data/T169/roundoff-final`; measured before T22's `tg` rise).
 - **Coverage** (PRD §7.10, AIUE-107) `tests/yldot/tools/coverage.sh` and `coverage_compare.py`: line and branch
-  coverage of `bbb/pandf*.F` under the yldot suite. Needs a coverage build of the checkout (`pip install . -C
+  coverage of `bbb/pandf*.F` under the yldot suite, and of the grid-setup files where the geometry switches act
+  (`bbb/geometry.F`, `bbb/odesetup.F`, `grd/grdread.F`, `com/comutil.F`; owner, 2026-11-29, T240). Needs a coverage build of the checkout (`pip install . -C
   "--build-option=--coverage"`, AIUE-105: serial, `-O0 --coverage`; it refuses any other build by its record) and
   gcovr in the venv. `coverage.sh new OUTDIR [--jobs N] [-- PYTEST ARGS]` runs the PR tier, then the nightly tier
-  (or only the given arguments) and writes `new.json` (gcovr), `new.txt`, `new.meta` and the JUnit XML;
+  (or only the given arguments) and writes `new.json` (gcovr, pandf only, as before T240), `new.txt`, `new.meta`
+  (with `pandf_gcda_files` and `grid_gcda_files`), the grid report `new-grid.json` and `new-grid.txt`, and the JUnit XML;
   `coverage.sh report OUTDIR [--base FILE]` compares it with another run (`coverage_compare.py`: branches taken at
-  least once, gcov's "branches executed", the branches only one run takes, mapped to `.m` lines). Facts it relies on
+  least once, gcov's "branches executed", the branches only one run takes, mapped to `.m` lines), and does the same
+  for `new-grid.json` with `--tag grid` (`summary-grid.md`, `old_only-grid.json`), against the `new-grid.json` beside
+  `--base` when there is one (a run before T240 has none: the grid report is then summarised only). The grid `.F`
+  files keep their `.m` files' line counts, so a cited line is the `.m` line where the text matches (T240 probe:
+  same text at the same line for 96 % of geometry, 92 % of odesetup); gcov counts a continued statement (a
+  multi-line `if`) on its continuation lines. T240's run of dnbot_d and sf105_imp6 without the locality tests (`-m
+  "" -k "(dnbot_d or sf105_imp6) and not test_locality"`, 2013 passed in 21 min at `--jobs 10`, M4 Pro, coverage
+  build of 87da103d; `../uedge-wt/data/T240/intakes/`) took every line T14's and T21's records list as taken and none
+  they list as untaken (T21's `geometry.m:1123` is dnbot_d's `else` branch; T21's `odesetup.m:2319-2353` at 99d67398
+  is 2335-2369 at 87da103d). Facts it relies on
   (AIUE-107 probes, macOS arm64, gcov 15): harness children keep counts only under `YLDOT_START_METHOD=spawn`, which
   it sets (forkserver children leave none); concurrent processes merge `.gcda` counts exactly; it passes no pytest
   `--timeout`, but a harness child timeout still kills a child, which then writes no counts (listed, exit 1);

@@ -41,7 +41,7 @@ python -c "import uedge; from uedge import bbb; print(bbb.uedge_ver)"
 # tests/yldot/ is the yldot suite (epic AIUE-9; run `pytest tests/yldot`, never `pytest tests/`); CI runs its PR tier
 pip install ".[test]"                                # pytest, pytest-xdist, pytest-timeout, h5py, numpy, setuptools
 pytest tests/yldot -n auto -m "not nightly"         # the PR tier (one CI shard: add --yldot-shard <family|common>)
-tests/yldot/tools/coverage.sh new OUT --jobs 10      # pandf*.F coverage under the yldot suite (a --coverage build; testing.md)
+tests/yldot/tools/coverage.sh new OUT --jobs 10      # pandf*.F and grid-setup coverage under the yldot suite (a --coverage build; testing.md)
 # tests/deterministic_omp/ holds the OpenMP reproducer. The old regression suite is retired (AIUE-107, testing.md)
 ```
 
