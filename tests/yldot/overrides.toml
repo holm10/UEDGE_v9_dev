@@ -138,18 +138,18 @@ reason = "family-level: right-boundary symmetry point (isfixlb's twin); no famil
 
 ["bbb.rlimiter"]
 values = [0.01]
-families = ["slab_fixlb2"]
+families = ["slab_fixlb2", "slab_fixrb2"]  # slab_fixrb2: the mirror, yyrb at ix = nx+1 over the same range (tracker T236)
 reason = "limiter position at ix = 0 for isfixlb = 2 (bbb/bbb.v:722); the default 1e20 m lies beyond every yylb, so the yylb > rlimiter branches (bbb/pandf_boundary.m:3037-3111) need a value inside slab_fixlb2's yylb range (-0.0005..0.045 m): 0.01 m puts the rows iy >= 10 beyond it (tracker T16)"
 
 ["bbb.isnfmiy"]
 values = [0]
-families = ["slab_fixlb2", "slab_fixlb1"]
+families = ["slab_fixlb2", "slab_fixlb1", "slab_fixrb2", "slab_fixrb1"]  # the mirrors index ix = nx+2 instead (ni(ixpt2+1), ixpt2 = nx+1, bbb/pandf_plasma_momentum.m:320; --checkbounds, tracker T236)
 others = "1, the X-point correction: on the half slab (ixpt1 = -1) it indexes ix = -1 and writes fmiy and smoc out of bounds (bbb/pandf_plasma_momentum.m:313-353), heap corruption on Linux; bug T243 (owner, 2026-11-28)"
 reason = "X-point correction of the radial momentum flux; the half-slab families set 0 (no left X-point, tracker T16), and the value 1 waits for bug T243; the other families keep the default rule"
 
 ["bbb.isrozhfac"]
 values = [0]
-families = ["slab_fixlb1"]
+families = ["slab_fixlb1", "slab_fixrb1"]  # slab_fixrb1: its mirror, no core cells either (tracker T236)
 others = "1, the Rozhansky factors: they divide by bsqrave, the core average of btot**2, a local left unset without core cells (bbb/geometry.m:650, 1195-1213); slab_fixlb1 has none (nycore = 0), so the variant is INERT on macOS and INVALID on Linux; bug T247 (agent, 2026-11-29, owner question Q4 of tracker T16)"
 reason = "Rozhansky drift factors; slab_fixlb1 (no core cells) keeps the default 0 until bug T247 defines them without a core; slab_fixlb2 (nycore = 1) and the other families keep the default rule"
 
@@ -173,8 +173,10 @@ exclude = true
 reason = "build-dependent: ipsputt_s=0 (below its 1-based index) differs 638x the sketch bound at -O0 in imp7; bug AIUE-195; owner 2026-10-24 (AIUE-99)"
 
 ["com.isnonog"]
-exclude = true
-reason = "family-level: covered by ortho (0) against the non-orthogonal families (1); owner 2026-10-23"
+values = [1]
+families = ["slab_fixlb2", "slab_fixrb2"]
+rest_exclude = "family-level: covered by ortho (0) against the non-orthogonal families (1); owner 2026-10-23"
+reason = "the half-space resets of the non-orthogonal stencil next to the cut under isfixlb = 2 or isfixrb = 2 (bbb/geometry.m:1471-1475, 1528-1533 inside isnonog >= 1, and nonorthg's angfx reset 2078-2086), reached only with isnonog = 1 on a half slab; owner, 2026-11-30 (tracker T236, coverage)"
 
 ["bbb.mhdgeo"]
 exclude = true

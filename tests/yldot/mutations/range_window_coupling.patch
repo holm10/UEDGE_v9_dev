@@ -11,10 +11,12 @@ Blocks: d_only: primary te[1]
  slab_phi: primary te[1]
  d_only_tg: primary te[1]
  slab_fixlb1: primary te[1]
+ slab_fixrb2: primary te[1]
+ slab_fixrb1: primary te[1]
  limiter_d: primary te[1]
  large_dd2c: primary te[1]
 Intermediate: none
-Families: d_only, ortho, d_mols, d_c, slab_phi, d_only_tg, slab_fixlb1, limiter_d, large_dd2c
+Families: d_only, ortho, d_mols, d_c, slab_phi, d_only_tg, slab_fixlb1, slab_fixrb2, slab_fixrb1, limiter_d, large_dd2c
 Source: bbb/pandf_plasma_energy.m:646 (at 6ccd347)
 Description: a single weak coupling removed from the evaluation window: the point-wise copy of the electron energy
  source vsoree = vsoreec (iseesorave = 0) stops one row short. A local (Jacobian) evaluation's point range is the
@@ -34,6 +36,9 @@ Description: a single weak coupling removed from the evaluation window: the poin
  slab_fixlb1 is caught at 5.83 times m_loc (5 entries, te[1] at (31,1), (29,2) and (32,5), run at 2cff32ea on
  the final states; 1.96 at 7fa0b57e on the earlier ones). Not in slab_fixlb2: both runs leave its locality pattern
  as stored (0 entries), as d_mols_tg's (tracker T16).
+ slab_fixrb2 and slab_fixrb1 (tracker T236) are caught at 4.89 and 3.51 times m_loc (te[1], 12 and 15 failing
+ entries, run at da2b8d71 on the host preview of 746db073): slab_fixrb2 is caught although its twin slab_fixlb2 is
+ not, a thin margin as slab_fixlb1's (owner question in T236's record).
  limiter_d is caught at 5.83 times m_loc (31 entries; discovery run at 23c017cf, tracker T15).
 
 diff --git a/bbb/pandf_plasma_energy.m b/bbb/pandf_plasma_energy.m

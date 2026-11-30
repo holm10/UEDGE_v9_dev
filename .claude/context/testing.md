@@ -52,8 +52,16 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `isfixlb = 2`, the symmetry point, neq 4522) and `slab_fixlb1` (`nycore = 0`, `isfixlb = 1`, fixed profiles from
   `nib`/`upb`/`teb`/`tib` at ix = 0, neq 4284). No such deck starts from flat profiles, so their states come from
   `tests/yldot/tools/make_half_slab_state.py` (slab_phi's state mapped by distance to the plate, a few guarded time steps, not
-  converged); `bbb.isfixlb` stays EXCLUDED with its old reason text, which every manifest stores (owner). `bbb.isfixrb`
-  needs the mirrored mesh: T236.
+  converged); `bbb.isfixlb` stays EXCLUDED with its old reason text, which every manifest stores (owner).
+  Their mirrors (T236; owner, 2026-11-29) are the family-level `bbb.isfixrb`'s: `slab_fixrb2` (`isfixrb = 2`, neq 4522)
+  and `slab_fixrb1` (`isfixrb = 1`, neq 4284), the plate at ix = 0 and the isfixrb boundary at nx+1 (ixpt1, ixpt2 =
+  24, 33). UEDGE cannot generate that mesh (`mhdgeo = -1` always builds the core first, `bbb/geometry.m:508-510`, and
+  a negative `com.nxomit` is not applied to a generated mesh), so `tests/yldot/tools/make_mirror_family.py` writes
+  slab_fixlb2's and slab_fixlb1's generated mesh mirrored and shifted to R0 = 100 m into a committed `gridue.hdf5`,
+  read with `mhdgeo = 1` (`[regions]` rule `mirrored_half`, `tests/yldot/harness/compare.py`), and mirrors T16's reference states.
+  The decks reverse `b0` and scale `pcoree`/`pcorei` by the core-area ratio 628.31539 (2 pi R), so the mirrored state
+  balances as T16's (owner, 2026-11-30). `tests/yldot/tools/mirror_check.py` compares each with its T16 twin row by
+  row (boundary-conditions.md → isfixlb/isfixrb); `bbb.isfixrb` stays EXCLUDED with its old reason text.
   The limiter family `limiter_d` (T15; owner, 2026-11-29) runs `com.islimon = 1`: d_only's deck on the circular
   annulus (`mhdgeo = 2`, 16 x 10, `ix_lim = 8`, `iy_lims = 5`, neq 1512) that `torangrd` generated once, committed
   as `gridue` and read with `gengrid = 0` (`tools/make_limiter_family.py grid` regenerates it, byte for byte on macOS arm64; another platform may differ
@@ -67,7 +75,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   Its shard takes 195 of `limiter_patch`'s 281 executable lines (`--coverage` at 086a1812): untaken are the `islbcg`
   options (no `ng` evolved), the sputtering blocks (`isimpon` 4..7, not reachable with D only) and the `tg` rows
   `ueinit` refuses (T225); `bbb.isupgon` is excluded from its locality scope as in d_only (AIUE-208).
-  The ten small families (`d_mols_tg` and `d_only_tg` added by T22, `slab_fixlb2` and `slab_fixlb1` by T16, `limiter_d` by T15) keep all their files in git; the five owner
+  The twelve small families (`d_mols_tg` and `d_only_tg` added by T22, `slab_fixlb2` and `slab_fixlb1` by T16, `limiter_d` by T15, `slab_fixrb2` and `slab_fixrb1` by T236) keep all their files in git; the five owner
   families (`large_dd2c`, `dnull_imp2`, `imp7`, AIUE-91; `sf105_imp6`, T21; `dnbot_d`, T14) keep only `input.py` and `family.toml` there: their grid, `inputs.h5`, states and `sigma.h5` are
   release assets of the release their manifest names (`yldot-data-v13` since AIUE-101; owner, 2026-10-22, D6),
   gitignored, with their SHA-256s only in `references/<f>.manifest.json` (owner, 2026-10-21); a manifest naming
@@ -127,6 +135,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   the Linux image preview of 086a1812 and every class as on the macOS host preview; the `--checkbounds` audit 0
   findings (the 4 INVALID are setup refusals); generate 22.5 min on an AMD EPYC 9V74 (child wall 3867 s over 2281
   evaluations).
+  `v40` (run 46438483231 from 1f031c2e, T236) holds the mirrored half-slab families' first sweep: slab_fixrb2 1012
+  variants (281 SENSITIVE, 652 INERT, 12 MARGINAL, 7 INVALID, 46 EXCLUDED, 14 EQSET; 6.83 MB) and slab_fixrb1 1011
+  (281 SENSITIVE, 652 INERT, 10 MARGINAL, 7 INVALID, 49 EXCLUDED, 12 EQSET; 6.47 MB), every class and default as on
+  the Linux image preview of 746db073, and slab_fixlb2 again for its new `com.isnonog=1` (SENSITIVE; 1013 variants,
+  6.77 MB; every other class and every default dataset's SHA-256 as in v38); the `--checkbounds` audit 0 findings,
+  its 7 failures per family the 7 INVALID (`bbb.newaph` the Linux-only stop, AIUE-229); generate 17.7 min on a Xeon
+  6975P-C (child wall 601 s, 572 s and 608 s over 1304, 1299 and 1307 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -178,7 +193,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   sol_between and four legs; owner, 2026-10-21, AIUE-91), or snowflake105 (the double-null keys plus `rule =
   "snowflake105"`, which that rule refuses since iysptrx2(1) > iysptrx1(1): six poloidal segments from the cut map of
   `bbb/odesetup.m:2335-2369`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21;
-  `tests/yldot/harness/compare.py:195-227`), or up/down-symmetric half (`geometry = dnbot`: ixpt1,
+  `tests/yldot/harness/compare.py:197-229`), or up/down-symmetric half (`geometry = dnbot`: ixpt1,
   ixpt2, iysptrx, nxc; the single-null regions with the core split at the midplane cut, whose columns nxc and nxc+1
   are guard; nxc = nxleg(1,1) + nxcore(1,1) from the grid, `compare.midplane_nxc`, which assumes nxxpt = nxomit = 0;
   owner, 2026-11-28, T14). The species in a label is Fortran's 1-based `ifld`/`igsp`.
@@ -205,7 +220,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   explicit values, bounds, phase and configuration, each with a reason. Switches that pick the geometry, the topology
   or the species model (`isudsym`, `islimon`, `isfixlb`, `isnonog`, `mhdgeo`, `gengrid`, `ishymol`, and `isfixrb`
   since AIUE-99) are EXCLUDED as family-level and are covered only by families of their own (owner, 2026-10-23,
-  AIUE-159). `isoutwall`, `isch_sput` and `ipsputt_s` are EXCLUDED until their build-dependent results are fixed
+  AIUE-159); one exception, `com.isnonog = 1` in the half slabs slab_fixlb2 and slab_fixrb2, whose half-space
+  resets of the non-orthogonal stencil only it reaches (`rest_exclude` keeps the other families' entry; owner,
+  2026-11-30, T236). `isoutwall`, `isch_sput` and `ipsputt_s` are EXCLUDED until their build-dependent results are fixed
   (bug AIUE-195; owner, 2026-10-24, AIUE-99). `bbb.ziin` (the ion
   charge, integers only: `chkziin` in `allocate` and `ueinit` refuses any other) takes the `charge` rule, d+1 on the
   hydrogenic ion slots (`ziin > 0` among the first `com.nhsp`, read live), atoms and impurity charge states
@@ -334,7 +351,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `isfixlb != 0` skips, and the set or variant mutations, whose set or value they do not store; T15: `limiter_d` in
   24 of 38 with d_only's blocks, its own `Cells` in `xpoint_neighbour_off_by_one`, where `ixm1(1,iy) = nx` in the
   annulus's periodic core, and the owner's `Intermediate` exception `limiter_d: none` in `potential_radial_dropped`,
-  the dropped term 1.6e-9 of `resphi`'s maximum at the limiter columns). The
+  the dropped term 1.6e-9 of `resphi`'s maximum at the limiter columns; T236: slab_fixrb2 and
+  slab_fixrb1 after their twins with the twins' blocks in those 18 of the 19 (Cells (18,1), sigma 0 in slab_fixrb2,
+  7.3e-12 in slab_fixrb1), in `range_window_coupling` both (4.89 and 3.51 times m_loc), and in the left-plate
+  `plate_atom_recycling_dropped` and `plate_te_sheath_factor2`, their plate being at ix = 0; the right-plate
+  `plate_bohm_sign` keeps them as controls; discovery run at da2b8d71, confirmed at ee880de1). The
   two range mutations
   (AIUE-100) are `initialize_ranges`' `i5` bound (`bbb/pandf.m:73`) and the point-wise `vsoree` copy
   (`bbb/pandf_plasma_energy.m:646`, a weak `te` self-coupling; owner, D1, after the `j5p` site proved window padding).
@@ -353,6 +374,12 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   above; `relax` keeps the last time step whose ni, te and ti stay within [0.5x min, 2x max] of the start; T16);
   `make_limiter_family.py` (`grid`: regenerates `limiter_d`'s annulus `gridue` with the deck's
   `gengrid` line set to 1, in a temporary directory, `--check` compares; `start`: the `restart = 0` source state; T15);
+  `make_mirror_family.py` (`grid`, `--check`: a T16 family's generated mesh mirrored in ix and shifted by R0 into the
+  mirrored family's `gridue.hdf5`, compared by dataset values, `grid_sha256` its digest; `state`: T16's reference
+  state mirrored, up faces ix -> nx-ix with the sign flipped; T236) and `mirror_check.py` (a slab_fixrb family against
+  its T16 twin run on the unmirrored mesh, drifts off by default, rows paired by the mirror maps, `--measure
+  tolerance` judges by the suite's row tolerance, `--set` for bisecting; a tool, not a test: its expected result
+  holds owner-filed asymmetries; T236);
   `intake_check.py` (per-row
   scaled residuals at `reference_state.h5`, tables for the owner; its one flag, exit 3, is `fmax_problem`, the rule
   `test_intake.py` applies; T25); `measure_history.py` (`run`:
@@ -425,7 +452,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   takes new weights w = 1/tol of the new default instead, so there a moved default or a tolerance change moves
   `sketch_weight` and, with the same N and blocks, leaves the thresholds c·sqrt(N) as they are, `tests/yldot/harness/store.py:286`; T22, T203): regenerate in
   full after one, AIUE-99 review; it takes every following word (`nargs="+"`,
-  `tests/yldot/tools/make_references.py:1573`), so name the families first: `generate … d_only ortho --only
+  `tests/yldot/tools/make_references.py:1574`), so name the families first: `generate … d_only ortho --only
   bbb.isfixrb`, AIUE-198; the copied entries keep their `reason` text, so an `--only` release's provenance commit is
   where only the regenerated entries were computed, AIUE-98, AIUE-206)
   and `--full` (dense vectors for localization). `--prune` and `--rename OLD=NEW…` (AIUE-95; owner, 2026-10-28, D1;
@@ -524,8 +551,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   families, since T22 ten (the Tg families' own collections added to AIUE-92's, so the eight keep their sigma),
   since T21 eleven (sf105_imp6's own collections added to T22's set, `../uedge-wt/data/T21/analyze-in-v2/`; no rtol
   moved), since T14 twelve (dnbot_d's own added to T21's set, `../uedge-wt/data/T14/analyze-in-v2/`; no rtol
-  moved) and since T16 fourteen (slab_fixlb2's and slab_fixlb1's own added to T14's set,
-  `../uedge-wt/data/T16/analyze-in-v2/`; no rtol moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until
+  moved), since T16 fourteen (slab_fixlb2's and slab_fixlb1's own added to T14's set,
+  `../uedge-wt/data/T16/analyze-in-v2/`; no rtol moved), since T15 fifteen (limiter_d's own added to T16's set,
+  `../uedge-wt/data/T15/analyze-in-v2/`; no rtol moved) and since T236 seventeen (slab_fixrb2's and slab_fixrb1's
+  own added to T15's set, `../uedge-wt/data/T236/analyze-in-v3/`; no rtol moved): `tg` 9.273e-9 (d_only_tg; 2.544e-10 from large_dd2c until
   T22, owner-accepted rise) and `up` 1.589e-8 (dnull_imp2's atoms on its wall ring);
   imp7, sf105_imp6 and dnbot_d set none (`com.redopltvtag = 1`, AIUE-170; without it sf105_imp6's plate corner would
   have raised `ti` 36 %, T21). Its collections are kept in `../uedge-wt/data/AIUE-92/`. AIUE-92's are
@@ -567,8 +596,15 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   the ix = 0 block (`bbb/pandf_boundary.m:3019`, to its `endif` at 3125) for ni, up, te, ti and phi under isfixlb 1 and
   2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
   through slab_fixlb2's three `set:isfixlb2-*` sets (owner, 2026-11-29, T16 Q5; at 2cff32ea, without them, those three
-  branches were untaken). Untaken: the `isfixrb = 2` side of that setup (T236) and the `ishymol` row (ngsp = 1 in these
-  families).
+  branches were untaken). Untaken: the `ishymol` row (ngsp = 1 in these families).
+  T236's mirrors (coverage build of 746db073, run at da2b8d71 on their host preview, both families' PR and nightly
+  plans, 2048 tests, 12 min at 6 workers on an M4 Pro, 2026-11-30; `../uedge-wt/data/T236/coverage/`; 1 failed:
+  slab_fixrb1's `bbb.thetar`, the -O0 build against the -O3 macOS preview) take the `isfixrb = 2` side of that setup
+  (`bbb/pandf_boundary.m:218`) and the ix = nx+1 block (`bbb/pandf_boundary.m:3733` to 3859), except its `ishymol`
+  row (3800-3806, ngsp = 1). The `isfixrb` lines of `bbb/geometry.m` (1473-1475, 1531-1533, 2084-2086) run only
+  under `isnonog = 1`: the variant `com.isnonog=1` of slab_fixrb2 takes them, and slab_fixlb2's the `isfixlb` twins
+  (gcov of the same build after one evaluation each, T236's `probes/nonog_cov.sh`; UEDGE remarks that `methg` is
+  not 66, not fatal).
 - **Build flags** (PRD §8) `tests/yldot/tools/build_flags.py`: runs `setup.py` per option set on `linux` and `darwin`
   without building (Forthon's `FCompiler`, `setup()`, `os.system`, the `make` calls, `mppl2f90`, `check_output` and
   `build.run` stubbed; `argv` as pip passes `-C "--build-option=--<opt>"`) and records the `--fargs`/`--cargs` strings,
@@ -678,13 +714,18 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   default's tol_i, INVALID re-run with the rules and still INVALID for the same kind of reason (`classify`; a `bounds-check:` entry instead pins its `serial build:` outcome, the class and for INVALID the reason kind, `invalid_problem`, owner D5; an entry in `NOT_REPRODUCIBLE`, whose serial outcome follows the heap layout, accepts each outcome listed there: d_mols `set:plate-mol-zerograd` SENSITIVE or INVALID `error`, until T109's fix, `test_not_reproducible` enforcing the removal; owner, 2026-11-27, T192, CI probe run 45867784394); an owner
   family's are `nightly` (the variant locality tests are `nightly` for every family, `test_locality.py`); plus `tests/yldot/harness/build.py`'s FMA rule and the installed record (7,849 tests in
   the PR tier, 119 of them `test_eqset`; the whole PR tier, 9,421 tests, took 7 min at `-n 7` on macOS arm64 with
-  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` five `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,
+  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` seven `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,
   d_mols_tg `bbb.rsigpl` (T22; d_mols_tg's `bbb.sigvi_floor` no longer since it applies 1e-18, T201), slab_fixlb1
   `bbb.icnucx` (2.49, T16's PR tier with v38, 11,575 passed in 8 min at `-n auto` on an M4 Pro) and limiter_d
-  `bbb.icnucx` (2.66, T15's shard with v39, 987 passed), and in the
+  `bbb.icnucx` (2.66, T15's shard with v39, 987 passed), slab_fixrb1 `bbb.thetar` (2.08) and slab_fixrb2
+  `com.isnonog=1` (8.02; T236's shards with v40, slab_fixrb2, slab_fixrb1, slab_fixlb2 and common 4369 passed in 6 min
+  at `-n 10` on an M4 Pro), and in the
   nightly tier three, dnull_imp2 `bbb.thetar` (1.69), d_mols_tg `bbb.rsigpl`'s locality test (T17's local nightly
   with v31, stopped in imp7's tail: 7,899 passed) and limiter_d `bbb.icnucx`'s locality test (2.66, T15's leg with
-  v39); none on `--noopt`, AIUE-99);
+  v39); none on `--noopt` (AIUE-99) except slab_fixrb2 `com.isnonog=1`, which fails there at 7.66 (two entries,
+  `ti[1]` at (9,10) and `up[1]` at (4,2), relative 1.9e-7 and 4.1e-8 against v40's Linux values; its twin in
+  slab_fixlb2 reproduces; the mesh's non-orthogonality is not the cause, `angfx` being the same on both meshes;
+  cause open, kept by the owner, 2026-11-30, T236's follow-up), so a `--noopt` or `--coverage` run fails that test);
   `tests/yldot/test_smoke.py` the smoke test, `tests/yldot/test_compare_unit.py` the
   comparator's unit tests, `tests/yldot/test_inventory.py` index truth per family and, from the git-tracked files
   (AIUE-96): every manifest holds exactly `variants.plan()`'s ids with its EXCLUDED ones (an owner family's too,
@@ -880,7 +921,8 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   imp7's `locality-ip`, whose slowest test took 1448 s on a 7763), 22 legs in all (8 shards as
   one leg; 17 before T21, run 46231730737; 23 with dnbot_d's one leg, T14; 25 with slab_fixlb2's and slab_fixlb1's,
   one leg each, T16; 26 with limiter_d's one leg, T15: 974 nightly items, 6.3 min at `-n 4` worksteal on an M4 Pro
-  with v39, slowest test 5.6 s; `tests/yldot/tools/shards.py` lists them). `common` has
+  with v39, slowest test 5.6 s; 28 with slab_fixrb2's and slab_fixrb1's, one leg each, T236: 39 nightly items each,
+  as their twins' (`--collect-only -m nightly --yldot-shard`); `tests/yldot/tools/shards.py` lists them). `common` has
   no nightly test, and its exit 5 is accepted (a family shard's is not). `--dist worksteal` is needed: xdist's
   default schedule first hands each worker a run of consecutive tests, which put all 20 imp7 locality tests (6-7 min
   each) on one worker (imp7 shard, macOS arm64 `-n 4`, 2026-10-28: 7303 s with `load`, 2314 s with `worksteal`).
@@ -953,7 +995,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   owner family that shares a job runs its evaluations one after another, at the pre-T19 cost. An `--only` dispatch
   re-runs each owner
   family's default and its stored variant locality patterns (only `--prune` and `--rename` copy them,
-  `tests/yldot/tools/make_references.py:793`), so run
+  `tests/yldot/tools/make_references.py:794`), so run
   42760918518 (`--only bbb.newapi` on d_c, large_dd2c and imp7, AMD EPYC 7763) spent 9315 s in large_dd2c's children
   and 18549 s in imp7's (22 evaluations each) and took 316 of the 350 minutes: dispatch imp7 alone, where its
   locality runs also go `--jobs` at a time (AIUE-242, T19), three
@@ -983,7 +1025,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   `audit/<family>.audit.json`): its `findings` (owner problems, such as a default that fails under the audit) must be
   empty or explained, and its `failed` (every variant whose audit run failed: INVALID `bounds-check:` on a runtime
   error, a finding when the serial build classifies it other than INVALID) is checked against the plan's expected set
-  (`tests/yldot/tools/make_references.py:610`; T178, T187). To run the suite against a `yldot-generated` artifact
+  (`tests/yldot/tools/make_references.py:611`; T178, T187). To run the suite against a `yldot-generated` artifact
   before its publish (a local preview): first run `fetch_data.py` with the installed manifests, since a family whose
   manifest has no release is skipped whole, its unchanged `families/<f>/*.h5` assets too
   (`tests/yldot/tools/fetch_data.py:145`; T23: `test_sensitive[large_dd2c-set:lg-pfphi1]` errored on a clone that had

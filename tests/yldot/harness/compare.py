@@ -47,6 +47,8 @@ DNULL_IX = ("ix_lower_inner_leg", "ix_inner_core", "ix_upper_inner_leg", "ix_upp
 SF105_IX = ("ix_a1", "ix_x", "ix_core", "ix_b1", "ix_b2", "ix_a2")  # snowflake105's poloidal segments, in ix order
 MIDPLANE_SOURCE = {"ixpt1", "ixpt2", "iysptrx", "nxc"}  # geometry = dnbot: a single null cut at the midplane (T14)
 MIDPLANE_IX = ("ix_inner_leg", "ix_core_inner", "ix_core_outer", "ix_outer_leg")
+HALF_SOURCE = {"nxcore", "nxleg", "nycore"}  # the slab half mesh, com.nxcore[0,1], nxleg[0,1], nycore[0]
+MIRRORED_HALF = "mirrored_half"  # its mirror in ix, read from a gridue with mhdgeo = 1 (owner, 2026-11-29, T236 Q4)
 RULE_OWN, RULE_REGION, RULE_FAMILY = 0, 1, 2  # tol_i from sigma_i, the region floor, the eq/species fallback
 # first_difference's array-scaled threshold for Store.check reports: max|a-b| / max|a| over an array. Between macOS
 # runs and the Linux-built references the largest is 3.5e-10 (d_only, d_c; owner, 2026-10-22, AIUE-89)
@@ -231,12 +233,21 @@ def is_midplane(spec):
     return set(spec["source"]) == MIDPLANE_SOURCE
 
 
+def is_mirrored_half(spec):
+    """A slab half mesh mirrored in ix, the plate at ix = 0 and the symmetry boundary at nx+1 (rule = "mirrored_half";
+    owner, 2026-11-29, T236 Q4)."""
+    return set(spec["source"]) == HALF_SOURCE and spec.get("rule") == MIRRORED_HALF
+
+
 def derived_ranges(spec):
     """The ranges the owner's rule gives from the recorded source values (owner, 2026-10-20):
     mhdgeo = 1: inner leg 1..ixpt1, core ixpt1+1..ixpt2, outer leg ixpt2+1..nx; closed rows 1..iysptrx; the same rule
     for the circular annulus (mhdgeo = 2, ixpt1 = 0, ixpt2 = nx: no legs; owner, 2026-11-29, T15);
     slab half mesh (symmetry boundary at ix = 0, one leg): core 1..nxcore, outer leg nxcore+1..nxcore+nxleg;
     closed rows 1..nycore.
+    Mirrored slab half mesh (rule = "mirrored_half"; owner, 2026-11-29, T236 Q4): the plate at ix = 0, the leg
+    1..nxleg, the core nxleg+1..nxleg+nxcore next to the symmetry boundary at nx+1; closed rows 1..nycore. The leg
+    keeps the half mesh's region name outer_leg, so a mirrored cell has its original's region.
     Up/down-symmetric half (geometry = dnbot; owner, 2026-11-28, T14): the mhdgeo = 1 rule with the core split at the
     midplane guard columns nxc, nxc+1: inner core ixpt1+1..nxc-1, outer core nxc+2..ixpt2. The up rows at nxc-1 are
     algebraic too (bbb/pandf_boundary.m:246) but stay core: the guard columns are nxc and nxc+1 only (owner).
@@ -271,8 +282,14 @@ def derived_ranges(spec):
         a, b, c = int(src["ixpt1"]), int(src["ixpt2"]), int(src["iysptrx"])
         return {"ix_inner_leg": [1, a], "ix_core": [a + 1, b], "ix_outer_leg": [b + 1, nx], "iy_closed": [1, c],
                 "iy_open": [c + 1, ny]}
-    if set(src) == {"nxcore", "nxleg", "nycore"}:
+    if set(src) == HALF_SOURCE:
         a, b, c = int(src["nxcore"]), int(src["nxleg"]), int(src["nycore"])
+        if is_mirrored_half(spec):
+            return {"ix_inner_leg": [], "ix_core": [b + 1, b + a], "ix_outer_leg": [1, b], "iy_closed": [1, c],
+                    "iy_open": [c + 1, ny]}
+        if spec.get("rule") is not None:
+            raise IndexTruthError("[regions] rule {!r} with source {}: the half mesh knows only {!r}; {}".format(
+                spec["rule"], sorted(src), MIRRORED_HALF, OWNER))
         return {"ix_inner_leg": [], "ix_core": [1, a], "ix_outer_leg": [a + 1, a + b], "iy_closed": [1, c],
                 "iy_open": [c + 1, ny]}
     raise IndexTruthError("[regions] source {} is neither (ixpt1, ixpt2, iysptrx), {}, (nxcore, nxleg, nycore) nor {}: "
@@ -381,6 +398,14 @@ def check_regions(spec, grid=None):
             errors.append("recorded {} differ from the live grid {}".format(rec, live))
         if live_dnull:
             scheme = DNULL_SOURCE
+        elif is_mirrored_half(spec):
+            scheme = HALF_SOURCE
+            s = recorded_source(spec)
+            cut = (s["nxleg"], s["nxleg"] + s["nxcore"] + 1)  # the mirror of the half mesh's (-1, nxcore)
+            live_cut = (int(grid["ixpt1"].flat[0]), int(grid["ixpt2"].flat[0]))
+            if int(grid["mhdgeo"]) != 1 or live_cut != cut:
+                errors.append("the mirrored half-mesh rule needs mhdgeo = 1 and ixpt1, ixpt2 = {} (the gridue's), the "
+                              "grid has mhdgeo = {}, {}".format(cut, int(grid["mhdgeo"]), live_cut))
         elif int(grid["mhdgeo"]) in (1, 2):
             scheme = MIDPLANE_SOURCE if grid_geometry(grid) == "dnbot" else {"ixpt1", "ixpt2", "iysptrx"}
         else:

@@ -14,7 +14,7 @@ from yldot.harness import CONFIGS, FAMILIES, compare
 SUITE = Path(__file__).resolve().parent
 # measured by AIUE-87 and, for the two Tg families, tracker T22; the owner families are AIUE-92's
 SMALL = ("d_c", "d_mols", "d_mols_tg", "d_only", "d_only_tg", "limiter_d", "ortho", "slab_fixlb1", "slab_fixlb2",
-         "slab_phi")
+         "slab_fixrb1", "slab_fixrb2", "slab_phi")
 
 
 @pytest.fixture(scope="module")

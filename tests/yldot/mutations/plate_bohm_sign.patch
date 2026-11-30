@@ -22,7 +22,8 @@ Families: d_only, ortho, d_mols, d_c, slab_phi, d_only_tg, d_mols_tg, slab_fixlb
 Source: bbb/pandf_boundary.m:3983 (at b86d14b8)
 Description: sign of the sound speed in the simple Bohm condition of the right plate, ions (isbohmms = 0,
  right_boundary). isbohmms = 0 in every family (selector probe, AIUE-257), so all eight are active. Owner-approved
- list, 2026-11-13 (AIUE-257 Task 9).
+ list, 2026-11-13 (AIUE-257 Task 9). slab_fixrb2 and slab_fixrb1 (tracker T236; isfixrb != 0 skips the right
+ plate) are quiet controls, the mirror of slab_fixlb2 and slab_fixlb1 (run at da2b8d71).
 
 diff --git a/bbb/pandf_boundary.m b/bbb/pandf_boundary.m
 --- a/bbb/pandf_boundary.m
