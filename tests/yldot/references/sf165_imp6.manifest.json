@@ -1,0 +1,24 @@
+{
+  "external": {
+    "families/sf165_imp6/base_state.h5": {
+      "bytes": 159648,
+      "sha256": "c35b85e153dff1ba3507a4431882b5ac45224d5637293926cd1ef26a819d2a70"
+    },
+    "families/sf165_imp6/gridue": {
+      "bytes": 757959,
+      "sha256": "5649fd837aa693b5cb2901e02df6f98b5bfdfa58c4e430218aa54c1604ebf791"
+    },
+    "families/sf165_imp6/reference_state.h5": {
+      "bytes": 159648,
+      "sha256": "0cbeb24e3030e0494cb1b5e5d8d2112d5fc6365828170b5d39a6a129bb10b06e"
+    },
+    "families/sf165_imp6/sigma.h5": {
+      "bytes": 214864,
+      "sha256": "7ac5048aef840caac9ed478b37a9c17f9732a1bb503ac1bb2008a37dfcc89db0"
+    }
+  },
+  "family": "sf165_imp6",
+  "release": "yldot-data-v43",
+  "schema": 1,
+  "store": "sketch"
+}
