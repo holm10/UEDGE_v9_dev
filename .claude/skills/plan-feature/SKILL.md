@@ -314,9 +314,9 @@ literature belongs in the physics spec, not here.
   blocks, leaves the thresholds c·sqrt(N) as they are; an `--only` run
   keeps the stored weights and recomputes the thresholds, and each changed `<config>/sketch_threshold` is `Test
   criteria: loosened` (CODEOWNER) (`tests/yldot/harness/store.py:286`; `testing.md` → Reference guard; T22 declared
-  thresholds that did not move; T203). Such a plan also names the mutation control: an existing `run_mutations.py`
-  matrix at the same Fortran (its path and commit) or a planned base run, and that control's known G2/G4 failures, so
-  the run is judged as a per-family diff (verdicts, problems, flags, `max_ratio`) and not by the gate line alone
+  thresholds that did not move; T203). A plan whose family's default results move also names the mutation control:
+  an existing `run_mutations.py` matrix at the same Fortran (its path and commit) or a planned base run, and that
+  control's known G2/G4 failures, so the run is judged as a per-family diff (verdicts, problems, flags, `max_ratio`) and not by the gate line alone
   (`execute` 2e; T306: R5's `FAIL G2` matched T236's matrix ee880de1 except slab_fixrb2's margins; T325).
   Any plan that sweeps a family, to regenerate it or only to check it (`expect_ref`, no publish),
   lists the generator and classification changes since that family's last **full sweep** (`git log` of its manifest,

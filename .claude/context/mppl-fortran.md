@@ -31,9 +31,10 @@ c     Full-line comment: 'c' in column 1
 
 - `Use(Group)` → `use Group` (`Use2use`, `setup.py:174`). Groups are defined in `.v` files.
 - Declarations may be written before or after `Use(...)`; `MoveDecs` (`setup.py:231`) reorders them. A new local's
-  name is grepped in the `.v` groups the routine `Use`s: a module variable of the same name is a compile error (T299:
-  a local `ixs` in `calc_fniycbo` met `Selec`'s `ixs`, "Symbol 'ixs' at (1) conflicts with symbol from module
-  'selec'"; T312).
+  name is grepped in the `.v` groups the routine `Use`s (its `Use(...)` lines name them; a group is the block from
+  `***** <Group>:` to the next `*****` line of its package's `.v`): a module variable of the same name is a compile
+  error (T299: a local `ixs` in `calc_fniycbo` met `Selec`'s `ixs`, "Symbol 'ixs' at (1) conflicts with symbol from
+  module 'selec'"; T312).
 - Continuation: non-blank char (convention `.`) in column 6 (`bbb/pandf.m:573-575`).
 - Preprocessor: `c!ifdef`/`c!else`/`c!endif`/`c!include` → `#ifdef`/… (`setup.py:651,657,658,667`).
 - Conditional lines: `c!omp …` enabled only when building with OpenMP (`Omp`, `setup.py:223-229`);
