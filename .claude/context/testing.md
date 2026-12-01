@@ -487,7 +487,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   excepted; also an ignored file in the families' directories or `data/` other than those owner assets), a
   `sigma.h5` that differs from `tolerances.toml`, a family whose manifest names another family's release assets and
   a preview `--write` over a released manifest; `--write` installs the files and manifests and opens each with
-  `open_store`). It also sweeps every variant of `variants.plan()` in a fresh child each and
+  `open_store`; an installed host preview, a manifest with `release` null, fails `test_manifests_with_data` by design
+  at `tests/yldot/test_make_references_unit.py:417`, so `validate` step 3 runs the PR tier on the committed
+  manifests, with the preview's manifest and `.h5` moved aside, and the family's shard against the preview
+  separately, T237). It also sweeps every variant of `variants.plan()` in a fresh child each and
   classifies it (PRD §7.2, `M_CLS = 100` × the default's `tol_i`, for `yldot` and `yldot_J`): SENSITIVE (evaluated
   twice, stored only if both agree bit for bit, else INVALID "nondeterministic"), INERT (bitwise equal), MARGINAL,
   INVALID (error, crash, timeout, `neq` = 0 (T196), non-finite; owner,
@@ -897,7 +900,10 @@ Builds and test matrices were the longest waits of epic AIUE-8 (one ticket 5.7 h
   `validate` run in it; installing test-only packages later is not a reinstall (AIUE-288, T43).
   Before building a base, look for its `BUILD.txt` and for a build still running in it (`ps`), so two sessions
   never build the same base at once (AIUE-161 and AIUE-181 built `base-1c3010e` together, and AIUE-161's close-out
-  removed it while AIUE-181's `BUILD.txt` still named it).
+  removed it while AIUE-181's `BUILD.txt` still named it). A build helper checks pip's exit status itself
+  (`if ! pip install …; then echo FAILED; exit 1; fi`) and is never piped into `grep` or `tail` where its status is
+  read. A build counts as done only when its `_build_info.json` (read as in `validate` step 1) shows the expected sha
+  with `git_dirty` false (T299).
 - **Compared builds use one install mode.** Builds whose results or logs are compared (base vs ticket venvs, the
   serial bitwise check, a build-log diff) must differ only in the source tree:
   - the same interpreter: create the venv with the Python named in the base venv's `pyvenv.cfg` (`home`/`version`;

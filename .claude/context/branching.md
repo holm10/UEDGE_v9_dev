@@ -98,7 +98,8 @@ removed 1 282 of them, kept in the tag `archive/AIUE-8-docs`.)
   section, copy it verbatim to the end of the issue body, and say so in one line of the report. Without that section
   there is nothing to copy (the AI-layer parent has none). `ticket-page create` adds a missing block to the record
   of an issue whose parent is that epic (T50; AIUE-9's close-out found 13 of 30 later tickets without the epic's
-  owner rule).
+  owner rule). When no open epic fits, file the ticket without `--parent`, say so in the report with the epics
+  considered, and let the owner move it; `ticket-page create` writes its record under `docs/no-epic/` (T306, T323).
 
 **The code-facts exception.** The AI layer *describes* the code (`CLAUDE.md` naming and gotchas,
 `.claude/context/*.md`). When a ticket changes a fact it describes (AIUE-5 retiring MPPL makes

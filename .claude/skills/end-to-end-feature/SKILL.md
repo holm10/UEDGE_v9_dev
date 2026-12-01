@@ -181,7 +181,9 @@ For AI-layer changes, one round plus their tests; round 2 only for an open BLOCK
    - on rounds 2+: the previous report path, the response file (step 4) and the fix diff range (`<sha the previous
      round reviewed>..HEAD`). If the report is not in this worktree (another worktree or session), give the record's
      Reviews entries for that round instead (they hold the verdict, every finding in a line and the response).
-2. Wait for the completion notification, then read the report. Log its lasting content (the report itself is not
+2. Wait for the completion notification, then read the report. A reviewer whose final message has no verdict, or
+   whose report file is missing, counts as no review: spawn a fresh reviewer with the same prompt and note the empty
+   round in the Reviews entry (T14). Log the report's lasting content (the report itself is not
    kept): `ticket-page T<N> log Reviews "Reviewer: <stage> round <N> <VERDICT> (<B> BLOCKER / <M> MAJOR / <m>
    MINOR), reviewed <the diff range, e.g. <base>...<sha>, or the plan's sha256>. <ID> <one line>; <ID> <one line>; …
    Not independently verified: <criteria or none>."`, one line per finding, every severity (round 1 also `status

@@ -67,6 +67,8 @@ For EACH task in "Step by Step Tasks":
 - If the work shows that a skill, agent or hook should change, **don't** change it here. Note it for the execution
   report (`branching.md` → "Improving the AI layer while doing ticket work"). Updating `CLAUDE.md`/context
   facts that this change makes untrue is allowed, in its own commit with the trailer `AI-layer: code-facts`
+- Text committed on a ticket branch (comments, `family.toml`, tool constants, answers) cites a merged commit or the
+  content it depends on ("99d67398's Fortran"), never a branch sha: rebases and squash merges rewrite them (T14)
 
 #### c. Verify as you go
 - After each Fortran/`.v` change, rebuild (`pip install . -C "--build-option=--serial"`) and fix any error at
@@ -74,7 +76,8 @@ For EACH task in "Step by Step Tasks":
 - Run the task's VALIDATE command before moving on
 - Before reporting a background job finished, read its exit status and the last lines of its log; never infer it
   from elapsed time or expected output. A plan's "no concurrent use" rule (a shared API budget, build or machine)
-  counts the session's own background jobs, dry runs included (T162)
+  counts the session's own background jobs, dry runs included (T162). A build helper never masks pip's exit status,
+  and a build counts as done only by its `_build_info.json` sha (`testing.md` → Reuse builds; T299)
 
 #### d. Ticket record (tracker tickets `T<N>`; `--no-tracker` skips it, `--tracker-dry-run` only shows it)
 Each call (`ticket-page T<N> …`, i.e. `uv run .claude/skills/ticket-page/ticket_page.py --caller execute <command>
