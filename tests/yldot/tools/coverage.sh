@@ -1,15 +1,19 @@
 #!/bin/bash
-# Line and branch coverage of bbb/pandf*.F under the yldot suite (epic AIUE-9, PRD section 7.10; AIUE-107).
+# Line and branch coverage of bbb/pandf*.F and the grid-setup files under the yldot suite (epic AIUE-9, PRD 7.10;
+# AIUE-107; T240).
 #
 # Usage (from anywhere; the python on PATH, or $PYTHON, must hold a coverage build of this checkout:
 #        pip install . -C "--build-option=--coverage", and gcovr: pip install gcovr):
 #   coverage.sh new OUTDIR [--jobs N] [-- PYTEST ARGS]   the PR tier, then the nightly tier (or only PYTEST ARGS)
-#   coverage.sh report OUTDIR [--base FILE]              coverage_compare.py on OUTDIR/new.json [against another
-#                                                        run's new.json, e.g. before a change: its branches "old"]
+#   coverage.sh report OUTDIR [--base FILE]              coverage_compare.py on OUTDIR/new.json and new-grid.json
+#                                                        [against another run's new.json and the new-grid.json beside it]
 #
 # A run deletes the build's .gcda files, runs the suite, writes OUTDIR/new.json (gcovr --json, filtered to
 # bbb/pandf*.F), OUTDIR/new.txt and OUTDIR/new.meta (commit, build record, CPU, wall time, pass/fail counts), and
-# deletes the .gcda files again. Facts it relies on (AIUE-105, AIUE-107 probes, macOS arm64, gcov 15):
+# the grid report OUTDIR/new-grid.json and new-grid.txt (bbb/geometry.F, bbb/odesetup.F, grd/grdread.F,
+# com/comutil.F: where the geometry switches act; owner, 2026-11-29, T240), and deletes the .gcda files again. The
+# pandf report is the same as before T240, so an older run's new.json is still a --base. Facts it relies on (AIUE-105,
+# AIUE-107 probes, macOS arm64, gcov 15):
 #   - the yldot harness's children keep their counts only when started by spawn (forkserver children leave none), so
 #     YLDOT_START_METHOD=spawn is exported;
 #   - processes running at once merge their counts into the same .gcda files exactly, so pytest -n is safe;
@@ -29,6 +33,9 @@ die() { echo "coverage.sh: $*" >&2; exit 2; }
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$(cd "$HERE/../../.." && pwd)"
 PY="${PYTHON:-python}"
+PANDF_RE='bbb/pandf.*\.F$'
+GRID_RE='(bbb/geometry|bbb/odesetup|grd/grdread|com/comutil)\.F$'  # the grid report's files (T240, owner D1)
+GRID_GCDA=(geometry.gcda odesetup.gcda grdread.gcda comutil.gcda)
 
 [ $# -ge 2 ] || usage
 MODE="$1"; OUT="$2"; shift 2
@@ -57,7 +64,25 @@ if [ "$MODE" = report ]; then
     args+=(--old "$BASE")
   fi
   "$PY" -I "$HERE/coverage_compare.py" "${args[@]}"
-  exit $?
+  rc=$?
+  # the grid report (T240, owner D4): summarised when present, compared with the one beside --base when that exists
+  if [ -f "$OUT/new-grid.json" ]; then
+    gargs=(--src "$SRC" "$OUT/new-grid.json" --out "$OUT" --tag grid)
+    if [ -n "$BASE" ]; then
+      gbase="$(dirname "$BASE")/new-grid.json"
+      if [ -f "$gbase" ]; then
+        gargs+=(--old "$gbase")
+      else
+        echo "coverage.sh: no new-grid.json beside --base $BASE; grid report not compared" >&2
+      fi
+    fi
+    "$PY" -I "$HERE/coverage_compare.py" "${gargs[@]}"
+    grc=$?
+    [ "$rc" -eq 0 ] && rc=$grc
+  else
+    echo "coverage.sh: no $OUT/new-grid.json (a run before T240); grid report skipped" >&2
+  fi
+  exit $rc
 fi
 
 # --- the build: a coverage build installed for $PY, its objects under this checkout ---
@@ -112,8 +137,10 @@ for p in sys.argv[1:]:
 }
 finish() {  # $1 suite name, $2 wall seconds, rest: lines for the .meta
   local suite="$1" wall="$2"; shift 2
-  local n
+  local n g f
   n="$(find "$OBJ" -name 'pandf*.gcda' | wc -l | tr -d ' ')"
+  g=0
+  for f in "${GRID_GCDA[@]}"; do [ -f "$OBJ/$f" ] && g=$((g + 1)); done
   {
     echo "suite: $suite"
     echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -123,6 +150,7 @@ finish() {  # $1 suite name, $2 wall seconds, rest: lines for the .meta
     echo "gcov: $("$GC" --version | head -1)"
     echo "wall_s: $wall"
     echo "pandf_gcda_files: $n"
+    echo "grid_gcda_files: $g of ${#GRID_GCDA[@]}"
     printf '%s\n' "$@"
   } > "$OUT/$suite.meta"
   if [ "$n" -eq 0 ]; then
@@ -130,9 +158,19 @@ finish() {  # $1 suite name, $2 wall seconds, rest: lines for the .meta
     exit 1
   fi
   (cd "$SRC" && "$PY" -I -m gcovr --gcov-executable "$GC" --root "$SRC" --object-directory "$OBJ" \
-      --gcov-suspicious-hits-threshold 0 --filter 'bbb/pandf.*\.F$' --json "$OUT/$suite.json" --txt "$OUT/$suite.txt" --txt-summary) \
+      --gcov-suspicious-hits-threshold 0 --filter "$PANDF_RE" --json "$OUT/$suite.json" --txt "$OUT/$suite.txt" --txt-summary) \
     > "$OUT/$suite.gcovr.log" 2>&1 || { cat "$OUT/$suite.gcovr.log" >&2; exit 1; }
   tail -4 "$OUT/$suite.gcovr.log"
+  # the grid report (T240): every child runs the grid setup, so pandf counts without grid counts mean a broken run
+  if [ "$g" -eq 0 ]; then
+    echo "coverage.sh: pandf .gcda written but none of ${GRID_GCDA[*]}: no grid report (another build?)" >&2
+    exit 1
+  fi
+  (cd "$SRC" && "$PY" -I -m gcovr --gcov-executable "$GC" --root "$SRC" --object-directory "$OBJ" \
+      --gcov-suspicious-hits-threshold 0 --filter "$GRID_RE" --json "$OUT/$suite-grid.json" --txt "$OUT/$suite-grid.txt" \
+      --txt-summary) > "$OUT/$suite-grid.gcovr.log" 2>&1 || { cat "$OUT/$suite-grid.gcovr.log" >&2; exit 1; }
+  echo "grid report (${GRID_GCDA[*]%.gcda}):"
+  tail -4 "$OUT/$suite-grid.gcovr.log"
   clean
   cat "$OUT/$suite.meta" | grep -v '^build record'
 }
