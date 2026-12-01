@@ -58,55 +58,71 @@ their class). One row per ticket:
 |---|---|
 | T | the ticket |
 | Locus | `file:line` at the sha and the routine a fix touches |
-| State | actionable / owner decision (the question, in one line) / unreachable (the guard's `file:line`) / blocked by #M |
+| Region | every region the fix edits: file, routine and line range (`bbb/pandf_boundary.m` `owall_boundary` 2468-2490); Rule 9 compares these |
+| State | actionable / owner decision (the question in one line, each option, and the recommended one) / unreachable (the guard's `file:line`) / blocked by #M |
 | Tier | S, M or L from `change_kind.py`'s `HIGH_RISK` and `FORTRAN` patterns on those files (`process-tiers.md`) |
 | Default moves | the families whose default result a fix changes, with the deck line that takes the branch, or "no" |
-| Regenerates | the families regenerated in full, or the named sets and variants, each with its evidence |
+| Regenerates | per family: `full` (its default moves) or `entries` (named sets and variants, or a count), or `locality`, each with its evidence; for an owner decision, one entry per option. Families the survey can't name ("up to 17", "maybe") are listed conservatively and marked *to confirm at plan* |
+
+**Owner families** are those whose manifest names release assets (`manifest.owner_family`); list them from the
+checkout root with `python3 -c "import os,sys; sys.path.insert(0,'tests'); from yldot.harness import manifest;
+print(' '.join(f for f in sorted(os.listdir('tests/yldot/families')) if manifest.owner_family(f)))"` (2026-12-01:
+dnbot_d, dnull_imp2, imp7, large_dd2c and the seven sf families). The others are **small families**.
 
 **Spot checks.** The coordinator re-reads, in the main session, every "default moves" claim and every "unreachable"
 claim (the code line and the deck line), and corrects the row. The survey section then says which tickets were
 spot-checked and that the rest is the agents' reading, not runs (T107: T110, T112, T117, T130 and T134 checked, and
-T134's claim that it moves large_dd2c and imp7 did not hold).
-
-An owner-decision ticket is surveyed for its likely outcomes (each option's families) and batched by them, labelled
-"joins when decided". Write the survey table to the working copy.
+T134's claim that it moves large_dd2c and imp7 did not hold). Write the survey table to the working copy.
 
 ### Step 3: Group
 
 The cost is the regeneration, not the code. A fix that moves a family's default regenerates every entry of that
 family, and an `--only` dispatch on an owner family still re-runs its default and its stored variant locality
-patterns (`.claude/context/testing.md` → `regenerate-references.yml`, AIUE-242), so a variant-only move on an owner
-family is expensive too. The rules, in this order:
+patterns (`.claude/context/testing.md` → `regenerate-references.yml`, AIUE-242): any move on an owner family costs
+about a full regeneration of it (0.5-4 h), while entries on a small family are cheap. So the batches are built
+around the owner families, and the rest rides along. Apply these steps in order, and write each step's result to the
+working copy:
 
-1. **Unreachable tickets** are listed to be closed (with the guard's line), not batched.
-2. **Pairs stay together:** tickets on the same lines, the same `if`-chain or the same loop. List each pair and its
-   reason.
-3. **Same families, same batch:** every ticket that moves a family (default or entries) goes in the batch that
-   regenerates that family. A ticket whose families (or pair partner) sit in two batches is a conflict, never placed
-   silently: merge the two batches, or keep them apart, ordered by Rule 7, with the ticket in one of them and the cost
-   named (the shared families regenerated twice; T107 kept B1 and B2 apart that way, both regenerating large_dd2c
-   and d_mols). Which one is the owner's choice at Step 5.
-4. **Nothing moves:** tickets that move no stored result form one batch (its evidence is the serial bitwise check,
-   `validate` step 5). It runs beside any other.
-5. **Every family last:** a change that moves every family goes in the last batch.
-6. **Size:** a batch takes its highest ticket's tier (`process-tiers.md`) and its plan must fit that tier's budget (L:
-   up to 500 lines with a reason). A batch that would not splits along files or families. Two batches that share
-   families may be kept apart to keep each review reviewable; say what that costs (one more regeneration of the
-   shared families).
-7. **Concurrent batches are disjoint** in source files and in regenerated families. Batches that share either are
-   ordered: the later one rebases and regenerates on top of the earlier one's merge. A shared AI-layer file only
-   (`boundary-conditions.md`'s line locks, `refs.lock.json`) is a mechanical conflict resolved at rebase, not a
-   reason to order.
+1. **Close.** Unreachable tickets are listed to be closed (with the guard's line), not batched.
+2. **Undecided tickets** are placed by their recommended option (from the record, else the survey's recommendation,
+   marked as the agent's), never by the union of the options. Note where each other option would put the ticket; the
+   owner sees both at Step 5, and a decision that picks another option moves the ticket (`--tickets` re-run).
+3. **Units.** Tickets that edit the same region (the same lines, `if`-chain or loop) form one unit, which moves as
+   one: its families are the union of its tickets'. List each unit and its reason. A decided ticket whose partner is
+   undecided waits with it, unless the owner splits them at Step 5.
+4. **Every family, last.** Units that move every family or nearly (every owner family and most small ones; or that
+   turn EXCLUDED entries into stored ones across families) form the last batch, and only they. A unit with fewer
+   families stays in an earlier batch, although the last batch regenerates its families again: its fix should not
+   wait for the slowest decisions (name the cost).
+5. **Owner-family batches.** Of the other units, those that move an owner family (any kind) are merged transitively
+   on shared owner families: two units that move the same owner family are in the same batch. Each owner family is
+   then regenerated by one batch (plus the last).
+6. **Ride-along.** A unit that moves only small families, or only locality patterns, joins a batch of Step 5 that
+   already regenerates all of its families (T107: T291's locality move rode in B2, which regenerates large_dd2c and
+   the sf families anyway). The units left group by their small families (union-find on shared families, as in
+   Step 5).
+7. **Nothing moves.** Units that move no stored result form one batch, `B0` (its evidence is the serial bitwise
+   check, `validate` step 5).
+8. **Size.** A batch takes its highest ticket's tier (`process-tiers.md`), and its plan must fit that tier's budget
+   (L: up to 500 lines with a reason); as a guide, about 12 tickets. A batch over it splits along regions, and the
+   parts are ordered (Rule 9), each shared family regenerated once more: name that cost (T107 split its hydrogen-wall
+   and impurity batches, B1 and B2, for reviewability, at one more large_dd2c regeneration). A split, or a merge of
+   two batches to save a regeneration, is an owner question at Step 5, never decided silently.
+9. **Concurrent batches are disjoint** in edited regions and in regenerated families (any entry of the same
+   manifest). Same file, different regions is not an overlap: the conflict is mechanical (line numbers, the line
+   locks of `boundary-conditions.md` and `refs.lock.json`) and is resolved at rebase. Batches that share a region or a
+   family are ordered: the later one rebases onto the earlier one's merge and regenerates on top of it. B0 runs beside
+   any batch it shares no region with.
 
-Name the batches `B0`, `B1`, … (B0 the no-move batch, if any), each with a short slug.
+Name the batches `B0`, `B1`, … with a short slug each.
 
 ### Step 4: Order
 
 - Every batch branches off `v9-develop`, never off another batch (no stacking). A wave is the set of batches that can
-  run at once (Rule 7).
-- The longest regeneration goes first: owner families (imp7, large_dd2c, dnull_imp2, the sf families) before the
-  small ones, with ETAs from the measured child times in `testing.md` → `regenerate-references.yml`, not from variant
-  counts. The no-move batch fills the gaps.
+  run at once (Rule 9). An ordered batch may be planned, implemented and validated locally while the one before it is
+  in CI or regeneration; it dispatches its own regeneration only after that one merges.
+- The longest regeneration goes first: owner-family batches before small-family ones, with ETAs from the measured
+  child times in `testing.md` → `regenerate-references.yml`, not from variant counts. B0 fills the gaps.
 - Reference releases are serialised (`yldot-data-release`: one running, one pending; a third queued publish cancels
   the pending one): no more than two batches' publishes queued at a time.
 - Owner decisions on the critical path come first: list the open decisions per batch, the earliest batch's first.
@@ -116,13 +132,14 @@ Write the batches and the order to the working copy in the shape of `## Batches`
 ### Step 5: Gate
 
 1. One `uedge-reviewer` round (`model: sonnet`) on the working copy, with the sha and this checklist: each "default
-   moves", "regenerates" and "unreachable" claim against its code and deck lines; each rule of Step 3 (pairs kept,
-   no ticket in two batches, concurrent batches disjoint in files and families); the order against Step 4. Round 2
+   moves", "regenerates" and "unreachable" claim against its code and deck lines; each step of Step 3 (units kept
+   whole, undecided tickets by their recommended option, no ticket in two batches, concurrent batches disjoint in
+   regions and families, every split or merge named as an owner question); the order against Step 4. Round 2
    only for an open BLOCKER or MAJOR, as a verification round (`process-tiers.md`); minors are fixed or declined in a
    line.
 2. **The owner approves.** AskUserQuestion with the batch table (batch, tickets, families regenerated, runs beside,
-   wave) and the open owner decisions per batch; the owner may move tickets or merge batches (re-check Rule 7 after
-   each change). Without an owner to ask, stop here with the working copy and say so. Nothing is written to the
+   wave) and the open owner decisions per batch; the owner may move tickets or merge batches (re-check Step 3's
+   rule 9 after each change). Without an owner to ask, stop here with the working copy and say so. Nothing is written to the
    tracker before the owner's yes.
 
 ### Step 6: Record (after the owner's yes)
