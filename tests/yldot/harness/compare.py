@@ -305,7 +305,8 @@ def region_of_sf75(ix, iy, spec):
 
 
 def segments_sf45(lb, rb, p1, p2):
-    """45 and 75's poloidal segments (ixpt1(1) < ixpt2(1) < ixpt1(2) < ixrb(1) < ixlb(2) < ixpt2(2))."""
+    """snowflake45's poloidal segments (ixpt1(1) < ixpt2(1) < ixpt1(2) < ixrb(1) < ixlb(2) < ixpt2(2)), the same as
+    derived_ranges_sf75 writes out for 75."""
     return {"ix_a1": [lb[0] + 1, p1[0]], "ix_core": [p1[0] + 1, p2[0]], "ix_x": [p2[0] + 1, p1[1]],
             "ix_b1": [p1[1] + 1, rb[0]], "ix_b2": [lb[1] + 1, p2[1]], "ix_a2": [p2[1] + 1, rb[1]]}
 

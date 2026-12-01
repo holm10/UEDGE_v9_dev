@@ -471,8 +471,9 @@ def test_snowflake_two_half_identities(spec):
 
 
 def test_new_snowflake_rules_need_their_own_rule():
-    """The neighbouring rules refuse each other's sources: 75 reads SF45's separatrices the other way round, 165 and
-    15 swap their pairs, and 45 takes no core segment per half."""
+    """The neighbouring rules refuse each other's sources (75 reads SF45's separatrices the other way round, 165 and
+    15 swap their pairs); the 15 rule reports missing per-half core segments; a 45 rule on a snowflake75 grid is
+    refused by the live-geometry check."""
     with pytest.raises(IndexTruthError, match="snowflake75 source .* rule needs"):
         check_regions(dict(SF45, rule="snowflake75"))
     with pytest.raises(IndexTruthError, match="snowflake45 source .* rule needs"):
