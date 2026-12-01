@@ -110,3 +110,16 @@ iy_between = [5, 8]
 iy_open = [9, 12]
 source = { ixlb = [0, 38], ixrb = [36, 56], ixpt1 = [6, 44], ixpt2 = [30, 50], iysptrx1 = [4, 8], iysptrx2 = [8, 4] }
 cells = { guard = 164, core = 120, sol = 216, pf_a = 48, pf_b = 96, between = 168 }
+
+[locality]  # PRD 7.5 nightly tier; owner, 2026-11-30 (T300 task 10): as the other owner families, delta_loc 1e-6 with the entries near M_loc accepted as catalogue 2
+delta_loc = 1e-6
+m_loc = 100.0
+columns = "special"  # the special cells (AIUE-101 Q1) and the seeded interior sample, for the default
+sample = 300
+seed = 20261130
+variants = "meth"  # the bbb.meth* variants, on the special cells (AIUE-101 Q2)
+calibration = "D3 over 1e-6, 1e-5, 1e-4, 1e-3 on the special cells' columns plus 300 seeded interior ones (serial -O3 macOS build of 5a29d8e7's Fortran, T237-serial; tolerances of T300's host preview): no delta qualifies (entries within 3x of M_loc at every delta). range_loop_bound scores 1.47e+06 outside the default pattern at 1e-6; range_window_coupling only 91 (91 at 1e-06; 99.1 at 1e-05; 96.4 at 0.0001; 949 at 0.001), below M_loc at 1e-6, so this family does not catch it; the other owner families do (owner, 2026-11-30, T300). 1e-6, the smallest, as the other owner families. At 1e-6: 73 stored entries, 2 above M_loc (largest 104), 9 within 3x of M_loc: phi[1](39,5) -> te[1](39,6) 104; phi[1](39,7) -> te[1](39,6) 102; phi[1](38,5) -> te[1](39,6) 91; phi[1](38,7) -> te[1](39,6) 87; te[1](55,4) -> te[1](56,4) 73; ni[1](55,4) -> te[1](56,4) 67; te[1](55,1) -> te[1](56,1) 65; te[1](40,10) -> te[1](39,10) 49; ni[1](55,1) -> te[1](56,1) 38"
+near_margin = "the default entries above and within 3x of M_loc are te rows at a plate cell responding to te, ni or phi one cell away (catalogue 2); owner, 2026-11-30 (T300 task 10, after a probe: they scale with delta), filed as T320"
+
+[locality.causes]  # the causes of the default pattern (jacobian-locality.md, catalogue 2)
+te_ix_minus_1 = "te at a plate cell (nx, ixrb(1) or ixlb(2)+1) from te, ni or phi one cell away, inside the window, as sf75_imp6's and large_dd2c's te_ix_minus_1 (jacobian-locality.md, catalogue 2): real missed couplings (the scores scale with delta), not investigated here; accepted by the owner, 2026-11-30 (T300 task 10) and filed as T320"
