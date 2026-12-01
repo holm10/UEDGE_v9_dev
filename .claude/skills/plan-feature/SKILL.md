@@ -78,8 +78,11 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    `uedge-gotchas.md`).
 2. Locate the code: the `pandf` call chain, the equation file, boundary code and setup/allocation
    (`architecture.md` → `bbb/` layout and RHS evaluation order),
-   and the `.v` groups involved (`Use(Group)` sites); a new local in a `.m` routine is checked against those groups'
-   names (`mppl-fortran.md` → File skeleton; T299).
+   and the `.v` groups involved (`Use(Group)` sites). A new local the plan declares in a `.m` routine is grepped in
+   the `.v` groups the routine `Use`s (its `Use(...)` lines name them; a group is the block from `***** <Group>:` to
+   the next `*****` line of its package's `.v`): a module variable of the same name is a compile error (T299: a
+   local `ixs` in `calc_fniycbo` met `Selec`'s `ixs`, "Symbol 'ixs' at (1) conflicts with symbol from module
+   'selec'"; T312).
 3. Find the closest existing pattern to mirror (a similar term, switch, or BC) and record it with `file:line`.
 4. Check RHS/Jacobian implications: loop ranges (`initialize_ranges`), stencil width, `+threadprivate` needs,
    X-point/cut handling (`ixm1/ixp1`), OMP chunk padding.
