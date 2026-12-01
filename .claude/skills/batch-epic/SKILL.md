@@ -82,8 +82,10 @@ family is expensive too. The rules, in this order:
 2. **Pairs stay together:** tickets on the same lines, the same `if`-chain or the same loop. List each pair and its
    reason.
 3. **Same families, same batch:** every ticket that moves a family (default or entries) goes in the batch that
-   regenerates that family. A ticket that would join two batches (its families or its pair partner sit in both) is a
-   conflict: merge the two batches, or ask the owner which one; never place it silently.
+   regenerates that family. A ticket whose families (or pair partner) sit in two batches is a conflict, never placed
+   silently: merge the two batches, or keep them apart, ordered by Rule 7, with the ticket in one of them and the cost
+   named (the shared families regenerated twice; T107 kept B1 and B2 apart that way, both regenerating large_dd2c
+   and d_mols). Which one is the owner's choice at Step 5.
 4. **Nothing moves:** tickets that move no stored result form one batch (its evidence is the serial bitwise check,
    `validate` step 5). It runs beside any other.
 5. **Every family last:** a change that moves every family goes in the last batch.
