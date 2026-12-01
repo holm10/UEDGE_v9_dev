@@ -23,7 +23,7 @@ grid = "gridue"
 grid_sha256 = "7b50813f898b8ca65167c18df165f9a1b6ca7f02b125e19e912eaaa0a83985e1"
 derivation = "INGRID (PyPI 2.0.0) run once as a generator on T238's synthetic vacuum-filament equilibrium (probes synth_eq.py, grid_class.sh; T238 grid i_gE15_n64); text gridue, runid blank"
 grid_notes = "geometry.m's fy search fails at 21 faces, rows 4 and 8 (bbb/geometry.m:2366-2372): those faces take the orthogonal y-stencil on the failed side (fy0 = 1, fym = fyp = 0); accepted (owner, 2026-11-30, T300 D4); ixmp = 37, the cut guard ixrb(1)+1 (the 15 search range spans the right leg; tracker T297)"
-input_changes = "sf105_imp6's deck with com.geometry = snowflake15, casename sf15_imp6, com.isgriduehdf5 = 0 and GridFileName gridue, and the diffusivities set as the constants sf105_imp6's inputs.h5 holds (T238 D4); nothing else"
+input_changes = "sf105_imp6's deck with com.geometry = snowflake15, casename sf15_imp6, com.isgriduehdf5 = 0 and GridFileName gridue, com.epslon = 1e-3 (owner, 2026-11-30, T300 task 8: the y-guard-row round-off at the steep INGRID corners), and the diffusivities set as the constants sf105_imp6's inputs.h5 holds (T238 D4); nothing else"
 
 [reference_state]
 file = "reference_state.h5"
@@ -32,7 +32,7 @@ mapped_sha256 = "4dac2172bcaa60c4dcc682914003599825e1144571f4209cf05109ba239f3a6
 norm = "nksol max |sfscal*yldot| <= ftol"
 ftol = 1e-08
 fmax = 2.9811e+00
-fnrm_l2 = 4.6195e+01
+fnrm_l2 = 4.6194e+01
 converged = false  # information only, gates nothing; unrelaxed by the owner's decision (T238 D2)
 build_commit = "dbf9279279ff"  # the Fortran measured (T300 changes none; the same as 5a29d8e7's)
 build = "serial"
@@ -51,8 +51,8 @@ near_floor_tis = { reference = 0, base = 0 }
 near_floor_tgs = { reference = 0, base = 0 }
 near_floor_ngs = { reference = 0, base = 0 }
 near_floor_nis_imp = { reference = 0, base = 0 }
-base_state_sha256 = "0e86c29f768e9d739f8f1821d620de0be94e4fccc5a3701f4c36b9bd8d279d06"
-reference_state_sha256 = "6fa37ddee5b89bc30defc116041e6c8dd5fbecebcad472e893811871260d36a2"
+base_state_sha256 = "07eed43adda1afe1bbd8d11c0b7ce68ce349e0af152539913b98d072798ee3c8"
+reference_state_sha256 = "d2e5a55928d58a8bff493908850249c859a7295500a1fb334f26eb9f0dacd827"
 base_state_data_sha256 = "f16aba96cb91ba62ce0cd975146082b9eeef9905afcda6eaf139a482bb10d08e"
 reference_state_data_sha256 = "f61116a867228f7e4b31fc162a4c4e9f59b776381b6c89619c08468b5a2c2ccc"
 source_state_sha256 = "4dac2172bcaa60c4dcc682914003599825e1144571f4209cf05109ba239f3a64"
@@ -82,13 +82,13 @@ steady_plus_minus_rows = 0
 gated_rows = 0
 flags = { ishosor = 0, ismcnon = 0 }
 reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
-child_wall_s = { steady = 0.2586, timestep = 0.3365 }  # one Runner child (forkserver), median of 5
-child_wall_intake_s = 11.3  # the intake child, max of 2 (T237's probes/child_times.py, five families at once); limit 5 x timeout_s
-child_wall_isdtsfscal_s = 10.9  # the bbb.isdtsfscal variant (sfsetnk Jacobian; T224 factor 4), max of 2
-eval_in_child_s = { steady = 0.2234, timestep = 0.2983 }
-pandf_s = 4.00e-03
+child_wall_s = { steady = 0.2603, timestep = 0.3334 }  # one Runner child (forkserver), median of 5
+child_wall_intake_s = 11.2  # the intake child, max of 2 (T237's probes/child_times.py, five families at once); limit 5 x timeout_s
+child_wall_isdtsfscal_s = 11.0  # the bbb.isdtsfscal variant (sfsetnk Jacobian; T224 factor 4), max of 2
+eval_in_child_s = { steady = 0.2258, timestep = 0.3002 }
+pandf_s = 4.05e-03
 n_variants = { steady = 1353, timestep = 9 }
-sweep_cpu_s = 353  # n_variants x child_wall_s
+sweep_cpu_s = 355  # n_variants x child_wall_s
 
 [regions]
 # owner, 2026-11-30 (T300 D3): snowflake15, nxpt = 2. From the poloidal chains ix -> ixp1(ix, iy) of the family grid:

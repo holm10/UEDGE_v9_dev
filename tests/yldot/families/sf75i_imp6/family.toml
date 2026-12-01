@@ -23,7 +23,7 @@ grid = "gridue"
 grid_sha256 = "319c7a9eb022759dc86a7cfebf57ce81053c356c2bacab51504e606fa02e56ae"
 derivation = "INGRID (PyPI 2.0.0) run once as a generator on T238's synthetic vacuum-filament equilibrium (probes synth_eq.py, grid_class.sh; T238 grid i_gD75_n64); text gridue, runid blank"
 grid_notes = "geometry.m's fy search fails at 26 faces, rows 5 and 8 (bbb/geometry.m:2366-2372): those faces take the orthogonal y-stencil on the failed side (fy0 = 1, fym = fyp = 0); accepted (owner, 2026-11-30, T300 D4)"
-input_changes = "sf105_imp6's deck with com.geometry = snowflake75, casename sf75i_imp6, com.isgriduehdf5 = 0 and GridFileName gridue, and the diffusivities set as the constants sf105_imp6's inputs.h5 holds (T238 D4); nothing else"
+input_changes = "sf105_imp6's deck with com.geometry = snowflake75, casename sf75i_imp6, com.isgriduehdf5 = 0 and GridFileName gridue, com.epslon = 1e-3 (owner, 2026-11-30, T300 task 8: the y-guard-row round-off at the steep INGRID corners), and the diffusivities set as the constants sf105_imp6's inputs.h5 holds (T238 D4); nothing else"
 
 [reference_state]
 file = "reference_state.h5"
@@ -32,7 +32,7 @@ mapped_sha256 = "279b9b3bfdf7b9801fd20d519d5629fe659086d45a6f3f2f36e4f478dc5b261
 norm = "nksol max |sfscal*yldot| <= ftol"
 ftol = 1e-08
 fmax = 2.8168e+00
-fnrm_l2 = 4.6775e+01
+fnrm_l2 = 4.6773e+01
 converged = false  # information only, gates nothing; unrelaxed by the owner's decision (T238 D2)
 build_commit = "dbf9279279ff"  # the Fortran measured (T300 changes none; the same as 5a29d8e7's)
 build = "serial"
@@ -43,7 +43,7 @@ sigma = 0.05
 seed = 30075
 rule = "every (equation, species) block: RMS(raw yldot at base) / RMS(at reference) >= 10"
 min_block_ratio = nan  # over the blocks not accepted
-accepted_ratio = { "idxn[0]" = 1.075, "idxn[1]" = 1.051, "idxn[2]" = 1.032, "idxn[3]" = 1.035, "idxn[4]" = 1.006, "idxn[5]" = 1.01, "idxn[6]" = 0.9972, "idxn[7]" = 1.009, "idxu[0]" = 1.014, "idxu[1]" = 0.5896, "idxte" = 0.552, "idxti" = 1.008, "idxg[1]" = 0.9714, "idxphi" = 1.146 }  # the owner's exceptions to the rule (--accept-ratio)
+accepted_ratio = { "idxn[0]" = 1.075, "idxn[1]" = 1.051, "idxn[2]" = 1.032, "idxn[3]" = 1.035, "idxn[4]" = 1.006, "idxn[5]" = 1.01, "idxn[6]" = 0.9972, "idxn[7]" = 1.009, "idxu[0]" = 1.014, "idxu[1]" = 0.5896, "idxte" = 0.5519, "idxti" = 1.008, "idxg[1]" = 0.9714, "idxphi" = 1.146 }  # the owner's exceptions to the rule (--accept-ratio)
 floors = "te, ti >= temin*ev; tg >= tgmin*ev; ng >= 0.1*ngbackg(igsp); impurity ni >= 0.1*nzbackg(ifld)"
 near_floor_factor = 1.1
 near_floor_tes = { reference = 0, base = 0 }
@@ -51,8 +51,8 @@ near_floor_tis = { reference = 0, base = 0 }
 near_floor_tgs = { reference = 0, base = 0 }
 near_floor_ngs = { reference = 0, base = 0 }
 near_floor_nis_imp = { reference = 0, base = 0 }
-base_state_sha256 = "87b1badcc33f188cc3ac74a1f316d68edf7bbb7250ce67200be0c314520ac65b"
-reference_state_sha256 = "7ecc089a88700bb3aa51a29033b38e95231eb6c206d3a5657180f5789c6071ad"
+base_state_sha256 = "4e32e5846eb1e449e0c6b304cd937814b79a42864514a0832b8bf1ca4a62d0bd"
+reference_state_sha256 = "de2e22c4353448667a49298e0b070ac6114750553d32007ca93c61a904a4b0d5"
 base_state_data_sha256 = "071e120fce4acb35fb05c42a5132465a610361756435fd92d228fdd94d9e1f62"
 reference_state_data_sha256 = "a25464c2f171e81d1b991c8e7ebe15323639d3b68fb2b3dca9dba553c1fbc116"
 source_state_sha256 = "279b9b3bfdf7b9801fd20d519d5629fe659086d45a6f3f2f36e4f478dc5b2616"
@@ -82,11 +82,11 @@ steady_plus_minus_rows = 0
 gated_rows = 0
 flags = { ishosor = 0, ismcnon = 0 }
 reuse = "bit-identical: steady, steady, timestep, steady, intake, steady"
-child_wall_s = { steady = 0.2555, timestep = 0.3245 }  # one Runner child (forkserver), median of 5
-child_wall_intake_s = 11.2  # the intake child, max of 2 (T237's probes/child_times.py, five families at once); limit 5 x timeout_s
-child_wall_isdtsfscal_s = 10.4  # the bbb.isdtsfscal variant (sfsetnk Jacobian; T224 factor 4), max of 2
-eval_in_child_s = { steady = 0.2329, timestep = 0.3103 }
-pandf_s = 3.96e-03
+child_wall_s = { steady = 0.2555, timestep = 0.3299 }  # one Runner child (forkserver), median of 5
+child_wall_intake_s = 11.4  # the intake child, max of 2 (T237's probes/child_times.py, five families at once); limit 5 x timeout_s
+child_wall_isdtsfscal_s = 10.6  # the bbb.isdtsfscal variant (sfsetnk Jacobian; T224 factor 4), max of 2
+eval_in_child_s = { steady = 0.2351, timestep = 0.3141 }
+pandf_s = 4.01e-03
 n_variants = { steady = 1353, timestep = 9 }
 sweep_cpu_s = 349  # n_variants x child_wall_s
 

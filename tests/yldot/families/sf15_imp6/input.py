@@ -1,7 +1,7 @@
 # yldot owner family sf15_imp6 (tracker T300): sf105_imp6's deck, run as snowflake15, on an INGRID grid (56x12) of a
 # synthetic equilibrium (tracker T238, INGRID used once as a generator, owner 2026-11-30, D5; T238's i_gE15_n64).
-# Differs from sf105_imp6's deck in com.geometry, the text gridue and the diffusivities, which sf105_imp6
-# reads from inputs.h5 and which are constant there (T238 D4).
+# Differs from sf105_imp6's deck in com.geometry, the text gridue, com.epslon (T300 task 8) and the
+# diffusivities, which sf105_imp6 reads from inputs.h5 and which are constant there (T238 D4).
 from uedge import *
 from uedge.hdf5 import hdf5_restore
 
@@ -22,6 +22,7 @@ bbb.gengrid=0
 com.geometry="snowflake15"
 com.isnonog=1
 com.redopltvtag=1  # extrapolate the plate mesh angles, as imp7 (AIUE-170): without it the corner ix=1 iy=28 carries the macOS -O3 (FMA) spread that would raise rtol ti 36 % (T21; owner, 2026-11-29, record Q1)
+com.epslon=1e-3  # y-guard rows 1e-3 of the next row (default 1e-6): their law-of-cosines vtag reaches angfx at iy = 1, and the steep INGRID corners turned its macOS -O3 (FMA) round-off into rtol rises up to 59x (owner, 2026-11-30, T300 task 8; UEDGE weakness T319)
 com.isgriduehdf5=0
 bbb.GridFileName="gridue"
 
