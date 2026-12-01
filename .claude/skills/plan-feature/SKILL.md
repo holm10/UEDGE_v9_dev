@@ -143,8 +143,10 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    from the measured child times in `testing.md`, not from the variant count (AIUE-242: an `--only` dispatch planned
    as "well under 350 min" took 316). For new families with no CI run yet, the ETA comes from the CI child walls in
    `testing.md`: per family, the closest existing family's (same grid size, same locality set) scaled by evaluation
-   count, on the slowest CPU model seen, combined as the dispatch runs them (one family alone `--jobs` children at a
-   time, several one process each; `testing.md` → `regenerate-references.yml`). A re-estimate at execute follows the
+   count, on the slowest CPU model seen, combined as the dispatch runs them: one family alone, its child wall divided
+   by the runner's CPUs (`--jobs` children at once); several families, one process each packed onto the CPUs, so
+   about the largest of (total child wall / CPUs, the longest single family's wall) (`testing.md` →
+   `regenerate-references.yml`). A re-estimate at execute follows the
    same rule. A ratio of host-preview child times is never an ETA (T300: re-estimated at 90-100 min from macOS `-O0`
    preview child times, the run took 137.5 min, its 19 locality children per family dominating the CI wall time).
    A run of a suite in a slower build (`-O0`, `--coverage`, `--checkbounds`) checks
