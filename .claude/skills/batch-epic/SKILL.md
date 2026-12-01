@@ -102,8 +102,10 @@ working copy:
    re-run).
 6. **Ride-along.** A unit that moves only small families, or only locality patterns, joins a batch of Step 5 that
    already regenerates all of its families (T107: T291's locality move rode in B2, which regenerates large_dd2c and
-   the sf families anyway). The units left group by their small families (union-find on shared families, as in
-   Step 5).
+   the sf families anyway). Where several batches would do, it joins the one that regenerates the fewest owner
+   families (the cheaper, earlier one). The units left group by their small families (union-find on shared
+   families, as in Step 5). A unit that names no family at all goes in its own *provisional* batch, placed when its
+   plan names them.
 7. **Nothing moves.** Units that move no stored result form one batch, `B0` (its evidence is the serial bitwise
    check, `validate` step 5).
 8. **Size.** A batch takes its highest ticket's tier (`process-tiers.md`), and its plan must fit that tier's budget
