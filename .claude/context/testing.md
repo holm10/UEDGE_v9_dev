@@ -77,10 +77,15 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   and `slab_fixrb1` (`isfixrb = 1`, neq 4284), the plate at ix = 0 and the isfixrb boundary at nx+1 (ixpt1, ixpt2 =
   24, 33). UEDGE cannot generate that mesh (`mhdgeo = -1` always builds the core first, `bbb/geometry.m:508-510`, and
   a negative `com.nxomit` is not applied to a generated mesh), so `tests/yldot/tools/make_mirror_family.py` writes
-  slab_fixlb2's and slab_fixlb1's generated mesh mirrored and shifted to R0 = 100 m into a committed `gridue.hdf5`,
+  slab_fixlb2's and slab_fixlb1's generated mesh mirrored and shifted to R0 (`--r0`: slab_fixrb2 10 m since T306,
+  slab_fixrb1 100 m, the tool's default) into a committed `gridue.hdf5`,
   read with `mhdgeo = 1` (`[regions]` rule `mirrored_half`, `tests/yldot/harness/compare.py`), and mirrors T16's reference states.
-  The decks reverse `b0` and scale `pcoree`/`pcorei` by the core-area ratio 628.31539 (2 pi R), so the mirrored state
-  balances as T16's (owner, 2026-11-30). `tests/yldot/tools/mirror_check.py` compares each with its T16 twin row by
+  The decks reverse `b0` and scale `pcoree`/`pcorei` by the core-area ratio (2 pi R: 62.828711 at 10 m, 628.31539 at
+  100 m), so the mirrored state balances as T16's (owner, 2026-11-30). R0 is not free under `com.isnonog = 1`: on the
+  orthogonal slab `nonorthg`'s stencil weights are round-off of the file's coordinates (1.5e-11 at 100 m, 3.6e-12 at
+  10 m) placed by the sign of round-off angles, which libm's one-ulp `acos` differences flip between macOS and Linux;
+  at 100 m that moved two rows of slab_fixrb2's `com.isnonog=1` by 7.66 x tol_i, at 10 m 0.0009 (T306,
+  `../uedge-wt/data/T306/`). The slab generator is build-dependent at the ulp level, so a re-mirror records its build. `tests/yldot/tools/mirror_check.py` compares each with its T16 twin row by
   row (boundary-conditions.md → isfixlb/isfixrb); `bbb.isfixrb` stays EXCLUDED with its old reason text.
   The limiter family `limiter_d` (T15; owner, 2026-11-29) runs `com.islimon = 1`: d_only's deck on the circular
   annulus (`mhdgeo = 2`, 16 x 10, `ix_lim = 8`, `iy_lims = 5`, neq 1512) that `torangrd` generated once, committed
@@ -175,6 +180,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   macOS `--noopt` host preview, reference files 8.17-8.38 MB of their 10 MB caps; the `--checkbounds` audit 0
   findings, its failures the INVALID; generate 137.5 min on a Xeon 6975P-C (child wall 4605, 4600, 2453, 4603 and
   4602 s over 1411, 1409, 1408, 1413 and 1412 evaluations).
+  `v45` (run 46675408383 from 13950fad, T306) re-sweeps slab_fixrb2 on its mesh re-mirrored at R0 = 10 m: 1012
+  variants (282 SENSITIVE, 653 INERT, 10 MARGINAL, 7 INVALID, 46 EXCLUDED, 14 EQSET; 6.84 MB), the reference file
+  bit-identical to the Linux image preview of 3e97ab82; against v40 only `bbb.isimpon=2` MARGINAL -> INERT and
+  `bbb.pvoli` MARGINAL -> SENSITIVE (owner, 2026-11-30); the `--checkbounds` audit 0 findings, its 7 failures the 7
+  INVALID; generate 13.5 min on an AMD EPYC 7763 (child wall 1003 s over 1305 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -758,18 +768,17 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   default's tol_i, INVALID re-run with the rules and still INVALID for the same kind of reason (`classify`; a `bounds-check:` entry instead pins its `serial build:` outcome, the class and for INVALID the reason kind, `invalid_problem`, owner D5; an entry in `NOT_REPRODUCIBLE`, whose serial outcome follows the heap layout, accepts each outcome listed there: d_mols `set:plate-mol-zerograd` SENSITIVE or INVALID `error`, until T109's fix, `test_not_reproducible` enforcing the removal; owner, 2026-11-27, T192, CI probe run 45867784394); an owner
   family's are `nightly` (the variant locality tests are `nightly` for every family, `test_locality.py`); plus `tests/yldot/harness/build.py`'s FMA rule and the installed record (7,849 tests in
   the PR tier, 119 of them `test_eqset`; the whole PR tier, 9,421 tests, took 7 min at `-n 7` on macOS arm64 with
-  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` seven `BuildLimitWarning`s, d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,
+  yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` six `BuildLimitWarning`s (seven before T306), d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,
   d_mols_tg `bbb.rsigpl` (T22; d_mols_tg's `bbb.sigvi_floor` no longer since it applies 1e-18, T201), slab_fixlb1
   `bbb.icnucx` (2.49, T16's PR tier with v38, 11,575 passed in 8 min at `-n auto` on an M4 Pro) and limiter_d
-  `bbb.icnucx` (2.66, T15's shard with v39, 987 passed), slab_fixrb1 `bbb.thetar` (2.08) and slab_fixrb2
-  `com.isnonog=1` (8.02; T236's shards with v40, slab_fixrb2, slab_fixrb1, slab_fixlb2 and common 4369 passed in 6 min
-  at `-n 10` on an M4 Pro), and in the
+  `bbb.icnucx` (2.66, T15's shard with v39, 987 passed) and slab_fixrb1 `bbb.thetar` (2.08; T236's shards with v40,
+  slab_fixrb2, slab_fixrb1, slab_fixlb2 and common 4369 passed in 6 min at `-n 10` on an M4 Pro), and in the
   nightly tier three, dnull_imp2 `bbb.thetar` (1.69), d_mols_tg `bbb.rsigpl`'s locality test (T17's local nightly
   with v31, stopped in imp7's tail: 7,899 passed) and limiter_d `bbb.icnucx`'s locality test (2.66, T15's leg with
-  v39); none on `--noopt` (AIUE-99) except slab_fixrb2 `com.isnonog=1`, which fails there at 7.66 (two entries,
-  `ti[1]` at (9,10) and `up[1]` at (4,2), relative 1.9e-7 and 4.1e-8 against v40's Linux values; its twin in
-  slab_fixlb2 reproduces; the mesh's non-orthogonality is not the cause, `angfx` being the same on both meshes;
-  cause open, kept by the owner, 2026-11-30, T236's follow-up), so a `--noopt` or `--coverage` run fails that test);
+  v39); none on `--noopt` (AIUE-99). slab_fixrb2 `com.isnonog=1` failed `--noopt` at 7.66 and warned at 8.02 on `-O3`
+  with v40, its mesh written at R0 = 100 m; re-mirrored at 10 m (T306) every slab_fixrb2 SENSITIVE and EQSET id
+  replays within 0.0009 x tol_i on `--noopt` and 0.527 on `-O3` (`bbb.icnucx`), against v45
+  (bit-identical to the Linux preview of 3e97ab82 it was replayed against; cause: Families, the mirrored half slabs);
   `tests/yldot/test_smoke.py` the smoke test, `tests/yldot/test_compare_unit.py` the
   comparator's unit tests, `tests/yldot/test_inventory.py` index truth per family and, from the git-tracked files
   (AIUE-96): every manifest holds exactly `variants.plan()`'s ids with its EXCLUDED ones (an owner family's too,

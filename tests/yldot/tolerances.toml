@@ -2058,74 +2058,74 @@ ti = { max_abs = 0.0, max_ref = 47289836.3118907, s = 0.0, max_rel = 0.0 }
 phi = { max_abs = 0.0, max_ref = 303400588707.6201, s = 0.0, max_rel = 0.0 }
 
 [raw.slab_fixrb2.steady.mac_vs_linux]
-ni = { max_abs = 1.4901161193847656e-08, max_ref = 318822075.54066414, s = 4.673817259541392e-17, max_rel = 4.0536133268173447e-14 }
-up = { max_abs = 7.62939453125e-06, max_ref = 68345814277.81966, s = 1.1162928720458562e-16, max_rel = 6.825052124560874e-14 }
-te = { max_abs = 2.9802322387695312e-08, max_ref = 178103464.805585, s = 1.673315138491386e-16, max_rel = 5.964906954921726e-14 }
-ti = { max_abs = 1.4901161193847656e-08, max_ref = 73104050.5948725, s = 2.0383495952128294e-16, max_rel = 3.3907627353996985e-13 }
-phi = { max_abs = 0.000244140625, max_ref = 1794495963588.6091, s = 1.3604969303568164e-16, max_rel = 4.7507102240067503e-14 }
+ni = { max_abs = 7.450580596923828e-09, max_ref = 318822075.538294, s = 2.336908629788069e-17, max_rel = 4.0720388103336476e-14 }
+up = { max_abs = 7.62939453125e-06, max_ref = 68344764617.51465, s = 1.1163100164214805e-16, max_rel = 3.865594619289274e-14 }
+te = { max_abs = 2.9802322387695312e-08, max_ref = 178103465.76481324, s = 1.6733151294792582e-16, max_rel = 8.821067614118598e-14 }
+ti = { max_abs = 3.725290298461914e-09, max_ref = 25351897.36360089, s = 1.4694325418856097e-16, max_rel = 2.6460015312385464e-13 }
+phi = { max_abs = 0.00030517578125, max_ref = 1794495963695.7507, s = 1.7006211628444836e-16, max_rel = 3.976563569896304e-14 }
 
 [raw.slab_fixrb2.steady.o0_vs_o3]
-ni = { max_abs = 1.4901161193847656e-08, max_ref = 318822075.54066414, s = 4.673817259541392e-17, max_rel = 4.0536133268173447e-14 }
-up = { max_abs = 7.62939453125e-06, max_ref = 68345814277.81966, s = 1.1162928720458562e-16, max_rel = 6.825052124560874e-14 }
-te = { max_abs = 2.9802322387695312e-08, max_ref = 178103464.805585, s = 1.673315138491386e-16, max_rel = 5.964906954921726e-14 }
-ti = { max_abs = 1.4901161193847656e-08, max_ref = 73104050.5948725, s = 2.0383495952128294e-16, max_rel = 3.3907627353996985e-13 }
-phi = { max_abs = 0.000244140625, max_ref = 1794495963588.6091, s = 1.3604969303568164e-16, max_rel = 4.7507102240067503e-14 }
+ni = { max_abs = 7.450580596923828e-09, max_ref = 318822075.538294, s = 2.336908629788069e-17, max_rel = 4.0720388103336476e-14 }
+up = { max_abs = 7.62939453125e-06, max_ref = 68344764617.51465, s = 1.1163100164214805e-16, max_rel = 3.865594619289274e-14 }
+te = { max_abs = 2.9802322387695312e-08, max_ref = 178103465.76481324, s = 1.6733151294792582e-16, max_rel = 8.821067614118598e-14 }
+ti = { max_abs = 3.725290298461914e-09, max_ref = 25351897.36360089, s = 1.4694325418856097e-16, max_rel = 2.6460015312385464e-13 }
+phi = { max_abs = 0.00030517578125, max_ref = 1794495963695.7507, s = 1.7006211628444836e-16, max_rel = 3.976563569896304e-14 }
 
 [raw.slab_fixrb2.steady."same_build:linux-serial"]
-ni = { max_abs = 0.0, max_ref = 318822075.54066414, s = 0.0, max_rel = 0.0 }
-up = { max_abs = 0.0, max_ref = 68345814277.81966, s = 0.0, max_rel = 0.0 }
-te = { max_abs = 0.0, max_ref = 178103464.80558503, s = 0.0, max_rel = 0.0 }
-ti = { max_abs = 0.0, max_ref = 73104050.59487252, s = 0.0, max_rel = 0.0 }
-phi = { max_abs = 0.0, max_ref = 1794495963588.6091, s = 0.0, max_rel = 0.0 }
+ni = { max_abs = 0.0, max_ref = 318822075.538294, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 68344764617.51465, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 178103465.7648132, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 25351897.36360089, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1794495963695.7507, s = 0.0, max_rel = 0.0 }
 
 [raw.slab_fixrb2.steady."same_build:mac-noopt"]
-ni = { max_abs = 0.0, max_ref = 318822075.54066414, s = 0.0, max_rel = 0.0 }
-up = { max_abs = 0.0, max_ref = 68345814277.81966, s = 0.0, max_rel = 0.0 }
-te = { max_abs = 0.0, max_ref = 178103464.80558503, s = 0.0, max_rel = 0.0 }
-ti = { max_abs = 0.0, max_ref = 73104050.59487252, s = 0.0, max_rel = 0.0 }
-phi = { max_abs = 0.0, max_ref = 1794495963588.6091, s = 0.0, max_rel = 0.0 }
+ni = { max_abs = 0.0, max_ref = 318822075.538294, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 68344764617.51465, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 178103465.7648132, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 25351897.36360089, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1794495963695.7507, s = 0.0, max_rel = 0.0 }
 
 [raw.slab_fixrb2.steady."same_build:mac-serial"]
-ni = { max_abs = 0.0, max_ref = 318822075.54066414, s = 0.0, max_rel = 0.0 }
-up = { max_abs = 0.0, max_ref = 68345814277.81966, s = 0.0, max_rel = 0.0 }
-te = { max_abs = 0.0, max_ref = 178103464.805585, s = 0.0, max_rel = 0.0 }
-ti = { max_abs = 0.0, max_ref = 73104050.5948725, s = 0.0, max_rel = 0.0 }
-phi = { max_abs = 0.0, max_ref = 1794495963588.6091, s = 0.0, max_rel = 0.0 }
+ni = { max_abs = 0.0, max_ref = 318822075.538294, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 68344764617.51465, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 178103465.76481324, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 25351897.36360089, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1794495963695.7507, s = 0.0, max_rel = 0.0 }
 
 [raw.slab_fixrb2.timestep.mac_vs_linux]
-ni = { max_abs = 1.4901161193847656e-08, max_ref = 318822075.54066414, s = 4.673817259541392e-17, max_rel = 4.0536133268173447e-14 }
-up = { max_abs = 7.62939453125e-06, max_ref = 68345914385.06475, s = 1.11629123699561e-16, max_rel = 6.825052124560874e-14 }
-te = { max_abs = 2.9802322387695312e-08, max_ref = 178107132.86312506, s = 1.6732806771191097e-16, max_rel = 5.964906954921726e-14 }
-ti = { max_abs = 1.4901161193847656e-08, max_ref = 73104050.5948725, s = 2.0383495952128294e-16, max_rel = 3.4700878538987194e-14 }
-phi = { max_abs = 0.000244140625, max_ref = 1794495963588.6091, s = 1.3604969303568164e-16, max_rel = 4.7507102240067503e-14 }
+ni = { max_abs = 7.450580596923828e-09, max_ref = 318822075.538294, s = 2.336908629788069e-17, max_rel = 4.0720388103336476e-14 }
+up = { max_abs = 7.62939453125e-06, max_ref = 68344864724.75974, s = 1.1163083813210108e-16, max_rel = 6.351797889735242e-15 }
+te = { max_abs = 2.9802322387695312e-08, max_ref = 178107133.8223533, s = 1.6732806681073533e-16, max_rel = 8.821067614118598e-14 }
+ti = { max_abs = 3.725290298461914e-09, max_ref = 25351897.36360089, s = 1.4694325418856097e-16, max_rel = 3.278693134923015e-14 }
+phi = { max_abs = 0.00030517578125, max_ref = 1794495963695.7507, s = 1.7006211628444836e-16, max_rel = 3.976563569896304e-14 }
 
 [raw.slab_fixrb2.timestep.o0_vs_o3]
-ni = { max_abs = 1.4901161193847656e-08, max_ref = 318822075.54066414, s = 4.673817259541392e-17, max_rel = 4.0536133268173447e-14 }
-up = { max_abs = 7.62939453125e-06, max_ref = 68345914385.06475, s = 1.11629123699561e-16, max_rel = 6.825052124560874e-14 }
-te = { max_abs = 2.9802322387695312e-08, max_ref = 178107132.86312506, s = 1.6732806771191097e-16, max_rel = 5.964906954921726e-14 }
-ti = { max_abs = 1.4901161193847656e-08, max_ref = 73104050.5948725, s = 2.0383495952128294e-16, max_rel = 3.4700878538987194e-14 }
-phi = { max_abs = 0.000244140625, max_ref = 1794495963588.6091, s = 1.3604969303568164e-16, max_rel = 4.7507102240067503e-14 }
+ni = { max_abs = 7.450580596923828e-09, max_ref = 318822075.538294, s = 2.336908629788069e-17, max_rel = 4.0720388103336476e-14 }
+up = { max_abs = 7.62939453125e-06, max_ref = 68344864724.75974, s = 1.1163083813210108e-16, max_rel = 6.351797889735242e-15 }
+te = { max_abs = 2.9802322387695312e-08, max_ref = 178107133.8223533, s = 1.6732806681073533e-16, max_rel = 8.821067614118598e-14 }
+ti = { max_abs = 3.725290298461914e-09, max_ref = 25351897.36360089, s = 1.4694325418856097e-16, max_rel = 3.278693134923015e-14 }
+phi = { max_abs = 0.00030517578125, max_ref = 1794495963695.7507, s = 1.7006211628444836e-16, max_rel = 3.976563569896304e-14 }
 
 [raw.slab_fixrb2.timestep."same_build:linux-serial"]
-ni = { max_abs = 0.0, max_ref = 318822075.54066414, s = 0.0, max_rel = 0.0 }
-up = { max_abs = 0.0, max_ref = 68345914385.06475, s = 0.0, max_rel = 0.0 }
-te = { max_abs = 0.0, max_ref = 178107132.8631251, s = 0.0, max_rel = 0.0 }
-ti = { max_abs = 0.0, max_ref = 73104050.59487252, s = 0.0, max_rel = 0.0 }
-phi = { max_abs = 0.0, max_ref = 1794495963588.6091, s = 0.0, max_rel = 0.0 }
+ni = { max_abs = 0.0, max_ref = 318822075.538294, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 68344864724.75974, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 178107133.82235327, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 25351897.36360089, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1794495963695.7507, s = 0.0, max_rel = 0.0 }
 
 [raw.slab_fixrb2.timestep."same_build:mac-noopt"]
-ni = { max_abs = 0.0, max_ref = 318822075.54066414, s = 0.0, max_rel = 0.0 }
-up = { max_abs = 0.0, max_ref = 68345914385.06475, s = 0.0, max_rel = 0.0 }
-te = { max_abs = 0.0, max_ref = 178107132.8631251, s = 0.0, max_rel = 0.0 }
-ti = { max_abs = 0.0, max_ref = 73104050.59487252, s = 0.0, max_rel = 0.0 }
-phi = { max_abs = 0.0, max_ref = 1794495963588.6091, s = 0.0, max_rel = 0.0 }
+ni = { max_abs = 0.0, max_ref = 318822075.538294, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 68344864724.75974, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 178107133.82235327, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 25351897.36360089, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1794495963695.7507, s = 0.0, max_rel = 0.0 }
 
 [raw.slab_fixrb2.timestep."same_build:mac-serial"]
-ni = { max_abs = 0.0, max_ref = 318822075.54066414, s = 0.0, max_rel = 0.0 }
-up = { max_abs = 0.0, max_ref = 68345914385.06475, s = 0.0, max_rel = 0.0 }
-te = { max_abs = 0.0, max_ref = 178107132.86312506, s = 0.0, max_rel = 0.0 }
-ti = { max_abs = 0.0, max_ref = 73104050.5948725, s = 0.0, max_rel = 0.0 }
-phi = { max_abs = 0.0, max_ref = 1794495963588.6091, s = 0.0, max_rel = 0.0 }
+ni = { max_abs = 0.0, max_ref = 318822075.538294, s = 0.0, max_rel = 0.0 }
+up = { max_abs = 0.0, max_ref = 68344864724.75974, s = 0.0, max_rel = 0.0 }
+te = { max_abs = 0.0, max_ref = 178107133.8223533, s = 0.0, max_rel = 0.0 }
+ti = { max_abs = 0.0, max_ref = 25351897.36360089, s = 0.0, max_rel = 0.0 }
+phi = { max_abs = 0.0, max_ref = 1794495963695.7507, s = 0.0, max_rel = 0.0 }
 
 [raw.slab_phi.steady.debug_vs_o3]
 ni = { max_abs = 1.0841176845133305e-08, max_ref = 94586829.30326577, s = 1.1461613551263205e-16, max_rel = 1.2890038910783243e-11 }
@@ -2367,9 +2367,9 @@ timestep = { entries = 4284, zero = 2061, max = 0.0001220703125 }
 
 [sigma.slab_fixrb2]
 file = "families/slab_fixrb2/sigma.h5"
-sha256 = "c0804479b5d5782e90557feef6307d7bd00d1f5a532ead0e01407476d61a6bb8"
-steady = { entries = 4522, zero = 2629, max = 0.000244140625 }
-timestep = { entries = 4522, zero = 2629, max = 0.000244140625 }
+sha256 = "ef033e81d51ee6e2d5f217197de0a5cb0dbf130163087d64c0eaeac8f049b54f"
+steady = { entries = 4522, zero = 2600, max = 0.00030517578125 }
+timestep = { entries = 4522, zero = 2600, max = 0.00030517578125 }
 
 [sigma.slab_phi]
 file = "families/slab_phi/sigma.h5"
