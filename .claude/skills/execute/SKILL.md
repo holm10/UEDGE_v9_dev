@@ -52,7 +52,13 @@ longer), start at once everything that does not depend on it (the serial bitwise
 the base check), within the free cores (other tickets' runs count, `process-tiers.md` → Session SOP). A duration
 written into a plan, handoff or status is measured at the run's smallest size or marked *assumed*, and an *assumed*
 duration never decides the order of the steps (T27: 2 h 15 min idle on the nightly tier while the serial check, assumed 1.5 h, took
-272 s; T169: the mutation matrix used one core of 14 for two hours; T185).
+272 s; T169: the mutation matrix used one core of 14 for two hours; T185). A re-estimated ETA of a
+`regenerate-references.yml` dispatch follows `plan-feature` step 7's rule: CI child walls from `testing.md`, never a
+ratio of host-preview child times (T300).
+Before a local run of more than about an hour, check the machine for other sessions' builds and suites (`ps`,
+`uptime`; other worktrees' fresh build logs), and log the load average at its start and end. A run that overlapped
+other heavy jobs is judged per test against the plan's reference run (`plan-feature` step 7), not by its timeout
+count (T224).
 
 ### 2. Execute Tasks in Order
 

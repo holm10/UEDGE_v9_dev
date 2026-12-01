@@ -26,6 +26,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   cannot run twice in one process) and a `[history]` table; an unmeasured one keeps the 2/2 placeholders.
   Both states are round-trip fixed points: re-saved after one `exmain`, so a further `exmain` changes no saved entry
   (AIUE-140: `convert` and `convsr_vo1` do not round-trip exactly, and `gridseq` re-saves the result).
+  Neither state need be converged (owner, T21, T15): the suite checks yldot and the Jacobian at a fixed state for
+  source changes and `converged` gates nothing, so a state is chosen by its ratio rule and σ (`accepted_ratio` for
+  blocks far from balance), not by Newton convergence.
   The Tg families (T22; owner, 2026-11-24) evolve a gas temperature, which no other small family does: `d_mols_tg`
   (atoms and molecules, `istgon(1:2) = 1`, neq 600) and `d_only_tg` (atoms, neq 480, for the `ishymol = 0` drift
   heating). Each takes its parent family's grid and `reference_state.h5` as they are, with no relaxation, and appends
@@ -1023,8 +1026,8 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   hence the splits. With 15 legs (2026-11-10, before the families added since) the run took 41.7 min (run 42747608872, slowest leg imp7/locality-ip 39.6 min).
   dnbot_d (T14) runs as one leg: its 994 nightly items took 8.3 min at `-n 4` worksteal on macOS arm64 (31.4
   worker-min, locality 20.3; its locality tests 3.7× cheaper than dnull_imp2's), about 20 min on CI by dnull_imp2's
-  Mac-to-EPYC 7763 ratio (2.8 for locality, 216 s vs about 600 s, run 46269049848); estimated, not yet a CI run
-  (`../uedge-wt/data/T14/leg-timing/`).
+  Mac-to-EPYC 7763 ratio (2.8 for locality, 216 s vs about 600 s, run 46269049848); 15.8 min on its first CI run
+  (T283; `../uedge-wt/data/T14/leg-timing/`).
   Each leg logs its runner's CPU model: that run drew six (AMD EPYC 7763, 9V74, 9V45; Intel Xeon 8370C, 8573C,
   6973P-C), and the slowest test, imp7 `methi=44` at 1488 s on a Xeon 8370C, is only 1.2× under `--timeout 1800`
   (owner: keep 1800, 2026-11-10; a timeout goes back to the owner).
@@ -1138,6 +1141,13 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   only a commit in `v9-develop` or the current head of an open PR, so a new push refuses the dispatched commit
   (`tests/yldot/tools/release_data.py:168`), and a refused publish needs a new dispatch from the new head (AIUE-257:
   run 43377154953's publish was refused; the re-dispatch 43451194928 and a second approval added about 1.5 h; T46).
+  A new owner family's first release is the two-step bootstrap (owner, 2026-11-29, T21 Q3; T14, T237, T300; steps in
+  `plan-feature` Phase 2 step 6): an assets-only manifest (the family's files, release vN, no reference) is
+  committed and the owner publishes vN by hand with `release_data.py`, then the sweep is dispatched (vN+1) and its
+  data commit made. Until the data commit, the tests that read the family's stored data fail by design: in the PR
+  tier `test_manifest_inventory[<f>]`, `test_rate_files_read[<f>]`, `test_owner_family_must_be_complete` and
+  `test_locality_everywhere` (the last two in `common`), and 17 of the family's 18 nightly items under that manifest,
+  the 16 `test_rate_files_read_all[<f>-*]` parts and `test_locality[<f>]` (T14).
 - There are no CI commit tags. The `check-requests` job that read `@notest`/`@nowheel` was never wired to any job
   (no `outputs:`) and was removed with its tags (T145; owner, 2026-11-26).
 - There is no BASIS CI. `build-basis.yml` was removed (AIUE-178, owner 2026-10-23): its `fusionbillm/basisuedge` image
