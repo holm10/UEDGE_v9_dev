@@ -244,6 +244,14 @@ def reqs(verdict):
     return {names[r] for r in verdict["required"]}
 
 
+# Impact lines (owner D5, 2026-11-29, epic T161; T265): a description that declares a result-moving change in full
+HEX = "3f" * 32
+REGEN = "Impact: docs/physics_specs/newterm.md regen bbb.cfnewterm exit 0 sha256 " + HEX
+DIFF = "Impact: docs/T161-x/T999-y/record.md diff diff exit 0 sha256 " + HEX  # impact.py's diff-mode line
+SWITCH = "Impact: docs/physics_specs/newterm.md switch bbb.cfnewterm exit 0 sha256 " + HEX
+NA = "Impact: not applicable: new rate files, no code change"
+
+
 # ---------------------------------------------------------------- path classes
 
 
@@ -631,7 +639,7 @@ def test_prune_refused_when_sensitive_elsewhere(repo):
     variables = {k: c for k, c in BASE_VARIABLES["fam"].items() if k != "bbb.inert"}
     repo.put_ref("fam", variables, release=V1, serve=False)
     code, v, text = repo.check()
-    assert code == 1 and reqs(v) == {"default"} and v["items"] == ["fam:bbb.inert"]
+    assert code == 1 and reqs(v) == {"default", "impact"} and v["items"] == ["fam:bbb.inert"]
 
 
 def test_rename_with_identical_data(repo):
@@ -665,7 +673,7 @@ def test_runs_form_alone_is_no_change_and_a_changed_value_in_it_is_named(repo):
     m["variables"]["bbb.both"]["applied"] = dict(long, data=[2.86] * 98 + [3.0, -0.0])
     repo.write(G + "references/fam.manifest.json", mf.dumps(m))
     code, v, out = repo.check()
-    assert code == 1 and reqs(v) == {"default"} and v["items"] == ["fam:bbb.both"], out
+    assert code == 1 and reqs(v) == {"default", "impact"} and v["items"] == ["fam:bbb.both"], out
     assert "variant bbb.both changed: applied" in out
 
 
@@ -692,7 +700,7 @@ def test_signed_zero_in_applied_and_d_is_a_change(repo):
     put_values(repo, {"bbb.inert": {"applied": scalar(0.0)}, "bbb.both": {"d": pair(0.0)}}, "base with zeros")
     put_values(repo, {"bbb.inert": {"applied": scalar(-0.0)}, "bbb.both": {"d": pair(-0.0)}})
     code, v, out = repo.check()
-    assert code == 1 and reqs(v) == {"default"} and v["items"] == ["fam:bbb.both", "fam:bbb.inert"], out
+    assert code == 1 and reqs(v) == {"default", "impact"} and v["items"] == ["fam:bbb.both", "fam:bbb.inert"], out
     assert "variant bbb.inert changed: applied" in out and "variant bbb.both changed: d" in out
 
 
@@ -733,7 +741,7 @@ def test_changed_locality_pattern_is_a_default_change(repo):
     changed = (LOC[0], dict(LOC[1], mismatch=LOC[1]["mismatch"] * 2))
     repo.put_ref("fam", BASE_VARIABLES["fam"], locality=changed)
     code, v, text = repo.check()
-    assert code == 1 and reqs(v) == {"default"} and v["items"] == ["fam:locality/steady"], text
+    assert code == 1 and reqs(v) == {"default", "impact"} and v["items"] == ["fam:locality/steady"], text
     assert not any("/locality/" in item for item in v["items"])  # the datasets are judged through guarded
 
 
@@ -763,7 +771,7 @@ def test_locality_variant_rules(repo):
     moved = {"bbb.inert": (dict(LV_ADDED, mismatch=np.array([6e-6])), LV_NONE)}
     repo.put_ref("fam", BASE_VARIABLES["fam"], locality=LOC, loc_variants=moved)
     code, v, text = repo.check()
-    assert code == 1 and reqs(v) == {"default"} and v["items"] == ["fam:bbb.inert"], text
+    assert code == 1 and reqs(v) == {"default", "impact"} and v["items"] == ["fam:bbb.inert"], text
     repo.put_ref("fam", BASE_VARIABLES["fam"], locality=LOC)
     code, v, text = repo.check()
     assert reqs(v) == {"changed", "loosened"} and "[loosened]" in text and \
@@ -807,7 +815,7 @@ def test_locality_pattern_goes_with_its_rename(repo):
     repo.put_ref("fam", renamed, locality=LOC, loc_variants=moved)
     code, v, text = repo.check()
     # bbb.inert is SENSITIVE in oth: not a rename, so its removal is a default change and its pattern a loosening
-    assert reqs(v) == {"default", "changed", "loosened"} and "rename bbb.inert" not in text, text
+    assert reqs(v) == {"default", "impact", "changed", "loosened"} and "rename bbb.inert" not in text, text
     assert "new locality patterns of variants ['bbb.renamed']" in text, text
 
 
@@ -916,7 +924,7 @@ def test_diagnostics_only(repo):
 def test_changed_default(repo):
     repo.put_ref("fam", BASE_VARIABLES["fam"], default=Y * (1 + 1e-6))
     code, v, text = repo.check("Default results: changed\nfam:steady/default")
-    assert code == 1 and reqs(v) == {"default"}
+    assert code == 1 and reqs(v) == {"default", "impact"}
     assert {"fam:steady/default", "fam:timestep/default", "fam:bbb.sens"} <= set(v["items"])
     assert "fam:steady/default" not in v["missing_items"] and "fam:timestep/default" in v["missing_items"]
     paste = text.split("add:\n", 1)[1]
@@ -926,7 +934,7 @@ def test_changed_default(repo):
 def test_changed_sensitive_entry(repo):
     variables = dict(BASE_VARIABLES["fam"], **{"bbb.sens": ("SENSITIVE", 9)})
     repo.put_ref("fam", variables)
-    code, v, _ = repo.check("- **Default results: changed**\n  - fam:bbb.sens.")
+    code, v, _ = repo.check("- **Default results: changed**\n  - fam:bbb.sens.\n" + REGEN)
     assert code == 0 and v["items"] == ["fam:bbb.sens"]
 
 
@@ -948,7 +956,7 @@ def test_changed_owner_state(repo):
 def test_removed_manifest(repo):
     repo.write(G + "references/oth.manifest.json", None)
     code, v, _ = repo.check()
-    assert reqs(v) == {"default", "changed", "loosened"} and v["items"] == ["oth:*"]
+    assert reqs(v) == {"default", "impact", "changed", "loosened"} and v["items"] == ["oth:*"]
 
 
 def test_changed_sigma_is_a_loosening(repo):
@@ -988,7 +996,7 @@ def test_manifest_disagreeing_with_its_datasets(repo):
         m["guarded"]["steady/default"] = "0" * 64
 
     repo.put_ref("fam", BASE_VARIABLES["fam"], edit=tamper)
-    code, v, _ = repo.check("Default results: changed\nfam:steady/default")
+    code, v, _ = repo.check("Default results: changed\nfam:steady/default\n" + REGEN)
     assert code == 1 and any("disagrees with its datasets" in e for e in v["errors"])
 
 
@@ -998,7 +1006,7 @@ def test_dataset_sha_not_matching_the_file(repo):
         m["datasets"]["/index/block"] = "0" * 64
 
     repo.put_ref("fam", BASE_VARIABLES["fam"], edit=tamper)
-    code, v, _ = repo.check("Default results: changed\nfam:index")
+    code, v, _ = repo.check("Default results: changed\nfam:index\n" + REGEN)
     assert code == 1 and any("/index/block" in e and "differs from the manifest" in e for e in v["errors"])
 
 
@@ -1103,7 +1111,7 @@ def line(family, items, n=None):
 
 def test_digest_line_covers_a_family(repo):
     repo.put_ref("fam", FAM_MOVED)
-    code, v, _ = repo.check("Default results: changed: a regeneration\n" + line("fam", FAM_ITEMS))
+    code, v, _ = repo.check("Default results: changed: a regeneration\n" + line("fam", FAM_ITEMS) + "\n" + REGEN)
     assert code == 0 and v["items"] == FAM_ITEMS and v["missing_items"] == [] and v["notes"] == []
     assert v["digests"] == {"fam": [2, sha(FAM_ITEMS)]}
 
@@ -1124,7 +1132,8 @@ def test_digest_of_another_list_covers_nothing(repo, items, n):
 
 def test_a_mismatched_digest_line_leaves_named_items_declared(repo):
     repo.put_ref("fam", FAM_MOVED)
-    code, v, _ = repo.check("Default results: changed\n" + line("fam", FAM_ITEMS[:1]) + "\n" + "\n".join(FAM_ITEMS))
+    code, v, _ = repo.check("Default results: changed\n" + line("fam", FAM_ITEMS[:1]) + "\n" + "\n".join(FAM_ITEMS)
+                            + "\n" + REGEN)
     assert code == 0 and v["missing_items"] == [] and len(v["notes"]) == 1
 
 
@@ -1173,21 +1182,22 @@ def test_digest_above_the_declaration_or_hidden_does_not_count(repo, body):
 def test_families_mix_items_and_digest_lines(repo):
     repo.put_ref("fam", FAM_MOVED)
     repo.put_ref("oth", dict(BASE_VARIABLES["oth"], **{"bbb.inert": ("SENSITIVE", 7)}))
-    code, v, _ = repo.check("Default results: changed\n" + line("fam", FAM_ITEMS) + "\n- oth:bbb.inert\n")
+    code, v, _ = repo.check("Default results: changed\n" + line("fam", FAM_ITEMS) + "\n- oth:bbb.inert\n" + REGEN)
     assert code == 0 and v["items"] == FAM_ITEMS + ["oth:bbb.inert"] and v["missing_items"] == []
-    code, v, _ = repo.check("Default results: changed\n" + line("fam", FAM_ITEMS) + "\n")
+    code, v, _ = repo.check("Default results: changed\n" + line("fam", FAM_ITEMS) + "\n" + REGEN)
     assert code == 1 and v["missing_items"] == ["oth:bbb.inert"]
 
 
 def test_digest_line_of_an_unchanged_family_is_a_note(repo):
     repo.put_ref("fam", FAM_MOVED)
-    code, v, _ = repo.check("Default results: changed\n" + line("fam", FAM_ITEMS) + "\n" + line("oth", ["oth:x"]))
+    code, v, _ = repo.check("Default results: changed\n" + line("fam", FAM_ITEMS) + "\n" + line("oth", ["oth:x"])
+                            + "\n" + REGEN)
     assert code == 0 and v["notes"] == ["a digest line names oth, which has no changed item"]
 
 
 def test_removed_manifest_is_covered_by_its_digest_line(repo):
     repo.write(G + "references/oth.manifest.json", None)
-    body = "Test criteria: changed: c\nTest criteria: loosened: l\nDefault results: changed\n"
+    body = "Test criteria: changed: c\nTest criteria: loosened: l\n" + NA + "\nDefault results: changed\n"
     assert repo.check(body)[0] == 1
     code, v, _ = repo.check(body + line("oth", ["oth:*"]))
     assert code == 0 and v["missing_items"] == []
@@ -1202,10 +1212,10 @@ def test_printed_digest_lines_round_trip(repo):
     printed = repo.lines[repo.lines.index("or, in place of a family's items, its digest line:") + 1:]
     oth = line("oth", ["oth:bbb.inert"]).replace("1 items", "1 item")
     assert printed == ["Default results: changed", line("fam", FAM_ITEMS), oth]
-    assert repo.check("\n".join(printed))[0] == 0
+    assert repo.check("\n".join(printed + [REGEN]))[0] == 0
     md = guard.summary_md(v).splitlines()
     block = md[md.index("- or, in place of a family's items, its digest line:") + 3:]
-    assert repo.check("\n".join(block[:block.index("```")]))[0] == 0
+    assert repo.check("\n".join(block[:block.index("```")] + [REGEN]))[0] == 0
     assert "<details><summary>changed items of fam: 2</summary>" in md and "- fam:bbb.sens" in md
 
 
@@ -1228,7 +1238,8 @@ def test_full_regeneration_fits_the_description_limit():
     items = {f: ["{}:bbb.variant_{:04d}".format(f, i) for i in range(1000)] for f in families}
     found = [guard.Finding("default", "p", "w", it) for its in items.values() for it in its]
     found.append(guard.Finding("loosened", "tests/yldot/harness/state.py", "test code"))  # as PR #75's workflow edit
-    head ="Test criteria: changed: c\nTest criteria: loosened: l\nDefault results: changed: regeneration\n"
+    head = ("Test criteria: changed: c\nTest criteria: loosened: l\n" + REGEN
+            + "\nDefault results: changed: regeneration\n")
     listed = head + "\n".join("- " + it for its in items.values() for it in its)
     assert len(listed) > 65536
     assert guard.judge(found, [], listed)["missing_items"] == []
@@ -1238,6 +1249,156 @@ def test_full_regeneration_fits_the_description_limit():
     assert v["missing_items"] == [] and v["missing"] == [] and v["notes"] == []
     v = guard.judge(found + [guard.Finding("default", "p", "w", "imp7:bbb.extra")], [], body)
     assert v["missing_items"] == sorted(items["imp7"] + ["imp7:bbb.extra"])
+
+
+# ---------------------------------------------------------------- the Impact line (owner D5, epic T161; T265)
+
+MOVES = {  # a moved default (the guarded default, and the variants with it) and a move of one stored variant only
+    "default": lambda repo: repo.put_ref("fam", BASE_VARIABLES["fam"], default=Y * (1 + 1e-6)),
+    "variant": lambda repo: repo.put_ref("fam", dict(BASE_VARIABLES["fam"], **{"bbb.sens": ("SENSITIVE", 9)})),
+}
+REGEN_NOTE = "one of mode regen is required"
+
+
+@pytest.mark.parametrize("move", sorted(MOVES))
+@pytest.mark.parametrize("impact, code, note", [
+    ("", 1, None),
+    (DIFF, 1, REGEN_NOTE),
+    (SWITCH, 1, REGEN_NOTE),
+    (DIFF + "\n" + SWITCH, 1, REGEN_NOTE),
+    (REGEN, 0, None),
+    (DIFF + "\n" + SWITCH + "\n" + REGEN, 0, None),
+    (NA, 0, None),
+    ("Impact: not applicable", 1, "an Impact line not in the form"),  # no justification
+    ("Impact: not applicable.", 1, "an Impact line not in the form"),
+    ("Impact: not applicable\nnew rate files", 1, "an Impact line not in the form"),  # not on the same line
+    (REGEN.replace("exit 0", "exit 3"), 1, "an Impact line not in the form"),
+    ("```\n" + REGEN + "\n```", 1, None),  # hidden: a fence
+    ("<!-- " + REGEN + " -->", 1, None),  # hidden: a comment
+])
+def test_impact_rule(repo, move, impact, code, note):
+    """S5: a change that moves stored results is refused without an Impact line of mode regen (diff and switch lines
+    alone do not do), accepted with one or with Impact: not applicable and a justification on the same line."""
+    MOVES[move](repo)
+    _, v, _ = repo.check()
+    items = v["items"]
+    if move == "default":
+        assert "fam:steady/default" in items
+    else:  # no guarded default moved: only the stored variant's data
+        assert items == ["fam:bbb.sens"]
+    got, v, text = repo.check("Default results: changed\n" + "\n".join(items) + "\n" + impact)
+    assert got == code, text
+    assert reqs(v) == {"default", "impact"} and v["missing_items"] == []
+    assert v["missing"] == ([] if code == 0 else [guard.IMPACT_MISSING])
+    if note:
+        assert any(note in n for n in v["notes"]), v["notes"]
+    else:
+        assert not any("Impact" in n or REGEN_NOTE in n for n in v["notes"]), v["notes"]
+
+
+@pytest.mark.parametrize("text, mode", [
+    (REGEN, "regen"),
+    ("- " + REGEN, "regen"),
+    ("* **" + REGEN + "**", "regen"),
+    ("> " + REGEN, "regen"),
+    ("1. " + REGEN, "regen"),
+    ("Impact: `docs/physics_specs/newterm.md` regen `bbb.cfnewterm` exit 0 sha256 `" + HEX + "`", "regen"),
+    ("Impact: docs/physics_specs/sub/newterm.md regen bbb.cfnewterm exit 0 sha256: " + HEX.upper() + ".", "regen"),
+    (DIFF, "diff"),  # impact.py's diff-mode line (T263)
+    (SWITCH, "switch"),
+])
+def test_impact_line_accepted(text, mode):
+    got = guard.parse_impact(text)
+    assert got["malformed"] == [] and got["not_applicable"] == []
+    assert [x["mode"] for x in got["lines"]] == [mode] and got["lines"][0]["digest"] == HEX
+
+
+@pytest.mark.parametrize("text", [
+    REGEN.replace("exit 0", "exit 3"),  # the check failed
+    REGEN.replace("exit 0", "exit"),
+    REGEN[:-1],  # 63 hex digits
+    REGEN + "a",  # 65
+    REGEN[:-1] + "g",  # not hex
+    REGEN.replace(" regen ", " regenerate "),
+    REGEN.replace(" regen ", " "),  # no mode
+    "Impact: docs/physics_specs/newterm.md regen exit 0 sha256 " + HEX,  # no guard or diff token
+    REGEN.replace("docs/physics_specs/newterm.md", "src/newterm.md"),
+    REGEN.replace("docs/physics_specs/newterm.md", "docs/newterm.md"),  # neither a spec nor a record
+    REGEN.replace("docs/physics_specs/newterm.md", "docs/physics_specs/newterm.txt"),
+    REGEN.replace("docs/physics_specs/newterm.md", "/docs/physics_specs/newterm.md"),
+    DIFF.replace("record.md", "plan.md"),
+    "Impact:",
+    "Impact: see the record",
+    "Impact: not applicable",
+    "Impact: not applicable —",
+    "Impact: not applicableness of the change",
+])
+def test_impact_line_malformed(text):
+    got = guard.parse_impact(text)
+    assert got["lines"] == [] and got["not_applicable"] == [] and len(got["malformed"]) == 1
+
+
+@pytest.mark.parametrize("text", [
+    "impact: " + REGEN[len("Impact: "):],  # the keyword is exact
+    "We say " + REGEN + " here",  # not at the start of the line
+    "Impacts: none",
+    "Default results: changed",
+])
+def test_impact_line_not_counted(text):
+    assert guard.parse_impact(text) == {"lines": [], "not_applicable": [], "malformed": []}
+
+
+@pytest.mark.parametrize("text, why", [
+    (NA, "new rate files, no code change"),
+    ("- **Impact: not applicable** — tolerances only", "tolerances only"),
+    ("Impact: not applicable (new rate tables)", "(new rate tables)"),
+])
+def test_impact_not_applicable_forms(text, why):
+    assert guard.parse_impact(text) == {"lines": [], "not_applicable": [why], "malformed": []}
+
+
+def test_every_impact_line_counts(repo):
+    """Unlike the three declarations (the first line of each), every Impact line is read: a regen line after a diff
+    line meets the rule, and each malformed line is a note."""
+    got = guard.parse_impact("\n".join([DIFF, "Impact: bad", REGEN, NA, "Impact: also bad"]))
+    assert [x["mode"] for x in got["lines"]] == ["diff", "regen"] and len(got["not_applicable"]) == 1
+    assert got["malformed"] == ["Impact: bad", "Impact: also bad"]
+
+
+def test_unneeded_impact_line_is_a_note(repo):
+    repo.write(G + "tools/fetch_data.py", "x = 2\n")
+    code, v, text = repo.check("Test criteria: changed: tool\n" + REGEN)
+    assert code == 0 and "'Impact:' is declared but this change does not need it" in v["notes"], text
+    assert v["required"] == ["Test criteria: changed"] and v["present"] == ["Impact:", "Test criteria: changed"]
+
+
+def test_no_impact_line_for_additions_prunes_and_renames(repo):
+    """Additions, prunes of classes without data and renames with identical data move no stored result."""
+    variables = {k: c for k, c in BASE_VARIABLES["fam"].items() if k not in ("bbb.sens", "bbb.both")}
+    repo.put_ref("fam", dict(variables, **{"bbb.renamed": ("SENSITIVE", 1), "bbb.new": ("SENSITIVE", 5)}))
+    code, v, text = repo.check()
+    assert code == 0 and v["required"] == [], text
+    assert "rename bbb.sens -> bbb.renamed (identical data)" in text and "addition: variants ['bbb.new']" in text
+    assert "prune bbb.both" in text
+
+
+def test_missing_impact_line_is_printed(repo):
+    MOVES["variant"](repo)
+    code, v, text = repo.check("Default results: changed\nfam:bbb.sens\n")
+    assert code == 1 and v["missing"] == [guard.IMPACT_MISSING] and v["impact"] == {"lines": [], "not_applicable": [],
+                                                                                      "malformed": []}
+    assert "required: Default results: changed, Impact:\n" in text + "\n"
+    assert "missing: " + guard.IMPACT_MISSING in text.splitlines()
+    assert "- missing: `{}`".format(guard.IMPACT_MISSING) in guard.summary_md(v).splitlines()
+    code, v, _ = repo.check("Default results: changed\nfam:bbb.sens\n" + REGEN)
+    assert code == 0 and v["impact"]["lines"] == [{"mode": "regen", "source": "docs/physics_specs/newterm.md",
+                                                   "target": "bbb.cfnewterm", "digest": HEX}]
+
+
+def test_impact_line_is_not_a_justification(repo):
+    repo.write(G + "tools/fetch_data.py", "x = 2\n")
+    code, v, _ = repo.check("Test criteria: changed\n" + REGEN)
+    assert code == 1 and v["missing"] == ["Test criteria: changed (with a justification)"]
 
 
 def test_edited_description_rejudges_the_same_diff(repo, monkeypatch, capsys):
@@ -1394,9 +1555,9 @@ def test_only_the_d_of_a_variant_changes(repo):
     repo.put_ref("fam", BASE_VARIABLES["fam"], release=V1,
                  edit=lambda m: m["variables"]["bbb.sens"].update(d=d))
     code, v, text = repo.check()
-    assert code == 1 and reqs(v) == {"default"} and v["items"] == ["fam:bbb.sens"], text
+    assert code == 1 and reqs(v) == {"default", "impact"} and v["items"] == ["fam:bbb.sens"], text
     assert "variant bbb.sens changed: d" in text
-    assert repo.check("Default results: changed\n- fam:bbb.sens")[0] == 0
+    assert repo.check("Default results: changed\n- fam:bbb.sens\n" + REGEN)[0] == 0
 
 
 def test_only_the_datasets_of_a_manifest_change_reverifies_the_externals(repo):
@@ -1719,9 +1880,9 @@ def test_pr_repairing_an_invalid_base_manifest_declares_it(repo):
     invalid_oth(repo)
     repo.put_ref("oth", BASE_VARIABLES["oth"], release=V1)
     code, v, text = repo.check()
-    assert code == 1 and reqs(v) == {"default"} and v["items"] == ["oth:*"] and v["errors"] == []
+    assert code == 1 and reqs(v) == {"default", "impact"} and v["items"] == ["oth:*"] and v["errors"] == []
     assert "base manifest is invalid" in text
-    assert repo.check("Default results: changed\noth:*")[0] == 0
+    assert repo.check("Default results: changed\noth:*\n" + REGEN)[0] == 0
 
 
 # history
@@ -1799,9 +1960,9 @@ def test_invalid_to_eqset_is_a_default_change(repo):
     variables = eqset_base(repo, "INVALID")
     repo.put_ref("fam", dict(variables, **{"bbb.eqs": ("EQSET", 24)}))
     code, verdict, out = repo.check()
-    assert code == 1 and reqs(verdict) == {"default"}
+    assert code == 1 and reqs(verdict) == {"default", "impact"}
     assert "variant bbb.eqs changed: class, layout, sha256" in out and "fam:bbb.eqs" in out
-    assert repo.check("Default results: changed\nit is tested now\nfam:bbb.eqs")[0] == 0
+    assert repo.check("Default results: changed\nit is tested now\nfam:bbb.eqs\n" + REGEN)[0] == 0
 
 
 @pytest.mark.parametrize("cls", ["INVALID", "INERT", "SENSITIVE"])
@@ -1810,9 +1971,9 @@ def test_eqset_to_another_class_is_a_default_change(repo, cls):
     variables = eqset_base(repo)
     repo.put_ref("fam", dict(variables, **{"bbb.eqs": (cls, 5 if cls == "SENSITIVE" else None)}))
     code, verdict, out = repo.check()
-    assert code == 1 and reqs(verdict) == {"default"} and "variant bbb.eqs changed: " in out and "class, layout" in out
+    assert code == 1 and reqs(verdict) == {"default", "impact"} and "variant bbb.eqs changed: " in out and "class, layout" in out
     assert "layout" in out
-    assert repo.check("Default results: changed\nwhy\nfam:bbb.eqs")[0] == 0
+    assert repo.check("Default results: changed\nwhy\nfam:bbb.eqs\n" + REGEN)[0] == 0
 
 
 @pytest.mark.parametrize("kind", mf.STORES)
@@ -1820,7 +1981,7 @@ def test_changed_eqset_data_is_a_default_change(repo, kind):
     """Only the entry's sha256 speaks for the stored datasets: one item, no dataset items, added rows included."""
     variables = eqset_base(repo, kind=kind)
     repo.put_ref("fam", dict(variables, **{"bbb.eqs": ("EQSET", 25)}), kind=kind)
-    code, verdict, out = repo.check("Default results: changed\nwhy\nfam:bbb.eqs")
+    code, verdict, out = repo.check("Default results: changed\nwhy\nfam:bbb.eqs\n" + REGEN)
     assert code == 0, out
     assert "variant bbb.eqs changed: sha256" in out
     assert "dataset /steady/eqset" not in out
@@ -1833,8 +1994,8 @@ def test_changed_layout_is_a_default_change(repo, key, value):
     variables = eqset_base(repo)
     repo.put_ref("fam", variables, edit=lambda m: m["variables"]["bbb.eqs"]["layout"].update({key: value}))
     code, verdict, out = repo.check()
-    assert code == 1 and reqs(verdict) == {"default"} and "variant bbb.eqs changed: layout" in out
-    assert repo.check("Default results: changed\nwhy\nfam:bbb.eqs")[0] == 0
+    assert code == 1 and reqs(verdict) == {"default", "impact"} and "variant bbb.eqs changed: layout" in out
+    assert repo.check("Default results: changed\nwhy\nfam:bbb.eqs\n" + REGEN)[0] == 0
 
 
 def test_removed_eqset_entry_is_a_default_change(repo):
@@ -1842,9 +2003,9 @@ def test_removed_eqset_entry_is_a_default_change(repo):
     eqset_base(repo)
     repo.put_ref("fam", BASE_VARIABLES["fam"])
     code, verdict, out = repo.check()
-    assert code == 1 and reqs(verdict) == {"default"}
+    assert code == 1 and reqs(verdict) == {"default", "impact"}
     assert "variant bbb.eqs removed, EQSET in a base manifest" in out
-    assert repo.check("Default results: changed\nwhy\nfam:bbb.eqs")[0] == 0
+    assert repo.check("Default results: changed\nwhy\nfam:bbb.eqs\n" + REGEN)[0] == 0
 
 
 def test_removed_entry_eqset_in_another_family_is_a_default_change(repo):
