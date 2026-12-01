@@ -43,6 +43,10 @@ container, CI, a remote host), run the same command there at its smallest size f
 the tool's smallest or dry-run mode, or a single item; if it has none, say so in the report), so mount, path and
 environment assumptions fail in a minute (AIUE-94: the first release run in
 the Linux image failed after about 40 minutes because the container mounts only `tests/`).
+Before a validation run longer than about 15 minutes, compare the smoke run's output with every expected outcome in
+the plan: an outcome it contradicts or does not cover (a variant, a new negative control) is updated in the plan as a
+divergence first (step 2d), and frozen expectations are re-frozen before the batch starts (T263: a two-hour batch ran
+on an expected `impact.py diff` exit 0 that its smoke run had already contradicted).
 When a validation run is expected to take more than about 30 minutes (an *assumed* estimate, or none, counts as
 longer), start at once everything that does not depend on it (the serial bitwise check, writing the reviewer prompt,
 the base check), within the free cores (other tickets' runs count, `process-tiers.md` → Session SOP). A duration
@@ -89,7 +93,10 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
   "Plan amended: <why>"` and `ticket-page T<N> publish` (the record cites the new date and sha256). Then re-read
   every working document and code-facts passage written before the amendment (`pr-body.md`, `handoff.md`, context
   claims and the evidence they cite) and bring them in line before the review round (T145: the PR body still
-  described the dropped cp39 legs; T217).
+  described the dropped cp39 legs; T217). An owner decision that changes what is tested (a new or changed override,
+  set, family or mutation header, or another family's stored data) counts as an amendment for this re-read, with or
+  without a published plan change: re-check also the release scope (the dispatch's `families`) and the PR body's
+  `Default results:` / `Test criteria:` lines (T236).
 - At the end (after step 4): `ticket-page T<N> progress "execute done: tasks <list>, commits <first>..<last>"` (one
   line for the epic's `progress.md`) and **one** `ticket-page T<N> log Progress "execute: tasks <list> done, commits
   <first>..<last>; <deviations or none>"`.
@@ -118,10 +125,27 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
   --format='%h %cs' -- 'docs/*/T<N>-*/record.md'`; a worktree-isolated session runs it as `cd <tracker checkout> &&
   git log …` in a command of its own, as `prime` Step 3 does) and the date of its latest Findings and decisions
   entry, or "none". A shared step without that line is not done (AIUE-253 repeated AIUE-240's miss; T41).
+- Before a publishing `regenerate-references.yml` dispatch, list the variant ids that are new against the last
+  preview replayed on a `--noopt` build (every id of a new family, every id added to an existing family since) and
+  replay them: `tests/yldot/tools/variant_tolerances.py replay` from a `--noopt` venv against a host preview of the
+  dispatched commit replays every SENSITIVE and EQSET variant of the families named, so read those ids' rows. Each
+  entry beyond its tolerance is an owner question before the dispatch; the Progress entry that logs the dispatch
+  names the replayed ids (T236: slab_fixrb2's `com.isnonog=1`, added after the new families' `--noopt` comparison,
+  failed it only after yldot-data-v40 was published).
+- A dispatch from a PR branch generates from the remote tip (`--ref <branch>`): `git ls-remote origin <branch>` must
+  print the local tip that was validated (after a rebase, the owner's force push comes first), and the dispatch
+  request names that sha (T16: the remote still held the pre-rebase tip). Auto mode refuses a publishing dispatch
+  for an agent: at the owner's go, after the re-read above, give the owner the exact `gh workflow run
+  regenerate-references.yml --repo holm10/UEDGE_v9_dev --ref <branch> -f families=… -f mode=… -f publish=true`
+  command and wait for the run URL; then check the run's head sha (`gh run view <run> --json headSha`) against that
+  tip (T306).
 - After a publishing `regenerate-references.yml` dispatch from a PR branch, push nothing to the branch until its
   `publish` job is done (`testing.md` → `regenerate-references.yml`; T46). Push the data-only commit and the
   code-facts commit that adds the release's line to `testing.md` (Families) together, the code-facts one first or in
-  the same push, so one CI round covers both (T22: a second round of about 40 min; T204).
+  the same push, so one CI round covers both (T22: a second round of about 40 min; T204). After the data commit, move
+  the family's local preview `references/<f>.h5` (gitignored) out of the tree before running the tests:
+  `fetch_data.py` refuses a regular file whose SHA-256 differs from the manifest (T21: 6 errors and 5 failures until
+  it was moved).
 - When a family's default results move on purpose, the mutation matrix runs on the trial generation's references (a
   local preview of the `yldot-generated` artifact, `testing.md` → `regenerate-references.yml`) before the publish
   approval. A gate question to the owner (G1-G4) lists, for every family of the mutation, its margin (`max_ratio`)
@@ -141,7 +165,18 @@ After completing implementation tasks:
 - Add any test or example artefacts the plan specifies. Regression cases live in `tests/yldot`
   (families and variants; a new `+input` switch gets its variant as
   `.claude/context/physics-workflow.md` → A new switch in the yldot suite says). Do not invent a new test location,
-  and never edit a tolerance, override or manifest to make a test pass (AIUE-9 decision 23)
+  and never edit a tolerance, override or manifest to make a test pass (AIUE-9 decision 23). A deck change after
+  intake updates the family's `[source] input_changes` (or `[reference_state] origin`) in `family.toml` in the same
+  commit (T21: code review caught a stale one)
+- Round-off tolerances: an owner answer on `measure_roundoff.py` items goes into its `OWNER_ANSWERS` and
+  `OWNER_ITEMS_ANSWERED`, never into `tests/yldot/tolerances.toml` by hand, which `analyze --write` regenerates
+  (T14). Before the review, `analyze --write` into scratch copies of `families/` and `tolerances.toml`
+  (`--families`, `--toml`) must reproduce the committed `tolerances.toml` and every `sigma.h5` byte for byte (exit
+  3, items raised, is normal), and again after every rebase that merges `tolerances.toml` or a `sigma.h5`, over the
+  base's input set (the last analyze input a sibling recorded) with this branch's collections (T306). The record
+  names the input directory of the current collections (`analyze input: <path>`), updated whenever the states are
+  regenerated, so a later rebase reruns on that set (T16: a rerun on the collections from before a regeneration
+  raised 530 items, not 528)
 - Tooling: before the review gate, break each rule the tool applies to data once (a one-line mutation), confirm a
   test fails, and restore it; list the mutations in the handoff note (T32: 3 of 9 one-rule mutations survived T6's
   first selftest). A mutation that cannot change behaviour (an equivalent one, e.g. `match` → `search` on a
