@@ -409,6 +409,8 @@
  "tests/yldot/harness/__init__.py:10": "os.environ[\"OMP_NUM_THREADS\"] = \"1\"",
  "tests/yldot/harness/build.py:17": "# every BuildLimitWarning's message starts so: pytest -W \"error:<REPORTED>:UserWarning\" turns them into failures",
  "tests/yldot/harness/build.py:19": "REPORTED = \"reported, not failed\"",
+ "tests/yldot/harness/process.py:103": "def isolated():",
+ "tests/yldot/harness/process.py:117": "os.chdir(cwd)",
  "tests/yldot/harness/process.py:163": "mode = os.environ.get(\"YLDOT_START_METHOD\") or (",
  "tests/yldot/harness/store.py:286": "tol: the per-entry tolerances. With w_i = 1/tol_i (a sketch store's weights, AIUE-174) one entry moved by m * tol_i",
  "tests/yldot/test_make_references_unit.py:417": "assert m[\"release\"] is not None, p.name",

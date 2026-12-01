@@ -113,6 +113,10 @@ AIUE-216).
   2026-11-28 with plain `multiprocessing`, Python 3.14.3: a variable set after the first start reached a spawn child,
   not a forkserver one). The forkserver's heap layout follows the environment size at that first start too
   (presumed, from T192's CI probe run 45867784394).
+- **The yldot `Runner` switches the parent's cwd and `HOME` while a child starts.** `isolated()` sets both to its
+  isolation directory around each child start (`tests/yldot/harness/process.py:103-117`). A script that evaluates on
+  threads, or does anything else meanwhile, uses absolute paths: T299's probe saved `.npz` files under a relative
+  path from 5 threads, and a write during a start failed with FileNotFoundError (T299).
 - **pytest's `-W` cannot name a warning class from `tests/yldot`.** `-W` (and `filterwarnings` in an ini) imports the
   warning's class before `tests/` is on the path, so `-W error::yldot.<module>.<Class>` fails ("Failed to import
   filter module 'yldot'"; AIUE-96, AIUE-189). Give such warnings a fixed message prefix and filter on it with a

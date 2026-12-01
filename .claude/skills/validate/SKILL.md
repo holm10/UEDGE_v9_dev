@@ -29,7 +29,10 @@ judged by its CI run on the PR.
 Immediately before the full run, `git fetch origin v9-develop`. If it moved past the branch's merge base (`git
 merge-base HEAD origin/v9-develop` is not `origin/v9-develop`'s sha), rebase first and re-run the drift check below,
 so the gate runs on the tree the PR will merge (AIUE-204: the base moved twice during AIUE-103, and one full run was
-repeated).
+repeated). If the base moved after the gate ran and the new commits touch only `.claude/`, `CLAUDE.md` or other files
+no build or test reads, rebase, rerun the drift check, and record in Progress that
+`git diff <validated sha> HEAD -- . ':(exclude).claude' ':(exclude)CLAUDE.md'` is empty: the gate stands. Any other
+file on the base (product, `tests/`, workflows) means the gate runs again on the rebased tree (T225).
 
 ```bash
 uv run .claude/hooks/change_kind.py --range origin/v9-develop...HEAD
@@ -119,6 +122,9 @@ the reference data first and nothing skips (`.claude/context/testing.md` → the
   the PR-tier bullet of the yldot suite, for both tiers) are recorded limits: ⚠️, not ❌; any other is the change's. That list is the only copy (T192
   spent a base-tree check on two that only it named; T214).
 - A failure that the base venv's run shows too is ⚠️ pre-existing (quote it and say so); any other is the change's.
+- An installed host preview (a manifest with `release` null) fails `test_manifests_with_data` by design: run the PR
+  tier on the committed manifests (move the preview's manifest and `.h5` aside first), and the family's shard against
+  the preview separately (T237).
 - Never pass `--yldot-no-fetch`, and never edit a tolerance, override, manifest or `family.toml` to get green. A test,
   variant or block that behaves irregularly goes to the epic owner (AIUE-9 decision 23).
 
@@ -174,7 +180,10 @@ not the gate).
 ## 5. Serial old-vs-new bitwise check (when `change_kind.py --range` lists a Fortran source on its `HIGH-RISK` or `FORTRAN` line, or a `.v` file or `ppp/` changed; a build file alone on the `HIGH-RISK` line does not count)
 
 Run `tests/deterministic_omp/harness/serial_check.py` against base venvs of the branch point, as in
-`.claude/context/testing.md` → "Serial old-vs-new bitwise check" (four venvs from clean committed trees). ✅ on
+`.claude/context/testing.md` → "Serial old-vs-new bitwise check" (four venvs from clean committed trees). Base venvs
+come from a persistent `uedge-wt/base-<sha>` worktree (`testing.md` → Reuse builds), never a scratch one:
+`serial_check` reads each venv's install source, and a removed worktree makes the gate `INCOMPLETE … source unknown`
+(T225). ✅ on
 `RESULT: AGREE (bitwise identical; complete gate)`. For an intended change to results (a bug fix or physics that is
 meant to move cases), ⚠️ when exactly the cases the plan or RCA names move, ❌ for any other. Quote the `RESULT` line.
 
