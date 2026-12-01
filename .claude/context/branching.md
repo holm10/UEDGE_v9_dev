@@ -151,7 +151,9 @@ move the same reference families share one CI cycle and one regeneration.
 - A batch is never stacked and is not an integration branch. Batches that share source files or regenerated families
   are ordered; the later one rebases onto the earlier one's merge and regenerates on top of it.
 - How `plan-feature`, `execute`, `validate`, the review gates and `commit` run on a batch, and the staggered start of
-  the batches (`run-batches`), are T338's; until it lands the coordinator applies these rules by hand.
+  the batches (`run-batches`), are T338's; until it lands the coordinator applies these rules by hand. One trap
+  meanwhile: `validate` reads the ticket key from the branch name when no `--ticket` is given, and on a batch branch
+  that is the epic's key, so pass `--ticket T<N>` for each ticket's Validation entry.
 
 **Stacked tickets.** A ticket that depends on an unmerged ticket branches from that ticket's branch, and its PR
 targets that branch. After the parent merges, rebase it onto `v9-develop` (`git rebase --onto v9-develop <parent>`).

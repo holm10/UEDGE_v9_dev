@@ -21,6 +21,7 @@ Summary. Decide by **what the change touches**, not by effort. When in doubt, ta
 
 **A batch** of an epic's tickets (`batch-epic`; `branching.md` → Batched PRs) takes its highest ticket's tier, and
 the gates and budgets of that tier apply to the batch as a whole.
+
 **Other Fortran** = any Fortran source outside the L list: `.m` (`bbb/griddubl.m`, `bbb/geometry.m`, `svr/daspk.m`,
 …), `.F90` and hand-written `.f` (`com/*.f`, `ncl/*.f`, `svr/daux1.f`, `svr/petsc-uedge.F90`): at
 least M, from planning on. It needs no plan review, but its implementation review runs in full on Opus and its

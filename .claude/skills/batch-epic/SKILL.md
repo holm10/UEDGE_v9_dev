@@ -7,7 +7,8 @@ argument-hint: "T<E> [--tickets T<a>,T<b>,...] [--tracker-dry-run] [--no-tracker
 # /batch-epic: group an epic's tickets into batched PRs
 
 One PR per ticket makes every ticket pay a CI cycle (about an hour) and, when it moves stored results, a
-`regenerate-references.yml` run (27 min to about 4 h), with reference releases serialised. A **batch** is one branch,
+`regenerate-references.yml` run (minutes on a small family, hours on an owner family: an `--only` dispatch on d_c,
+large_dd2c and imp7 took 316 min, `testing.md` → `regenerate-references.yml`), with reference releases serialised. A **batch** is one branch,
 one PR with one commit per ticket, one regeneration and one CI cycle (`.claude/context/branching.md` → Batched PRs).
 This skill decides the batches; running them is T338's (until it lands, by hand under that rule). The worked example
 is T107's `## Batches` (tracker `docs/T107-fix-boundary-condition-bugs-and-inconsis/breakdown.md`, 2026-12-01).
@@ -79,7 +80,8 @@ T134's claim that it moves large_dd2c and imp7 did not hold). Write the survey t
 The cost is the regeneration, not the code. A fix that moves a family's default regenerates every entry of that
 family, and an `--only` dispatch on an owner family still re-runs its default and its stored variant locality
 patterns (`.claude/context/testing.md` → `regenerate-references.yml`, AIUE-242): any move on an owner family costs
-about a full regeneration of it (0.5-4 h), while entries on a small family are cheap. So the batches are built
+about a full regeneration of it (hours: imp7's 22 children took 18549 s in that run), while entries on a small family
+are cheap. So the batches are built
 around the owner families, and the rest rides along. Apply these steps in order, and write each step's result to the
 working copy:
 
@@ -140,10 +142,12 @@ Write the batches and the order to the working copy in the shape of `## Batches`
 
 ### Step 5: Gate
 
-1. One `uedge-reviewer` round (`model: sonnet`) on the working copy, with the sha and this checklist: each "default
-   moves", "regenerates" and "unreachable" claim against its code and deck lines; each step of Step 3 (units kept
-   whole, undecided tickets by their recommended option, no ticket in two batches, concurrent batches disjoint in
-   regions and families, every split or merge named as an owner question); the order against Step 4. Round 2
+1. One `uedge-reviewer` round (`model: sonnet`, `stage: plan`: the batching is the epic's plan) on the working copy,
+   with the sha and this checklist: each "default moves", "regenerates" and "unreachable" claim against its code and
+   deck lines; each step of Step 3 (the close list, units kept whole, undecided tickets by their recommended option,
+   only every-family units in the last batch, B0 holding only no-move units, no ticket in two batches, each batch's
+   tier, concurrent batches disjoint in regions and families, every split or merge named as an owner question); the
+   order against Step 4. Round 2
    only for an open BLOCKER or MAJOR, as a verification round (`process-tiers.md`); minors are fixed or declined in a
    line.
 2. **The owner approves.** AskUserQuestion with the batch table (batch, tickets, families regenerated, runs beside,
@@ -157,7 +161,7 @@ Write the batches and the order to the working copy in the shape of `## Batches`
    - `breakdown.md`: the `## Batches` section after the tickets (a re-run replaces it), with a dated line saying who
      asked and when, then: **Survey** (sha, agents, spot checks), **Principle** (Step 3's first paragraph),
      `### Survey per ticket` (the table of Step 2), `### The batches` (Batch, Tickets, Regenerates, Runs beside,
-     Wave, Branch `feature/v9-T<E>-B<k>-<slug>`), the pairs, `### Order (staggered)`, `### Rules for a batch that
+     Wave, Branch `feature/v9-T<E>-B<k>-<slug>`), the units of Step 3 rule 3 (T107: "Pairs kept together"), `### Order (staggered)`, `### Rules for a batch that
      moves results` (as T107's: the plan names the entries each ticket moves; local attribution per commit; the
      regeneration runs on the batch's final code, and a decision that arrives after its batch has dispatched moves
      the ticket to the next batch on the same families), `### Findings from the survey`, `### Decisions` (owner,
