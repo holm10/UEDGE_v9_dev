@@ -143,8 +143,21 @@ OWNER_ANSWERS = (
     "with the compiled Fortran of 5a29d8e7) to the input set of T16 and T15, so the other families' sigma is "
     "unchanged and no rtol moves; their 56 new floor groups per configuration (35 and 21, as their T16 twins' 34 and "
     "21) are accepted with the PRD 7.4 floor unchanged",
+    "2026-11-30, T237 (owner, in session): sf75_imp6 (snowflake75, sf105_imp6 mirrored) is added from its own "
+    "collections (mac-serial and mac-noopt of d35883d1, linux-serial in the pinned image at a3d4ae99, all with the "
+    "compiled Fortran of 5a29d8e7) to T236's input set, so the other families' sigma is unchanged and no rtol moves; "
+    "its 58 new floor groups over 10 % (29 per configuration: sf105_imp6's 28 with up[2] pf_b mirrored to pf_a, plus "
+    "ni[4] core at 50 of 476) are accepted with the PRD 7.4 floor unchanged",
+    "2026-11-30, T300 (owner, in session): sf45_imp6, sf15_imp6, sf15a_imp6, sf165_imp6 and sf75i_imp6 (the INGRID "
+    "snowflake families, decks with com.epslon = 1e-3: without it the y-guard rows' macOS -O3 (FMA) round-off at "
+    "their steep plate corners raised up, ng, te, ti and phi 8.5x-59x, T300 task 8, T319) are added from their own "
+    "collections (mac-serial and mac-noopt of d35883d1, linux-serial in the pinned image at 81fca0a1, all with the "
+    "compiled Fortran of 5a29d8e7) to T237's input set, so the other families' sigma is unchanged and no rtol moves; "
+    "their 406 new floor groups over 10 % (203 per configuration: 43, 38, 36, 47 and 39) are accepted with the PRD "
+    "7.4 floor unchanged",
 )
-OWNER_ITEMS_ANSWERED = 666  # the owner items of the run those answers cover (333 floor groups per configuration)
+OWNER_ITEMS_ANSWERED = 1130  # the owner items of the run those answers cover (565 floor groups per configuration)
+# T237 wrote its answer and 724 into tolerances.toml by hand; T300 carries both here, so analyze --write keeps them
 
 
 class Stop(Exception):
