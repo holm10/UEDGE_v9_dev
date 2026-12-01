@@ -10,7 +10,9 @@ name: yldot nightly tier
 # imp7, the slowest, as five (four locality legs of 4-6 tests, at most 2 rounds each, and the rest); sf105_imp6 (T21;
 # owner, 2026-11-29, Q6) as five (two locality legs of 7-8 tests, the other 5 locality tests with the 16 rate-file
 # parts, the inert variants, and the rest), and sf75_imp6, its mirror at the same cost (T237; owner, 2026-11-30), with
-# the same five legs. A family's -k
+# the same five legs; the five INGRID snowflake families (T300: sf45_imp6, sf15_imp6, sf15a_imp6, sf165_imp6,
+# sf75i_imp6, about 0.4x sf75_imp6's cost each) as two legs each, the locality tests and the rest (owner, 2026-11-30,
+# T300 D5: 43 legs in all, 44 jobs with build-serial). A family's -k
 # expressions partition its shard: together its legs are exactly the shard. --dist worksteal: xdist's default
 # schedule hands each worker a run of consecutive tests first, which put all of imp7's locality tests on one worker.
 # Budget: <= 60 min wall for the whole run (PRD 7.9). The common shard has no nightly test today: its exit 5 ("no
@@ -106,6 +108,11 @@ jobs:
           - shard: dnull_imp2
           - shard: sf105_imp6
           - shard: sf75_imp6
+          - shard: sf45_imp6
+          - shard: sf15_imp6
+          - shard: sf15a_imp6
+          - shard: sf165_imp6
+          - shard: sf75i_imp6
         include:   # applied after exclude: new combinations, complementary legs per family
           - shard: imp7
             leg: locality-g
@@ -164,6 +171,36 @@ jobs:
           - shard: sf75_imp6
             leg: rest
             select: "not test_locality.py and not test_rate_file_reads.py and not test_inert"
+          - shard: sf45_imp6
+            leg: locality
+            select: "test_locality.py"
+          - shard: sf45_imp6
+            leg: rest
+            select: "not test_locality.py"
+          - shard: sf15_imp6
+            leg: locality
+            select: "test_locality.py"
+          - shard: sf15_imp6
+            leg: rest
+            select: "not test_locality.py"
+          - shard: sf15a_imp6
+            leg: locality
+            select: "test_locality.py"
+          - shard: sf15a_imp6
+            leg: rest
+            select: "not test_locality.py"
+          - shard: sf165_imp6
+            leg: locality
+            select: "test_locality.py"
+          - shard: sf165_imp6
+            leg: rest
+            select: "not test_locality.py"
+          - shard: sf75i_imp6
+            leg: locality
+            select: "test_locality.py"
+          - shard: sf75i_imp6
+            leg: rest
+            select: "not test_locality.py"
     env:
       SHARD: ${{ matrix.shard }}
       LEG: ${{ matrix.leg }}

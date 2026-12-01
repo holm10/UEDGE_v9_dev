@@ -10,7 +10,8 @@ diverges from 105's. A family of its own would only duplicate sf105_imp6's sweep
 The isnfmiy = 1 refusal: allocate stops for every snowflake angle above 15 (bbb/odesetup.m, "isnfmiy=1 not option
 here"). It is raised before the grid is used, so all five angles run on sf105_imp6's files; the control is the plain
 sf105_imp6 run (isnfmiy = 0) of the first test. Never a 15 control on this grid: a grid that does not fit
-com.geometry hangs pandf's core walk (tracker T295).
+com.geometry hangs pandf's core walk (tracker T295). On their own grids, the INGRID families sf45_imp6, sf75i_imp6 and
+sf165_imp6 run 45, 75 and 165 with isnfmiy = 0 in every test of their shards (tracker T300).
 
 Both tests take the family as their parameter, so they run in sf105_imp6's shard (tools/shards.py), PR tier.
 """
