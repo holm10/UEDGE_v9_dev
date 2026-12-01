@@ -56,6 +56,8 @@ review, but is at least M: its implementation review runs on Opus (`FORTRAN: yes
 
 - Edit the hand-written sources named in the RCA, never generated files (`CLAUDE.md` → Hard rules).
 - Follow surrounding style (the conventions of the module for the source's form, `xerrab`/`remark`, `ixm1`/`ixp1`, `Selec` ranges).
+- A new refusal or guard goes after every input of its condition is set (`plan-feature` step 7, "A refusal or
+  guard"; T225).
 - Keep the change minimal; note any related code that needs the same fix (other BC branches, the other
   X-point, other species loops) and fix it consistently.
 - Comment non-obvious fixes briefly (what was wrong, not the history).
