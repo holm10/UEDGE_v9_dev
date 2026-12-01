@@ -100,7 +100,15 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    the second dispatch got v11), and it records the N it got in its record. A hand publish with
    `release_data.py` (no `--renumber`) still reserves N = highest + 1 as a Findings and decisions entry once the owner
    agrees (AIUE-161 planned v8 while AIUE-174 held v7 with no manifests yet). Planning reads the in-flight tickets'
-   records for both (`testing.md` → Tools, `release_data.py`; AIUE-207). When another in-flight ticket regenerates
+   records for both (`testing.md` → Tools, `release_data.py`; AIUE-207). A new owner family reaches CI by a two-step
+   bootstrap (owner, 2026-11-29, T21 Q3; T14): (1) commit an assets-only manifest (externals the family's files,
+   release vN, no reference); (2) open the draft PR, and the owner publishes vN by hand (`release_data.py --tag
+   yldot-data-vN --target <sha> --publish`); (3) dispatch the sweep (vN+1); (4) make the data commit. The plan lists
+   the tests the assets-only manifest fails by design, from a probe run with that manifest of the whole PR tier
+   (`common` shard included) and of the family's nightly legs (T21 predicted 3 from the family's shard, and 4 failed;
+   T14's list is in `testing.md` → `regenerate-references.yml`). With two intakes in flight, the second waits for the
+   first's merge, rebases, merges `OWNER_ANSWERS`, re-runs `analyze --write` over all families, then commits its
+   manifest naming the next free N (owner, 2026-11-28). When another in-flight ticket regenerates
    the same family, which ticket owns the release (one joint run or two, and the order) is an owner question at
    planning, asked after reading the sibling's record; the answer goes in Notes and in both records' Findings and
    decisions. Never defer it to PR time (AIUE-253, AIUE-254; T42). Read the sibling tickets' Findings and
@@ -133,16 +141,31 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    CPU it was measured on, and a job limit is checked against the slowest model the job accepts (AIUE-214: the fastest runner seen set
    two wrong ETAs; `testing.md` → `regenerate-references.yml`). A `regenerate-references.yml` dispatch's ETA comes
    from the measured child times in `testing.md`, not from the variant count (AIUE-242: an `--only` dispatch planned
-   as "well under 350 min" took 316). A run of a suite in a slower build (`-O0`, `--coverage`, `--checkbounds`) checks
+   as "well under 350 min" took 316). For new families with no CI run yet, the ETA comes from the CI child walls in
+   `testing.md`: per family, the closest existing family's (same grid size, same locality set) scaled by evaluation
+   count, on the slowest CPU model seen, combined as the dispatch runs them (one family alone `--jobs` children at a
+   time, several one process each; `testing.md` → `regenerate-references.yml`). A re-estimate at execute follows the
+   same rule. A ratio of host-preview child times is never an ETA (T300: re-estimated at 90-100 min from macOS `-O0`
+   preview child times, the run took 137.5 min, its 19 locality children per family dominating the CI wall time).
+   A run of a suite in a slower build (`-O0`, `--coverage`, `--checkbounds`) checks
    every harness timeout it can hit, not only the largest. That covers the per-child `timeout_s` for the most
    expensive single child (`--durations` from a CI or base run, scaled by the measured slowdown and by the planned
    worker count's load), as well as the locality factor. A margin under about 2× is an owner question at planning
    (AIUE-246: `test_inert[imp7-bbb.isdtsfscal]` was killed at 120 s in the -O0 coverage run).
+   A local run of an hour or more that the acceptance judges by timeouts or wall time names a reference run of the
+   same build and worker count (its JUnit file, in `../uedge-wt/data/<KEY>/`) and the rule for a slow run: compare per
+   test with the reference, and count a child as a load timeout when its siblings slowed by the same factor. It also
+   notes any load the base adds, such as a new test that runs children in parallel (T224: two 3.8 h coverage runs on
+   a shared Mac ended with 5 and 2 timeouts, of children that took ≤ 1503 s and ≤ 35 s in T20's run of the same build).
    A change that adds tests to an existing CI leg (a nightly `-k` leg or a PR shard) also checks the per-child
    `timeout_s` of the tests already in that leg: their `--durations` on the slowest CPU model the leg has drawn (`gh run
    list` of the workflow; the nightly legs print the model (the `model name` echo of `.github/workflows/nightly-tests.yml`), the PR tier only
    `nproc`), compared on that one model, against the timeout with the leg's new load. Under 2× is an owner question at
-   planning (owner, 2026-11-28, T224 D2: at least 2× on AMD EPYC 7763 under full nightly load). A planned test never
+   planning (owner, 2026-11-28, T224 D2: at least 2× on AMD EPYC 7763 under full nightly load). A new or extended
+   nightly leg also checks its slowest single test against the leg's pytest `--timeout` (1800 s,
+   `.github/workflows/nightly-tests.yml`) on the slowest CPU model the nightly legs have drawn (`testing.md`'s CPU
+   ratios); under 2× is an owner question at planning (T21: the per-child check passed at 3.7×, but sf105_imp6's
+   slowest locality test took 914 s on an EPYC 9V74, about 1050 s on a 7763). A planned test never
    runs evaluations concurrently inside one item (threads or processes): CI runs one xdist worker per vCPU, so split
    the work into parametrized items (T220: #143's four-thread item got `test_inert[imp7-bbb.isdtsfscal]` killed at
    120 s in the same leg; T227).
@@ -211,6 +234,17 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
      dispatch (`execute` 2e); each entry that differs by more than its tolerance is listed and is an owner question
      before the dispatch (T22: `d_mols_tg-bbb.sigvi_floor` was round-off-dominated, seen only on the CI artifact
      after a 2 h release run; T202; T236: an id added after the comparison failed it only after the release).
+   - **A new family, or a deck change of one,** probes one child's peak RSS over the process tree at the worker count
+     CI runs (4 on the 16 GB runners): the harness's forkserver children report 0 in `RUSAGE_CHILDREN`, so sample the
+     tree (`ps` of the child's pid and its descendants). When 4 × the peak exceeds about half the runner's memory,
+     that is an owner question at planning; a runner lost without a log is memory first (T21: 4.1 GB per child with
+     `premeth = "banded"` lost the runners, 1.3 GB with `"ilut"`). Its states need not be converged: the suite checks
+     yldot and the Jacobian at a fixed state, so a state is chosen by its ratio rule and σ (`accepted_ratio` for
+     blocks far from balance), not by Newton convergence (`testing.md` → Families; owner, T21, T15). A new owner
+     family's nightly cost (legs, `-k` splits) is measured with a manifest that names its release assets installed: a
+     local preview's manifest names none, so its variant items are not nightly (`tests/yldot/test_variants.py:53-57`)
+     and the run under-counts. Never copy a sibling family's leg count (T14: two legs copied from dnull_imp2, 34
+     nightly items timed, not 994; measured, the shard took 8.3 min locally and 15.8 min on CI, one leg).
 8. Use `research-agent` instances in parallel only when the user has asked for subagents.
 
 ## Phase 3: External research (when needed)
