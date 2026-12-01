@@ -123,6 +123,7 @@ branch.
 | Tracker ticket | `feature/v9-T<N>-<slug>`, e.g. `feature/v9-T12-freeze-bbb` (or `bugfix/v9-T<N>-<slug>`), `<N>` the tracker issue number | `v9-develop`, or the branch of the ticket it depends on (stacked) | product, incl. an approved physics spec (+ code-facts) |
 | Jira ticket (legacy: In Progress at the switch) | `feature/v9-<KEY>-<slug>`, e.g. `feature/v9-AIUE-12-freeze-bbb` (or `bugfix/v9-<KEY>-<slug>`) | as a tracker ticket | product, as a tracker ticket |
 | GitHub issue | `bugfix/v9-issue-<N>-<slug>` | `v9-develop` | product |
+| Batch of an epic's tickets | `feature/v9-T<E>-B<k>-<slug>`, e.g. `feature/v9-T107-B1-gas-walls` (or `bugfix/v9-T<E>-B<k>-<slug>` when every ticket is a bug), `<E>` the epic, `B<k>` the batch in its `## Batches` | `v9-develop` (never stacked) | product, one commit per ticket (Batched PRs, below) |
 
 An epic has no branch of its own (no planning branch; see above).
 
@@ -133,6 +134,24 @@ its commits and its PR belong to.
 **One branch per ticket, not per epic.** An epic is the set of its ticket PRs. Use an epic integration branch
 (`feature/v9-<EPIC>-integration`) only when tickets really can't land on `v9-develop` one by one. Say so
 in the spec breakdown, and target the ticket PRs at it.
+
+**Batched PRs (T327).** The one exception to one branch per ticket: a batch from the owner-approved `## Batches`
+section of an epic's `breakdown.md` (`batch-epic`, or `spec` → Step 3) is one branch and one PR, so the tickets that
+move the same reference families share one CI cycle and one regeneration.
+- Branch `feature/v9-T<E>-B<k>-<slug>` off `v9-develop`, worktree `../uedge-wt/T<E>-B<k>` with its own venv, working
+  folder `.claude/work/T<E>-B<k>/`. The epic key and batch number stay fixed when the batch's tickets change at a
+  re-plan (`change_kind.py` treats it as a ticket branch: probed 2026-12-01 with `--branch
+  feature/v9-T107-B1-gas-walls`, `(ticket)`, `OK`).
+- One commit per ticket, its subject ending `(tracker T<N>)`. The PR description lists each ticket with its commit and
+  the `<family>:<id>` entries it moves (attributed by a local yldot run after each commit); the guard needs only their
+  union under `Default results: changed`. Squash-merge keeps only the PR, so this mapping, and each ticket's record,
+  is where the per-ticket history lives.
+- Every ticket keeps its own record: the batch, branch and PR in its header (by hand, `ticket-page` → Process) and its
+  own Findings and decisions, Validation and Reviews entries.
+- A batch is never stacked and is not an integration branch. Batches that share source files or regenerated families
+  are ordered; the later one rebases onto the earlier one's merge and regenerates on top of it.
+- How `plan-feature`, `execute`, `validate`, the review gates and `commit` run on a batch, and the staggered start of
+  the batches (`run-batches`), are T338's; until it lands the coordinator applies these rules by hand.
 
 **Stacked tickets.** A ticket that depends on an unmerged ticket branches from that ticket's branch, and its PR
 targets that branch. After the parent merges, rebase it onto `v9-develop` (`git rebase --onto v9-develop <parent>`).
