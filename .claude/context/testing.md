@@ -1027,7 +1027,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   dnbot_d (T14) runs as one leg: its 994 nightly items took 8.3 min at `-n 4` worksteal on macOS arm64 (31.4
   worker-min, locality 20.3; its locality tests 3.7× cheaper than dnull_imp2's), about 20 min on CI by dnull_imp2's
   Mac-to-EPYC 7763 ratio (2.8 for locality, 216 s vs about 600 s, run 46269049848); 15.8 min on its first CI run
-  (T283; `../uedge-wt/data/T14/leg-timing/`).
+  (nightly run 46324584307, 2026-11-29, Intel Xeon 6975P-C; T283; `../uedge-wt/data/T14/leg-timing/`).
   Each leg logs its runner's CPU model: that run drew six (AMD EPYC 7763, 9V74, 9V45; Intel Xeon 8370C, 8573C,
   6973P-C), and the slowest test, imp7 `methi=44` at 1488 s on a Xeon 8370C, is only 1.2× under `--timeout 1800`
   (owner: keep 1800, 2026-11-10; a timeout goes back to the owner).
