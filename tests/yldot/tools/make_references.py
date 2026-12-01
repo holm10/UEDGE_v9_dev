@@ -150,7 +150,9 @@ CAPS_MB = {"d_only": 2, "ortho": 2, "d_mols": 3, "d_c": 7, "slab_phi": 9,  # ref
            "large_dd2c": 14, "dnull_imp2": 13, "imp7": 14,  # owner, 2026-10-24 (AIUE-99; 9 MB in AIUE-92 B4)
            "sf105_imp6": 13,  # the owner families' 13 MB (AIUE-99); 10.61 MB at T21's host preview sweep (tracker T21)
            "sf75_imp6": 13,  # its mirror, the same neq and deck (tracker T237; size from task 9's preview)
-           "dnbot_d": 6}  # 5.33 MB at T14's host preview with locality (tracker T14)
+           "dnbot_d": 6,  # 5.33 MB at T14's host preview with locality (tracker T14)
+           "sf45_imp6": 10, "sf15_imp6": 10, "sf15a_imp6": 10, "sf165_imp6": 10,  # the INGRID snowflake families
+           "sf75i_imp6": 10}  # (tracker T300; owner, 2026-11-30): 8.10-8.31 MB at the host previews before locality
 # large_dd2c and imp7 13 -> 14: owner, 2026-11-24 (T24 D6: the EQSET variants, about 0.33 MB each)
 # d_mols 2 -> 3: owner, 2026-11-12 (AIUE-257 Task 3: ~1.9 KB per added SENSITIVE entry put it under a 10 % margin)
 # variants whose application changes nothing in the family: EXCLUDED (owner, 2026-10-22, AIUE-94 D1)
