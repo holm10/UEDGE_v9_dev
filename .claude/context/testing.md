@@ -180,6 +180,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   macOS `--noopt` host preview, reference files 8.17-8.38 MB of their 10 MB caps; the `--checkbounds` audit 0
   findings, its failures the INVALID; generate 137.5 min on a Xeon 6975P-C (child wall 4605, 4600, 2453, 4603 and
   4602 s over 1411, 1409, 1408, 1413 and 1412 evaluations).
+  `v45` (run 46675408383 from 13950fad, T306) re-sweeps slab_fixrb2 on its mesh re-mirrored at R0 = 10 m: 1012
+  variants (282 SENSITIVE, 653 INERT, 10 MARGINAL, 7 INVALID, 46 EXCLUDED, 14 EQSET; 6.84 MB), the reference file
+  bit-identical to the Linux image preview of 3e97ab82; against v40 only `bbb.isimpon=2` MARGINAL -> INERT and
+  `bbb.pvoli` MARGINAL -> SENSITIVE (owner, 2026-11-30); the `--checkbounds` audit 0 findings, its 7 failures the 7
+  INVALID; generate 13.5 min on an AMD EPYC 7763 (child wall 1003 s over 1305 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -772,8 +777,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   with v31, stopped in imp7's tail: 7,899 passed) and limiter_d `bbb.icnucx`'s locality test (2.66, T15's leg with
   v39); none on `--noopt` (AIUE-99). slab_fixrb2 `com.isnonog=1` failed `--noopt` at 7.66 and warned at 8.02 on `-O3`
   with v40, its mesh written at R0 = 100 m; re-mirrored at 10 m (T306) every slab_fixrb2 SENSITIVE and EQSET id
-  replays within 0.0009 x tol_i on `--noopt` and 0.527 on `-O3` (`bbb.icnucx`), against the Linux preview of
-  3e97ab82 (cause: Families, the mirrored half slabs);
+  replays within 0.0009 x tol_i on `--noopt` and 0.527 on `-O3` (`bbb.icnucx`), against v45
+  (bit-identical to the Linux preview of 3e97ab82 it was replayed against; cause: Families, the mirrored half slabs);
   `tests/yldot/test_smoke.py` the smoke test, `tests/yldot/test_compare_unit.py` the
   comparator's unit tests, `tests/yldot/test_inventory.py` index truth per family and, from the git-tracked files
   (AIUE-96): every manifest holds exactly `variants.plan()`'s ids with its EXCLUDED ones (an owner family's too,
