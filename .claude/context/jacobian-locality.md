@@ -57,7 +57,10 @@ perturbed cell.
    (29.8 with the synthetic rate files, `yldot-data-v26`, T169; the rest here is with the real tables); 13 of 44 asserted entries at
    δ = 1e-5; about 18 % of the 887 entries above 1 on the full grid at δ = 1e-6. imp7: 3-17 entries from δ = 1e-5.
    **Not investigated**; recorded as unattributed (`te_ix_minus_1` in `tests/yldot/families/large_dd2c/family.toml:109`; owner, 2026-10-25,
-   AIUE-101).
+   AIUE-101). The INGRID snowflake families (T300) show it at their plate cells, the cut plates included: 1-2
+   entries above M_loc per family at δ = 1e-6 (largest sf15a_imp6 te(39,8) from te(40,8), 228), on sf15_imp6 also
+   te(39,6) from phi at diy ±1 (104); the scores scale with δ, so they are real missed couplings (probe
+   `../uedge-wt/data/T300/calibrate/phi_te_probe.py`). Filed as T320 (owner, 2026-11-30).
 3. **`isjaccorall = 0`: the core-boundary rows couple across all ix.** With the switch off: d_c `ni` rows at dix +1,
    diy −1, −2 from `ni`/`up` (82 above M_loc); slab_phi `ti`/`te` rows 3-4 cells right at iy 0 (20). Covered **by
    design** by the default 1 (`bbb/pandf.m:53-66`); the variant documents why the default matters (AIUE-101 variant

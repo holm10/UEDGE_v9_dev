@@ -62,6 +62,17 @@ tests/yldot/families/sf75_imp6/*.h5
 tests/yldot/families/sf75_imp6/*.hdf5
 tests/yldot/families/dnbot_d/*.h5
 tests/yldot/families/dnbot_d/*.hdf5
+# the INGRID snowflake families (tracker T300): a text gridue, the states and sigma.h5 (no inputs.h5)
+tests/yldot/families/sf45_imp6/*.h5
+tests/yldot/families/sf45_imp6/gridue
+tests/yldot/families/sf15_imp6/*.h5
+tests/yldot/families/sf15_imp6/gridue
+tests/yldot/families/sf15a_imp6/*.h5
+tests/yldot/families/sf15a_imp6/gridue
+tests/yldot/families/sf165_imp6/*.h5
+tests/yldot/families/sf165_imp6/gridue
+tests/yldot/families/sf75i_imp6/*.h5
+tests/yldot/families/sf75i_imp6/gridue
 
 # gcov outputs of the --coverage build (AIUE-105, AIUE-107)
 *.gcno

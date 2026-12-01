@@ -175,7 +175,8 @@ def test_loop_range_from_bcl():
 @pytest.mark.toml_only
 @pytest.mark.parametrize("family", ["d_only", "d_mols", "ortho", "d_c", "slab_phi", "large_dd2c", "dnull_imp2",
                                     "imp7", "d_mols_tg", "d_only_tg", "sf105_imp6", "sf75_imp6", "dnbot_d",
-                                    "slab_fixlb2", "slab_fixlb1", "limiter_d"])
+                                    "slab_fixlb2", "slab_fixlb1", "limiter_d", "sf45_imp6", "sf15_imp6",
+                                    "sf15a_imp6", "sf165_imp6", "sf75i_imp6"])
 def test_family_regions_counts(family):
     spec = family_regions(family)
     check_regions(spec)
@@ -372,10 +373,126 @@ def test_sf75_needs_its_rule():
         check_regions(dict(SF75, rule="snowflake105"))
 
 
+# A snowflake45 mesh (owner, 2026-11-30, T300 D3), nx = 14, ny = 6: the segments of SF75 (a1 1, core 2-3, x 4, b1 5-6 |
+# b2 9-11, a2 12-14) with the separatrices the other way round: inner iy = 2 in half 1 (iysptrx1(1) = iysptrx2(1)),
+# outer iy = 4 in half 2 (iysptrx1(2) = iysptrx2(2))
+SF45 = {"nx": 14, "ny": 6, "rule": "snowflake45", "ix_a1": [1, 1], "ix_core": [2, 3], "ix_x": [4, 4],
+        "ix_b1": [5, 6], "ix_b2": [9, 11], "ix_a2": [12, 14], "iy_inner": [1, 2], "iy_between": [3, 4],
+        "iy_open": [5, 6],
+        "source": {"ixlb": [0, 8], "ixrb": [6, 14], "ixpt1": [1, 4], "ixpt2": [3, 11], "iysptrx1": [2, 4],
+                   "iysptrx2": [2, 4]},
+        "cells": {"guard": 56, "core": 4, "pf_a": 10, "pf_b": 20, "between": 14, "sol": 24}}
+
+# A snowflake15 mesh (T300 D3), nx = 14, ny = 6: a core segment per half, a1 1, core1 2-3, b1 4-6 | b2 9-10,
+# core2 11-12, a2 13-14; inner iy = 2 (iysptrx1(1) = iysptrx2(2)), outer iy = 4 (iysptrx2(1) = iysptrx1(2))
+SF15 = {"nx": 14, "ny": 6, "rule": "snowflake15", "ix_a1": [1, 1], "ix_core1": [2, 3], "ix_b1": [4, 6],
+        "ix_b2": [9, 10], "ix_core2": [11, 12], "ix_a2": [13, 14], "iy_inner": [1, 2], "iy_between": [3, 4],
+        "iy_open": [5, 6],
+        "source": {"ixlb": [0, 8], "ixrb": [6, 14], "ixpt1": [1, 10], "ixpt2": [3, 12], "iysptrx1": [2, 4],
+                   "iysptrx2": [4, 2]},
+        "cells": {"guard": 56, "core": 8, "pf_a": 6, "pf_b": 20, "between": 14, "sol": 24}}
+
+# A snowflake165 mesh (T300 D3): SF15's segments with the separatrix pairs swapped, inner iy = 2 (iysptrx2(1) =
+# iysptrx1(2)), outer iy = 4 (iysptrx1(1) = iysptrx2(2))
+SF165 = dict(SF15, rule="snowflake165", source=dict(SF15["source"], iysptrx1=[4, 2], iysptrx2=[2, 4]),
+             cells={"guard": 56, "core": 8, "pf_a": 12, "pf_b": 10, "between": 18, "sol": 24})
+
+
+def test_sf45_region_of_synthetic():
+    """Rows 1..yi: pf_a chains a1 > x > a2, pf_b b2 > b1, core a closed ring; rows yi+1..yo: a1, core, x, a2 are
+    between, b2 > b1 is still pf_b (the outer separatrix belongs to half 2)."""
+    g, a, b, c, w, s = "guard", "pf_a", "pf_b", "core", "between", "sol"
+    inner = [g, a, c, c, a, b, b, g, g, b, b, b, a, a, a, g]
+    between = [g, w, w, w, w, b, b, g, g, b, b, b, w, w, w, g]
+    open_ = [g, s, s, s, s, s, s, g, g, s, s, s, s, s, s, g]
+    for iy, want in ((1, inner), (2, inner), (3, between), (4, between), (5, open_), (6, open_)):
+        assert [region_of(ix, iy, SF45) for ix in range(16)] == want, iy
+    assert {region_of(ix, iy, SF45) for ix in range(16) for iy in (0, 7)} == {"guard"}
+    assert region_cells(SF45) == {r: SF45["cells"].get(r, 0) for r in REGIONS}
+    check_regions(SF45)
+    check_regions(SF45, sf_grid(SF45))
+
+
+def test_sf15_region_of_synthetic():
+    """Rows 1..yi: pf_a chains a1 > a2, pf_b b2 > b1, core1 > core2 a closed ring; rows yi+1..yo: a1, core1, core2, a2
+    are between, b2 > b1 is still pf_b."""
+    g, a, b, c, w, s = "guard", "pf_a", "pf_b", "core", "between", "sol"
+    inner = [g, a, c, c, b, b, b, g, g, b, b, c, c, a, a, g]
+    between = [g, w, w, w, b, b, b, g, g, b, b, w, w, w, w, g]
+    open_ = [g, s, s, s, s, s, s, g, g, s, s, s, s, s, s, g]
+    for iy, want in ((1, inner), (2, inner), (3, between), (4, between), (5, open_), (6, open_)):
+        assert [region_of(ix, iy, SF15) for ix in range(16)] == want, iy
+    assert region_cells(SF15) == {r: SF15["cells"].get(r, 0) for r in REGIONS}
+    check_regions(SF15)
+    check_regions(SF15, sf_grid(SF15))
+
+
+def test_sf165_region_of_synthetic():
+    """Rows 1..yi as SF15; rows yi+1..yo: b2, core2, core1, b1 are between, a1 > a2 is still pf_a."""
+    g, a, b, c, w, s = "guard", "pf_a", "pf_b", "core", "between", "sol"
+    inner = [g, a, c, c, b, b, b, g, g, b, b, c, c, a, a, g]
+    between = [g, a, w, w, w, w, w, g, g, w, w, w, w, a, a, g]
+    for iy, want in ((1, inner), (2, inner), (3, between), (4, between)):
+        assert [region_of(ix, iy, SF165) for ix in range(16)] == want, iy
+    assert region_cells(SF165) == {r: SF165["cells"].get(r, 0) for r in REGIONS}
+    check_regions(SF165)
+    check_regions(SF165, sf_grid(SF165))
+
+
+@pytest.mark.parametrize("spec,key,value,word", [
+    (SF45, "ix_x", [4, 5], "the owner's rule gives"),
+    (SF45, "cells", dict(SF45["cells"], pf_b=19), "differ from the recorded cells"),
+    (SF45, "source", dict(SF45["source"], iysptrx1=[4, 2], iysptrx2=[4, 2]), "rule needs"),  # the outer one in half 1
+    (SF45, "source", dict(SF45["source"], iysptrx2=[2, 3]), "rule needs"),
+    (SF45, "source", dict(SF45["source"], ixpt1=[1, 3]), "rule needs"),  # no x segment
+    (SF15, "ix_core2", [11, 13], "the owner's rule gives"),
+    (SF15, "cells", dict(SF15["cells"], core=9), "differ from the recorded cells"),
+    (SF15, "source", dict(SF15["source"], iysptrx1=[4, 2], iysptrx2=[2, 4]), "rule needs"),  # 165's pairs
+    (SF15, "source", dict(SF15["source"], iysptrx2=[4, 3]), "rule needs"),
+    (SF15, "source", dict(SF15["source"], ixpt1=[1, 4]), "rule needs"),  # ixpt1(2) in half 1
+    (SF165, "source", dict(SF165["source"], iysptrx1=[2, 4], iysptrx2=[4, 2]), "rule needs"),  # 15's pairs
+    (SF165, "iy_between", [3, 5], "the owner's rule gives")])
+def test_bad_sf45_sf15_sf165_regions_rejected(spec, key, value, word):
+    with pytest.raises(IndexTruthError, match=word):
+        check_regions(dict(spec, **{key: value}))
+
+
+@pytest.mark.parametrize("spec", [SF105, SF75, SF45, SF15, SF165], ids=lambda s: s["rule"])
+def test_snowflake_two_half_identities(spec):
+    """Every snowflake rule needs ixrb(2) = nx and ixlb(2) = ixrb(1) + 2, the two guard columns between the mesh
+    halves (owner, 2026-11-30, T300 D8; T237's handover I1-m2 wrote + 1, off by one on every snowflake grid)."""
+    check_regions(spec, sf_grid(spec))  # the control
+    rb, lb = spec["source"]["ixrb"], spec["source"]["ixlb"]
+    for source in (dict(spec["source"], ixrb=[rb[0], rb[1] - 1]),  # ixrb(2) = nx - 1
+                   dict(spec["source"], ixrb=[rb[0] + 1, rb[1]]),  # ixlb(2) = ixrb(1) + 1
+                   dict(spec["source"], ixlb=[lb[0], lb[1] + 1])):  # ixlb(2) = ixrb(1) + 3
+        with pytest.raises(IndexTruthError, match=r"ixrb\(2\) = nx = 14 and ixlb\(2\) = ixrb\(1\) \+ 2"):
+            check_regions(dict(spec, source=source))
+
+
+def test_new_snowflake_rules_need_their_own_rule():
+    """The neighbouring rules refuse each other's sources (75 reads SF45's separatrices the other way round, 165 and
+    15 swap their pairs); the 15 rule reports missing per-half core segments; a 45 rule on a snowflake75 grid is
+    refused by the live-geometry check."""
+    with pytest.raises(IndexTruthError, match="snowflake75 source .* rule needs"):
+        check_regions(dict(SF45, rule="snowflake75"))
+    with pytest.raises(IndexTruthError, match="snowflake45 source .* rule needs"):
+        check_regions(dict(SF75, rule="snowflake45"))
+    with pytest.raises(IndexTruthError, match="snowflake165 source .* rule needs"):
+        check_regions(dict(SF15, rule="snowflake165"))
+    with pytest.raises(IndexTruthError, match="snowflake15 source .* rule needs"):
+        check_regions(dict(SF165, rule="snowflake15"))
+    with pytest.raises(IndexTruthError, match=r"\['ix_core1', 'ix_core2'\] missing"):
+        check_regions(dict({k: v for k, v in SF15.items() if k not in ("ix_core1", "ix_core2")}))
+    with pytest.raises(IndexTruthError, match="rule 'snowflake45' but the grid has geometry 'snowflake75'"):
+        check_regions(SF45, dict(sf_grid(SF45), geometry=np.array(b"snowflake75     ")))
+
+
 def test_unknown_rule_refused():
     """A rule its source does not take is refused, never read as the source's default rule (T21 handover, owner
     2026-11-29; T237): a misspelt snowflake rule on the two-half source, a snowflake rule on a single-null source."""
-    with pytest.raises(IndexTruthError, match=r"'snowflake76'.*knows only \['snowflake105', 'snowflake75'\]"):
+    with pytest.raises(IndexTruthError, match=r"'snowflake76'.*knows only \['snowflake105', 'snowflake75', "
+                                              r"'snowflake45', 'snowflake15', 'snowflake165'\]"):
         check_regions(dict(SF75, rule="snowflake76"))
     with pytest.raises(IndexTruthError, match=r"'snowflake76'.*knows only"):
         region_of(1, 1, dict(SF75, rule="snowflake76"))
