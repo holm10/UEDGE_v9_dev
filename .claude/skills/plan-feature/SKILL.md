@@ -78,7 +78,8 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    `uedge-gotchas.md`).
 2. Locate the code: the `pandf` call chain, the equation file, boundary code and setup/allocation
    (`architecture.md` → `bbb/` layout and RHS evaluation order),
-   and the `.v` groups involved (`Use(Group)` sites).
+   and the `.v` groups involved (`Use(Group)` sites); a new local in a `.m` routine is checked against those groups'
+   names (`mppl-fortran.md` → File skeleton; T299).
 3. Find the closest existing pattern to mirror (a similar term, switch, or BC) and record it with `file:line`.
 4. Check RHS/Jacobian implications: loop ranges (`initialize_ranges`), stencil width, `+threadprivate` needs,
    X-point/cut handling (`ixm1/ixp1`), OMP chunk padding.
@@ -178,6 +179,10 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    When a check is report-only on some builds (a `BuildLimitWarning` on macOS FMA builds), the fault-proof task and
    its acceptance line name the build on which the check fails hard (a non-FMA `-O0` build), and the probe that claims
    the catch runs on that build (T24: F2 and F3 only warned on `-O3`; T206).
+   For a checker that judges several run kinds (defaults, variants, negative controls), each expected outcome names
+   the run kinds it covers; an outcome about the defaults only says so, and the variant runs get their own expectation
+   or a probe (T263: the plan probed the defaults path, its "judged expected" also covered the variant runs, and those
+   fired an undeclared part; T288).
    A VALIDATE line that expects a value a test prints only when it fails (a localization hint, a warning, a report
    line) names how that value is observed on a passing run: a script through the same code path, or a forced
    failure. Naming the test is not enough (AIUE-176, T37: `test_default` shows the hint only on failure).
@@ -231,6 +236,10 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
      empty output also checks the command's exit status, so a failed command does not read as a pass (T171: three
      inputs found only by review round 1, among them an unknown sha whose `git diff` exits 128 with nothing on
      stdout; T235).
+   - **A refusal or guard** (an `xerrab` on a condition): list every input of the condition and the routine that sets
+     it on each path (read from a file, set by the user, computed in setup such as `nphygeo`), and place the check
+     after the last of them, before the first code that would fail on the condition (T225: the limiter `tg` refusal
+     first read `ix_lim` before `nphygeo` set it; T244).
    - **New variant ids' preview** (every id of a new family, every id added to an existing family) is compared with a
      second build of the same commit (`--noopt`) over those ids before the PR, and an id added later before the
      dispatch (`execute` 2e); each entry that differs by more than its tolerance is listed and is an owner question
@@ -247,6 +256,11 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
      local preview's manifest names none, so its variant items are not nightly (`tests/yldot/test_variants.py:53-57`)
      and the run under-counts. Never copy a sibling family's leg count (T14: two legs copied from dnull_imp2, 34
      nightly items timed, not 994; measured, the shard took 8.3 min locally and 15.8 min on CI, one leg).
+   - **An acceptance criterion that names a source line range** is planned with a per-line disposition table from a
+     coverage probe of the base (`testing.md` → Coverage): each untaken line is marked taken by <family/test>,
+     deferred to <ticket> (owner), or not reachable with <input>, with its cited source line. A line without one is an
+     owner question at planning (T300: review found untaken lines of `bbb/pandf_boundary.m` 2255-2330 with no
+     disposition, and the owner confirmed them after execute; T322).
 8. Use `research-agent` instances in parallel only when the user has asked for subagents.
 
 ## Phase 3: External research (when needed)
@@ -300,7 +314,11 @@ literature belongs in the physics spec, not here.
   blocks, leaves the thresholds c·sqrt(N) as they are; an `--only` run
   keeps the stored weights and recomputes the thresholds, and each changed `<config>/sketch_threshold` is `Test
   criteria: loosened` (CODEOWNER) (`tests/yldot/harness/store.py:286`; `testing.md` → Reference guard; T22 declared
-  thresholds that did not move; T203). Any plan that sweeps a family, to regenerate it or only to check it (`expect_ref`, no publish),
+  thresholds that did not move; T203). Such a plan also names the mutation control: an existing `run_mutations.py`
+  matrix at the same Fortran (its path and commit) or a planned base run, and that control's known G2/G4 failures, so
+  the run is judged as a per-family diff (verdicts, problems, flags, `max_ratio`) and not by the gate line alone
+  (`execute` 2e; T306: R5's `FAIL G2` matched T236's matrix ee880de1 except slab_fixrb2's margins; T325).
+  Any plan that sweeps a family, to regenerate it or only to check it (`expect_ref`, no publish),
   lists the generator and classification changes since that family's last **full sweep** (`git log` of its manifest,
   back past its `--only` releases; the manifest does not mark them, the release list in `testing.md` → Families
   does, else ask), not since its last release: an `--only` release copies the other entries' reasons
@@ -408,7 +426,10 @@ after a dry run, or by grepping the AI layer for the files and routines you touc
 checking. Each entry becomes a final task with the trailer `AI-layer: code-facts`. A plan that removes or renames
 a heading in `CLAUDE.md` or `.claude/context/` greps `.claude/skills`, `.claude/agents`, `.claude/hooks` and
 `.claude/context` for the heading's text: a heading that is still cited stays, or its citations change on an AI-layer
-branch first. The drift check does not see headings (AIUE-247).>
+branch first. The drift check does not see headings (AIUE-247). For each file the plan modifies, list its `path:line`
+citations in `.claude/skills` and `.claude/agents` (`grep -rn '<path>:[0-9]' .claude/skills .claude/agents`). Code
+added above a cited line moves it, and a ticket branch can't fix a skill or agent: plan the line-free citation (name
+the function or the text) on a `feature/v9-ai-<slug>` branch merged before the ticket's validate (T21, T265; T290).>
 
 ## Validation commands
 Run the `validate` skill (`nightly` for an L-tier change; `--omp` if applicable), plus any feature-specific commands,
