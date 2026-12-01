@@ -57,8 +57,11 @@ output: re-read those passages and confirm they are still true (⚠️ until you
 ## 1. Build (serial, as CI)
 
 ```bash
-pip install -v --no-build-isolation . -C "--build-option=--serial" 2>&1 | tee /tmp/uedge-build.log | tail -30
+pip install -v --no-build-isolation . -C "--build-option=--serial" > /tmp/uedge-build.log 2>&1; echo "pip exit $?"
+tail -30 /tmp/uedge-build.log
 ```
+
+`pip exit` other than 0 is ❌ whatever the log tail shows (no pipe hides the status; T299).
 
 Build in the worktree's own venv, with its `bin` first on `PATH` (the build runs `Forthon3` from `PATH`), and with
 the install mode of the base venv it is compared with: same Python, same

@@ -76,9 +76,8 @@ For EACH task in "Step by Step Tasks":
 - Run the task's VALIDATE command before moving on
 - Before reporting a background job finished, read its exit status and the last lines of its log; never infer it
   from elapsed time or expected output. A plan's "no concurrent use" rule (a shared API budget, build or machine)
-  counts the session's own background jobs, dry runs included (T162). A build helper checks pip's exit status itself
-  (`if ! pip install …; then echo FAILED; exit 1; fi`) and is never piped into `grep` or `tail` where its status is
-  read. A build counts as done only when its `_build_info.json` shows the expected sha with `git_dirty` false (T299)
+  counts the session's own background jobs, dry runs included (T162). A build helper never masks pip's exit status,
+  and a build counts as done only by its `_build_info.json` sha (`testing.md` → Reuse builds; T299)
 
 #### d. Ticket record (tracker tickets `T<N>`; `--no-tracker` skips it, `--tracker-dry-run` only shows it)
 Each call (`ticket-page T<N> …`, i.e. `uv run .claude/skills/ticket-page/ticket_page.py --caller execute <command>
