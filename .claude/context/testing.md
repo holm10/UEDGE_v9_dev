@@ -514,7 +514,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   and drops OLD; every kept entry is copied with its stored data and its locality pattern
   (`Writer.copy_locality_variant`, never re-run), every other guarded SHA-256 must come out the same (exit 3), and
   NEW must reproduce OLD, the applied value first (exit 1 "applied value differs", then the guard's
-  `rename_differences`); plain `--only` with stale entries names them. The `--checkbounds` audit (PRD §4; AIUE-95,
+  `rename_differences`); plain `--only` with stale entries names them. Replacing a key's ids (an override's `values`
+  list: `X` becomes `X=0`, `X=other`) needs a full regeneration of the family: `--prune` refuses while a new id is
+  missing, `--only` while the old one remains (T16). Previewing a new or changed key on a family whose stored
+  defaults are Linux values also needs a full host preview, since `--only` needs the stored defaults reproduced
+  (T236). The `--checkbounds` audit (PRD §4; AIUE-95,
   owner D2, D3): a sweep, `--only` and `--rename` first build SHA `--serial --checkbounds` (`-fbounds-check
   -fcheck=all`, `AUDIT_FLAGS`) and evaluate every variant they classify and both defaults there once (`_child
   --audit-only`, `--jobs` shards per family, merged into `<f>.audit.json`); a variant whose audit run ends in a
@@ -1074,7 +1078,9 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   and 18549 s in imp7's (22 evaluations each) and took 316 of the 350 minutes: dispatch imp7 alone, where its
   locality runs also go `--jobs` at a time (AIUE-242, T19), three
   jobs on `ubuntu-24.04`. A dispatch from a ticket branch therefore needs its (draft) PR open first (T17's run
-  46058486850 was refused, T219). `gate` refuses a publish unless the dispatched commit is the head of an open PR into
+  46058486850 was refused, T219). It generates from the branch's remote tip, so `git ls-remote origin <branch>`
+  shows the validated local tip before the dispatch (T16). Auto mode refuses a publishing dispatch for an agent; the
+  agent hands the owner the exact command (`execute` 2e; T306). `gate` refuses a publish unless the dispatched commit is the head of an open PR into
   `v9-develop` or in it, tip or earlier (`release_data.py --gate`; PRD §7.3's "v9-develop itself" read as its
   history), and `from_commit` is empty or that commit. A dispatch runs the dispatched branch's own copy of the
   workflow and of `release_data.py`, so the gate catches mistakes, not a branch that edits it: the owner's approval in

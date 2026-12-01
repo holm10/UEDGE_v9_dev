@@ -206,10 +206,11 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
      empty output also checks the command's exit status, so a failed command does not read as a pass (T171: three
      inputs found only by review round 1, among them an unknown sha whose `git diff` exits 128 with nothing on
      stdout; T235).
-   - **A new family's preview** is compared with a second build of the same commit (`--noopt`) over every variant
-     before the PR; each entry that differs by more than its tolerance is listed and is an owner question before the
-     dispatch (T22: `d_mols_tg-bbb.sigvi_floor` was round-off-dominated, seen only on the CI artifact after a 2 h
-     release run; T202).
+   - **New variant ids' preview** (every id of a new family, every id added to an existing family) is compared with a
+     second build of the same commit (`--noopt`) over those ids before the PR, and an id added later before the
+     dispatch (`execute` 2e); each entry that differs by more than its tolerance is listed and is an owner question
+     before the dispatch (T22: `d_mols_tg-bbb.sigvi_floor` was round-off-dominated, seen only on the CI artifact
+     after a 2 h release run; T202; T236: an id added after the comparison failed it only after the release).
 8. Use `research-agent` instances in parallel only when the user has asked for subagents.
 
 ## Phase 3: External research (when needed)
