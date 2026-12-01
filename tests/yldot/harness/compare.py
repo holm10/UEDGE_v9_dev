@@ -44,13 +44,15 @@ REGIONS = ("guard", "core", "pf", "inner_leg", "sol", "outer_leg", "pf_upper", "
 DNULL_SOURCE = {"ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"}  # one value per mesh half
 DNULL_IX = ("ix_lower_inner_leg", "ix_inner_core", "ix_upper_inner_leg", "ix_upper_outer_leg", "ix_outer_core",
             "ix_lower_outer_leg")
-SF105_IX = ("ix_a1", "ix_x", "ix_core", "ix_b1", "ix_b2", "ix_a2")  # the snowflake rules' poloidal segments
+SF105_IX = ("ix_a1", "ix_x", "ix_core", "ix_b1", "ix_b2", "ix_a2")  # snowflake 105, 75, 45: poloidal segments
+SF15_IX = ("ix_a1", "ix_core1", "ix_b1", "ix_b2", "ix_core2", "ix_a2")  # 15 and 165: a core segment per half (T300)
 SF_IY = ("iy_inner", "iy_between", "iy_open")  # the snowflake rules' rows
 MIDPLANE_SOURCE = {"ixpt1", "ixpt2", "iysptrx", "nxc"}  # geometry = dnbot: a single null cut at the midplane (T14)
 MIDPLANE_IX = ("ix_inner_leg", "ix_core_inner", "ix_core_outer", "ix_outer_leg")
 HALF_SOURCE = {"nxcore", "nxleg", "nycore"}  # the slab half mesh, com.nxcore[0,1], nxleg[0,1], nycore[0]
 MIRRORED_HALF = "mirrored_half"  # its mirror in ix, read from a gridue with mhdgeo = 1 (owner, 2026-11-29, T236 Q4)
-SNOWFLAKE_RULES = ("snowflake105", "snowflake75")  # on the two-half source; each equals the com.geometry it reads
+SNOWFLAKE_RULES = ("snowflake105", "snowflake75", "snowflake45", "snowflake15",  # on the two-half source; each equals
+                   "snowflake165")                                                # the com.geometry it reads (T300)
 KNOWN_RULES = ((DNULL_SOURCE, SNOWFLAKE_RULES), (HALF_SOURCE, (MIRRORED_HALF,)))  # the rules each source takes
 RULE_OWN, RULE_REGION, RULE_FAMILY = 0, 1, 2  # tol_i from sigma_i, the region floor, the eq/species fallback
 # first_difference's array-scaled threshold for Store.check reports: max|a-b| / max|a| over an array. Between macOS
@@ -215,8 +217,9 @@ def checked_rule(spec):
 
 
 def snowflake_rule(spec):
-    """The snowflake rule a two-half mesh's [regions] name (rule = "snowflake105", T21; "snowflake75", T237), or None
-    for the double-null rule; IndexTruthError for any other rule (checked_rule)."""
+    """The snowflake rule a two-half mesh's [regions] name (rule = "snowflake105", T21; "snowflake75", T237;
+    "snowflake45", "snowflake15", "snowflake165", T300), or None for the double-null rule; IndexTruthError for any
+    other rule (checked_rule)."""
     rule = checked_rule(spec)
     return rule if rule in SNOWFLAKE_RULES else None
 
@@ -224,6 +227,19 @@ def snowflake_rule(spec):
 def is_snowflake105(spec):
     """A two-half mesh whose [regions] name the snowflake105 rule (rule = "snowflake105"; owner, 2026-11-28, T21)."""
     return snowflake_rule(spec) == "snowflake105"
+
+
+def two_halves(spec, rule):
+    """The recorded source of a snowflake rule, (lb, rb, p1, p2, y1, y2), after the two-half identities every snowflake
+    grid has (owner, 2026-11-30, T300 D8, T237's handover I1-m2): ixlb(1) = 0, ixrb(2) = nx, and ixlb(2) = ixrb(1) + 2,
+    the two guard columns ixrb(1)+1 and ixlb(2) between the mesh halves (sf105_imp6, sf75_imp6 and the INGRID grids)."""
+    s = recorded_source(spec)
+    lb, rb = s["ixlb"], s["ixrb"]
+    if lb[0] != 0 or rb[1] != int(spec["nx"]) or lb[1] != rb[0] + 2:
+        raise IndexTruthError("[regions] {} source {}: the rule needs ixlb(1) = 0, ixrb(2) = nx = {} and ixlb(2) = "
+                              "ixrb(1) + 2 (two guard columns between the mesh halves); {}"
+                              .format(rule, s, spec["nx"], OWNER))
+    return tuple(s[k] for k in ("ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"))
 
 
 def derived_ranges_sf105(spec):
@@ -235,9 +251,9 @@ def derived_ranges_sf105(spec):
     yi+1..yo chain a1, x > b1 and b2, a2 (between); core is a closed ring for rows 1..yo; rows yo+1..ny are open (sol)."""
     s = recorded_source(spec)
     ny = int(spec["ny"])
-    lb, rb, p1, p2, y1, y2 = (s[k] for k in ("ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"))
+    lb, rb, p1, p2, y1, y2 = two_halves(spec, "snowflake105")
     yi, yo = y1[0], y2[0]
-    if lb[0] != 0 or y2[1] != yi or y1[1] != yo or not yi < yo or not p1[0] < p2[0] < p1[1] < rb[0] < lb[1] < p2[1]:
+    if y2[1] != yi or y1[1] != yo or not yi < yo or not p1[0] < p2[0] < p1[1] < rb[0] < lb[1] < p2[1]:
         raise IndexTruthError("[regions] snowflake105 source {}: the rule needs ixlb(1) = 0, iysptrx1(1) = iysptrx2(2) "
                               "< iysptrx2(1) = iysptrx1(2) and ixpt1(1) < ixpt2(1) < ixpt1(2) < ixrb(1) < ixlb(2) < "
                               "ixpt2(2); {}".format(s, OWNER))
@@ -263,12 +279,13 @@ def derived_ranges_sf75(spec):
     segments: a1 = ixlb(1)+1..ixpt1(1), core = ixpt1(1)+1..ixpt2(1), x = ixpt2(1)+1..ixpt1(2), b1 = ixpt1(2)+1..ixrb(1),
     b2 = ixlb(2)+1..ixpt2(2), a2 = ixpt2(2)+1..ixrb(2). Rows 1..yi chain a1 > x > a2 (pf_a) and b2 > b1 (pf_b), rows
     yi+1..yo chain a1 > x, b1 and b2, a2 (between); core is a closed ring for rows 1..yo; rows yo+1..ny are open (sol).
-    The mirror image of snowflake105: the one-cell segment x lies in pf_a here, in pf_b there."""
+    The mirror image of snowflake105: the one-cell segment x lies in pf_a here, in pf_b there. sf75i_imp6's INGRID
+    grid (T300) has the same chains with a six-cell x segment."""
     s = recorded_source(spec)
     ny = int(spec["ny"])
-    lb, rb, p1, p2, y1, y2 = (s[k] for k in ("ixlb", "ixrb", "ixpt1", "ixpt2", "iysptrx1", "iysptrx2"))
+    lb, rb, p1, p2, y1, y2 = two_halves(spec, "snowflake75")
     yo, yi = y1[0], y1[1]
-    if lb[0] != 0 or y2[0] != yo or y2[1] != yi or not yi < yo or not p1[0] < p2[0] < p1[1] < rb[0] < lb[1] < p2[1]:
+    if y2[0] != yo or y2[1] != yi or not yi < yo or not p1[0] < p2[0] < p1[1] < rb[0] < lb[1] < p2[1]:
         raise IndexTruthError("[regions] snowflake75 source {}: the rule needs ixlb(1) = 0, iysptrx1(2) = iysptrx2(2) "
                               "< iysptrx1(1) = iysptrx2(1) and ixpt1(1) < ixpt2(1) < ixpt1(2) < ixrb(1) < ixlb(2) < "
                               "ixpt2(2); {}".format(s, OWNER))
@@ -287,8 +304,96 @@ def region_of_sf75(ix, iy, spec):
     return "pf_a" if any(ix in span(spec[k]) for k in ("ix_a1", "ix_x", "ix_a2")) else "pf_b"
 
 
-SNOWFLAKE = {"snowflake105": (derived_ranges_sf105, region_of_sf105),  # rule -> (derived ranges, region of a cell)
-             "snowflake75": (derived_ranges_sf75, region_of_sf75)}
+def segments_sf45(lb, rb, p1, p2):
+    """45 and 75's poloidal segments (ixpt1(1) < ixpt2(1) < ixpt1(2) < ixrb(1) < ixlb(2) < ixpt2(2))."""
+    return {"ix_a1": [lb[0] + 1, p1[0]], "ix_core": [p1[0] + 1, p2[0]], "ix_x": [p2[0] + 1, p1[1]],
+            "ix_b1": [p1[1] + 1, rb[0]], "ix_b2": [lb[1] + 1, p2[1]], "ix_a2": [p2[1] + 1, rb[1]]}
+
+
+def derived_ranges_sf45(spec):
+    """snowflake45 (owner, 2026-11-30, T300 D3), from the poloidal chains ix -> ixp1(ix, iy) of sf45_imp6's INGRID grid
+    under geometry = "snowflake45": the segments of snowflake75 (a1, core, x, b1 | b2, a2), but the separatrices the
+    other way round: the inner one yi = iysptrx1(1) = iysptrx2(1) in half 1, the outer one yo = iysptrx1(2) =
+    iysptrx2(2) > yi in half 2. Rows 1..yi chain a1 > x > a2 (pf_a) and b2 > b1 (pf_b), and core is a closed ring;
+    rows yi+1..yo chain a1, core, x, a2 (between) and still b2 > b1 (pf_b); rows yo+1..ny are open (sol)."""
+    s = recorded_source(spec)
+    ny = int(spec["ny"])
+    lb, rb, p1, p2, y1, y2 = two_halves(spec, "snowflake45")
+    yi, yo = y1[0], y1[1]
+    if y2[0] != yi or y2[1] != yo or not yi < yo or not p1[0] < p2[0] < p1[1] < rb[0] < lb[1] < p2[1]:
+        raise IndexTruthError("[regions] snowflake45 source {}: the rule needs ixlb(1) = 0, iysptrx1(1) = iysptrx2(1) "
+                              "< iysptrx1(2) = iysptrx2(2) and ixpt1(1) < ixpt2(1) < ixpt1(2) < ixrb(1) < ixlb(2) < "
+                              "ixpt2(2); {}".format(s, OWNER))
+    return dict(segments_sf45(lb, rb, p1, p2), iy_inner=[1, yi], iy_between=[yi + 1, yo], iy_open=[yo + 1, ny])
+
+
+def region_of_sf45(ix, iy, spec):
+    if iy in span(spec["iy_open"]):
+        return "sol"
+    if ix in span(spec["ix_b1"]) or ix in span(spec["ix_b2"]):
+        return "pf_b"
+    if iy in span(spec["iy_between"]):
+        return "between"
+    return "core" if ix in span(spec["ix_core"]) else "pf_a"
+
+
+def derived_ranges_sf15_pair(spec, rule):
+    """snowflake15 and snowflake165 (owner, 2026-11-30, T300 D3): a core segment in each mesh half. Order ixpt1(1) <
+    ixpt2(1) < ixrb(1) < ixlb(2) < ixpt1(2) < ixpt2(2); segments a1 = ixlb(1)+1..ixpt1(1), core1 = ixpt1(1)+1..ixpt2(1),
+    b1 = ixpt2(1)+1..ixrb(1), b2 = ixlb(2)+1..ixpt1(2), core2 = ixpt1(2)+1..ixpt2(2), a2 = ixpt2(2)+1..ixrb(2).
+    15: yi = iysptrx1(1) = iysptrx2(2) < yo = iysptrx2(1) = iysptrx1(2); 165: the pairs swapped, yi = iysptrx2(1) =
+    iysptrx1(2) < yo = iysptrx1(1) = iysptrx2(2)."""
+    s = recorded_source(spec)
+    ny = int(spec["ny"])
+    lb, rb, p1, p2, y1, y2 = two_halves(spec, rule)
+    inner, outer = (y1, y2) if rule == "snowflake15" else (y2, y1)
+    yi, yo = inner[0], outer[0]
+    if inner[1] != yo or outer[1] != yi or not yi < yo or not p1[0] < p2[0] < rb[0] < lb[1] < p1[1] < p2[1]:
+        pair = ("iysptrx1(1) = iysptrx2(2) < iysptrx2(1) = iysptrx1(2)" if rule == "snowflake15" else
+                "iysptrx2(1) = iysptrx1(2) < iysptrx1(1) = iysptrx2(2)")
+        raise IndexTruthError("[regions] {} source {}: the rule needs ixlb(1) = 0, {} and ixpt1(1) < ixpt2(1) < "
+                              "ixrb(1) < ixlb(2) < ixpt1(2) < ixpt2(2); {}".format(rule, s, pair, OWNER))
+    return {"ix_a1": [lb[0] + 1, p1[0]], "ix_core1": [p1[0] + 1, p2[0]], "ix_b1": [p2[0] + 1, rb[0]],
+            "ix_b2": [lb[1] + 1, p1[1]], "ix_core2": [p1[1] + 1, p2[1]], "ix_a2": [p2[1] + 1, rb[1]],
+            "iy_inner": [1, yi], "iy_between": [yi + 1, yo], "iy_open": [yo + 1, ny]}
+
+
+def derived_ranges_sf15(spec):
+    """snowflake15, from sf15_imp6's and sf15a_imp6's INGRID grids: rows 1..yi chain a1 > a2 (pf_a) and b2 > b1 (pf_b),
+    and core1 > core2 is a closed ring; rows yi+1..yo chain a1, core1, core2, a2 (between) and still b2 > b1 (pf_b);
+    rows yo+1..ny are open (sol)."""
+    return derived_ranges_sf15_pair(spec, "snowflake15")
+
+
+def derived_ranges_sf165(spec):
+    """snowflake165, from sf165_imp6's INGRID grid: rows 1..yi as 15; rows yi+1..yo chain b2, core2, core1, b1
+    (between) and still a1 > a2 (pf_a); rows yo+1..ny are open (sol)."""
+    return derived_ranges_sf15_pair(spec, "snowflake165")
+
+
+def region_of_sf15(ix, iy, spec, still="pf_b"):
+    """still: the PF region that reaches the outer separatrix (15: b2 > b1, pf_b; 165: a1 > a2, pf_a)."""
+    if iy in span(spec["iy_open"]):
+        return "sol"
+    pf = {"pf_a": ("ix_a1", "ix_a2"), "pf_b": ("ix_b1", "ix_b2")}
+    if any(ix in span(spec[k]) for k in pf[still]):
+        return still
+    if iy in span(spec["iy_between"]):
+        return "between"
+    if ix in span(spec["ix_core1"]) or ix in span(spec["ix_core2"]):
+        return "core"
+    return "pf_a" if still == "pf_b" else "pf_b"
+
+
+def region_of_sf165(ix, iy, spec):
+    return region_of_sf15(ix, iy, spec, still="pf_a")
+
+
+SNOWFLAKE = {"snowflake105": (derived_ranges_sf105, region_of_sf105, SF105_IX),  # rule -> (derived ranges, region of
+             "snowflake75": (derived_ranges_sf75, region_of_sf75, SF105_IX),     # a cell, the poloidal segment keys)
+             "snowflake45": (derived_ranges_sf45, region_of_sf45, SF105_IX),
+             "snowflake15": (derived_ranges_sf15, region_of_sf15, SF15_IX),
+             "snowflake165": (derived_ranges_sf165, region_of_sf165, SF15_IX)}
 
 
 def is_midplane(spec):
@@ -433,7 +538,7 @@ def check_regions(spec, grid=None):
     dnull, midplane = is_dnull(spec), is_midplane(spec)
     rule = snowflake_rule(spec)
     if rule is not None:
-        ix_keys, iy_keys = SF105_IX, SF_IY
+        ix_keys, iy_keys = SNOWFLAKE[rule][2], SF_IY
     else:
         ix_keys = DNULL_IX if dnull else MIDPLANE_IX if midplane else ("ix_inner_leg", "ix_core", "ix_outer_leg")
         iy_keys = ("iy_closed", "iy_between", "iy_open") if dnull else ("iy_closed", "iy_open")
