@@ -90,7 +90,8 @@ file`). Before that (the spec stage), parse a copy with each guard replaced by a
 
 1. **Spec or plan** with Guards and Expected impact (`uedge-physics` → step 5; `plan-feature` for numerics). Kind
    proposed.
-2. **Review** (`uedge-reviewer`, spec or plan stage): physics, the kind, every declared block against the code.
+2. **Review** (`uedge-reviewer`, spec or plan stage): physics, the kind, every declared block against the code. For a
+   numerics change this is the plan-stage loop of `end-to-end-feature`, run by `plan-feature` whatever the tier.
    **Owner confirms the kind** (Decisions entry).
 3. **Switches in the `.v`** (default off), then `impact.py parse` on the declaration: exit 0.
 4. **Freeze** (below): a record entry with the declaration's blocks, before any `diff`, `switch` or `coverage` run.
@@ -121,9 +122,10 @@ file`). Before that (the spec stage), parse a copy with each guard replaced by a
     (`--after` the regenerated commit, or a preview's directory): exit 0. Its `regen.md` digest goes in the PR's
     `Impact:` line; `physics-models.md` gets the new default.
 
-**Bug fix** (`Guard: diff`): RCA with Expected impact (`rca`), review and the owner's kind entry, `parse`, freeze,
-the fix (`implement-fix`), `impact.py diff --declaration .claude/work/<KEY>/rca.md --variants all --jobs <N> --out
-<abs dir>` (it builds the merge base and HEAD itself), `impact.py coverage` with the same declaration, review, then
+**Bug fix** (`Guard: diff`): RCA with Expected impact (`rca`), review (the plan-stage loop, run by `implement-fix`
+§2b whatever the tier) and the owner's kind entry, `parse`, freeze, the fix (`implement-fix`), `impact.py diff
+--declaration .claude/work/<KEY>/rca.md --variants all --jobs <N> --out <abs dir>` (it builds the merge base and HEAD
+itself), `impact.py coverage` with the same declaration, review, then
 the one regeneration and `regen-check --guard diff` in the same PR. The freeze and the `Impact:` line's source need
 a ticket record, so a fix from a GitHub issue with no tracker key gets a ticket (the owner files it) before the freeze.
 

@@ -499,7 +499,7 @@ with each one's wall-time estimate (AIUE-235).
 
 If the plan touches the `pandf` tree, `ppp/`, Jacobian or preconditioner code, a `.v` file, or the build
 (`setup.py`, `Makefile.Forthon`), run the **Adversarial review loop** in `.claude/skills/end-to-end-feature/SKILL.md` with `stage: plan` before any code is written.
-Every other plan (S, and M outside those areas) skips this review: it is published and executed.
+The review is also required, whatever the tier, for a plan whose Default results line says Changed with its own Expected impact (a numerics change that moves results; `.claude/context/physics-change.md`): the reviewer checks the declaration before the run. A plan that only implements a reviewed spec is exempt, the spec stage having checked it. Every other plan (S, and M outside those areas) skips this review: it is published and executed.
 The loop records each round in the ticket's record. A revision is published, not committed: `ticket-page T<N> log
 Progress "Plan revised: <what changed>"`, then `ticket-page T<N> publish` (the record cites the new date and
 sha256).

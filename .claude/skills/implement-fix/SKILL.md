@@ -55,7 +55,7 @@ serial/parallel mismatch). Record the observed output — you will compare again
 
 Tier the fix (`.claude/context/process-tiers.md`). If it touches the `pandf` tree, `ppp/`, the Jacobian, a `.v` file
 or the build (L), run the **Adversarial review loop** in `.claude/skills/end-to-end-feature/SKILL.md` with `stage:
-plan` on the intended change (the RCA's fix section, or a short plan) **before writing code**. Any other fix skips it, until the diff says otherwise: the review gate re-tiers a fix whose diff prints
+plan` on the intended change (the RCA's fix section, or a short plan) **before writing code**. A fix whose RCA declares impact (`Guard: diff`, a bug fix that moves defaults) gets the same review whatever its tier: the reviewer's "Declared impact: before the run" check of the kind, routes, families and the freeze (`.claude/context/physics-change.md`). Any other fix skips it, until the diff says otherwise: the review gate re-tiers a fix whose diff prints
 `HIGH-RISK: yes` (`process-tiers.md` → Check the tier against the diff). A fix in any other Fortran source (`change_kind.py`'s `FORTRAN` pattern) needs no plan
 review, but is at least M: its implementation review runs on Opus (`FORTRAN: yes`).
 

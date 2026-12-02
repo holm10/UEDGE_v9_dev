@@ -92,9 +92,11 @@ Run the `plan-feature` skill (`.claude/skills/plan-feature/SKILL.md`) with the f
 ## Step 2b: Adversarial plan review (required for high-risk plans)
 
 **Required** when the plan touches the `pandf` tree (`architecture.md` → RHS evaluation order), `ppp/`, Jacobian or
-preconditioner code, a `.v` file, or the build (`setup.py`, `Makefile.Forthon`): the L tier. **Skipped** for every
-other ticket (S, and M outside those areas). A wrong design costs more to fix after execution than before, which is
-why the high-risk plans keep this gate.
+preconditioner code, a `.v` file, or the build (`setup.py`, `Makefile.Forthon`): the L tier. It is also
+**required**, whatever the tier, when the plan (or the RCA of a fix) declares impact: a Default results line of
+Changed with its own Expected impact, not a plan that only implements a reviewed spec
+(`.claude/context/physics-change.md`). **Skipped** for every other ticket (S, and M outside those areas). A wrong
+design costs more to fix after execution than before, which is why the high-risk plans keep this gate.
 
 Run the **Adversarial review loop** below with `stage: plan`. The reviewer checks the plan against the ticket's
 acceptance criteria and the code it cites. Revise the plan, not the code, until it is approved. Nothing is built

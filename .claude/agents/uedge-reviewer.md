@@ -162,7 +162,7 @@ not.
    makes untrue are listed. Process changes (skills, agents, hooks) on a ticket branch are a BLOCKER.
 6. **Declared impact** — a plan or RCA whose default results change (a bug fix that moves defaults, a numerics change,
    or a plan implementing a spec): as "Declared impact: before the run" below. The same stage reviews an RCA
-   (`implement-fix` step 2b).
+   (`implement-fix` step 2b, which runs it for any fix whose RCA declares impact, whatever the tier).
 
 Don't build or run cases for a plan review unless a claim can't be checked any other way.
 
