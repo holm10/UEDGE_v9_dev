@@ -56,10 +56,10 @@ Description: off-by-one neighbour at the X-point cuts: the electron energy flux 
  mutation moved by ~1e16 x tol; the matrix reports it as unexpected, accepted, no header change.
  limiter_d (circular annulus, ixpt1 = 0, ixpt2 = nx, iysptrx = 4): ixm1(1,iy) = nx in the periodic core rows,
  so te fires at ix = 1, iy = 1..4; ixpt2+1 = nx+1 is outside the loop (probed, tracker T15).
- T310 (measured at 5ebd08bc; each column is ixpt1+1 or ixpt2+1 of a mesh half of the grid): dnbot_d at ix = 17 and
- 41 for iy 1-17; sf105_imp6 at 11, 12, 46 and 63, sf75_imp6 at 11, 45, 46 and 65, for iy 1-14 (fewer columns in the
- upper rows, iysptrx per half); the INGRID grids (ny = 12) for iy 1-8: sf15a_imp6 at 7, 31, 45 and 46, sf45_imp6 and
- sf75i_imp6 at 7, 31, 37 and 51, sf15_imp6 and sf165_imp6 at 7, 31, 45 and 51.
+ T310 (measured at 5ebd08bc; each column is ixpt1+1 or ixpt2+1 of a mesh half of the grid, each for the rows up to
+ that half's iysptrx, so the upper rows have fewer columns): dnbot_d at ix = 17 and 41 for iy 1-17; sf105_imp6 at
+ 11, 12, 46 and 63, sf75_imp6 at 11, 45, 46 and 65, for iy 1-14; the INGRID grids (ny = 12) for iy 1-8: sf15a_imp6
+ at 7, 31, 45 and 46, sf45_imp6 and sf75i_imp6 at 7, 31, 37 and 51, sf15_imp6 and sf165_imp6 at 7, 31, 45 and 51.
 
 diff --git a/bbb/pandf_plasma_energy.m b/bbb/pandf_plasma_energy.m
 index 7e0e260..d403ddf 100644

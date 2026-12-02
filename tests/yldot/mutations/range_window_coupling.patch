@@ -49,9 +49,9 @@ Description: a single weak coupling removed from the evaluation window: the poin
  T310 (run at 5ebd08bc): dnbot_d is caught at 7.43 times m_loc (40 entries, te[1]; the same at ee880de1), under the
  10x margin and listed all the same, since a family that fires cannot be a negative control (owner, 2026-12-01);
  sf105_imp6 at 19.1 (6 entries) and sf75_imp6 at 15.9 (8 entries). Not in the INGRID snowflakes sf15a_imp6,
- sf45_imp6, sf15_imp6, sf165_imp6 and sf75i_imp6: the run reproduces their stored locality patterns (2 entries each,
- sf75i_imp6 1) with no failing entry, as d_mols_tg's and slab_fixlb2's; quiet controls (agent's call, an owner
- question in T310's record).
+ sf45_imp6, sf15_imp6, sf165_imp6 and sf75i_imp6: the code is active there, but the run reproduces their stored
+ locality patterns (2 entries each, sf75i_imp6 1) with no failing entry, so the mutation is not caught, as in
+ d_mols_tg and slab_fixlb2 (agent's call; why is an owner question in T310's record).
 
 diff --git a/bbb/pandf_plasma_energy.m b/bbb/pandf_plasma_energy.m
 index 7e0e260..7a37935 100644
