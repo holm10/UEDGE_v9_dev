@@ -22,7 +22,8 @@ its `record.md` in the tracker (the ticket as filed by `spec`) and from the issu
 never `--comments` alone, `prime` Step 0, T35). The acceptance criteria are what the reviewer
 checks against, so quote them verbatim. **A batch** `T<E>-B<k>` (from `run-batches`): the same for each of its
 tickets; one plan, one commit per ticket, one review loop on the batch's whole diff, and every record step of this
-skill and of the loop runs for each ticket (`branching.md` → Batched PRs).
+skill and of the loop runs for each ticket, except `progress`, written once for the batch through its first ticket
+(`branching.md` → Batched PRs).
 
 **Working documents.** The plan, the probe scripts it cites (`probes/`), the review reports and responses,
 validation records, the execution report and the system review are written to the ticket's working folder

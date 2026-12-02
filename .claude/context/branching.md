@@ -159,8 +159,9 @@ move the same reference families share one CI cycle and one regeneration.
   ticket's record (`ticket-page publish T<N> --plan .claude/work/T<E>-B<k>/plan.md`). `execute` commits one ticket
   at a time in that order. Every record call (status, Progress, Validation, Reviews, Findings and decisions) goes to
   each ticket it concerns: `validate --ticket T<a>,T<b>,…` logs one Validation entry per ticket with that ticket's
-  moved entries; the review loop reviews the batch's whole diff once and logs each round to every ticket.
-  `commit` → The pull request description adds the ticket table.
+  moved entries; the review loop reviews the batch's whole diff once and logs each round to every ticket. The
+  epic's `progress.md` gets one line per batch event, written through the batch's first ticket. `commit` → The pull
+  request description adds the ticket table.
 
 **Stacked tickets.** A ticket that depends on an unmerged ticket branches from that ticket's branch, and its PR
 targets that branch. After the parent merges, rebase it onto `v9-develop` (`git rebase --onto v9-develop <parent>`).

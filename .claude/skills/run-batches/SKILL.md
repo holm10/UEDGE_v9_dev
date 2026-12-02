@@ -102,7 +102,9 @@ At each gate: hand over the exact command or link, log "B<k> waiting on owner: <
 on with another ready batch. The gates:
 
 - the publishing dispatch (auto mode refuses it for an agent): the exact `gh workflow run regenerate-references.yml
-  …` command of `execute` 2e, after `git ls-remote` shows the validated tip;
+  …` command of `execute` 2e, only once the batch's PR is open (`gate` refuses a dispatch otherwise, `testing.md` →
+  `regenerate-references.yml`), `git ls-remote` shows the validated tip, and `execute` 2e's pre-dispatch checks are
+  done (the `--noopt` replay of the new variant ids; the mutation matrix on the trial references when defaults move);
 - the publish approval in `yldot-data` (the run URL); while it waits, the data checks on the `yldot-generated`
   artifact (`execute` 2e) run; nothing is pushed to the branch until `publish` is done;
 - the data-only manifest commit's push, with the code-facts commit (`execute` 2e);
