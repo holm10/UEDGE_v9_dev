@@ -668,7 +668,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `return` have one; T344 probes, c7708dee; a fixed-form line with a tab in columns 1-6 continues the statement only
   when blanks precede the tab and a digit 1-9 follows it, gfortran's tab form, probed with GCC 15): not executable
   (no verdict; also `format`, an F90 module's `module`/`private`/`public` lines and a statement function whose name
-  its unit types as a scalar, none of which gcov records), executed, or untaken (count 0, not
+  its unit types as a scalar, none of which gcov records; a line gcov does record, such as a labelled `continue`,
+  `END SUBROUTINE` or an automatic array's declaration, is judged by its count), executed, or untaken (count 0, not
   compiled in this build: no `.gcno`, or a `#if` branch with no record; no record; unmapped). Its `.m`→`.F` map
   applies setup.py's `M2F` string pairs (`M2F_PAIRS`, a unit test compares them with `setup.py` through `ast`); the
   52 `.F` keep their `.m` line counts (checked per file, else exit 2). An untaken statement passes only with an
