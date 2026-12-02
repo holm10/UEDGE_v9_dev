@@ -16,6 +16,7 @@ Description: setwallbcarrays copies the electron selector istepfc into the per-c
  (ispfbcvsix = 0), the selector mix-up class of AIUE-269. Active where istepfc differs from istipfc (d_only, ortho,
  d_mols: 3 and 0); d_c and slab_phi (0 and 0) and the owner families (3 and 3) are quiet controls. Owner-approved
  list, 2026-11-13 (AIUE-257 Task 9).
+ T310: dnbot_d (istepfc and istipfc 1 and 1) and the snowflakes (3 and 3) are quiet controls as well.
 
 diff --git a/bbb/odesetup.m b/bbb/odesetup.m
 --- a/bbb/odesetup.m
