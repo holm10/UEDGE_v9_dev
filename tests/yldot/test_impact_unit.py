@@ -1425,7 +1425,7 @@ class FakeScratch:
     made = []
 
     def __init__(self, sha, out, root, run=None, stream=None):
-        self.src, self.python = FakeScratch.root / "src", "python"
+        self.src, self.python = Path(out) / "src", "python"  # as run_mutations.Scratch: DIR/src
         FakeScratch.made.append(sha)
 
     def setup(self):
@@ -1448,7 +1448,8 @@ class FakeScratch:
         return self.src / "build" / "temp.x"
 
     def remove(self):
-        pass
+        import shutil
+        shutil.rmtree(self.src)
 
 
 def coverage_env(monkeypatch, tmp_path, changed, untaken=()):
@@ -1475,6 +1476,10 @@ def test_coverage_untaken_then_disposed(monkeypatch, tmp_path, capsys):
     assert "**untaken** `bbb/foo.m:10` (`bbb/foo.F` 10) changed 10" in md and "disposition: **none**" in md
     assert "`bbb/foo.m:17-18` (`bbb/foo.F` 17-18) changed 17: executed; count 3" in md
     assert json.loads((tmp_path / "out" / "coverage.json").read_text())["meta"]["exit"] == 3
+    # the changed sources and their compiled text outlive the scratch tree DIR/src
+    assert not (tmp_path / "out" / "src").exists()
+    assert (tmp_path / "out" / "sources" / "bbb" / "foo.m").read_text() == M_TEXT
+    assert (tmp_path / "out" / "sources" / "bbb" / "foo.F").read_text() == F_TEXT
     entry = "bbb/foo.m:10 deferred T344 (owner, 2026-12-02, stand-in)"
     stale = "bbb/foo.m:7 unreachable (r; bbb/foo.m:6)"
     (tmp_path / "two").mkdir()
@@ -1529,3 +1534,94 @@ def test_map_same_line_then_rule_with_repeated_text():
 def test_statement_count_is_the_span_max():
     e = classified([17], {**RECORDS, 17: (0, []), 18: (3, [])})[17]
     assert e["verdict"] == "executed" and e["count"] == 3
+
+
+# ---- round 1 (I1-B1): gfortran's tab form; (I1-m2): format, module lines, statement functions
+
+@pytest.mark.parametrize("line, cont", [
+    ("\t    if (isteonxy(ix,0).eq.1) then", False),  # bbb/pandf_boundary.m:96: a tab-led statement
+    ("\tx = 1", False),
+    ("\t\t   else", False),
+    ("\t0x = 7", False),  # 0 after the tab: a statement (gfortran: invalid name), not a continuation
+    ("\t1   + y", True),  # tab then a digit 1-9: a continuation
+    ("\t9y", True),
+    ("  \t2 y", True),  # blanks before the tab
+    ("     \tx = 3", False),  # the tab in column 6
+    ("10\tx = 5", False),  # a label, then the tab: a statement
+    ("10\t1 y", False),  # a labelled line is no continuation (gfortran: bad continuation)
+    ("\t", False),
+    ("     .  b", True),  # no tab: column 6 as before
+    ("     0  b", False),
+    ("    1 x = 2", False),
+])
+def test_continuation_tab_form(line, cont):
+    assert impact.is_continuation(line, "fixed") is cont
+
+
+def test_span_tab_led_lines():
+    lines = ["\tx = 1 +", "\t1   2", "\t    y = 2", "\tenddo", "\t    if (a .eq. 1) then", "10\tz = 3"]
+    assert impact.statement_span(lines, 1, "fixed") == (1, 2) and impact.statement_span(lines, 2, "fixed") == (1, 2)
+    assert impact.statement_span(lines, 3, "fixed") == (3, 3)  # apart from the executed statement before it
+    assert impact.statement_span(lines, 5, "fixed") == (5, 5) and impact.statement_span(lines, 6, "fixed") == (6, 6)
+
+
+TAB_TEXT = "\n".join(["      subroutine t(n)", "\tdo i = 1, n", "\t  x = 1", "\tenddo", "\t    if (n .eq. 1) then",
+                      "\t      y = 2", "\t    endif", "\tend"])
+
+
+def test_tab_led_untaken_statement():
+    recs = {1: (1, []), 2: (1, [1, 1]), 3: (4, []), 5: (1, [0, 1]), 6: (0, [])}
+    c = classified([3, 5, 6, 7], recs, m=TAB_TEXT, f=TAB_TEXT, path="bbb/t.m")
+    assert c[6]["m_lines"] == [6, 6] and c[6]["verdict"] == "untaken" and c[6]["count"] == 0
+    assert c[5]["m_lines"] == [5, 5] and c[5]["verdict"] == "executed"  # not swallowed by the enddo before it
+    assert c[3]["verdict"] == "executed" and c[7]["class"] == "not executable"
+
+
+@pytest.mark.parametrize("line, form, why", [
+    ("  100 format(1x, 'a=', i3)", "fixed", "format"),
+    ("      format (a)", "fixed", "format"),
+    ("      format(1) = 2", "fixed", None),  # an array named format
+    ("module ppp_m", "free", "specification"),
+    ("  module procedure f", "free", "specification"),
+    ("  private", "free", "specification"),
+    ("  public :: a, b", "free", "specification"),
+    ("  public a", "free", "specification"),
+    ("  private = 1", "free", None),
+    ("  module subroutine g(x)", "free", None),  # a separate module procedure: a header gcov counts
+    ("  contains", "free", "block structure"),
+])
+def test_not_executable_specification(line, form, why):
+    assert impact.not_executable(line, form) == why
+
+
+@pytest.mark.parametrize("decl, form, n, result", [
+    (["      subroutine s(a)", "      implicit none", "      real a, ave, t0, t1", "      ave(t0,t1) = 2*t0*t1",
+      "      a = ave(a, a)", "      end"], "fixed", 4, True),
+    (["      subroutine s(a)", "      real a, wsmo,", "     .  ave, t0", "      ave(t0) = t0"], "fixed", 4, True),
+    (["\tsubroutine s(a)", "\treal a, wsmo,", "\t1  ave, t0", "\tave(t0) = t0"], "fixed", 4, True),
+    (["      real function f(x)", "      real x, sq", "c     a note", "      sq(x) = x*x", "      f = sq(x)"],
+     "fixed", 4, True),
+    (["      subroutine s(i)", "      real ave(3)", "      integer i", "      ave(i) = 1"], "fixed", 4, False),
+    (["      subroutine s(i)", "      real ave", "      integer i", "      dimension ave(3)", "      ave(i) = 1"],
+     "fixed", 5, False),
+    (["      subroutine s(i)", "      real ave", "      integer i", "      common /b/ ave(3)", "      ave(i) = 1"],
+     "fixed", 5, False),
+    (["      subroutine s(ix,iy)", "      Use(Dim)", "      integer ix, iy", "      ni(ix,iy) = 0"], "fixed", 4, False),
+    (["      subroutine s(i)", "      real ave", "      integer i", "      end", "      ave(i) = 1"], "fixed", 5,
+     False),
+    (["      real ave", "      integer i", "      ave(i) = 1"], "fixed", 3, False),  # no unit header
+    (["      subroutine s(i)", "      real ave", "      integer i", "      ave(i,2) = 1"], "fixed", 4, False),
+    (["      subroutine s(i)", "      real ave", "      integer i", "      ave(i) == 1"], "fixed", 4, False),
+    (["subroutine s(i)", "  real, dimension(3) :: ave", "  integer :: i", "  ave(i) = 1"], "free", 4, False),
+    (["subroutine s(x)", "  real :: ave, x", "  ave(x) = 2*x"], "free", 3, True),
+])
+def test_statement_function(decl, form, n, result):
+    assert impact.statement_function(decl, n, form) is result
+
+
+def test_statement_function_not_executable():
+    m = "\n".join(["      subroutine s(a)", "      real a, ave, t0, t1", "      ave(t0,t1) = 2*t0*t1 / (t0+t1)",
+                   "      a = ave(a, a)", "      end"])
+    c = classified([3, 4], {1: (1, []), 4: (1, []), 5: (1, [])}, m=m, f=m, path="bbb/s.m")
+    assert c[3]["class"] == "not executable" and c[3]["reason"] == "statement function" and c[3]["verdict"] is None
+    assert c[4]["verdict"] == "executed"

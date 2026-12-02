@@ -68,12 +68,16 @@ coverage (D7) every changed Fortran statement executed, or disposed of by an Unt
        count (checked, else exit 2), a .m line n mapped to .F line n when they agree after setup.py's M2F string rules
        (M2F_PAIRS) and the elseif-then rule, else to the one .F line with that text, else unmapped. Each changed line
        is judged by its whole statement (initial and continuation lines: gcov counts a continued statement on one of
-       them, P2): not executable (blank, comment, preprocessor, declaration, else/endif/enddo/continue/end: no verdict);
+       them, P2; a fixed-form line with a tab in columns 1-6 is a continuation only when blanks precede the tab and a
+       digit 1-9 follows it, gfortran's tab form): not executable (blank, comment, preprocessor, declaration, format,
+       an F90 module's module/private/public line, a statement function whose name its unit types as a scalar,
+       else/endif/enddo/continue/end/contains: no verdict);
        executed (a record in the span with a count > 0); untaken: count 0, not compiled in this build (no .gcno for
        the file, or no record inside a #if branch of the compiled text), no record (outside one), unmapped. Branches
        on a changed statement are reported, never gating. Runs that do not finish ok are listed (no counts from a
        killed child). No changed Fortran lines: nothing is built, exit 0. Refusals as diff. Writes DIR/coverage.md
-       and coverage.json, prints `coverage: <declaration> exit <code> sha256 <digest of coverage.md>` (not an Impact:
+       and coverage.json, copies the changed sources and their compiled text to DIR/sources (DIR/src, the scratch
+       tree, is removed), prints `coverage: <declaration> exit <code> sha256 <digest of coverage.md>` (not an Impact:
        line).
 _child runs inside the built venv: one family's defaults and/or the variant ids listed in a JSON file, each in a
        fresh child, every comparison against a STORED reference (a live default would carry the change on both sides);
@@ -125,7 +129,9 @@ continues the previous key, one entry per line for the list keys):
                    <path>:<line>[-<line>] unreachable (<reason>; <file>:<line>): code no run of the build can execute,
                    the cited line showing why. Path relative (.m, .F90, .f), lines numbered in the change; it disposes
                    of an untaken statement whose source lines its range meets; one that disposes of none is stale
-                   (listed, exit unchanged). Written after the run, like Accepted (D7, narrow reading)
+                   (listed, exit unchanged). Written after the run, like Accepted (D7, narrow reading). parse
+                   checks the form only: that the owner accepted a deferral is the ticket record's Owner entry,
+                   which the reviewer checks
     Description    free text (not empty): the route of every coupled block (rscalf, an intermediate another residual reads, a
                    boundary row that reads the changed quantity)
 Species are Fortran's 1-based ifld/igsp, as in the mutation headers.
@@ -1828,6 +1834,13 @@ ASSIGNMENT_RE = re.compile(r"^\w+\s*(\([^=]*\))?\s*=[^=]")
 BLOCK_RE = re.compile(r"^(else|end\s*if(\s+\w+)?|end\s*do(\s+\w+)?|continue|end|contains|"
                       r"end\s*(subroutine|function|module|program|select|where|type|interface|forall|block)\b.*)$")
 LABEL_RE = re.compile(r"^\d+\s+")
+# no gcov record (T344 round 1): a format statement, an F90 module header, module procedure, private, public
+SPECIFICATION_RE = re.compile(r"^(module\s+\w+|module\s+procedure\b.*|(private|public)(\s*::.*|\s+\w[\w\s,]*)?)$")
+FORMAT_RE = re.compile(r"^format\s*\(")
+STMT_FN_RE = re.compile(r"^([a-z_]\w*)\s*\(\s*[a-z_]\w*(\s*,\s*[a-z_]\w*)*\s*\)\s*=[^=]")  # on statement_text
+TYPE_RE = re.compile(r"^(double\s*precision|real|integer|logical|complex|character)\b(\s*\*\s*(\d+|\([^)]*\)))?"
+                     r"(\s*\([^)]*\))?")
+UNIT_RE = re.compile(r"^(\w+(\s*\*\s*\d+)?\s+)*(subroutine|function|program)\s+\w+")
 
 
 def m2f(text):
@@ -1883,11 +1896,17 @@ def is_comment(line, form):
 
 
 def is_continuation(line, form, previous=None):
-    """Fixed form: column 6 neither blank nor 0, columns 1-5 blank. Free form: the previous code line ends with &."""
+    """Fixed form: a tab in columns 1-6 (gfortran's tab form; T344 probe with GCC 15): after blanks only, a
+    continuation when the character after the tab is a digit 1-9, else a new statement; after a label (a digit
+    before it), a new statement. No tab there: column 6 neither blank nor 0, columns 1-5 blank. Free form: the
+    previous code line ends with &."""
     if is_comment(line, form) or line.lstrip().startswith("#"):
         return False
     if form == "fixed":
-        return len(line) > 5 and not line[:5].strip() and line[5] not in " 0\t"
+        tab = line.find("\t", 0, 6)
+        if tab >= 0:
+            return not line[:tab].strip(" ") and line[tab + 1:tab + 2] in tuple("123456789")
+        return len(line) > 5 and not line[:5].strip() and line[5] not in " 0"
     return previous is not None and code_part(previous).rstrip().endswith("&")
 
 
@@ -1931,8 +1950,10 @@ def statement_span(lines, n, form):
 
 def not_executable(line, form):
     """Why a statement's initial line is not executable (no verdict), or None: blank, a comment, a preprocessor line
-    (c!include, c!ifdef ... in .m after m2f), a declaration, or a block-structure line gcov gives no record (else,
-    endif, enddo, continue, end, end <unit>; T344 probe P2)."""
+    (c!include, c!ifdef ... in .m after m2f), a declaration, a format statement, a specification line of an F90 module
+    (module <name>, module procedure, private, public), or a block-structure line gcov gives no record (else, endif,
+    enddo, continue, end, end <unit>, contains; T344 probe P2). A statement function needs its unit's declarations:
+    statement_function."""
     if not line.strip():
         return "blank"
     if is_comment(line, form):
@@ -1946,7 +1967,86 @@ def not_executable(line, form):
         return "declaration"
     if BLOCK_RE.match(s):
         return "block structure"
+    if ASSIGNMENT_RE.match(s):
+        return None
+    if FORMAT_RE.match(s):
+        return "format"
+    if SPECIFICATION_RE.match(s):
+        return "specification"
     return None
+
+
+def statement_text(lines, a, b, form):
+    """The statement on lines a..b (1-based) as one lower-case string: comment and preprocessor lines dropped, the
+    label field, continuation marks and trailing ! comments taken off."""
+    parts = []
+    for i in range(a, b + 1):
+        t = lines[i - 1]
+        if is_comment(t, form) or t.lstrip().startswith("#"):
+            continue
+        if form == "fixed":
+            tab = t.find("\t", 0, 6)
+            body = (t[tab + 1:] if i == a else t[tab + 2:]) if tab >= 0 else t[6:]
+        else:
+            body = t.strip() if i == a else t.strip().lstrip("&")
+        parts.append(code_part(body).strip().rstrip("&"))
+    return " ".join(parts).strip().lower()
+
+
+def entities(s):
+    """The comma-separated items of a declaration's entity list (commas inside parentheses kept)."""
+    out, depth, cur = [], 0, ""
+    for ch in s:
+        depth += (ch == "(") - (ch == ")")
+        if ch == "," and depth == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    return [e.strip() for e in out + [cur] if e.strip()]
+
+
+def statement_function(lines, n, form):
+    """True when the statement starting at line n is a statement function: `name(a, b) = expr` with plain dummy names,
+    where name is typed earlier in the same program unit by a type declaration that gives it no shape, and no other
+    specification statement there names it (dimension, common, allocatable, pointer, ...: then it may be an array).
+    An array element assignment has the same form, but a name typed as a scalar cannot be subscripted, and with
+    implicit none a statement function's name is always typed, so the reading is unambiguous; anything else (no
+    unit header found before an end, an untyped name) stays executable. gcov gives a statement function no record."""
+    a, b = statement_span(lines, n, form)
+    hit = STMT_FN_RE.match(statement_text(lines, a, b, form))
+    if not hit:
+        return False
+    name, scalar = hit.group(1), False
+    i = a - 1
+    while i >= 1:
+        if is_comment(lines[i - 1], form) or lines[i - 1].lstrip().startswith("#"):
+            i -= 1
+            continue
+        f, last = statement_span(lines, i, form)
+        s = statement_text(lines, f, last, form)
+        i = f - 1
+        if BLOCK_RE.match(s):
+            return False
+        if ASSIGNMENT_RE.match(s):
+            continue
+        if UNIT_RE.match(s):
+            return scalar
+        if not DECLARATION_RE.match(s) and not re.match(r"(allocatable|pointer|target)\b", s):
+            continue
+        if not re.search(r"\b{}\b".format(name), s):
+            continue
+        typ = TYPE_RE.match(s)
+        if not typ:
+            return False  # dimension, common, allocatable, pointer, ... names it
+        head, rest = s.split("::", 1) if "::" in s else (typ.group(0), s[typ.end():])
+        for e in entities(rest):
+            m = re.match(r"(\w+)\s*(.*)$", e)
+            if m and m.group(1) == name:
+                if "dimension" in head or "(" in m.group(2).split("=")[0]:
+                    return False
+                scalar = True
+    return False
 
 
 def preprocessor_lines(lines):
@@ -2008,7 +2108,7 @@ def classify_file(path, changed, src, flines, records, compiled):
     for (a, b), lines in sorted(spans.items()):
         e = {"path": path, "m_lines": [a, b], "changed": lines, "class": None, "verdict": None, "reason": None,
              "f_lines": None, "count": None, "branches": None, "text": src[a - 1].strip(), "disposition": None}
-        why = not_executable(text[a - 1], form)
+        why = not_executable(text[a - 1], form) or ("statement function" if statement_function(text, a, form) else None)
         if why:
             e.update({"class": "not executable", "reason": why})
         elif not compiled or flines is None:
@@ -2321,10 +2421,10 @@ def coverage(args, run=mr.run, stream=mr.stream):
                     and (obj / (Path(p).stem + ".gcno")).is_file()]
             records = gcovr_records(scratch.python, scratch.src, obj, gcov, keys, out / "gcovr.json", run)
             entries = analyse(changed, scratch.src, obj, records)
-            for k in set(keys) | {p for p in changed}:
+            for k in set(keys) | {p for p in changed}:  # DIR/sources: DIR/src is the scratch tree, removed below
                 if (scratch.src / k).is_file():
-                    (out / "src" / k).parent.mkdir(parents=True, exist_ok=True)
-                    (out / "src" / k).write_bytes((scratch.src / k).read_bytes())
+                    (out / "sources" / k).parent.mkdir(parents=True, exist_ok=True)
+                    (out / "sources" / k).write_bytes((scratch.src / k).read_bytes())
             meta["times"]["analysis_s"] = round(time.time() - t, 1)
         finally:
             scratch.remove()
