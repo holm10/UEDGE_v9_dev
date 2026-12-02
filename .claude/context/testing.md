@@ -603,11 +603,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   prints G3 and G4 as `SKIP`, exit 0 when no gate fails; owner, 2026-11-20, T26 D2; `test_mutations_unit.py`);
   `gates DIR`; exit 3 = owner; run at the end of every phase, about 3 min per mutation; a range mutation about
   30 min, its locality runs on the owner families' column sets, macOS arm64, 2026-10-26, AIUE-101).
-  `impact.py` (epic T161 Phase 1, T263; `switch` and `regen-check` follow in T264) checks a result-moving change
+  `impact.py` (epic T161: `parse` and `diff` T263, `switch` and `regen-check` T264) checks a result-moving change
   against its declared impact: fenced ```` ```impact ```` blocks in a spec, plan or RCA (`Guard` `diff`, a switch
   `<pkg>.<name>=<value>` or `all`; `Check` yldot and/or flag difference; `Configs`; `Families`, the others negative
   controls; `Blocks`/`Flag blocks` in the mutation header's form; optional `Cells` (limits the named primary block in every checked part where it fires), `Variant` (a base other than the
-  defaults, full stores only), `Variant blocks` (part-agnostic; a part with no `Blocks`/`Flag blocks` key of its own is declared by it alone and moves only in those variants), `Intermediate`, `Accepted` (owner acceptances, `unobservable`);
+  defaults, full stores only), `Variant blocks` (part-agnostic; a part with no `Blocks`/`Flag blocks` key of its own is declared by it alone and moves only in those variants), `Intermediate`, `Accepted` (owner acceptances, `<family>:<manifest item>` for `regen-check`, `unobservable`);
   the module docstring holds the grammar). `parse DECLARATION` checks every block against the stored references and
   the inventory (exit 1 refused). `diff --declaration FILE [--from-commit BASE] [--change REV] [--variants all|none]
   [--owner-variants] [--jobs N] --out DIR`: one `Guard: diff` block; builds BASE (default the merge base with
@@ -632,7 +632,32 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   17 s at `--jobs 8` on macOS arm64, two builds of about 87 s each (T263 smoke run, 2026-11-29); after the rebase (eleven
   families) an api change with `--variants none` took 196 s at `--jobs 6`; 16 runs at `--jobs 6`
   took 463-631 s each (T263 S2/S3). Declarations translated from a mutation header describe the defaults only:
-  timestep and equation-switch variants then fire undeclared blocks (exit 3, T263). `test_impact_unit.py`.
+  timestep and equation-switch variants then fire undeclared blocks (exit 3, T263). `switch --declaration FILE
+  [--change REV] [--python VENV/bin/python] [--variants all|none] [--owner-variants] [--jobs N] --out DIR` (D2's
+  default-off guards; refuses a `Guard: diff` block): one `--serial` build of REV, or `--python`, a venv whose build
+  record names REV and a clean tree (else exit 1); runs the defaults and judged variants with every guard off (the
+  baseline: a default that fails or fires against its stored reference is exit 3, a variant that does is excluded
+  as in `diff`), then once per guard set: each guard alone, the first k together (k = 2 .. n-1) judged against their
+  union, all judged against the `Guard: all` block. A guard is set in the child by the hooks `impact:guard_pre` and
+  `impact:guard_post` (each before the variant of its phase) from the JSON list in `IMPACT_GUARDS`, which `_child`
+  sets before its `Runner` starts (the forkserver keeps that environment): a scalar only (`parse` refuses an array),
+  cast to its dtype without loss and read back; the phase is the inventory variant's of that key. A variant that sets
+  a guard key is not run in that set (`sets a guard key`). Prints `Impact: <declaration> switch <guard key | all> exit
+  <code> sha256 <digest>`. The guard applied by the hook reproduces the stored `bbb.istepfc=4` of d_only (T264
+  probe). One guard over 23 families with every full-store variant: 12,527 runs guards off and 12,476 with the
+  guard, 449 s at `--jobs 8` on macOS arm64 under a load average of 11-19 (T264 acceptance A2, c6b50730,
+  2026-12-02); `--variants none`, 46 runs, 25 s. `regen-check --declaration FILE --guard KEY|diff --before REV
+  --after REV|DIR --out DIR` judges the manifest items a regeneration moved (`check_reference_change.diff_manifest`'s
+  default-change findings; its other findings are notes): a declared family may move anything and its base entry
+  (each declared configuration's `<config>/default`, or its `Variant`) must move; elsewhere a moved item is
+  unexpected but for the flipped switch's own entries (`<key>`, `<key>=…`) that changed only `d`, `applied`,
+  `reason` or `class` and are INERT or EXCLUDED, and an `Accepted <family>:<item>` line. Provenance per family: equal
+  compiler, flags and base image by digest (the last parentheses of `runner_image`; a local `--platform linux`
+  preview has its own image id over the same base and matches; a host preview names none and is exit 1). `--after`
+  may be a `make_references` preview directory (`DIR` or `DIR/references`, completed as `assemble` does). Prints
+  `Impact: <declaration> regen <guard key | diff> exit <code> sha256 <digest>`. A local `--platform linux` preview of
+  d_only `--only bbb.istepfc=4` at c6b50730 matched the released manifest's provenance and moved no item (T264
+  acceptance B). `test_impact_unit.py`.
   `sketch_sensitivity.py` (PRD §7.11 d, AIUE-92): `run <family>... --from-collection DIR | --from-store` per
   sketch-store block the weighted single-entry threshold δ_b/w_i (bisection-checked), R_i = δ_b/(tol_i·w_i) against
   R_max = 2·c·sqrt(N) (a block over it is an owner finding), the worst cell's multiple per region and, with
