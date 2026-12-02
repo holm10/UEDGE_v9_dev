@@ -166,10 +166,10 @@ development surface clean and understandable.
 
 A v9 change meant to move UEDGE's results (new physics, a change to existing physics, a numerics change that moves
 results, or a bug fix that moves defaults) follows the physics-change workflow in
-[`.claude/context/physics-change.md`](../.claude/context/physics-change.md): the kind of change, the default-off
-guard switches, the declared impact (`impact` blocks in the spec, plan or RCA) written and frozen before the change
-is run, the checks with `tests/yldot/tools/impact.py`, and the `Default results` and `Impact:` lines the PR
-description needs. A refactor never moves results and does not use it.
+[`.claude/context/physics-change.md`](../.claude/context/physics-change.md): the kind of change, the default-off guard
+switches (a bug fix has none: `Guard: diff`, against the code before it), the declared impact (`impact` blocks in the
+spec, plan or RCA) written and frozen before the change is run, the checks with `tests/yldot/tools/impact.py`, and the
+`Default results` and `Impact:` lines the PR description needs. A refactor never moves results and does not use it.
 
 ---
 
