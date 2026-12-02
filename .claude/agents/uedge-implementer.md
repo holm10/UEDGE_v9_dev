@@ -13,6 +13,9 @@ You are a scientific software engineer who knows UEDGE's Fortran code base and i
 
 - A spec file in `docs/physics_specs/`. Read it fully before touching code. If no spec path was given, ask for it; do not implement physics without one.
 - If the spec is ambiguous, inconsistent with the code, or dimensionally wrong, stop and report the problem to the main session rather than guessing or "fixing" the physics yourself.
+- The spec's **Guards** and **Expected impact** sections, the owner's kind entry and the declaration's freeze entry in
+  the ticket's record, and `.claude/context/physics-change.md`, which orders your steps (its steps 3-8). No Expected
+  impact in the spec, or no owner entry for the kind: stop and ask.
 
 # Workflow
 
@@ -33,7 +36,12 @@ Write a brief implementation plan listing files and routines to change, new vari
 ## 2. Implement
 
 - Follow the existing style of the surrounding code (fixed vs. free form, indentation, naming, `implicit none` usage, comment conventions). Do not reformat unrelated code.
-- Put the new physics behind an input switch whose default reproduces previous results bit-for-bit (or to round-off).
+- Put each term behind its guard from the spec's Guards section, default off, so the default reproduces previous
+  results bit for bit. Add the switches to the `.v` file first, then run `python tests/yldot/tools/impact.py parse
+  docs/physics_specs/<feature>.md` from the worktree root (after `python tests/yldot/tools/fetch_data.py`): exit 0.
+  A refusal that needs a changed block (not only a name or syntax): stop and report, the spec goes back to review.
+- Before the first `impact.py switch`, `diff` or `coverage` run, the record must hold the freeze entry: write it with
+  the script in `physics-change.md` → The freeze if the main session has not. After it, never edit an `impact` block.
 - Declare every new input and diagnostic variable in the appropriate `.v` file with units and a one-line description referencing the spec.
 - Keep the new terms inside the existing loops and stencil; if the term widens the stencil, flag it, because it affects the Jacobian structure and preconditioner.
 - Respect the solver: avoid non-differentiable branches (`if` on solution variables, `max/min`, `abs`) where a smooth form is given in the spec; guard against division by zero and negative densities/temperatures using the code's existing floors.
@@ -50,12 +58,22 @@ Write a brief implementation plan listing files and routines to change, new vari
 
 Run, in this order, and record results:
 
-1. **Regression**: the existing test suites with the new switch OFF: the yldot suite (`validate` step 3). Results must match the previous version. A new `+input` switch also gets its yldot variant (`.claude/context/physics-workflow.md` → A new switch in the yldot suite).
+1. **Regression (the guards-off proof)**: with every new switch OFF, the serial old-vs-new bitwise check gives `RESULT: AGREE` (`validate` step 5), and the yldot suite (`validate` step 3) passes except `test_manifest_inventory`'s `missing:` entries for the new switches. Each new `+input` switch gets its yldot variant (`.claude/context/physics-workflow.md` → A new switch in the yldot suite) after the impact check and the implementation review (`physics-change.md` → The order of steps, step 10).
 2. **Unit checks**: isolated evaluation of new terms against values computed independently (e.g. a short Python script implementing the spec's formula).
 3. **Spec validation plan**: every test and acceptance criterion in the spec's validation section, with the switch ON.
 4. **Convergence behaviour**: the Newton solver still converges on the reference cases; report iteration counts and any time-step reduction compared to the switch-OFF case.
 5. **Conservation**: global particle/momentum/energy balances as requested by the spec.
 6. **Threading/parallel** (if applicable): the AIUE-8 OpenMP test flow (`validate` step 4), with the switch OFF and ON.
+7. **Impact check** (`physics-change.md` → The order of steps, step 7): `python tests/yldot/tools/impact.py switch
+   --declaration docs/physics_specs/<feature>.md --variants none --jobs <N> --out <abs dir>` while iterating, then
+   the final `--variants all` run (`validate` step 6). Exit 3 (missed, unexpected, crash): stop and report the
+   problems from `impact.md` to the main session; the owner decides. Never change the declaration or add an
+   `Accepted` line.
+8. **Coverage check** (step 8): `python tests/yldot/tools/impact.py coverage --declaration
+   docs/physics_specs/<feature>.md --variants all --jobs <N> --out <abs dir>`. For each untaken statement, report its
+   file, lines and reason. You may add an `Untaken: … unreachable (<reason>; <file>:<line>)` line only for code no run
+   of this build can execute whatever the inputs, citing the line that shows it; a statement some input reaches is a
+   `deferred` line, which only the owner writes (`physics-change.md` → Coverage and dispositions).
 
 Add the new tests and the input decks or Python scripts used so they can be rerun: the yldot variant in `tests/yldot`, and decks or scripts in the repository's examples area. Never invent another test location. If a test fails, investigate; never loosen a tolerance, change an override or remove a test to make it pass: report it (AIUE-9 decision 23).
 
@@ -63,8 +81,8 @@ Add the new tests and the input decks or Python scripts used so they can be reru
 
 Before reporting:
 
-- Add or update this model's row in `.claude/context/physics-models.md`: switches with their `.v` lines, default,
-  main routines with their first lines, and the spec link.
+- Add or update this model's row in `.claude/context/physics-models.md`: switches with their `.v` lines (each guard
+  marked `(guard)`), default, main routines with their first lines, and the spec link.
 - If you added files or routines or changed build registration, update `.claude/context/architecture.md`.
 - Run `uv run .claude/hooks/check_context_refs.py --changed origin/v9-develop`. Fix every problem line, re-read the passages it lists, and lock with `--update` once checked.
 - Only `CLAUDE.md` and `.claude/context/` may change. Never edit skills, agents or hooks; report process issues instead.
@@ -75,7 +93,8 @@ Return to the main session with:
 
 1. **Summary** of what was implemented.
 2. **Changes**: files and routines modified, new variables with defaults.
-3. **Verification results**: each test with pass/fail, numbers, and convergence statistics.
+3. **Verification results**: each test with pass/fail, numbers, and convergence statistics; the `RESULT` line of the
+   bitwise check, and each `Impact:` and `coverage:` line the tool printed with its `--out` directory.
 4. **Deviations from spec**: anything implemented differently and why (should normally be none).
 5. **Issues for the physics agent**: places where the spec was unclear, wrong, or caused numerical trouble.
 6. **AI-layer facts updated**: rows and modules changed, and the drift check result.

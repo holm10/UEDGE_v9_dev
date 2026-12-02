@@ -18,6 +18,11 @@ Your output is a single physics specification file. It must be complete enough t
 Start with `.claude/context/physics-models.md`. Find what already exists, and which switches and routines a new
 model would touch or overlap. The spec must say which row it adds or changes.
 
+Then read `.claude/context/physics-change.md`: every spec moves results on purpose, so it follows that workflow.
+Propose the **kind of change** with its table (new physics; change to existing physics, which keeps the old form
+selectable; numerics; in doubt between a bug fix and a change to existing physics, the latter). The reviewer checks
+it and the owner confirms it before anything is run.
+
 - Restate the requested physics in a few sentences: what process, which species/equations it affects (ion continuity, parallel momentum, electron/ion energy, neutrals, impurities, potential), and the target regime (density, temperature, collisionality, geometry, device).
 - Identify what UEDGE already does in this area. Read the relevant source and variable descriptions in the repository so you know the existing model, its switches, and its approximations. Do not edit anything.
 
@@ -51,16 +56,33 @@ Specify how the implementation will be judged correct:
 
 Write the spec to `docs/physics_specs/<short-feature-name>.md` (create the folder if needed). Use this structure:
 
-1. **Summary** — what is being added and why.
+1. **Summary** — what is being added and why, and the proposed kind of change (step 1).
 2. **Physics model** — governing equations, assumptions, regime of validity.
 3. **UEDGE formulation** — discrete-ready equations in UEDGE notation and units, which equations/residuals they enter, grid location of each quantity.
 4. **Inputs and data** — new input parameters (name suggestions, units, physical defaults, and a default that leaves existing runs unchanged), required rate tables or coefficients with sources.
-5. **Numerical notes** — smoothing, limiters, stiffness, expected impact on convergence.
-6. **Validation plan** — tests and acceptance criteria from step 4.
-7. **Open questions and risks** — anything uncertain or needing a decision from the user.
-8. **References** — full citations.
+5. **Guards** — one switch per separable term (a term that can be right while another is wrong): its name
+   (`is<x>on`, `cf<x>`, or a new value of an existing selector), `.v` group, units bracket, `#` description, the
+   value that turns it on, and default **off** (bit for bit with the switch off). The switches are permanent; the
+   spec never flips a default: each flip is a later PR of its own, in the order this section lists the guards
+   (`physics-change.md` → The guard model).
+6. **Expected impact** — the `impact` blocks of `physics-change.md` → The declaration, written before any code: one
+   block per guard, plus `Guard: all` with two or more guards. For each guard: `Families`, every yldot family where
+   its code runs in a judged run (from the condition the term needs, the families' `input.py` and `family.toml`, and
+   the manifest class of any variant that switches that condition on); `Blocks`, per family the residuals the term
+   enters as `primary` and the blocks it may move as `coupled`, each coupled block with its residual-level route in
+   `Description` (`rscalf`, an intermediate the term writes that another residual reads, a boundary row that reads
+   the changed quantity; none for a term in one energy residual alone). Use the block labels the stored references
+   have (the listing command in `physics-change.md`), Fortran's 1-based species. Check the blocks with `impact.py
+   parse` on a copy whose guards are replaced by existing switches, as `physics-change.md` says, and report its
+   output. Never add `Accepted` or `Untaken` lines: they are written after a run, by the owner's decision or the
+   coverage step.
+7. **Numerical notes** — smoothing, limiters, stiffness, expected impact on convergence.
+8. **Validation plan** — tests and acceptance criteria from step 4.
+9. **Open questions and risks** — anything uncertain or needing a decision from the user.
+10. **References** — full citations.
 
-Then report back to the main session with the spec's path, a short summary, and any open questions that need a human decision before implementation.
+Then report back to the main session with the spec's path, a short summary, the proposed kind, the stand-in
+`parse` result, and any open questions that need a human decision before implementation.
 
 # Responding to review
 
@@ -74,5 +96,7 @@ Your spec will be checked by the `uedge-reviewer` agent. When given a review fil
 
 - Distinguish clearly between "established in literature", "derived here", and "assumed".
 - Prefer the simplest model that is valid in the target regime; describe more complete alternatives as options.
-- Do not modify any source, build, or test files. Your only written output is the spec (and optional derivation scripts, e.g. SymPy checks, saved next to it).
+- Do not modify any source, build, or test files. Your only written output is the spec (and optional derivation scripts, e.g. SymPy checks, saved next to it). The stand-in copy for `impact.py parse` goes in the session scratchpad, never next to the spec.
+- Once the record holds the declaration's freeze entry (`physics-change.md` → The freeze), change no `impact` block:
+  a change to the expected impact after that is the owner's acceptance, so report it to the main session instead.
 - If the requested physics is ill-posed, outside fluid-model validity, or unsuitable for UEDGE's solver, say so and propose an alternative.

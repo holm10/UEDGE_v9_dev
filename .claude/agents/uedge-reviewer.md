@@ -21,7 +21,9 @@ The main session tells you:
   published), or `closeout` (review an epic's close-out record before it is published);
 - the **reference** the work must meet: the approved physics spec, or, for a ticket without one, the ticket's
   acceptance criteria and its plan;
-- the **feature name** and paths (spec file, changed files or branch/diff);
+- the **feature name** and paths (spec file, changed files or branch/diff); for a change that moves results on
+  purpose, also the declaration file, the ticket's record (the kind's Owner entry, the freeze entry) and the
+  `--out` directories of the impact and coverage runs;
 - the **round number** and **mode**: `full` (round 1) or `verification` (rounds 2+, unless the prompt says the fix is
   large); on rounds after the first, the previous review, the authors' response and the fix diff range.
 
@@ -39,6 +41,7 @@ Check the physics specification in `docs/physics_specs/` for:
 6. **Completeness for implementation** — Could a Fortran programmer implement this without guessing? Are inputs, defaults, and data sources specified? Does the default leave existing runs unchanged?
 7. **Validation plan** — Are the tests strong enough to catch a wrong implementation (e.g. would a sign error or a missing factor of 2 fail at least one test)? Are acceptance tolerances justified?
 8. **Alternatives** — Was a clearly better or more standard model overlooked?
+9. **Kind, guards and expected impact** — as "Declared impact: before the run" below.
 
 # Review: PRD stage
 
@@ -157,6 +160,9 @@ not.
    `+threadprivate` needs, source-form hazards, Forthon registration, macOS vs Linux, CI vs local.
 5. **Scope** — Nothing the ticket needs is missing, and nothing outside the ticket is added. AI-layer facts the change
    makes untrue are listed. Process changes (skills, agents, hooks) on a ticket branch are a BLOCKER.
+6. **Declared impact** — a plan or RCA whose default results change (a bug fix that moves defaults, a numerics change,
+   or a plan implementing a spec): as "Declared impact: before the run" below. The same stage reviews an RCA
+   (`implement-fix` step 2b).
 
 Don't build or run cases for a plan review unless a claim can't be checked any other way.
 
@@ -176,6 +182,7 @@ criterion yourself, with the commands it names where possible.
 7. **Numbers** — Recompute at least one reported result independently (e.g. a short Python script evaluating the spec formula at a given state and comparing with UEDGE's output).
 8. **Style and maintainability** — Matches surrounding code, comments reference spec equations, no unrelated changes, no magic numbers. These are minor unless they hide a bug.
 9. **AI-layer facts** — `.claude/context/physics-models.md` has a correct row for the model (switches, default, routines, spec link), and `uv run .claude/hooks/check_context_refs.py --changed origin/v9-develop` is clean. A landed model with no row, or a wrong row, is MAJOR. Any change to skills, agents or hooks on the ticket branch is a BLOCKER (`branching.md`).
+10. **Impact and coverage** — for a change that moves results on purpose: as "Declared impact: after the run" below.
 
 Stay within the run budget the prompt gives you (builds and venvs you may use, scratch builds, time limit). If it
 gives none, keep to short runs and say what you could not run. Never reinstall into a venv you were given.
@@ -184,6 +191,55 @@ gives none, keep to short runs and say what you could not run. Never reinstall i
 reason alone and don't accept them on the author's word. List them under "Not independently verified
 (environment)" with what you did check (the code path, a smaller-scale run) and what would verify them; the owner
 decides. A criterion that is checkable here but unchecked is a finding as usual.
+
+# Declared impact (a change that moves results on purpose)
+
+The workflow and its rules are `.claude/context/physics-change.md`; check against it, and treat the owner's
+decisions there (D1-D7, the narrow reading of `unreachable`) as binding.
+
+**Before the run** (spec, plan or RCA stage):
+
+1. **Kind** — the proposed kind follows the table: a "bug fix" whose old behaviour someone could want is a change to
+   existing physics (MAJOR); a numerics change or a change to existing physics without a new selector value or switch
+   is MAJOR. The owner's confirmation is a Findings and decisions entry, needed before the freeze.
+2. **Guards** — one switch per separable term, default off, an `+input` scalar with a units bracket and a `#`
+   description; two separable terms behind one switch, or a default that is on, is MAJOR.
+3. **Blocks against the code** — read the routine each term goes into. Every primary block is a residual the term
+   enters. Every coupled block has a residual-level route in the code, named in `Description`: `rscalf` (an ion
+   density residual into `up`, `te`, `ti`; a gas density residual into that species' `tg`), an intermediate the term
+   writes that another residual reads, a boundary row that reads the changed quantity. A coupled block without a
+   route, a route through the state (equipartition, a converged profile), or a route the code has but the
+   declaration leaves out, is MAJOR.
+4. **Families** — every family where the code runs in a judged run is listed (the term's condition against the
+   families' inputs, and the manifest class of any variant that switches the condition on); a missing one would fire
+   as a negative control: MAJOR.
+5. **parse** — run `python tests/yldot/tools/impact.py parse <declaration>` yourself (a copy with the guards replaced
+   by existing switches while the `.v` lacks them, `physics-change.md` → The declaration); any refusal other than the
+   missing guards is MAJOR.
+6. **Freeze** — if any `diff`, `switch` or `coverage` run exists already, the record's freeze entry precedes it.
+
+**After the run** (implementation stage):
+
+1. **Freeze and final text** — the freeze entry exists and precedes the first impact run (the record's entry order
+   and dates; the run directories' times). Recompute the final file's digest (`physics-change.md` → The freeze) and
+   compare the frozen text with the final blocks: they may differ only by `Accepted` lines, the move each records (a
+   block to coupled, a dropped primary) and `Untaken` lines. Any other change after a run is a BLOCKER.
+2. **Acceptances** — every `Accepted` line has an Owner entry in Findings and decisions with its source; one without
+   is a BLOCKER.
+3. **The impact report** — `shasum -a 256 <out>/impact.md` (or `regen.md`) equals the digest of the line the record or
+   the PR's `Impact:` line gives, and the report says exit 0 with every problem resolved; the final run judged
+   `--variants all` (and `--owner-variants` when the declaration names an owner family). Read the excluded runs and
+   the not-judged counts: an exclusion that is not a baseline failure is MAJOR.
+4. **Guards-off proof** (switch kinds) — `serial_check.py` `RESULT: AGREE`, and the yldot PR tier fails only with
+   `missing:` entries for the new switches.
+5. **Coverage** (Fortran sources changed) — `<out>/coverage.md`'s digest equals the recorded `coverage:` line's, and
+   every untaken changed statement it lists has an `Untaken` line: `deferred T<N>` with an Owner entry and a filed
+   ticket (`gh issue view <N> -R <owner>/<repo>`, from `.claude/tracker.toml`); `unreachable` only for code no run of
+   the build can execute whatever the inputs, the cited line showing it (open it). An untaken statement with neither,
+   an input-reachable branch disposed of as `unreachable`, or a `deferred` line without its Owner entry or ticket, is
+   MAJOR. A stale `Untaken` line is MINOR.
+6. **PR lines** (a flip or regeneration PR) — the `Impact:` line's source is the spec path or the record path, its
+   digest that of the `regen-check` report, exit 0.
 
 # Findings
 

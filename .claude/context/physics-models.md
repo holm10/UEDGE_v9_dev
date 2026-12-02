@@ -13,6 +13,9 @@ exists before proposing something new.
 - Every `path:line` reference here is guarded by the drift check (`.claude/hooks/check_context_refs.py`).
 - Rows marked *pre-spec* describe physics that predates `docs/physics_specs/`. When a ticket touches one, it writes
   the spec link it has, or leaves *pre-spec*.
+- **Rows name their guards.** A model landed through `physics-change.md` lists each guard switch in Switches, marked
+  `(guard)`, with the value that turns it on; Default is each guard's current default (off when it lands), and the
+  flip PR of a guard changes it. The guard's declared blocks are in the spec's Expected impact, which the row links.
 
 ## Equations (the residuals `pandf` assembles)
 
@@ -55,6 +58,7 @@ Every selector, its options and the known issues: `boundary-conditions.md`.
 | <Model> | `<switch>` `bbb/bbb.v:<line>` | <default> | `<routine>` `<file>:<line>` | `docs/physics_specs/<x>.md` |
 ```
 
-- Cite the `.v` line of each switch and the first line of each routine. Then run
+- Cite the `.v` line of each switch (a guard: `` `cf<x>` `bbb/bbb.v:<line>` (guard, on at 1) ``) and the first line of
+  each routine. Then run
   `uv run .claude/hooks/check_context_refs.py` and lock the new references with `--update` after checking them.
 - A model that changes defaults also notes the moved reference cases in its spec. This table states only the new default.

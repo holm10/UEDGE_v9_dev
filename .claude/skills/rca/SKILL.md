@@ -113,6 +113,13 @@ added `ismolcrm` with `/0/`; 174ce09 set `/1./`).
 - Are there workarounds?
 - What is the severity?
 - Does it change physical results of existing cases (which ones), and do published/benchmark runs depend on it?
+- If the fix will move default results, it follows `.claude/context/physics-change.md`: propose its kind with that
+  table (a bug fix only when nobody would select the old behaviour; in doubt, a change to existing physics, which
+  keeps the old form behind a switch and goes to `plan-feature`), and write its **Expected impact**, a `Guard: diff`
+  block, before any fix is coded: the families where the changed code runs, per family the residuals the fix changes
+  as `primary` and the blocks reached through a residual-level route as `coupled` (route in `Description`), `Cells`
+  or a `Variant` base where the defaults do not reach the code. Check it with `python tests/yldot/tools/impact.py
+  parse .claude/work/issue-$ARGUMENTS/rca.md` from the worktree root (exit 0).
 
 ### 6. Propose Fix Approach
 
@@ -203,6 +210,21 @@ publish it (below).
 
 **Results Impact:**
 [Which cases/configurations give wrong results today; whether the fix will change default results]
+
+## Expected impact (only when the fix moves default results)
+
+**Kind (proposed):** bug fix | change to existing physics — [why, with `physics-change.md`'s rule]
+
+```impact
+Guard: diff
+Check: yldot
+Configs: [steady, timestep]
+Families: [every family where the changed code runs]
+Blocks: [family]: primary [eq[sp]], ...[; coupled [eq[sp]], ...]
+Description: [the route of every coupled block]
+```
+
+`impact.py parse` output: [the line it printed]
 
 ## Proposed Fix
 

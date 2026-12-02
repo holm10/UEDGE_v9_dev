@@ -20,10 +20,10 @@ Classify first — it decides the workflow and how the defaults rule applies (`C
 
 | Type | Examples | Workflow |
 |---|---|---|
-| **New physics** | new transport term, atomic/molecular process, BC, source, closure, neutral/impurity model | **Stop.** Physics goes through `uedge-physics` → `uedge-reviewer` → `uedge-implementer` (`.claude/context/physics-workflow.md`). Only plan here if an **approved** spec exists in `docs/physics_specs/`; then the plan implements that spec and must not change its physics. |
+| **New physics** | new transport term, atomic/molecular process, BC, source, closure, neutral/impurity model | **Stop.** Physics goes through `uedge-physics` → `uedge-reviewer` → `uedge-implementer` (`.claude/context/physics-workflow.md`). Only plan here if an **approved** spec exists in `docs/physics_specs/`; then the plan implements that spec and must not change its physics, and carries its impact steps (`.claude/context/physics-change.md` → The order of steps). |
 | **Refactor / restructure** | splitting routines, v9 reorganisation, renaming, moving code between files/packages | Plan here. Default results must be unchanged to round-off. |
-| **Numerics / parallel** | OpenMP chunking, Jacobian, preconditioner, solver options | Plan here. Defaults unchanged unless the change is an intended, documented numerics change. |
-| **Bug fix** | wrong results, crash, wrong BC indexing | Prefer `rca` → `implement-fix`; plan here if large. |
+| **Numerics / parallel** | OpenMP chunking, Jacobian, preconditioner, solver options | Plan here. Defaults unchanged unless the change is an intended, documented numerics change: then it adds a selector value or switch and follows `.claude/context/physics-change.md` (the declaration in this plan). |
+| **Bug fix** | wrong results, crash, wrong BC indexing | Prefer `rca` → `implement-fix`; plan here if large. A fix that moves defaults follows `.claude/context/physics-change.md` (`Guard: diff`, the declaration in the RCA or plan). |
 | **Python / build / tooling** | `src/uedge/*.py`, `setup.py`, `Makefile.Forthon`, CI | Plan here. |
 
 If the type is unclear, ask the user before continuing.
@@ -71,7 +71,9 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
   issue (`gh issue view <N> -R <owner>/<repo> --json number,title,body,state,issueType,labels,comments`, owner and
   repo from `.claude/tracker.toml`; never `--comments` alone, `prime` Step 0, T35); `prime` reads both.
 - Affected packages and equations (`isnion`, `isupon`, `isteon`, `istion`, `isngon`, `istgon`, `isphion`).
-- Whether default results are expected to change, and if so which cases.
+- Whether default results are expected to change, and if so which cases. A change that moves them on purpose follows
+  `.claude/context/physics-change.md`: propose its kind (its table; the owner confirms it as a Findings and decisions
+  entry before the freeze) and write its Expected impact (template below), or cite the spec's.
 
 ## Phase 2: Codebase intelligence
 
@@ -384,7 +386,8 @@ Validate the patterns and file references below before implementing.
 ## Summary
 **Type**: Physics (spec: docs/physics_specs/<x>.md) | Refactor | Numerics/Parallel | Bug fix | Python/Build
 **Tier**: S | M | L (why) · **Complexity**: Low/Medium/High
-**Default results**: Unchanged | Changed — <which defaults, why, which reference cases move>
+**Default results**: Unchanged | Changed — <which defaults, why, which reference cases move>; kind <new physics |
+change to existing physics | numerics | bug fix> (`physics-change.md`), declaration <spec path | Expected impact below>
 **Packages / files**: <list>
 **Branch / worktree**: <branch> @ <worktree path> (base: <base>)
 **Ticket**: T<N> (tracker) | none
@@ -401,6 +404,13 @@ Validate the patterns and file references below before implementing.
 <Actual snippets from the code with file:line: the analogous term/switch, its .v declaration, the loop/range
 idiom, error handling via xerrab/remark.>
 
+## Expected impact (results moved on purpose only; else omit)
+<The `impact` blocks (`physics-change.md` → The declaration), or "the spec's" with its path; checked with
+`impact.py parse` (a stand-in copy while the `.v` lacks the switches) and its output line. The tasks then include, in
+`physics-change.md`'s order: the owner's kind entry, the `.v` switches and `parse` exit 0, the freeze entry before
+any run, the guards-off proof (switch kinds), `impact.py switch` or `diff`, and `impact.py coverage` when Fortran
+sources change, each with its command, `--out` directory and expected exit.>
+
 ## Step-by-step tasks
 Execute top to bottom; each task is atomic.
 
@@ -414,6 +424,7 @@ Execute top to bottom; each task is atomic.
 - The yldot tier to run (PR, or nightly for L) and expected outcome (unchanged / named cases move).
 - Case-level checks: a specific input deck, `bbb.exmain()` convergence, `checkbal()` balances.
 - The regression suite is the yldot suite (`validate` step 3); a new `+input` switch also gets its variant (`physics-workflow.md`).
+- Results moved on purpose: the impact and coverage runs of `validate` step 6, with their wall-time estimates.
 - OpenMP check (the AIUE-8 test flow, `validate` step 4) if the `pandf` tree or threadprivate vars change.
 - Edge cases: <topologies, species counts, switches>.
 - Tooling: each rule the tool applies to data (a match, a selection, a precedence, a skip-if-exists) gets a positive
