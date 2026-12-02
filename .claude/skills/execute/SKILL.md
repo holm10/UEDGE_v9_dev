@@ -112,6 +112,9 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
 - Run `validate` with `--ticket T<N>` (and `--no-tracker` / `--tracker-dry-run` if given), so its result is a
   `log Validation` entry in the same record.
 - A failed ticket-page call never stops execution: note it in the report with its error verbatim.
+- **A batch** `T<E>-B<k>` (`branching.md` → Batched PRs): every call above runs for each ticket it concerns, never
+  for `T<E>`, except `progress`, written once for the batch through its first ticket; one commit per ticket in the plan's order, its subject ending `(tracker T<N>)`; `validate --ticket
+  T<a>,T<b>,…`.
 
 #### e. Owner questions and handovers (also without a ticket record)
 - A probe that shows stored suite data is wrong (an INVALID reason, a manifest field, a release asset, a tolerance's
@@ -247,6 +250,9 @@ requires, before the PR is marked ready (AIUE-236: two matrix changes merged unr
 Before completing:
 
 - ✅ All tasks from plan completed
+- ✅ Each Testing-strategy item of the plan run, by name; after a rule or code rewrite, every planned test the rewrite
+  can affect ran again on the final text, not only the one that failed (T327: the Step 6 dry run and the final
+  negative rehearsal ran only after the PR opened)
 - ✅ Validate gate green, the yldot suite included (refactor: the yldot suite unchanged; physics: only documented cases moved)
 - ✅ All validation commands pass
 - ✅ Code follows project conventions
@@ -256,7 +262,8 @@ Before completing:
 ### 5b. Handoff note
 
 Before reporting, write `.claude/work/<KEY>/handoff.md` (≤60 lines, never committed): state (what works, what is red),
-branch and tip sha, tasks done, open items, how to verify (exact commands, the venv/build to use). Review fixes are
+branch and tip sha, tasks done, each Testing-strategy item with its result or "not run: <why>" (the reviewer prompt
+carries this list), open items, how to verify (exact commands, the venv/build to use). Review fixes are
 done by a fresh agent from this note, not by resuming this one (`.claude/context/process-tiers.md` → Fresh fixer).
 
 ### 6. Adversarial review

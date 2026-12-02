@@ -10,7 +10,7 @@ One PR per ticket makes every ticket pay a CI cycle (about an hour) and, when it
 `regenerate-references.yml` run (minutes on a small family, hours on an owner family: an `--only` dispatch on d_c,
 large_dd2c and imp7 took 316 min, `testing.md` → `regenerate-references.yml`), with reference releases serialised. A **batch** is one branch,
 one PR with one commit per ticket, one regeneration and one CI cycle (`.claude/context/branching.md` → Batched PRs).
-This skill decides the batches; running them is T338's (until it lands, by hand under that rule). The worked example
+This skill decides the batches; `run-batches` runs them. The worked example
 is T107's `## Batches` (tracker `docs/T107-fix-boundary-condition-bugs-and-inconsis/breakdown.md`, 2026-12-01).
 
 ## Configuration
@@ -178,8 +178,8 @@ Write the batches and the order to the working copy in the shape of `## Batches`
 
 The batch table (batch, tickets, tier, families, runs beside, wave, branch), the tickets to close, the open owner
 decisions per batch, the reviewer's verdict, and what was written (the tracker commit, the comment, the record
-entries) or, with `--tracker-dry-run`, the commands. Next: run the batches (T338's `run-batches`; until then, by hand
-as `branching.md` → Batched PRs says), the first wave's first.
+entries) or, with `--tracker-dry-run`, the commands. Next: `run-batches T<E>`, which runs the batches in this
+order.
 
 ## Notes
 

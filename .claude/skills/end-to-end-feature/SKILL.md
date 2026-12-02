@@ -20,7 +20,10 @@ After Step 1, `cd` into that worktree and stay there for every later step.
 its `record.md` in the tracker (the ticket as filed by `spec`) and from the issue (`gh issue view <N> -R
 <owner>/<repo> --json number,title,body,state,issueType,labels,comments`, owner and repo from `.claude/tracker.toml`;
 never `--comments` alone, `prime` Step 0, T35). The acceptance criteria are what the reviewer
-checks against, so quote them verbatim.
+checks against, so quote them verbatim. **A batch** `T<E>-B<k>` (from `run-batches`): the same for each of its
+tickets; one plan, one commit per ticket, one review loop on the batch's whole diff, and every record step of this
+skill and of the loop runs for each ticket, except `progress`, written once for the batch through its first ticket
+(`branching.md` → Batched PRs).
 
 **Working documents.** The plan, the probe scripts it cites (`probes/`), the review reports and responses,
 validation records, the execution report and the system review are written to the ticket's working folder
@@ -162,9 +165,9 @@ For AI-layer changes, one round plus their tests; round 2 only for an open BLOCK
    - the reference: the spec path, or the ticket's acceptance criteria quoted verbatim, plus the plan path (the
      local working copy `<worktree>/.claude/work/<KEY>/plan.md`; `plan.md` next to the ticket's record is its
      published copy);
-   - for `implementation`: the diff range (`git diff <base>...HEAD` plus uncommitted changes) and the validation
-     output you got. Before spawning the reviewer, `git fetch origin v9-develop` again: if the base moved past the
-     merge base, say so in the prompt with the new commits and the files they touch, and record the decision (rebase
+   - for `implementation`: the diff range (`git diff <base>...HEAD` plus uncommitted changes), the validation
+     output you got, and the handoff's Testing-strategy item list (each item's result or "not run: <why>").
+     Before spawning the reviewer, `git fetch origin v9-develop` again: if the base moved past the merge base, say so in the prompt with the new commits and the files they touch, and record the decision (rebase
      and re-validate now, or at PR time) as a Progress entry (AIUE-234: AIUE-225 merged during AIUE-224's 4 h
      validate run, after `validate` §0's fetch);
    - the **run budget**: which builds/venvs it may use (never to be reinstalled), what it may build in a scratch

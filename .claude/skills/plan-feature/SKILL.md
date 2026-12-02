@@ -47,6 +47,8 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    `bugfix/v9-issue-<N>-<slug>` for a GitHub issue, and `feature/v9-<slug>` when there is no ticket.
    **If the request changes the AI layer itself** (skills, agents, hooks, settings), use `feature/v9-ai-<slug>`
    (the issue carries the label `ai-layer`) and note that the plan is process work.
+   **A batch** `T<E>-B<k>` takes its branch from the epic's `## Batches` and the key `T<E>-B<k>`: one plan, its tasks
+   grouped per ticket, published to each ticket in Phase 6 (`branching.md` → Batched PRs).
 2. If the current branch already is that branch, continue. Otherwise create a worktree from the base: `origin/v9-develop`, or
    the parent ticket's branch for a stacked ticket. Until the AI layer is merged, use the AI-layer tip (see Bootstrap in
    `branching.md`).
@@ -418,6 +420,10 @@ Execute top to bottom; each task is atomic.
   and a negative case (T32). A plan that adds a manifest class or entry kind also lists an inventory-level test that
   the expected ids come out in it (the count and a named sample), besides the per-rule tests (T24's EQSET class had
   per-rule tests only, a review MAJOR; T208).
+- A skill whose output is a judgement (grouping, ordering, scheduling, triage): a rehearsal, in which a fresh agent
+  given only the skill and the inputs of a precedent the owner made by hand reproduces it, and a negative rehearsal
+  (one input perturbed) whose conflict must be flagged, not placed silently. Write the rules as an ordered procedure
+  and budget two or more rounds (T327: principles gave 8 batches against T107's six; the ordered third round matched).
 - The scope `validate` requires for the plan's tier (L: the yldot nightly tier too; the full suite took 4 h 21 min on
   a serial macOS build in AIUE-224), with a wall-time estimate, not a narrower set (AIUE-235).
 
@@ -474,7 +480,8 @@ with each one's wall-time estimate (AIUE-235).
    record, cited by publish date and sha256; the Ticket section and any earlier entries stay. Pass on `--no-tracker`
    (skip the record) or `--tracker-dry-run` (as `--dry-run`: show the calls without running them; the plan is still
    written). Each call is one commit in the tracker checkout; a failed push is noted in the report and goes out with
-   the next call. It never stops planning.
+   the next call. It never stops planning. On a batch `T<E>-B<k>`, the three calls run for each ticket, with
+   `publish T<N> --plan .claude/work/T<E>-B<k>/plan.md`.
 3. Done follows the merge (`status T<N> Committed <merge sha>`; `branching.md` → worktree removal; AIUE-201).
 
 ## Adversarial plan review (L tier only)
