@@ -1043,6 +1043,13 @@ def test_regen_provenance(manifest, change, match):
     assert code == 1 and match in prov[0]
 
 
+def test_regen_provenance_absent(manifest):
+    after = moved(manifest(), "steady/default", "timestep/default")
+    del after["provenance"]
+    prov, _, _, code = regen(STAND_IN, {"d_only": manifest()}, {"d_only": after})
+    assert code == 1 and any("compiler" in p for p in prov) and any("base image" in p for p in prov)
+
+
 def test_regen_provenance_local_image_id(manifest):
     """A local --platform linux preview builds its own image: another image id, the same base image."""
     after = moved(manifest(), "steady/default", "timestep/default")

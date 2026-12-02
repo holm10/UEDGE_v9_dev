@@ -1526,7 +1526,7 @@ def base_image_of(runner_image):
 def provenance_problems(family, m0, m1):
     """Why the after manifest was not generated as the before one was: the same compiler and flags and the same base
     image by digest (the image's own id may differ: a local --platform linux preview builds its own)."""
-    p0, p1 = m0["provenance"], m1["provenance"]
+    p0, p1 = m0.get("provenance") or {}, m1.get("provenance") or {}  # absent: every field mismatches
     out = ["{}: {} {!r} before, {!r} after".format(family, k, p0.get(k), p1.get(k)) for k in ("compiler", "flags")
            if p0.get(k) != p1.get(k)]
     b0, b1 = base_image_of(p0.get("runner_image")), base_image_of(p1.get("runner_image"))
