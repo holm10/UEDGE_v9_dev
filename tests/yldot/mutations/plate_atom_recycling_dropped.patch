@@ -12,10 +12,18 @@ Blocks: d_only: primary ni[2]
  slab_fixrb2: primary ni[2]
  slab_fixrb1: primary ni[2]
  limiter_d: primary ni[2]
+ sf15a_imp6: primary ni[2]
+ sf45_imp6: primary ni[2]
+ sf15_imp6: primary ni[2]
+ sf165_imp6: primary ni[2]
+ sf75i_imp6: primary ni[2]
+ dnbot_d: primary ni[2]
  dnull_imp2: primary ni[2]
+ sf105_imp6: primary ni[2]
+ sf75_imp6: primary ni[2]
  imp7: primary ni[2]
 Intermediate: none
-Families: d_only, ortho, d_c, slab_phi, d_only_tg, slab_fixrb2, slab_fixrb1, limiter_d, dnull_imp2, imp7
+Families: d_only, ortho, d_c, slab_phi, d_only_tg, slab_fixrb2, slab_fixrb1, limiter_d, sf15a_imp6, sf45_imp6, sf15_imp6, sf165_imp6, sf75i_imp6, dnbot_d, dnull_imp2, sf105_imp6, sf75_imp6, imp7
 Source: bbb/pandf_boundary.m:3177 (at b86d14b8)
 Description: drops the recycled ion flux recylb*fnix(,,1) from the left-plate inertial-atom density condition
  (isupgon(1) = 1, recylb > 0, ishymol = 0, left_boundary). d_mols, d_mols_tg and large_dd2c (ishymol = 1) take the

@@ -9,15 +9,23 @@ Blocks: d_only: primary te[1]
  d_mols: primary te[1]
  d_only_tg: primary te[1]
  d_mols_tg: primary te[1]
+ sf15a_imp6: primary te[1]
+ sf45_imp6: primary te[1]
+ sf15_imp6: primary te[1]
+ sf165_imp6: primary te[1]
+ sf75i_imp6: primary te[1]
  dnull_imp2: primary te[1]
  large_dd2c: primary te[1]
+ sf105_imp6: primary te[1]
+ sf75_imp6: primary te[1]
  imp7: primary te[1]
 Intermediate: none
-Families: d_only, ortho, d_mols, d_only_tg, d_mols_tg, dnull_imp2, large_dd2c, imp7
+Families: d_only, ortho, d_mols, d_only_tg, d_mols_tg, sf15a_imp6, sf45_imp6, sf15_imp6, sf165_imp6, sf75i_imp6, dnull_imp2, large_dd2c, sf105_imp6, sf75_imp6, imp7
 Source: bbb/pandf_boundary.m:1819 (at b86d14b8)
 Description: sign of the decay-length term in the private-flux wall electron temperature gradient condition
  (istepfcix = 3, iwall_boundary); finite lyte in every active family (0.03 small, 0.05 owner). d_c and slab_phi
  (istepfc = 0) are quiet controls. Owner-approved list, 2026-11-13 (AIUE-257 Task 9).
+ T310: the snowflakes (istepfc = 3) are listed; dnbot_d (istepfc = 1) is a quiet control.
 
 diff --git a/bbb/pandf_boundary.m b/bbb/pandf_boundary.m
 --- a/bbb/pandf_boundary.m

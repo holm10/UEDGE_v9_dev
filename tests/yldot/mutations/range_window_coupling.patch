@@ -14,9 +14,12 @@ Blocks: d_only: primary te[1]
  slab_fixrb2: primary te[1]
  slab_fixrb1: primary te[1]
  limiter_d: primary te[1]
+ dnbot_d: primary te[1]
  large_dd2c: primary te[1]
+ sf105_imp6: primary te[1]
+ sf75_imp6: primary te[1]
 Intermediate: none
-Families: d_only, ortho, d_mols, d_c, slab_phi, d_only_tg, slab_fixlb1, slab_fixrb2, slab_fixrb1, limiter_d, large_dd2c
+Families: d_only, ortho, d_mols, d_c, slab_phi, d_only_tg, slab_fixlb1, slab_fixrb2, slab_fixrb1, limiter_d, dnbot_d, large_dd2c, sf105_imp6, sf75_imp6
 Source: bbb/pandf_plasma_energy.m:646 (at 6ccd347)
 Description: a single weak coupling removed from the evaluation window: the point-wise copy of the electron energy
  source vsoree = vsoreec (iseesorave = 0) stops one row short. A local (Jacobian) evaluation's point range is the
@@ -43,6 +46,12 @@ Description: a single weak coupling removed from the evaluation window: the poin
  since a family that fires cannot be a negative control (G2) and the margins are of the same order as slab_fixlb1's
  and limiter_d's (5.83). Why the mirror catches slab_fixrb2 but not slab_fixlb2 is not explained.
  limiter_d is caught at 5.83 times m_loc (31 entries; discovery run at 23c017cf, tracker T15).
+ T310 (run at 5ebd08bc): dnbot_d is caught at 7.43 times m_loc (40 entries, te[1]; the same at ee880de1), under the
+ 10x margin and listed all the same, since a family that fires cannot be a negative control (owner, 2026-12-01);
+ sf105_imp6 at 19.1 (6 entries) and sf75_imp6 at 15.9 (8 entries). Not in the INGRID snowflakes sf15a_imp6,
+ sf45_imp6, sf15_imp6, sf165_imp6 and sf75i_imp6: the code is active there, but the run reproduces their stored
+ locality patterns (2 entries each, sf75i_imp6 1) with no failing entry, so the mutation is not caught, as in
+ d_mols_tg and slab_fixlb2 (agent's call; why is an owner question in T310's record).
 
 diff --git a/bbb/pandf_plasma_energy.m b/bbb/pandf_plasma_energy.m
 index 7e0e260..7a37935 100644

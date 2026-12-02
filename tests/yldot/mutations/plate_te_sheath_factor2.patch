@@ -13,11 +13,19 @@ Blocks: d_only: primary te[1]
  slab_fixrb2: primary te[1]
  slab_fixrb1: primary te[1]
  limiter_d: primary te[1]
+ sf15a_imp6: primary te[1]
+ sf45_imp6: primary te[1]
+ sf15_imp6: primary te[1]
+ sf165_imp6: primary te[1]
+ sf75i_imp6: primary te[1]
+ dnbot_d: primary te[1]
  dnull_imp2: primary te[1]
  large_dd2c: primary te[1]
+ sf105_imp6: primary te[1]
+ sf75_imp6: primary te[1]
  imp7: primary te[1]
 Intermediate: none
-Families: d_only, ortho, d_mols, slab_phi, d_only_tg, d_mols_tg, slab_fixrb2, slab_fixrb1, limiter_d, dnull_imp2, large_dd2c, imp7
+Families: d_only, ortho, d_mols, slab_phi, d_only_tg, d_mols_tg, slab_fixrb2, slab_fixrb1, limiter_d, sf15a_imp6, sf45_imp6, sf15_imp6, sf165_imp6, sf75i_imp6, dnbot_d, dnull_imp2, large_dd2c, sf105_imp6, sf75_imp6, imp7
 Source: bbb/pandf_boundary.m:3370 (at b86d14b8)
 Description: factor 2 on the sheath energy term faceel*te of the left-plate electron energy condition (ibctepl = 1,
  isphion+isphiofft = 1, left_boundary). Active in every family with isphion = 1 (selector probe of each input.py,
