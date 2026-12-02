@@ -1039,10 +1039,11 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   `CLAUDE.md`, `.mcp.json`, `.claude/**`, `.githooks/**`, `.github/workflows/claude-*.yml`), and `nightly-tests.yml`
   has them on `pull_request` together with `docs/**`, `doc/**` and `**/*.md` (AIUE-104); keep the four lists in
   step. One product file in the change runs everything; tag pushes, the nightly schedule and dispatches are
-  unaffected. `build-test-wheel.yml` runs nothing on the data tags (`tags-ignore: ["yldot-data-*"]`, with
-  `branches: ["**"]` next to it, since a push filter with tags only would stop every branch push; T212). Such a PR still gets `claude-context-drift.yml` and the reference guard. A required
+  unaffected. Such a PR still gets `claude-context-drift.yml` and the reference guard. A required
   check whose workflow a path filter skips stays pending and blocks the merge, so the one workflow meant to be
-  required, `reference-guard.yml`, has no path filter.
+  required, `reference-guard.yml`, has no path filter. `build-test-wheel.yml` runs nothing on the data tags
+  (`tags-ignore: ["yldot-data-*"]`, with `branches: ["**"]` next to it, since a push filter with tags only would stop
+  every branch push; T212).
 - **The reference guard in CI** (AIUE-104, archived Confluence page 5111855): `.github/workflows/reference-guard.yml`, on
   `pull_request_target` (opened, synchronize, reopened, edited; any base branch), job name `reference guard` (the
   required-check context: rename it only together with the ruleset). GitHub takes a `pull_request_target` workflow
