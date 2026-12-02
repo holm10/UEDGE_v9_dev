@@ -62,7 +62,8 @@ implementer updates it on the same branch as the code (trailer `AI-layer: code-f
 The yldot suite's input inventory is read from the `.v` files (`tests/yldot/harness/inputs.py`), so a new `+input`
 switch is a new variant key (`<pkg>.<name>`) at once, and `test_manifest_inventory` fails with `missing:` in every
 family whose manifest classifies variants (`tests/yldot/test_inventory.py`). Give it its variant on the ticket branch,
-after the impact check (`physics-change.md` → The order of steps: a code fix it forces then costs no release number):
+after the impact check and the implementation review (`physics-change.md` → The order of steps, step 10: a code fix
+they force then costs no release number):
 
 1. With the switch off by default, regenerate only its key from the committed tree:
    `python tests/yldot/tools/make_references.py generate --from-commit <sha> --only <pkg>.<name> --release

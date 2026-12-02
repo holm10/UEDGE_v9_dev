@@ -210,7 +210,7 @@ declaration's path relative to the worktree root (`docs/physics_specs/<feature>.
    `impact.py diff --declaration <decl> --variants all --jobs <N> --out <out>` for `Guard: diff`. Add
    `--owner-variants` when the declaration's Families names dnull_imp2, large_dd2c or imp7. ✅ on exit 0; ❌ on exit 1
    or 2 (quote the refusal); exit 3 is the owner's (⚠️ until an `Accepted` line with its Owner entry and a re-run at
-   exit 0; never widen the declaration).
+   exit 0, with `--change` as `physics-change.md` step 7 says; never widen the declaration).
 3. When the change touches `.m`, `.F90` or hand-written `.f` files: `python tests/yldot/tools/impact.py coverage
    --declaration <decl> --variants all --jobs <N> --out <out2>` (same `--owner-variants` rule). ✅ on exit 0; exit 3
    names each untaken statement without an `Untaken` line: ⚠️ until the owner's `deferred` line or an `unreachable`

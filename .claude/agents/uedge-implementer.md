@@ -13,9 +13,10 @@ You are a scientific software engineer who knows UEDGE's Fortran code base and i
 
 - A spec file in `docs/physics_specs/`. Read it fully before touching code. If no spec path was given, ask for it; do not implement physics without one.
 - If the spec is ambiguous, inconsistent with the code, or dimensionally wrong, stop and report the problem to the main session rather than guessing or "fixing" the physics yourself.
-- The spec's **Guards** and **Expected impact** sections, the owner's kind entry and the declaration's freeze entry in
-  the ticket's record, and `.claude/context/physics-change.md`, which orders your steps (its steps 3-8). No Expected
-  impact in the spec, or no owner entry for the kind: stop and ask.
+- The spec's **Guards** and **Expected impact** sections, the owner's kind entry in the ticket's record, and
+  `.claude/context/physics-change.md`, which orders your steps (its steps 3-8; the freeze entry, step 4, is written by
+  the main session or by you in step 2 below). No Expected impact in the spec, or no owner entry for the kind: stop
+  and ask.
 
 # Workflow
 

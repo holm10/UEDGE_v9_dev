@@ -55,8 +55,10 @@ diff` block, the only block of its file. Keys (grammar in `impact.py`'s docstrin
   **Primary** = the residuals the term enters; each must fire in the family's base run. **Coupled** = blocks it may
   move, each only with a **residual-level route** named in `Description`: `rscalf` (`bbb/pandf.m:724`,
   `bbb/oderhs.m:537-692`: a change to an ion density residual moves the `up`, `te` and `ti` rows; a change to a gas
-  density residual moves that gas species' `tg` row where `tg` is evolved, `yl(iv)*nbg2dot(igsp)`;
-  `uedge-gotchas.md` → the rscalf coupling), an intermediate the term writes that another residual reads, or a
+  density residual moves that gas species' `tg` row where `tg` is evolved, `yl(iv)*nbg2dot(igsp)`; and depending on
+  the family's switches also others: the inertial atoms' density (`isupgon(1)=1`) reaches `ti` through `cftiexclg`
+  and `tg[1]`, the gas `ng(,,1)` reaches `ti` through `cngtgx(1)` when `isupgon(1)=0`; read the whole routine for the
+  full set; `uedge-gotchas.md` → the rscalf coupling), an intermediate the term writes that another residual reads, or a
   boundary row that reads the changed quantity. A term in one evaluation never couples through the physics the state
   would evolve under: a term in `resee` alone has no coupled block (equipartition couples `te` and `ti` through the
   state, not within one evaluation). Species are Fortran's 1-based `ifld`/`igsp`.
@@ -99,7 +101,10 @@ file`). Before that (the spec stage), parse a copy with each guard replaced by a
    --variants none --jobs <N> --out <abs dir>` while iterating, `--variants all` (plus `--owner-variants` when
    Families names dnull_imp2, large_dd2c or imp7) for the final run (`validate` step 6). It builds the change in
    `<dir>` (or takes `--python <venv>/bin/python`, a venv built from HEAD on a clean tree), runs the guards off, each
-   guard alone, the first k together, then all. Exit 0, or 3: the owner (below).
+   guard alone, the first k together, then all. Exit 0, or 3: the owner (below). A re-run after an `Accepted` or
+   `Untaken` line is added: the edited declaration is read from the working tree, but `--python` and the default
+   `--change HEAD` must name the build's commit, so commit the edit and pass `--change <the sha the venv was built
+   from>` (the edit touches no compiled code), or leave `--python` out and let the run build HEAD again.
 8. **Coverage check** (the change touches `.m`, `.F90` or hand-written `.f` sources): `python
    tests/yldot/tools/impact.py coverage --declaration docs/physics_specs/<feature>.md --variants all --jobs <N> --out
    <abs dir>`. Exit 0, or 3: an untaken changed statement without a disposition (below).

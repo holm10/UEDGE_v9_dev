@@ -206,7 +206,8 @@ decisions there (D1-D7, the narrow reading of `unreachable`) as binding.
    description; two separable terms behind one switch, or a default that is on, is MAJOR.
 3. **Blocks against the code** — read the routine each term goes into. Every primary block is a residual the term
    enters. Every coupled block has a residual-level route in the code, named in `Description`: `rscalf` (an ion
-   density residual into `up`, `te`, `ti`; a gas density residual into that species' `tg`), an intermediate the term
+   density residual into `up`, `te`, `ti`; a gas density residual into that species' `tg`; with inertial atoms or
+   `cngtgx(1)` also `ti` and `tg[1]`: read the whole routine, `bbb/oderhs.m:537-692`), an intermediate the term
    writes that another residual reads, a boundary row that reads the changed quantity. A coupled block without a
    route, a route through the state (equipartition, a converged profile), or a route the code has but the
    declaration leaves out, is MAJOR.
