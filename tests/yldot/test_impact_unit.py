@@ -285,6 +285,31 @@ def test_same_guard_twice():
                                                               block(Guard="all")))
 
 
+def test_parse_without_references(monkeypatch, tmp_path, capsys):
+    """A worktree with no reference installed: parse refuses (exit 1) naming fetch_data.py, no traceback (T267)."""
+    from yldot.harness.store import StoreError
+
+    def missing(families):
+        raise StoreError("references/d_c.h5 is missing or a dangling link: run python tests/yldot/tools/fetch_data.py "
+                         "d_c")
+
+    monkeypatch.setattr(impact.rm, "referenced", lambda: ["d_c"])
+    monkeypatch.setattr(impact.rm, "store_facts", missing)
+    decl = tmp_path / "decl.md"
+    decl.write_text(block(Guard="bbb.cfnew=1"))
+    assert impact.main(["impact.py", "parse", str(decl)]) == 1
+    err = capsys.readouterr().err
+    assert "the reference files are not all present: run tests/yldot/tools/fetch_data.py" in err
+    assert "d_c.h5 is missing" in err
+
+
+def test_parse_store_error_other(monkeypatch):
+    """Only a StoreError becomes the refusal; another failure reading the stores still raises."""
+    monkeypatch.setattr(impact.rm, "store_facts", lambda families: (_ for _ in ()).throw(KeyError("x")))
+    with pytest.raises(KeyError):
+        impact.facts(["d_c"])
+
+
 # ---------------------------------------------------------------- the real headers
 
 

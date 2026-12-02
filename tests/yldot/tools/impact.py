@@ -13,7 +13,8 @@ Usage (from a checkout whose tests/yldot is the change's, references/ aside):
     <built python> impact.py _child --family F --out FILE [--defaults] [--ids FILE] [--guards FILE]
 
 parse  reads every fenced ```impact block of DECLARATION (any markdown file: a spec, a plan, an RCA) and checks it
-       against the stored references and the input inventory (below). Exit 0 valid, 1 refused (every defect listed).
+       against the stored references and the input inventory (below). Exit 0 valid, 1 refused (every defect listed;
+       also, as in every mode that reads them, a reference file not installed: run fetch_data.py first).
 diff   (a bug fix, D6) one `Guard: diff` block. Builds BASE (default: the merge base of REV with origin/v9-develop)
        and then REV (default HEAD) --serial in one scratch worktree DIR/src and venv DIR/venv (run_mutations.Scratch;
        make_references.PINS). After each build, every referenced family's defaults in both configurations (with
@@ -459,9 +460,15 @@ class Facts:
 def facts(families=None):
     from yldot.harness import inputs, variants
 
+    from yldot.harness.store import StoreError
+
     families = rm.referenced() if families is None else families
-    return Facts(rm.store_facts(families), {f: mf.load(f) for f in families}, {v.id: v for v in variants.plan()},
-                 inputs.parse())
+    try:  # a reference file not installed (a fresh worktree): a refusal naming the fetch, not a traceback (T267)
+        stores = rm.store_facts(families)
+    except StoreError as e:
+        raise Stop(1, "the reference files are not all present: run tests/yldot/tools/fetch_data.py from the "
+                      "worktree root first ({})".format(e))
+    return Facts(stores, {f: mf.load(f) for f in families}, {v.id: v for v in variants.plan()}, inputs.parse())
 
 
 def label_problems(where, labels, valid):
