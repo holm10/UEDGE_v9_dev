@@ -1,8 +1,9 @@
-"""Unit tests of impact.py (epic T161; trackers T263, T264): the declaration parser and its refusals, judge on
+"""Unit tests of impact.py (epic T161; trackers T263, T264, T344): the declaration parser and its refusals, judge on
 synthetic child results (and its agreement with run_mutations.verdict where both apply), the variant selection, the
 stale-build rule, the sketch report reader and the report; switch mode's guard hook (on fake packages), guard sets,
-unions, passes and report; regen-check's rules on copies of a real manifest. No build, no uedge import; the real
-families' blocks, manifests and inventory are read for the translated mutation headers.
+unions, passes and report; regen-check's rules on copies of a real manifest; coverage's changed lines (a git repo in
+tmp), map, statement rule, classes, dispositions and command (a fake scratch tree). No build, no uedge import; the
+real families' blocks, manifests and inventory are read for the translated mutation headers.
 """
 import json
 import sys
@@ -1106,3 +1107,425 @@ def test_regen_check_command(monkeypatch, tmp_path, manifest, capsys):
     for guard, match in (("all", "one guard"), ("bbb.cfnew", "no such block")):
         with pytest.raises(impact.Stop, match=match):
             impact.regen_check(argparse.Namespace(**dict(vars(args), guard=guard, out=str(tmp_path / guard))))
+
+
+# ---------------------------------------------------------------- coverage (T344)
+
+# A .m and the .F setup.py makes of it (MoveDecs moved the declarations below the Use line; the line count is kept)
+M_TEXT = """\
+c!include "../mppl.h"
+      subroutine foo(n)
+      implicit none
+      Use(Dim)
+      integer n, i
+      real x
+      x = float(n)   # cast
+      if (n .gt. 0) then
+         x = x + 1
+      elseif (n .lt. 0)
+         x = x - 1
+      else
+         continue
+      endif
+      do i = 1, n
+         if (i .eq. 3) break
+         x = x*2 +
+     .       1
+      enddo
+c!ifdef FOO
+      x = 0
+c!endif
+      return
+      end"""
+F_TEXT = """\
+#include "../mppl.h"
+      subroutine foo(n)
+      use Dim
+      implicit none
+      integer n, i
+      real x
+      x = real(n)   ! cast
+      if (n .gt. 0) then
+         x = x + 1
+      elseif (n .lt. 0) then
+         x = x - 1
+      else
+         continue
+      endif
+      do i = 1, n
+         if (i .eq. 3) exit
+         x = x*2 +
+     .       1
+      enddo
+#ifdef FOO
+      x = 0
+#endif
+      return
+      end"""
+# gcov's records of the .F (P2's conventions: none on else/endif/enddo/continue/end; a continued statement on its
+# last line; none in the uncompiled #ifdef branch)
+RECORDS = {2: (1, []), 7: (1, []), 8: (1, [1, 0]), 9: (1, []), 10: (0, [0, 0]), 11: (0, []), 15: (1, [1, 1]),
+           16: (4, [0, 3]), 18: (3, []), 23: (1, [])}
+
+
+def classified(changed, records=RECORDS, compiled=True, m=M_TEXT, f=F_TEXT, path="bbb/foo.m"):
+    es = impact.classify_file(path, changed, m.split("\n"), f.split("\n") if f is not None else None, records,
+                              compiled)
+    return {e["m_lines"][0]: e for e in es}
+
+
+def test_m2f_pairs_are_setup_pys():
+    import ast
+    tree = ast.parse((SUITE.parents[1] / "setup.py").read_text())
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "M2F")
+    rules = next(n for n in cls.body if isinstance(n, ast.Assign) and n.targets[0].id == "subrules").value.right
+    assert tuple(tuple(e.value for e in el.elts) for el in rules.elts if isinstance(el, ast.Tuple)) == impact.M2F_PAIRS
+
+
+@pytest.mark.parametrize("m, f", [
+    ("      x = float(n)", "      x = real(n)"),
+    ("      x = dfloat(n)  # d", "      x = real(n)  ! d"),
+    ("         if (i .eq. 3) break", "         if (i .eq. 3) exit"),
+    ("      elseif (n .lt. 0)", "      elseif (n .lt. 0) then"),
+    ("      elseif (n .lt. 0)   # neg", "      elseif (n .lt. 0) then   ! neg"),
+    ("c!ifdef FOO", "#ifdef FOO"),
+])
+def test_map_rewritten_lines(m, f):
+    assert impact.map_lines([m], [f], [1]) == {1: 1}
+
+
+def test_map_moved_and_unmapped():
+    assert impact.map_lines(["a", "      x = 1"], ["      x = 1", "b"], [2]) == {2: 1}  # the one line with that text
+    assert impact.map_lines(["      x = 1"], ["      x = 2"], [1]) == {1: None}
+    assert impact.map_lines(["      x = 1", "y"], ["      x = 2", "      x = 1", "      x = 1"], [1]) == {1: None}
+
+
+def test_statement_span():
+    lines = M_TEXT.split("\n")
+    assert impact.statement_span(lines, 17, "fixed") == (17, 18)
+    assert impact.statement_span(lines, 18, "fixed") == (17, 18)
+    assert impact.statement_span(lines, 9, "fixed") == (9, 9)
+    with_comment = ["      x = a +", "c     a comment", "     .    b", "      y = 1"]
+    assert impact.statement_span(with_comment, 3, "fixed") == (1, 3)
+    free = ["  call f(a, &  ! args", "  ! note", "  &  b)", "  y = 1"]
+    assert impact.statement_span(free, 3, "free") == (1, 3) and impact.statement_span(free, 4, "free") == (4, 4)
+
+
+def test_classes():
+    c = classified([1, 5, 7, 10, 12, 13, 14, 16, 17, 19, 21])
+    assert {n: e["class"] for n, e in c.items()} == {
+        1: "not executable", 5: "not executable", 7: "statement", 10: "statement", 12: "not executable",
+        13: "not executable", 14: "not executable", 16: "statement", 17: "statement", 19: "not executable",
+        21: "not compiled"}
+    assert (c[1]["reason"], c[5]["reason"], c[12]["reason"]) == ("preprocessor", "declaration", "block structure")
+    assert c[7]["verdict"] == "executed" and c[16]["verdict"] == "executed" and c[16]["branches"] == [1, 2]
+    assert c[10]["verdict"] == "untaken" and c[10]["count"] == 0 and c[10]["f_lines"] == [10, 10]
+    assert c[21]["verdict"] == "untaken" and "preprocessor branch" in c[21]["reason"]
+    assert all(c[n]["verdict"] is None for n in (1, 5, 12, 13, 14, 19))
+
+
+def test_first_line_counted_on_its_last():
+    e = classified([17])[17]
+    assert e["m_lines"] == [17, 18] and e["f_lines"] == [17, 18] and e["verdict"] == "executed" and e["count"] == 3
+    zero = {**RECORDS, 18: (0, [])}
+    assert classified([17], zero)[17]["verdict"] == "untaken"
+
+
+def test_no_record_outside_a_branch():
+    recs = {k: v for k, v in RECORDS.items() if k != 9}
+    e = classified([9], recs)[9]
+    assert e["class"] == "no record" and e["verdict"] == "untaken"
+
+
+def test_unmapped_line():
+    e = classified([9], f=F_TEXT.replace("x = x + 1", "x = x + 2"))[9]
+    assert e["class"] == "unmapped" and e["verdict"] == "untaken"
+
+
+def test_not_compiled_file():
+    e = classified([7], records={}, compiled=False)[7]
+    assert e["class"] == "not compiled" and e["verdict"] == "untaken" and ".gcno" in e["reason"]
+    assert classified([7], records={}, compiled=True, f=None)[7]["class"] == "not compiled"
+    assert classified([5], compiled=False)[5]["verdict"] is None  # a declaration still has no verdict
+
+
+def test_compiled_file_without_counts():
+    zero = {k: (0, [0] * len(b)) for k, (_, b) in RECORDS.items()}  # gcovr's report of a .gcno without .gcda (P3)
+    c = classified([7, 16], zero)
+    assert all(e["verdict"] == "untaken" and e["count"] == 0 for e in c.values())
+
+
+def test_free_form_and_openmp_branch():
+    src = ["subroutine g()", "#ifndef _OPENMP", "  call serial(a, &", "  & b)", "#else", "  call omp()", "#endif",
+           "end subroutine g"]
+    recs = {1: (2, []), 4: (2, [])}
+    c = classified([3, 6, 8], recs, path="ppp/g.F90", m="\n".join(src), f="\n".join(src))
+    assert c[3]["verdict"] == "executed" and c[3]["m_lines"] == [3, 4]
+    assert c[6]["class"] == "not compiled" and c[8]["class"] == "not executable"
+
+
+def test_line_counts_differ(tmp_path):
+    (tmp_path / "bbb").mkdir()
+    (tmp_path / "bbb" / "foo.m").write_text(M_TEXT)
+    (tmp_path / "bbb" / "foo.F").write_text(F_TEXT + "\n      extra")
+    with pytest.raises(impact.Stop, match="equal counts") as e:
+        impact.analyse({"bbb/foo.m": [7]}, tmp_path, tmp_path, {})
+    assert e.value.code == 2
+
+
+def test_parse_hunks():
+    text = ("diff --git a/bbb/a.m b/bbb/a.m\n--- a/bbb/a.m\n+++ b/bbb/a.m\n@@ -2,0 +3 @@\n+x\n@@ -4 +5 @@\n-y\n+z\n"
+            "@@ -6 +6,0 @@\n-gone\n@@ -9,2 +8,3 @@\n"
+            "diff --git a/bbb/b.m b/bbb/b.m\n--- a/bbb/b.m\n+++ /dev/null\n@@ -1 +0,0 @@\n-all\n")
+    assert impact.parse_hunks(text) == {"bbb/a.m": [3, 5, 8, 9, 10]}
+
+
+def test_changed_lines_from_git(tmp_path):
+    import subprocess
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(tmp_path)] + list(a), check=True, capture_output=True)
+
+    git("init", "-q")
+    git("config", "user.email", "t@example.org")
+    git("config", "user.name", "t")
+    (tmp_path / "bbb").mkdir()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "bbb" / "a.m").write_text("".join("      {} = {}\n".format(c, i) for i, c in enumerate("abcdef")))
+    (tmp_path / "tests" / "t.m").write_text("      x = 1\n")
+    (tmp_path / "bbb" / "bbb.v").write_text("x  integer\n")
+    git("add", ".")
+    git("commit", "-q", "-m", "base")
+    (tmp_path / "bbb" / "a.m").write_text("      a = 0\n      b = 1\n      z = 9\n      c = 2\n      d = 30\n"
+                                          "          e = 4\n")  # added 3, modified 5, re-indented 6, f deleted
+    (tmp_path / "tests" / "t.m").write_text("      x = 2\n")
+    (tmp_path / "bbb" / "bbb.v").write_text("y  integer\n")
+    git("commit", "-q", "-am", "change")
+    assert impact.changed_lines("HEAD~1", "HEAD", tmp_path) == {"bbb/a.m": [3, 5]}
+
+
+@pytest.mark.parametrize("entry, fields", [
+    ("bbb/pandf_boundary.m:1430-1434 deferred T12 (owner, 2026-12-05, no family has a PF wall puff, yet)",
+     {"first": 1430, "last": 1434, "kind": "deferred", "ticket": "T12", "who": "owner", "date": "2026-12-05",
+      "why": "no family has a PF wall puff, yet"}),
+    ("ppp/omp_parallel.F90:291 unreachable (not compiled in the serial coverage build; ppp/omp_parallel.F90:290)",
+     {"first": 291, "last": 291, "kind": "unreachable", "cited": "ppp/omp_parallel.F90:290"}),
+])
+def test_untaken_parse(entry, fields):
+    u = decls(block(Untaken=[entry]))[0].untaken[0]
+    assert {k: getattr(u, k) for k in fields} == fields and u.text == entry
+
+
+@pytest.mark.parametrize("entry, match", [
+    ("bbb/a.m:3 deferred (owner, 2026-12-05, why)", "ticket"),
+    ("bbb/a.m:3 deferred T12", "ticket and the owner's attribution"),
+    ("bbb/a.m:3 deferred T12 (owner, Dec 5, why)", "attribution"),
+    ("bbb/a.m:3 deferred T12 (owner, 2026-12-05)", "attribution"),
+    ("bbb/a.m:3 unreachable (not compiled)", "cited line"),
+    ("bbb/a.m:3 unreachable ( ; bbb/a.m:2)", "cited line"),
+    ("bbb/bbb.v:3 unreachable (x; bbb/a.m:2)", "need"),
+    ("bbb/a.m:5-3 deferred T12 (owner, 2026-12-05, why)", "not a range"),
+    ("bbb/../a.m:3 deferred T12 (owner, 2026-12-05, why)", "relative"),
+    ("bbb/a.m:3 taken", "need"),
+])
+def test_untaken_refused(entry, match):
+    with pytest.raises(ValueError, match=match):
+        decls(block(Untaken=[entry]))
+
+
+def test_untaken_path_must_exist(tmp_path):
+    (tmp_path / "bbb").mkdir()
+    (tmp_path / "bbb" / "a.m").write_text("x\n")
+    d = decls(block(Untaken=["bbb/a.m:1 deferred T1 (owner, 2026-12-05, w)",
+                             "bbb/b.m:1 deferred T1 (owner, 2026-12-05, w)"]))
+    assert impact.problems(d, fx(), root=tmp_path) == ["decl.md:1: Untaken names bbb/b.m: no such file in the tree"]
+
+
+def stmt(path, a, b, verdict, branches=None):
+    return {"path": path, "m_lines": [a, b], "changed": [a], "verdict": verdict, "disposition": None,
+            "branches": branches}
+
+
+def test_dispose_and_stale():
+    entries = [stmt("bbb/a.m", 10, 12, "untaken"), stmt("bbb/a.m", 20, 20, "executed"),
+               stmt("bbb/a.m", 30, 30, "untaken"), stmt("bbb/a.m", 40, 40, None)]
+    us = [impact.parse_untaken("bbb/a.m:12-14 deferred T1 (owner, 2026-12-05, w)"),
+          impact.parse_untaken("bbb/a.m:20 deferred T1 (owner, 2026-12-05, w)"),
+          impact.parse_untaken("bbb/a.m:40 deferred T1 (owner, 2026-12-05, w)"),
+          impact.parse_untaken("bbb/b.m:30 deferred T1 (owner, 2026-12-05, w)")]
+    stale = impact.dispose(entries, us)
+    assert entries[0]["disposition"] == us[0].text and entries[2]["disposition"] is None
+    assert stale == [(us[1].text, "names only executed statements"), (us[2].text, "names no changed statement"),
+                     (us[3].text, "names no changed statement")]
+    assert impact.coverage_exit(entries) == 3
+    impact.dispose(entries, [impact.parse_untaken("bbb/a.m:30 unreachable (r; bbb/a.m:29)")])
+    assert impact.coverage_exit(entries) == 0
+
+
+def test_branches_do_not_gate():
+    assert impact.coverage_exit([stmt("bbb/a.m", 1, 1, "executed", branches=[0, 2])]) == 0
+
+
+def test_coverage_passes_diff(tmp_path):
+    ids = {"fa": ["bbb.inert"], "fb": ["bbb.inert"]}
+    passes = impact.coverage_passes(decls(block()), fx(), ids, {}, tmp_path, 2, weight=lambda f: 1)
+    assert [(p["name"], p["families"], p["guards"]) for p in passes] == [("diff", ["fa"], [])]
+    assert {t[0] for t in passes[0]["tasks"]} == {"fa"}
+
+
+def test_coverage_passes_switch(tmp_path):
+    ids = {"fa": ["bbb.istepfc=4", "bbb.inert"], "fb": ["bbb.inert"], "fc": ["bbb.inert"]}
+    g1 = block(Guard="bbb.cfnew=1", Families="fa", Blocks=["fa: primary te[1]"])
+    g2 = block(Guard="bbb.cfold=1", Families="fb", Blocks=["fb: primary te[1]"])
+    g3 = block(Guard="bbb.istepfc=1", Families="fa", Blocks=["fa: primary ti[1]"])
+    every = block(Guard="all", Families="fa, fb", Blocks=["fa: primary te[1], ti[1]", "fb: primary te[1]"])
+    passes = impact.coverage_passes(decls(g1, g2, g3, every), fx(), ids, {}, tmp_path, 2, weight=lambda f: 1)
+    assert [(p["name"], p["families"]) for p in passes] == [
+        ("guards off", ["fa", "fb"]), ("bbb.cfnew=1", ["fa"]), ("bbb.cfold=1", ["fb"]), ("bbb.istepfc=1", ["fa"]),
+        ("all", ["fa", "fb"])]
+    assert passes[3]["ids"]["fa"] == ["bbb.inert"]  # the variant that sets the guard key is not run with it on
+    assert all({t[0] for t in p["tasks"]} == set(p["families"]) for p in passes)
+
+
+def test_gcov_executable(monkeypatch):
+    monkeypatch.delenv("GCOV", raising=False)
+    calls = []
+
+    def run(cmd):
+        calls.append(cmd)
+        return (0, "15.2.0\n", "") if cmd[0] == "gfortran" else (0, "gcov (Homebrew GCC 15.2.0) 15.2.0\n", "")
+
+    assert impact.gcov_executable(run, which=lambda name: "/x/" + name) == "gcov-15"
+    assert impact.gcov_executable(run, which=lambda name: None) == "gcov"
+    with pytest.raises(impact.Stop, match="not GCC's gcov") as e:
+        impact.gcov_executable(lambda cmd: (0, "Apple LLVM version 17\n", ""), which=lambda name: None)
+    assert e.value.code == 2
+
+
+@pytest.mark.parametrize("fargs, match", [("-O0 --coverage", None), ("-O3", "not a coverage build")])
+def test_coverage_build_record(tmp_path, fargs, match):
+    s = impact.CoverageScratch("c" * 40, tmp_path, tmp_path, run=None, stream=lambda *a, **k: 0)
+    assert s.env["YLDOT_START_METHOD"] == "spawn"
+    site = tmp_path / "venv" / "lib" / "python3.x" / "site-packages" / "uedge"
+    site.mkdir(parents=True)
+    (site / "bbbpy.cpython-3x.so").write_bytes(b"x")
+    (site / "_build_info.json").write_text(json.dumps({"git_sha": "c" * 40, "git_dirty": False, "fargs": fargs}))
+    if match:
+        with pytest.raises(impact.Stop, match=match):
+            s.build(tmp_path / "build.log")
+    else:
+        assert s.build(tmp_path / "build.log")
+
+
+class FakeScratch:
+    """CoverageScratch without git, pip or a build: src/ holds the change's bbb/foo.m and its .F, the object
+    directory the .gcno (and, when counted, a .gcda)."""
+    root = None
+    counted = True
+    made = []
+
+    def __init__(self, sha, out, root, run=None, stream=None):
+        self.src, self.python = FakeScratch.root / "src", "python"
+        FakeScratch.made.append(sha)
+
+    def setup(self):
+        (self.src / "bbb").mkdir(parents=True, exist_ok=True)
+        (self.src / "bbb" / "foo.m").write_text(M_TEXT)
+        (self.src / "bbb" / "foo.F").write_text(F_TEXT)
+        obj = self.src / "build" / "temp.x"
+        obj.mkdir(parents=True, exist_ok=True)
+        (obj / "foo.gcno").write_text("")
+        if FakeScratch.counted:
+            (obj / "foo.gcda").write_text("")
+
+    def build(self, log):
+        return {}
+
+    def evaluate(self, tasks, jobs, guards=None):
+        return {f: {"defaults": {"steady": {"status": "ok"}}} for f, _, _, _ in tasks}
+
+    def obj_dir(self):
+        return self.src / "build" / "temp.x"
+
+    def remove(self):
+        pass
+
+
+def coverage_env(monkeypatch, tmp_path, changed, untaken=()):
+    switch_env(monkeypatch, tmp_path, "c" * 40, None)
+    FakeScratch.root, FakeScratch.counted, FakeScratch.made = tmp_path, True, []
+    monkeypatch.setattr(impact, "CoverageScratch", FakeScratch)
+    monkeypatch.setattr(impact, "changed_lines", lambda base, change, root, run=None: changed)
+    monkeypatch.setattr(impact, "gcov_executable", lambda run=None: "gcov")
+    monkeypatch.setattr(impact, "gcovr_records", lambda *a, **k: {"bbb/foo.F": RECORDS})
+    decl = tmp_path / "decl.md"
+    decl.write_text(block(Untaken=list(untaken) or None))
+    monkeypatch.setattr(impact, "problems", lambda decls, fx, root=None: [])
+    import argparse
+    return argparse.Namespace(declaration=str(decl), change="HEAD", from_commit=None, variants="none",
+                              owner_variants=False, jobs=2, out=str(tmp_path / "out"))
+
+
+def test_coverage_untaken_then_disposed(monkeypatch, tmp_path, capsys):
+    args = coverage_env(monkeypatch, tmp_path, {"bbb/foo.m": [7, 10, 17, 19]})
+    assert impact.coverage(args, run=None, stream=lambda cmd: 0) == 3
+    out = capsys.readouterr().out
+    assert "untaken: bbb/foo.m:10 (count 0" in out and "coverage: {} exit 3 sha256 ".format(args.declaration) in out
+    md = (tmp_path / "out" / "coverage.md").read_text()
+    assert "**untaken** `bbb/foo.m:10` (`bbb/foo.F` 10) changed 10" in md and "disposition: **none**" in md
+    assert "`bbb/foo.m:17-18` (`bbb/foo.F` 17-18) changed 17: executed; count 3" in md
+    assert json.loads((tmp_path / "out" / "coverage.json").read_text())["meta"]["exit"] == 3
+    entry = "bbb/foo.m:10 deferred T344 (owner, 2026-12-02, stand-in)"
+    stale = "bbb/foo.m:7 unreachable (r; bbb/foo.m:6)"
+    (tmp_path / "two").mkdir()
+    args = coverage_env(monkeypatch, tmp_path / "two", {"bbb/foo.m": [7, 10, 17, 19]}, [entry, stale])
+    assert impact.coverage(args, run=None, stream=lambda cmd: 0) == 0
+    md = (tmp_path / "two" / "out" / "coverage.md").read_text()
+    assert "disposition: `Untaken: {}`".format(entry) in md
+    assert "- `Untaken: {}`: names only executed statements".format(stale) in md
+
+
+def test_coverage_no_fortran_change(monkeypatch, tmp_path, capsys):
+    args = coverage_env(monkeypatch, tmp_path, {})
+    assert impact.coverage(args, run=None, stream=lambda cmd: 1 / 0) == 0
+    assert FakeScratch.made == []
+    assert "no changed Fortran lines" in capsys.readouterr().out
+    assert "No changed Fortran lines" in (tmp_path / "out" / "coverage.md").read_text()
+
+
+def test_coverage_no_counts(monkeypatch, tmp_path):
+    args = coverage_env(monkeypatch, tmp_path, {"bbb/foo.m": [7]})
+    FakeScratch.counted = False
+    with pytest.raises(impact.Stop, match="left no counts") as e:
+        impact.coverage(args, run=None, stream=lambda cmd: 0)
+    assert e.value.code == 2
+
+
+def test_coverage_main_invalid_untaken(tmp_path):
+    decl = tmp_path / "decl.md"
+    decl.write_text(block(Untaken=["bbb/a.m:3 deferred T12"]))
+    assert impact.main(["impact.py", "coverage", "--declaration", str(decl), "--out", str(tmp_path / "o")]) == 1
+
+
+@pytest.mark.parametrize("line, why", [
+    ("      real x, y", "declaration"),
+    ("      real = 1", None),  # an assignment to a variable named like a declaration keyword
+    ("      data(3) = 2", None),
+    ("      real function f(x)", None),  # a function header: gcov counts it
+    ("   10 continue", "block structure"),
+    ("      enddo do_i1", "block structure"),
+    ("      end subroutine foo", "block structure"),
+    ("      elseif (a) then", None),
+])
+def test_not_executable(line, why):
+    assert impact.not_executable(line, "fixed") == why
+
+
+def test_map_same_line_then_rule_with_repeated_text():
+    assert impact.map_lines(["      elseif (a)", "      elseif (a)"],
+                            ["      elseif (a) then", "      elseif (a) then"], [2]) == {2: 2}
+
+
+def test_statement_count_is_the_span_max():
+    e = classified([17], {**RECORDS, 17: (0, []), 18: (3, [])})[17]
+    assert e["verdict"] == "executed" and e["count"] == 3
