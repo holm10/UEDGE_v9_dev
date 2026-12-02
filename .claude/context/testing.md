@@ -648,7 +648,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   guard, 449 s at `--jobs 8` on macOS arm64 under a load average of 11-19 (T264 acceptance A2, c6b50730,
   2026-12-02); `--variants none`, 46 runs, 25 s. `regen-check --declaration FILE --guard KEY|diff --before REV
   --after REV|DIR --out DIR` judges the manifest items a regeneration moved (`check_reference_change.diff_manifest`'s
-  default-change findings; its other findings are notes): a declared family may move anything and its base entry
+  default-change findings; its other findings, such as a loosened σ or a new locality pattern, are notes that never
+  change the exit, since the guard itself requires their declarations): a declared family may move anything and its base entry
   (each declared configuration's `<config>/default`, or its `Variant`) must move; elsewhere a moved item is
   unexpected but for the flipped switch's own entries (`<key>`, `<key>=…`) that changed only `d`, `applied`,
   `reason` or `class` and are INERT or EXCLUDED, and an `Accepted <family>:<item>` line. Provenance per family: equal
