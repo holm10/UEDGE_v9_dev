@@ -58,8 +58,8 @@ diff` block, the only block of its file. Keys (grammar in `impact.py`'s docstrin
   density residual moves that gas species' `tg` row where `tg` is evolved, `yl(iv)*nbg2dot(igsp)`; and depending on
   the family's switches also others: the inertial atoms' density (`isupgon(1)=1`) reaches `ti` through `cftiexclg`
   and `tg[1]`, the gas `ng(,,1)` reaches `ti` through `cngtgx(1)` when `isupgon(1)=0`; read the whole routine for the
-  full set; `uedge-gotchas.md` → the rscalf coupling), an intermediate the term writes that another residual reads, or a
-  boundary row that reads the changed quantity. A term in one evaluation never couples through the physics the state
+  full set; `uedge-gotchas.md` → the rscalf coupling), an intermediate the term writes that another residual reads,
+  or a boundary row that reads the changed quantity. A term in one evaluation never couples through the physics the state
   would evolve under: a term in `resee` alone has no coupled block (equipartition couples `te` and `ti` through the
   state, not within one evaluation). Species are Fortran's 1-based `ifld`/`igsp`.
 - Labels must be blocks of each family's stored reference. List them (after `fetch_data.py`, below):
@@ -182,8 +182,9 @@ the ticket Escalated (`end-to-end-feature` → Escalation) and stops at the deci
 
 `impact.py coverage` repeats the declaration's evaluations on a `--coverage` build (serial, `-O0`, never judged) and
 reports every changed Fortran statement (`git diff -U0 -w` of `.m`, `.F90`, `.f`) as executed, or untaken with a
-reason: count 0, not compiled in this build, no record, unmapped. Branches are reported, never gating. An untaken
-statement passes only with an `Untaken` line in the declaration (any block), written after the run:
+reason: no run executed it (count 0), not compiled in this build, no record, unmapped. Branches are reported, never
+gating. An untaken statement passes only with an `Untaken` line in the declaration (any block), written after the
+run:
 
 - `Untaken: <path>:<a>[-<b>] unreachable (<reason>; <file>:<line>)`: **no run of this build can execute it, whatever
   the inputs**: not compiled in the serial coverage build (an OpenMP, PETSc or MPI branch; a file outside
@@ -197,6 +198,9 @@ statement passes only with an `Untaken` line in the declaration (any block), wri
 `parse` refuses a `deferred` line without a ticket and an attribution (exit 1). A line that names a statement some
 run executed, or no changed statement, is listed as stale and does not change the exit. Exit 2 is a build or
 harness problem (a missing gcov or gcovr, a `.F` whose line count differs from its `.m`, runs that left no counts).
+T344's acceptance runs show the cycle (S8, c265f0d0): a statement added in a branch no judged run of the declared
+families sets gave exit 3 naming it, and exit 0 once an owner-attributed `deferred` line covered it; a continued
+statement whose count gcov puts on its last line was reported executed through it.
 
 ## The PR description lines
 
