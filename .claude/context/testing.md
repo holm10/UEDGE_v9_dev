@@ -665,13 +665,18 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `Families`, each guard alone, all; not the cumulative sets) makes, counted and not judged; each changed line is
   judged by its whole statement in the generated `.F` (gcov counts a continued statement on one line, its last on
   macOS GCC 15; `else`, `endif`, `enddo`, `end` and an unlabelled `continue` have no record, subroutine headers and
-  `return` have one; T344 probes, c7708dee): not executable (no verdict), executed, or untaken (count 0, not
+  `return` have one; T344 probes, c7708dee; a fixed-form line with a tab in columns 1-6 continues the statement only
+  when blanks precede the tab and a digit 1-9 follows it, gfortran's tab form, probed with GCC 15): not executable
+  (no verdict; also `format`, an F90 module's `module`/`private`/`public` lines and a statement function whose name
+  its unit types as a scalar, none of which gcov records), executed, or untaken (count 0, not
   compiled in this build: no `.gcno`, or a `#if` branch with no record; no record; unmapped). Its `.m`→`.F` map
   applies setup.py's `M2F` string pairs (`M2F_PAIRS`, a unit test compares them with `setup.py` through `ast`); the
   52 `.F` keep their `.m` line counts (checked per file, else exit 2). An untaken statement passes only with an
   `Untaken` line (`<path>:<a>[-<b>] deferred T<N> (<who>, <date>, <why>)`, or `unreachable (<reason>;
   <file>:<line>)`), else exit 3; a line that disposes of nothing is listed as stale. Writes `coverage.md`,
-  `coverage.json` and prints `coverage: <declaration> exit <code> sha256 <digest>` (not an `Impact:` line). On
+  `coverage.json`, keeps the changed sources and their generated `.F` in `DIR/sources` (`DIR/src` is the scratch
+  tree, removed after the run) and prints `coverage: <declaration> exit <code> sha256 <digest>` (not an `Impact:`
+  line). On
   macOS arm64 at `--jobs 10` (T344 S8, c265f0d0, 2026-12-02): a build about 35 s; `pfwall_te_sheath_factor2` on its
   five families with every full-store variant, 5721 runs in 301 s, statement 1823-1825 executed through its count
   on 1825; the `api/fimp.m` change on d_c, `--variants none`, 49 s. `test_impact_unit.py`.
