@@ -420,6 +420,10 @@ Execute top to bottom; each task is atomic.
   and a negative case (T32). A plan that adds a manifest class or entry kind also lists an inventory-level test that
   the expected ids come out in it (the count and a named sample), besides the per-rule tests (T24's EQSET class had
   per-rule tests only, a review MAJOR; T208).
+- A skill whose output is a judgement (grouping, ordering, scheduling, triage): a rehearsal, in which a fresh agent
+  given only the skill and the inputs of a precedent the owner made by hand reproduces it, and a negative rehearsal
+  (one input perturbed) whose conflict must be flagged, not placed silently. Write the rules as an ordered procedure
+  and budget two or more rounds (T327: principles gave 8 batches against T107's six; the ordered third round matched).
 - The scope `validate` requires for the plan's tier (L: the yldot nightly tier too; the full suite took 4 h 21 min on
   a serial macOS build in AIUE-224), with a wall-time estimate, not a narrower set (AIUE-235).
 
