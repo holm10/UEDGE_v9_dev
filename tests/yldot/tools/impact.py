@@ -1603,7 +1603,7 @@ def regen_family(d, family, m0, m1, findings):
         if own is True:
             out["own"].append("{}: {}".format(item, why))
         else:
-            out["unexpected"].append("{}: {} moved where the change is inactive (not in Families){}".format(
+            out["unexpected"].append("{}: {}, in a family where the change is inactive (not in Families){}".format(
                 item, why, "; " + own if own else ""))
     if declared:
         items = {i for i, _ in moved}
