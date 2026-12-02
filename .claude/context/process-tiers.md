@@ -18,6 +18,10 @@ Summary. Decide by **what the change touches**, not by effort. When in doubt, ta
 | **L** | the `pandf` tree, Jacobian/preconditioner and the Newton-Krylov solver (the whole files `bbb/oderhs.m`, `bbb/odesetup.m`, `svr/nksol.m`, `svr/svrut1.m`, `svr/svrut3.m`, `svr/svrut4.m`), `ppp/`, `.v` files, the build (`setup.py`, `pyproject.toml`, `Makefile.Forthon`), new physics | ≤300 lines (up to 500 with a one-line reason in the plan) | **required** | as below | full `validate`, OpenMP check, serial bitwise check |
 
 **High-risk** = the L list. A plan review runs only for high-risk changes; low-risk S and M tickets skip it.
+
+**A batch** of an epic's tickets (`batch-epic`; `branching.md` → Batched PRs) takes its highest ticket's tier, and
+the gates and budgets of that tier apply to the batch as a whole.
+
 **Other Fortran** = any Fortran source outside the L list: `.m` (`bbb/griddubl.m`, `bbb/geometry.m`, `svr/daspk.m`,
 …), `.F90` and hand-written `.f` (`com/*.f`, `ncl/*.f`, `svr/daux1.f`, `svr/petsc-uedge.F90`): at
 least M, from planning on. It needs no plan review, but its implementation review runs in full on Opus and its
@@ -64,6 +68,7 @@ tokens. So:
 
 - **Parallel only when it shortens the critical path.** At most about 3 background agents at once; `session_guard.py`
   warns at a launch when 3 were already launched in the last 45 minutes. Serialise tickets that share files, builds or the machine's cores.
+  `batch-epic`'s survey agents count against the 3, and a batch counts as one ticket in a wave.
 - **Background jobs** are finished when their exit status and log say so, never by elapsed time; the session's own
   background jobs, dry runs included, count against a plan's "no concurrent use" rule (T162, `execute` §2c).
 - **A fresh coordinating session per wave or epic phase.** Hand over through the epic's `Progress: <EPIC>` page and
