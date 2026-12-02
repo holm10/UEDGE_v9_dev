@@ -1,11 +1,14 @@
-"""Check a result-moving change against its declared impact on the yldot references (epic T161, Phase 1; tracker
-T263).
+"""Check a result-moving change against its declared impact on the yldot references (epic T161; trackers T263 parse,
+diff; T264 switch, regen-check).
 
 Usage (from a checkout whose tests/yldot is the change's, references/ aside):
     python impact.py parse DECLARATION
     python impact.py diff --declaration FILE [--from-commit BASE] [--change REV] [--variants all|none]
                           [--owner-variants] [--jobs N] --out DIR
-    <built python> impact.py _child --family F --out FILE [--defaults] [--ids FILE]
+    python impact.py switch --declaration FILE [--change REV] [--python VENV/bin/python] [--variants all|none]
+                            [--owner-variants] [--jobs N] --out DIR
+    python impact.py regen-check --declaration FILE --guard KEY|diff --before REV --after REV|DIR --out DIR
+    <built python> impact.py _child --family F --out FILE [--defaults] [--ids FILE] [--guards FILE]
 
 parse  reads every fenced ```impact block of DECLARATION (any markdown file: a spec, a plan, an RCA) and checks it
        against the stored references and the input inventory (below). Exit 0 valid, 1 refused (every defect listed).
@@ -22,8 +25,39 @@ diff   (a bug fix, D6) one `Guard: diff` block. Builds BASE (default: the merge 
        the base's), when a reference file is absent, or when DIR is not empty. Writes DIR/impact.json (a working document, never committed)
        and DIR/impact.md, prints the SHA-256 of impact.md and the guard's line
        `Impact: <declaration> diff diff exit <code> sha256 <digest>`.
+switch (new physics, changed physics and numerics behind default-off guards, D2) the switch guards of the file (and its
+       Guard: all block). One --serial build of REV (default HEAD) in DIR/src and DIR/venv, or --python, a venv whose
+       build record names REV and a clean tree (else exit 1). Runs every referenced family's defaults and judged
+       variants (selection, as diff) first with every guard off (the baseline: a default that fails or fires against
+       its stored reference is a problem, exit 3; a variant that does is excluded from every set as in diff), then
+       once per guard set: each guard alone, in the file's order; the first k together for k = 2 .. n-1, judged
+       against their union (union: a family's base its Variant only when every guard naming the family agrees, else
+       the defaults with that guard's primaries as coupled); all of them, judged against the Guard: all block. A guard
+       is set in the child by the hooks impact:guard_pre / impact:guard_post (harness/state.py: PRE after input.py,
+       POST after the restore; each before the variant of its phase), from the JSON list the _child process puts in
+       IMPACT_GUARDS before its Runner starts: the variable's value cast to its dtype without loss and read back bit for
+       bit; the phase is the inventory variant's of that key, else POST for a dynamic array and PRE otherwise; a guard
+       is a scalar (parse refuses an array). A variant that sets a guard key of the set is not run in that set
+       (counted `sets a guard key`). Refusals as diff (tree, references at the merge base, files, --out; a Guard: diff
+       block). Writes DIR/impact.md (a section per set) and impact.json, prints
+       `Impact: <declaration> switch <guard key, or all with several guards> exit <code> sha256 <digest>`.
+regen-check (after a default flip and its regeneration) the manifest items that moved from --before (a commit) to
+       --after (a commit, or a make_references preview directory DIR or DIR/references: each <family>.json completed
+       as assemble does, release null and the before side's externals), as check_reference_change.diff_manifest finds
+       them (its default-change findings; the others are listed as notes), judged against the block of --guard (the
+       guard's key or the whole guard, or diff; all is refused, exit 2):
+         a declared family may move anything, and its base entry must move (each declared configuration's default
+         that the manifest guards, or its Variant's entry), else missed;
+         in another family a moved item is unexpected, except the switch's own entries (<key> or <key>=...) that
+         changed only d, applied, reason or class and are INERT or EXCLUDED after the flip;
+         an Accepted `<family>:<item> (<who, date, why>)` passes, listed apart.
+       Provenance, per family on both sides: equal compiler, flags and base image by digest (the last parentheses of
+       runner_image; a local --platform linux preview builds its own image id over the same base); a host preview
+       names no base image. A mismatch is exit 1. A family absent from a preview is listed, not checked. Writes
+       DIR/regen.md and regen.json, prints `Impact: <declaration> regen <guard key | diff> exit <code> sha256 <digest>`.
 _child runs inside the built venv: one family's defaults and/or the variant ids listed in a JSON file, each in a
-       fresh child, every comparison against a STORED reference (a live default would carry the change on both sides).
+       fresh child, every comparison against a STORED reference (a live default would carry the change on both sides);
+       with --guards FILE, those guards on in every run.
 
 Stored references (epic D1). Defaults: Store.check against the stored default and flag difference under the
 default's tol_i (test_default.py's rule), with the first differing intermediate (array-scaled). Variants and
@@ -62,8 +96,10 @@ continues the previous key, one entry per line for the list keys):
     Intermediate   (optional) the first differing intermediate expected on the defaults, or none, with optional
                    per-family exceptions (run_mutations.parse_intermediate's form); absent: reported, not judged
     Accepted       (list, optional) <family> <eq[sp]> (<who, date, why>): an owner acceptance (the block moved to
-                   coupled, or a dropped primary; never a primary); unobservable (<who, date, ticket>): the guard has
-                   no primary block in any family (a coverage gap, checked by the guards-off proof only)
+                   coupled, or a dropped primary; never a primary); <family>:<manifest item> (<who, date, why>): a
+                   moved manifest item regen-check lets pass (an item as check_reference_change names it:
+                   steady/default, a variant id, ...); unobservable (<who, date, ticket>): the guard has no primary
+                   block in any family (a coverage gap, checked by the guards-off proof only)
     Description    free text (not empty): the route of every coupled block (rscalf, an intermediate another residual reads, a
                    boundary row that reads the changed quantity)
 Species are Fortran's 1-based ifld/igsp, as in the mutation headers.
@@ -85,13 +121,15 @@ Owner acceptance: the tool never widens a declaration; an Accepted line, mirrore
 record's Decisions, is the only way past an unexpected or missed block, and accepted blocks are listed apart.
 
 Exit codes (as run_mutations.py): 0 every verdict expected (parse: valid); 1 refused (an invalid declaration, a tree
-that differs, absent or moved references, a non-empty --out); 2 usage, a failed or stale build or a harness error; 3
-the owner (missed, unexpected, crash, or an intermediate flag).
+that differs, absent or moved references, a non-empty --out, a --python venv not built from the change, invalid
+manifests, a provenance mismatch); 2 usage, a failed or stale build or a harness error; 3 the owner (missed,
+unexpected, crash, an intermediate flag, a default that moves with every guard off).
 """
 import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -103,6 +141,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # tests/, for the yldot package
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tools/, for run_mutations and make_references
 
+import check_reference_change as crc  # noqa: E402
 import make_references as mr  # noqa: E402
 import run_mutations as rm  # noqa: E402
 
@@ -121,6 +160,7 @@ GUARD_RE = re.compile(r"^([a-z]{3}\.\w+)=(\S+)$")
 OPEN_RE = re.compile(r"^```impact\s*$")
 CLOSE_RE = re.compile(r"^```\s*$")
 ACCEPTED_RE = re.compile(r"^(\w+) (\w+\[\d+\]) \((.+)\)$")
+ACCEPTED_ITEM_RE = re.compile(r"^(\w+):(\S+) \((.+)\)$")
 UNOBSERVABLE_RE = re.compile(r"^unobservable \((.+)\)$")
 VARIANT_BLOCKS_RE = re.compile(r"^(\w+) (\S+): (.+)$")
 HEADER_RE = re.compile(r"^(added rows: )?(yldot|flag difference) (PASS|FAIL)")
@@ -128,6 +168,8 @@ FAILING_RE = re.compile(r"^failing per equation: (.*)$")
 SKETCH_LINE_RE = re.compile(r"^  (\w+\[\d+\])\S* .*worst \|dP\|/bound (\S+);")
 ENTRY_RE = re.compile(r"^  (\w+\[\d+\]) ix=")
 SEVERITY = ("expected", "missed", "unexpected", "crash")  # worst last; "excluded" is outside the order
+GUARDS_ENV = "IMPACT_GUARDS"  # the child's guards (switch mode), JSON: guard_specs
+HOOK_PRE, HOOK_POST = "impact:guard_pre", "impact:guard_post"  # tools/ is on the harness child's sys.path
 OWNER = ("a block moved outside the declaration, or a declared one did not: ask the owner; fix the code, or record "
          "an Accepted line with an Owner decision in the ticket record. Never widen a declaration to pass.")
 
@@ -156,6 +198,7 @@ class Impact:
     intermediate: str = None  # None: not declared
     intermediate_by: dict = field(default_factory=dict)
     accepted: list = field(default_factory=list)  # [(family, block, why)]
+    accepted_items: list = field(default_factory=list)  # [(family, manifest item, why)]: regen-check's
     unobservable: str = None
     description: str = ""
 
@@ -191,7 +234,8 @@ class Impact:
                 "variant": self.variant,
                 "variant_blocks": {"{} {}".format(*k): v for k, v in self.variant_blocks.items()},
                 "intermediate": self.intermediate, "intermediate_by": self.intermediate_by,
-                "accepted": [list(a) for a in self.accepted], "unobservable": self.unobservable}
+                "accepted": [list(a) for a in self.accepted],
+                "accepted_items": [list(a) for a in self.accepted_items], "unobservable": self.unobservable}
 
 
 def fenced(text):
@@ -282,15 +326,19 @@ def build(keys, source):
     for entry in keys.get("Accepted", []):
         un = UNOBSERVABLE_RE.match(entry)
         hit = ACCEPTED_RE.match(entry)
+        item = ACCEPTED_ITEM_RE.match(entry)
         if un:
             if d.unobservable is not None:
                 raise ValueError("Accepted: unobservable twice")
             d.unobservable = un.group(1)
         elif hit:
             d.accepted.append((hit.group(1), hit.group(2), hit.group(3)))
+        elif item:
+            d.accepted_items.append((item.group(1), item.group(2), item.group(3)))
         else:
-            raise ValueError("Accepted entry {!r}: need `<family> <eq[sp]> (<who, date, why>)` or "
-                             "`unobservable (<who, date, ticket>)`".format(entry))
+            raise ValueError("Accepted entry {!r}: need `<family> <eq[sp]> (<who, date, why>)`, "
+                             "`<family>:<manifest item> (<who, date, why>)` or `unobservable (<who, date, ticket>)`"
+                             .format(entry))
     return d
 
 
@@ -381,6 +429,8 @@ def block_problems(d, fx):
                 out.append("Guard {}: no such variable in any .v file".format(hit.group(1)))
             elif not var.tagged:
                 out.append("Guard {}: not tagged +input or +maybeinput".format(hit.group(1)))
+            elif var.dims:
+                out.append("Guard {}: an array ({}); a guard is a scalar switch".format(hit.group(1), var.dims))
             try:
                 if not math.isfinite(float(hit.group(2))):
                     raise ValueError
@@ -814,7 +864,7 @@ def consistent(family, name, chk, parts):
             family, name, chk.ok, {k: p["ok"] for k, p in parts.items()}))
 
 
-def defaults_result(runner, s, family, regions, tol):
+def defaults_result(runner, s, family, regions, tol, hooks=None):
     """{config: ...} of the defaults, as run_mutations.child decides them (Store.check with diagnostics)."""
     import numpy as np
 
@@ -823,7 +873,7 @@ def defaults_result(runner, s, family, regions, tol):
 
     res = {}
     for config in CONFIGS:
-        r = runner.evaluate(family, config=config, diagnostics=True)
+        r = runner.evaluate(family, config=config, diagnostics=True, **(hooks or {}))
         if not r.ok:
             res[config] = {"status": r.status, "message": mr.error_reason(r), "log_tail": r.log_tail}
             continue
@@ -845,7 +895,7 @@ def defaults_result(runner, s, family, regions, tol):
     return res
 
 
-def variant_result(runner, s, family, plan, vid, regions, tol):
+def variant_result(runner, s, family, plan, vid, regions, tol, hooks=None):
     """{config: ...} of one judged variant, its applied value replayed, against its stored reference (reference_of);
     status "layout" when the change moved its equation layout."""
     import numpy as np
@@ -860,7 +910,7 @@ def variant_result(runner, s, family, plan, vid, regions, tol):
     kind, ref_id = reference_of(variables, vid)
     if kind is None:
         raise Stop(2, "{} {}: not judged ({}), sent to a child".format(family, vid, ref_id))
-    r = runner.evaluate(family, variant=plan[vid], replay=e["applied"])
+    r = runner.evaluate(family, variant=plan[vid], replay=e["applied"], **(hooks or {}))
     if not r.ok:
         return {config: {"status": r.status, "message": mr.error_reason(r), "log_tail": r.log_tail}}
     fdir = family_dir(family)
@@ -911,20 +961,73 @@ def variant_result(runner, s, family, plan, vid, regions, tol):
                      "reference": "{} {}".format(kind, ref_id or "")}}
 
 
-def child(family, out, defaults=False, ids=()):
-    """Evaluate one family's defaults (if asked) and the variant ids; write {name: {config: ...}} as JSON to out."""
+def guard_specs(guards, fx):
+    """[{"key", "value", "phase"}] of switch guards (Impacts): the phase of the inventory variant with that key (the
+    first), else POST for a dynamic array and PRE otherwise (variants.py's rule)."""
+    out = []
+    for d in guards:
+        key, _, value = d.guard.partition("=")
+        v = next((v for v in fx.plan.values() if v.key == key), None)
+        var = fx.inventory.get(key)
+        phase = v.phase if v is not None else ("POST" if var is not None and var.dynamic else "PRE")
+        out.append({"key": key, "value": float(value), "phase": phase})
+    return out
+
+
+def apply_guards(phase, packages=None):
+    """Set the guards of GUARDS_ENV (guard_specs' list as JSON) whose phase is phase: each a scalar, its value cast to
+    the live dtype without loss, and read back bit for bit (RuntimeError otherwise). packages: {pkg: module}, default
+    the uedge package's. Runs in the child, before the variant of the same phase (harness/state.py)."""
+    import numpy as np
+
+    for g in json.loads(os.environ.get(GUARDS_ENV, "[]")):
+        if g["phase"] != phase:
+            continue
+        pkg, _, name = g["key"].partition(".")
+        if packages is None:
+            import uedge
+            module = getattr(uedge, pkg)
+        else:
+            module = packages[pkg]
+        live = np.asarray(getattr(module, name))
+        if live.ndim != 0:
+            raise RuntimeError("guard {}: shape {}; a guard is a scalar switch".format(g["key"], live.shape))
+        value = np.asarray(g["value"]).astype(live.dtype)
+        if float(value) != float(g["value"]):
+            raise RuntimeError("guard {}={}: not exact as {}".format(g["key"], g["value"], live.dtype))
+        setattr(module, name, value.item())
+        back = np.asarray(getattr(module, name)).astype(live.dtype)
+        if back.tobytes() != value.tobytes():
+            raise RuntimeError("guard {}: set {} but reads back {}".format(g["key"], value, back))
+
+
+def guard_pre(bbb, com):
+    apply_guards("PRE")
+
+
+def guard_post(bbb, com):
+    apply_guards("POST")
+
+
+def child(family, out, defaults=False, ids=(), guards=None):
+    """Evaluate one family's defaults (if asked) and the variant ids, with the guards (guard_specs' list) on if given;
+    write {name: {config: ...}} as JSON to out."""
     from yldot.harness import Runner, compare, open_store, variants
 
     with open(SUITE / "tolerances.toml", "rb") as f:
         tol = tomllib.load(f)
+    hooks = {}
+    if guards:  # before the forkserver starts: it keeps the environment of its first start (uedge-gotchas.md)
+        os.environ[GUARDS_ENV] = json.dumps(guards)
+        hooks = {"pre": HOOK_PRE, "post": HOOK_POST}
     runner, res = Runner(), {}
     regions = compare.load_regions(family)
     plan = {v.id: v for v in variants.plan()} if ids else {}
     with open_store(family) as s:
         if defaults:
-            res["defaults"] = defaults_result(runner, s, family, regions, tol)
+            res["defaults"] = defaults_result(runner, s, family, regions, tol, hooks)
         for vid in ids:
-            res[vid] = variant_result(runner, s, family, plan, vid, regions, tol)
+            res[vid] = variant_result(runner, s, family, plan, vid, regions, tol, hooks)
     Path(out).write_text(json.dumps(res, indent=1) + "\n")
 
 
@@ -966,7 +1069,50 @@ def build_record(venv):
     return json.loads(found[0].read_text()) if len(found) == 1 else None
 
 
-class ImpactScratch(rm.Scratch):
+class Children:
+    """Runs this file's _child with self.python, in self.out with self.env."""
+
+    def popen(self, argv):
+        log = open(Path(argv[argv.index("--out") + 1]).with_suffix(".log"), "w")
+        return subprocess.Popen(argv, cwd=str(self.out), env=self.env, stdout=log, stderr=subprocess.STDOUT)
+
+    def evaluate(self, tasks, jobs, guards=None, run_parallel=mr.run_parallel):
+        """Run the (family, out, defaults, ids) tasks with the built python, jobs at a time, each with the guards
+        (guard_specs' list; None or [] for none) on; {family: {name: ...}}."""
+        argv = []
+        for family, out, defaults, ids in tasks:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            cmd = [str(self.python), str(Path(__file__).resolve()), "_child", "--family", family, "--out", str(out)]
+            if defaults:
+                cmd.append("--defaults")
+            if ids:
+                idfile = out.with_suffix(".ids.json")
+                idfile.write_text(json.dumps(ids) + "\n")
+                cmd += ["--ids", str(idfile)]
+            if guards:
+                gfile = out.with_suffix(".guards.json")
+                gfile.write_text(json.dumps(guards) + "\n")
+                cmd += ["--guards", str(gfile)]
+            argv.append(("{} {}".format(family, out.stem), cmd))
+        run_parallel(argv, jobs, popen=self.popen)
+        res = {}
+        for family, out, _, _ in tasks:
+            res.setdefault(family, {}).update(json.loads(out.read_text()))
+        return res
+
+
+class Installed(Children):
+    """A venv built elsewhere (switch --python): its python (not resolved: a venv's python is a link), the run's
+    directory, OMP_NUM_THREADS=1."""
+
+    def __init__(self, python, out):
+        self.python, self.out = Path(python).absolute(), out
+        self.venv = self.python.parents[1]
+        self.env = dict(os.environ, PATH="{}{}{}".format(self.python.parent, os.pathsep, os.environ.get("PATH", "")),
+                        OMP_NUM_THREADS="1")
+
+
+class ImpactScratch(Children, rm.Scratch):
     """run_mutations.Scratch (one scratch worktree and venv for the run) with impact.py's stale rule over every package
     extension and the build record, and this file's children."""
 
@@ -989,28 +1135,6 @@ class ImpactScratch(rm.Scratch):
         self.git("checkout", "--quiet", "--detach", sha)
         self.at = sha
 
-    def popen(self, argv):
-        log = open(Path(argv[argv.index("--out") + 1]).with_suffix(".log"), "w")
-        return subprocess.Popen(argv, cwd=str(self.out), env=self.env, stdout=log, stderr=subprocess.STDOUT)
-
-    def evaluate(self, tasks, jobs):
-        """Run the (family, out, defaults, ids) tasks with the built python, jobs at a time; {family: {name: ...}}."""
-        argv = []
-        for family, out, defaults, ids in tasks:
-            out.parent.mkdir(parents=True, exist_ok=True)
-            cmd = [str(self.python), str(Path(__file__).resolve()), "_child", "--family", family, "--out", str(out)]
-            if defaults:
-                cmd.append("--defaults")
-            if ids:
-                idfile = out.with_suffix(".ids.json")
-                idfile.write_text(json.dumps(ids) + "\n")
-                cmd += ["--ids", str(idfile)]
-            argv.append(("{} {}".format(family, out.stem), cmd))
-        mr.run_parallel(argv, jobs, popen=self.popen)
-        res = {}
-        for family, out, _, _ in tasks:
-            res.setdefault(family, {}).update(json.loads(out.read_text()))
-        return res
 
 
 def selection(families, manifests, base_ids, variants="all", owner_variants=False):
@@ -1021,9 +1145,11 @@ def selection(families, manifests, base_ids, variants="all", owner_variants=Fals
     for f in families:
         variables = manifests[f].get("variables") or {}
         ids, count = [], {}
+        wanted = base_ids.get(f)
+        wanted = {wanted} if isinstance(wanted, str) else set(wanted or ())
         for vid in variables:
             kind, why = reference_of(variables, vid)
-            if vid == base_ids.get(f):
+            if vid in wanted:
                 ids.append(vid)
             elif kind is None:
                 count[why] = count.get(why, 0) + 1
@@ -1151,6 +1277,456 @@ def diff(args, run=mr.run, stream=mr.stream):
     return code
 
 
+def fresh_out(path):
+    out = Path(path).resolve()
+    if out.exists() and any(out.iterdir()):
+        raise Stop(1, "--out {} is not empty".format(out))
+    out.mkdir(parents=True, exist_ok=True)
+    return out
+
+
+# ---------------------------------------------------------------- switch mode
+
+
+def union(ds, name):
+    """The Impact judged with the guards ds on together (a cumulative set below Guard: all): Check, Configs, Families,
+    Variant blocks and Accepted their unions; per part and family the primaries' union and the coupled blocks' union
+    less the primaries; a family's base its Variant when every guard that lists the family names the same one, else
+    the defaults, and then the primaries of a guard whose base differs count as coupled (not required to fire); no
+    Cells, no Intermediate."""
+    u = Impact(" + ".join(d.source for d in ds), {}, guard=name,
+               description="the union of {}".format(", ".join(d.guard for d in ds)))
+    for d in ds:
+        u.check += [c for c in d.check if c not in u.check]
+        u.configs += [c for c in d.configs if c not in u.configs]
+        u.families += [f for f in d.families if f not in u.families]
+        for k, v in d.variant_blocks.items():
+            u.variant_blocks[k] = sorted(set(u.variant_blocks.get(k, [])) | set(v))
+        u.accepted += [a for a in d.accepted if a not in u.accepted]
+    for f in u.families:
+        bases = {d.base(f) for d in ds if f in d.families}
+        base = bases.pop() if len(bases) == 1 else "defaults"
+        if base != "defaults":
+            u.variant[f] = base
+        for d in ds:
+            if f not in d.families:
+                continue
+            same_base = d.base(f) == base
+            for part, fams in d.blocks.items():
+                b = fams.get(f)
+                if b is None:
+                    continue
+                ub = u.blocks.setdefault(part, {}).setdefault(f, {"primary": [], "coupled": []})
+                ub["primary"] += [x for x in (b["primary"] if same_base else []) if x not in ub["primary"]]
+                ub["coupled"] += [x for x in b["coupled"] + ([] if same_base else b["primary"])
+                                  if x not in ub["coupled"]]
+    for fams in u.blocks.values():
+        for b in fams.values():
+            b["coupled"] = [x for x in b["coupled"] if x not in b["primary"]]
+    if all(d.unobservable for d in ds):
+        u.unobservable = "; ".join(d.unobservable for d in ds)
+    return u
+
+
+def guard_sets(decls):
+    """[(name, guards on, the Impact judged)]: each switch guard alone, in the file's order; the first k together
+    for k = 2 .. n-1, judged against their union; all of them, judged against the Guard: all block."""
+    gs = [d for d in decls if d.switch]
+    out = [(d.guard, [d], d) for d in gs]
+    for k in range(2, len(gs)):
+        name = " + ".join(d.guard for d in gs[:k])
+        out.append((name, gs[:k], union(gs[:k], name)))
+    if len(gs) > 1:
+        out.append(("all", gs, next(d for d in decls if d.guard == "all")))
+    return out
+
+
+def switch_runs(decls, ids, skipped, plan, out, jobs, weight=None):
+    """The passes of a switch run, in order: [{"name", "dir", "guards" (Impacts on), "judged" (Impact, None for the
+    guards-off pass), "ids", "skipped", "tasks"}]. The guards-off pass runs the defaults and every selected id; a
+    guard set's pass leaves out the variants that set one of its guard keys (counted per family as `sets a guard
+    key`). Built apart from the judging so that a coverage build can run the same list (T344)."""
+    families = list(ids)
+    weight = weight or mr.family_weight
+    passes = [{"name": "guards off", "dir": "off", "guards": [], "judged": None, "ids": ids, "skipped": skipped,
+               "tasks": tasks_of(families, ids, out / "off", jobs, weight)}]
+    for i, (name, guards, judged) in enumerate(guard_sets(decls)):
+        keys = {d.guard_key for d in guards}
+        set_ids, set_skipped = {}, {}
+        for f in families:
+            set_ids[f] = [v for v in ids[f] if v not in plan or not set(plan[v].keys) & keys]
+            set_skipped[f] = dict(skipped.get(f, {}))
+            n = len(ids[f]) - len(set_ids[f])
+            if n:
+                set_skipped[f]["sets a guard key"] = n
+        d = "set-{}".format(i + 1)
+        passes.append({"name": name, "dir": d, "guards": guards, "judged": judged, "ids": set_ids,
+                       "skipped": set_skipped, "tasks": tasks_of(families, set_ids, out / d, jobs, weight)})
+    return passes
+
+
+def guards_off_problems(results):
+    """(problems, notes) of the guards-off pass, each run against the stored references: a default that fails or
+    fires in any family is a problem (every guard at its default must leave the references as they are); a variant
+    that fails or fires is a note (excluded from every set's judging as its baseline, as in diff)."""
+    probs, notes = [], []
+    for f in sorted(results):
+        for name, run in sorted(results[f].items()):
+            for config, r in sorted(run.items()):
+                if r.get("status") != "ok":
+                    why = "{} {} {}: {}: {}".format(f, name, config, r.get("status"), r.get("message", ""))
+                else:
+                    got = rm.fired({config: r})
+                    if not got:
+                        continue
+                    why = "{} {} {}: fired {}".format(f, name, config, sorted(
+                        "{} {}".format(p, sorted(cells)) for (_, p), cells in got.items()))
+                (probs if name == "defaults" else notes).append(why)
+    return probs, notes
+
+
+def demoted(text, title):
+    """A markdown report as one section of a longer one: its title replaced, every other heading one level down."""
+    out = []
+    for line in text.splitlines():
+        if line.startswith("# "):
+            out.append("## " + title)
+        elif line.startswith("#"):
+            out.append("#" + line)
+        else:
+            out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def switch_markdown(sets, off_problems, off_notes, meta):
+    lines = ["# Impact: switch ({})".format(meta["declaration"]), "",
+             "Change {}, one build; guards-off pass: {} runs; guard sets: {}.".format(
+                 meta["change"][:12], meta.get("runs", {}).get("guards off", 0), ", ".join(sets)), "",
+             "## Guards off", ""]
+    lines += ["- problem: {}".format(p) for p in off_problems] or [
+        "every default passes against its stored reference"]
+    if off_notes:
+        lines += ["", "Variants that failed or fired with every guard off ({}; excluded from every set as their "
+                      "baseline):".format(len(off_notes)), ""] + ["- {}".format(n) for n in off_notes]
+    text = "\n".join(lines) + "\n"
+    for name, s in sets.items():
+        d = s["judged"]
+        text += "\n" + demoted(markdown(d, s["families"], dict(meta, base="guards off",
+                                                               declaration_problems=s["declaration_problems"])),
+                               "Guard set {}: judged against {} ({})".format(name, d.guard, d.source))
+    return text
+
+
+def switch(args, run=mr.run, stream=mr.stream):
+    root = SUITE.parents[1]
+    try:
+        decls = load(args.declaration)
+    except (OSError, ValueError) as e:
+        raise Stop(1, "the declaration: {}".format(e))
+    families = rm.referenced()
+    fx = facts(families)
+    bad = problems(decls, fx)
+    if not bad and any(d.guard == "diff" for d in decls):
+        bad.append("a Guard: diff block: use diff mode")
+    if bad:
+        raise Stop(1, "invalid declaration:\n  " + "\n  ".join(bad))
+    change = mr.resolve(args.change, root, run)
+    owner = mr.owner_assets(families, SUITE)
+    mr.check_tree(change, root, families, run, {"tests/yldot/" + p for a in owner.values() for p in a})
+    problem = references_problem(merge_base(change, root, run), change, root, run)
+    if problem:
+        raise Stop(1, problem)
+    rc = stream([sys.executable, str(Path(__file__).resolve().parent / "fetch_data.py"), "--check"] + families)
+    if rc != 0:
+        raise Stop(1, "the reference files are not all present: run tests/yldot/tools/fetch_data.py {}".format(
+            " ".join(families)))
+    out = fresh_out(args.out)
+    guards = [d for d in decls if d.switch]
+    bases = {}
+    for d in guards:
+        for f, vid in d.variant.items():
+            bases.setdefault(f, set()).add(vid)
+    ids, skipped = selection(families, fx.manifests, bases, args.variants, args.owner_variants)
+    meta = {"declaration": str(args.declaration), "change": change, "jobs": args.jobs, "variants": args.variants,
+            "owner_variants": args.owner_variants, "python": args.python, "times": {}, "runs": {}}
+    t0 = time.time()
+    if args.python:
+        runner, scratch = Installed(args.python, out), None
+        problem = stale_problem([], extension_shas(runner.venv), build_record(runner.venv), change)
+        if problem:
+            raise Stop(1, "--python {}: {}".format(args.python, problem))
+    else:
+        runner = scratch = ImpactScratch(change, out, root, run, stream)
+    try:
+        if scratch:
+            scratch.setup()
+            scratch.build(out / "build.log")
+            meta["times"]["build_s"] = round(time.time() - t0, 1)
+        meta["extensions"] = extension_shas(runner.venv)
+        passes = switch_runs(decls, ids, skipped, fx.plan, out, args.jobs)
+        for p in passes:
+            t = time.time()
+            p["results"] = runner.evaluate(p["tasks"], args.jobs, guard_specs(p["guards"], fx))
+            meta["times"][p["dir"] + "_evaluate_s"] = round(time.time() - t, 1)
+            meta["runs"][p["name"]] = sum(len(v) for v in p["results"].values())
+            print("{}: evaluated ({} runs)".format(p["name"], meta["runs"][p["name"]]), flush=True)
+    finally:
+        if scratch:
+            scratch.remove()
+    meta["times"]["total_s"] = round(time.time() - t0, 1)
+    code, digest = switch_report(passes, families, meta, out)
+    target = guards[0].guard_key if len(guards) == 1 else "all"
+    print("Impact: {} switch {} exit {} sha256 {}".format(args.declaration, target, code, digest))
+    return code
+
+
+def switch_report(passes, families, meta, out):
+    """Judge every guard set's runs against its Impact with the guards-off pass as the baseline; write impact.md and
+    impact.json; (exit code, impact.md's SHA-256)."""
+    off = passes[0]["results"]
+    off_problems, off_notes = guards_off_problems(off)
+    sets, every = {}, {}
+    for p in passes[1:]:
+        j = p["judged"]
+        results = {f: judge(j, f, p["results"].get(f, {}), off.get(f, {}), p["skipped"][f]) for f in families}
+        gm = guard_missed(j, results)
+        sets[p["name"]] = {"judged": j, "guards": [d.guard for d in p["guards"]], "families": results,
+                           "declaration_problems": [gm] if gm else []}
+        every.update({(p["name"], f): r for f, r in results.items()})
+    declaration_problems = ["guards off: {}".format(x) for x in off_problems] + [
+        "{}: {}".format(n, x) for n, s in sets.items() for x in s["declaration_problems"]]
+    meta["declaration_problems"] = declaration_problems
+    code = exit_code(every, declaration_problems)
+    meta["exit"] = code
+    (out / "impact.md").write_text(switch_markdown(sets, off_problems, off_notes, meta))
+    digest = sha256_file(out / "impact.md")
+    (out / "impact.json").write_text(json.dumps({
+        "meta": meta, "guards_off": {"problems": off_problems, "notes": off_notes, "families": off},
+        "sets": {n: {"declaration": s["judged"].summary(), "guards": s["guards"], "families": s["families"],
+                     "declaration_problems": s["declaration_problems"]} for n, s in sets.items()},
+        "impact_md_sha256": digest}, indent=1) + "\n")
+    for n, s in sets.items():
+        for f, r in s["families"].items():
+            print("{:24s} {:12s} base run {}: {}; every run: {}".format(n[:24], f, r["base"], r["base_verdict"],
+                                                                        r["verdict"]))
+    print("report: {} (sha256 {}) and {}".format(out / "impact.md", digest, out / "impact.json"))
+    return code, digest
+
+
+# ---------------------------------------------------------------- regen-check
+
+
+def base_image_of(runner_image):
+    """The base image by digest that a manifest's runner_image names in its last parentheses, or None (a host
+    preview names none)."""
+    hit = re.search(r"\(([^()]*@sha256:[0-9a-f]{64})\)\s*$", runner_image or "")
+    return hit.group(1) if hit else None
+
+
+def provenance_problems(family, m0, m1):
+    """Why the after manifest was not generated as the before one was: the same compiler and flags and the same base
+    image by digest (the image's own id may differ: a local --platform linux preview builds its own)."""
+    p0, p1 = m0["provenance"], m1["provenance"]
+    out = ["{}: {} {!r} before, {!r} after".format(family, k, p0.get(k), p1.get(k)) for k in ("compiler", "flags")
+           if p0.get(k) != p1.get(k)]
+    b0, b1 = base_image_of(p0.get("runner_image")), base_image_of(p1.get("runner_image"))
+    if b0 is None or b0 != b1:
+        out.append("{}: base image {} before, {} after (runner_image {!r})".format(family, b0, b1,
+                                                                                    p1.get("runner_image")))
+    return out
+
+
+def preview_manifests(path, before):
+    """{family: (manifest or None, problem or None)} of a make_references preview directory (DIR or DIR/references):
+    each <family>.json completed as make_references.assemble does (release null, the before manifest's externals)
+    and validated."""
+    d = Path(path)
+    if (d / "references").is_dir():
+        d = d / "references"
+    out = {}
+    for js in sorted(d.glob("*.json")):
+        hit = re.match(r"^(\w+)\.json$", js.name)
+        if not hit:
+            continue  # <family>.findings.json, .cost.json, .locality.json, ...
+        f = hit.group(1)
+        try:
+            m = mf.loads(js.read_text())
+            m["release"] = None
+            m["external"] = dict((before.get(f) or {}).get("external", {}))
+            mf.validate(m)
+        except (ValueError, KeyError, mf.ManifestError) as e:
+            out[f] = (None, "{}: {}".format(f, e))
+            continue
+        out[f] = (m, None) if m["family"] == f else (None, "{}: the manifest names family {!r}".format(f, m["family"]))
+    return out
+
+
+def own_entry(d, item, m0, m1):
+    """True when item (`<family>:<variant id>`) is the flipped switch's own entry (its key, or <key>=...) that only
+    changed d, applied, reason or class and stays INERT or EXCLUDED; a reason when it is its own entry otherwise;
+    None when it is not its own entry."""
+    if not d.switch:
+        return None
+    vid = item.partition(":")[2]
+    if vid != d.guard_key and not vid.startswith(d.guard_key + "="):
+        return None
+    v0, v1 = (m0 or {}).get("variables", {}).get(vid) or {}, (m1 or {}).get("variables", {}).get(vid)
+    if v1 is None:
+        return "the switch's own entry was removed"
+    changed = sorted(k for k in set(v0) | set(v1) if not crc.same(v0.get(k), v1.get(k)))
+    extra = [k for k in changed if k not in ("d", "applied", "reason", "class")]
+    if extra:
+        return "the switch's own entry changed {}".format(extra)
+    if v1["class"] not in ("INERT", "EXCLUDED"):
+        return "the switch's own entry is {}, not INERT or EXCLUDED".format(v1["class"])
+    return True
+
+
+def regen_family(d, family, m0, m1, findings):
+    """{"moved", "unexpected", "missed", "accepted", "own", "notes"} of one family: the moved items are the guard's
+    DEFAULT findings (check_reference_change.diff_manifest), the notes its other findings. A declared family may move
+    anything, and its base entry (each declared configuration's default, or its Variant) must move; in another family
+    a moved item is unexpected, but for the switch's own entries (own_entry). Accepted items pass, listed apart."""
+    acc = {"{}:{}".format(f, i): why for f, i, why in d.accepted_items}
+    out = {k: [] for k in ("moved", "unexpected", "missed", "accepted", "own", "notes")}
+    out["notes"] = [x.why for x in findings if x.req != crc.DEFAULT]
+    moved = [(x.item, x.why) for x in findings if x.req == crc.DEFAULT]
+    out["moved"] = ["{}: {}".format(i, w) for i, w in moved]
+    declared = family in d.families
+    for item, why in moved:
+        if declared:
+            continue
+        if item in acc:
+            out["accepted"].append("{}: {} ({})".format(item, why, acc[item]))
+            continue
+        own = own_entry(d, item, m0, m1)
+        if own is True:
+            out["own"].append("{}: {}".format(item, why))
+        else:
+            out["unexpected"].append("{}: {} moved where the change is inactive (not in Families){}".format(
+                item, why, "; " + own if own else ""))
+    if declared:
+        items = {i for i, _ in moved}
+        vid = d.variant.get(family)
+        want = ["{}:{}".format(family, vid)] if vid else [
+            "{}:{}/default".format(family, c) for c in d.configs if "{}/default".format(c) in m1.get("guarded", {})]
+        for w in want:
+            if w in items:
+                continue
+            if w in acc:
+                out["accepted"].append("{}: did not move ({})".format(w, acc[w]))
+            else:
+                out["missed"].append("{}: the base entry did not move".format(w))
+    return out
+
+
+def regen_markdown(d, results, provenance, not_checked, meta):
+    lines = ["# Regen check: {} ({})".format(d.guard, d.source), "",
+             "Before {}, after {}; declared families {}.".format(meta["before"], meta["after"], ", ".join(d.families)),
+             "", "## Provenance", ""]
+    lines += ["- mismatch: {}".format(p) for p in provenance] or [
+        "compiler, flags and base image match in every family checked"]
+    lines += ["", "## Moved items", "", "| family | declared | moved | unexpected | missed | own entries | accepted |",
+              "|---|---|---|---|---|---|---|"]
+    for f, r in results.items():
+        lines.append("| {} | {} | {} | {} | {} | {} | {} |".format(
+            f, "yes" if f in d.families else "no", len(r["moved"]), len(r["unexpected"]), len(r["missed"]),
+            len(r["own"]), len(r["accepted"])))
+    probs = ["- {} {}: {}".format(f, k, x) for f, r in results.items() for k in ("unexpected", "missed")
+             for x in r[k]]
+    lines += ["", "## Problems", ""] + (probs or ["none"])
+    moved = ["- {}".format(x) for r in results.values() for x in r["moved"]]
+    if moved:
+        lines += ["", "## Every moved item", ""] + moved
+    acc = ["- {}".format(x) for r in results.values() for x in r["accepted"]]
+    if acc:
+        lines += ["", "## Accepted (owner)", ""] + acc
+    notes = ["- {}: {}".format(f, x) for f, r in results.items() for x in r["notes"]]
+    if notes:
+        lines += ["", "## Other findings (the guard's own requirements, not judged here)", ""] + notes
+    if not_checked:
+        lines += ["", "## Not checked", ""] + ["- {}".format(x) for x in not_checked]
+    return "\n".join(lines) + "\n"
+
+
+def regen_judge(d, before, after):
+    """(provenance problems, {family: regen_family}, not checked, exit code) of the manifests before and after
+    ({family: manifest}): provenance compared where both sides have the family; exit 1 on a provenance mismatch, 3
+    on an unexpected or missed item, else 0."""
+    base_classes = {}
+    for m in before.values():
+        for vid, v in m.get("variables", {}).items():
+            base_classes.setdefault(vid, set()).add(v["class"])
+    provenance, results = [], {}
+    not_checked = ["{}: not in the preview".format(f) for f in sorted(set(before) - set(after))]
+    for f in sorted(after):
+        if f in before:
+            provenance += provenance_problems(f, before[f], after[f])
+        findings, _ = crc.diff_manifest(f, before.get(f), after[f], base_classes)
+        results[f] = regen_family(d, f, before.get(f), after[f], findings)
+    for f in d.families:
+        if f not in after:
+            not_checked.append("{}: a declared family, absent after (its base entry is not checked)".format(f))
+    if provenance:
+        code = 1
+    elif any(r["unexpected"] or r["missed"] for r in results.values()):
+        code = 3
+    else:
+        code = 0
+    return provenance, results, not_checked, code
+
+
+def regen_check(args, run=mr.run):
+    root = SUITE.parents[1]
+    try:
+        decls = load(args.declaration)
+    except (OSError, ValueError) as e:
+        raise Stop(1, "the declaration: {}".format(e))
+    bad = problems(decls, facts(rm.referenced()))
+    if bad:
+        raise Stop(1, "invalid declaration:\n  " + "\n  ".join(bad))
+    if args.guard == "all":
+        raise Stop(2, "--guard all: regen-check judges one guard's flip (or diff)")
+    pick = [d for d in decls if args.guard in (d.guard, d.guard_key)]
+    if len(pick) != 1:
+        raise Stop(2, "--guard {}: no such block in {} (guards {})".format(args.guard, args.declaration,
+                                                                         [d.guard for d in decls]))
+    d = pick[0]
+    out = fresh_out(args.out)
+    before_sha = mr.resolve(args.before, root, run)
+    before = crc.manifests_at(root, before_sha)
+    if Path(args.after).is_dir():
+        after_name = str(Path(args.after).resolve())
+        after = preview_manifests(args.after, {f: m for f, (m, _) in before.items() if m})
+    else:
+        after_name = mr.resolve(args.after, root, run)
+        after = crc.manifests_at(root, after_name)
+    bad = [p for _, (_, p) in sorted(before.items()) + sorted(after.items()) if p]
+    if bad:
+        raise Stop(1, "invalid manifests:\n  " + "\n  ".join(bad))
+    m1s = {f: m for f, (m, _) in after.items()}
+    if not m1s:
+        raise Stop(1, "--after {}: no manifest found".format(args.after))
+    provenance, results, not_checked, code = regen_judge(d, {f: m for f, (m, _) in before.items()}, m1s)
+    if code == 3:
+        print(OWNER, file=sys.stderr)
+    meta = {"declaration": str(args.declaration), "guard": d.guard, "before": before_sha, "after": after_name,
+            "exit": code}
+    (out / "regen.md").write_text(regen_markdown(d, results, provenance, not_checked, meta))
+    digest = sha256_file(out / "regen.md")
+    (out / "regen.json").write_text(json.dumps({"meta": meta, "declaration": d.summary(), "provenance": provenance,
+                                                "not_checked": not_checked, "families": results,
+                                                "regen_md_sha256": digest}, indent=1) + "\n")
+    for f, r in results.items():
+        print("{:12s} moved {}, unexpected {}, missed {}, own {}, accepted {}".format(
+            f, len(r["moved"]), len(r["unexpected"]), len(r["missed"]), len(r["own"]), len(r["accepted"])))
+    for p in provenance:
+        print("provenance: " + p, file=sys.stderr)
+    print("report: {} (sha256 {}) and {}".format(out / "regen.md", digest, out / "regen.json"))
+    print("Impact: {} regen {} exit {} sha256 {}".format(args.declaration, d.guard_key or d.guard, code, digest))
+    return code
+
+
 def parse_cmd(path):
     try:
         decls = load(path)
@@ -1180,25 +1756,47 @@ def main(argv):
     p.add_argument("--owner-variants", action="store_true", help="also the sketch-store owner families' variants")
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--out", required=True, help="an empty or new working directory")
+    p = sub.add_parser("switch", help="build the change once, judge each guard set against its declaration")
+    p.add_argument("--declaration", required=True)
+    p.add_argument("--change", default="HEAD", help="the commit holding the change (default HEAD)")
+    p.add_argument("--python", help="a venv's python built from --change on a clean tree (default: build one)")
+    p.add_argument("--variants", choices=("all", "none"), default="all")
+    p.add_argument("--owner-variants", action="store_true", help="also the sketch-store owner families' variants")
+    p.add_argument("--jobs", type=int, default=4)
+    p.add_argument("--out", required=True, help="an empty or new working directory")
+    p = sub.add_parser("regen-check", help="judge the manifest items a regeneration moved against the declaration")
+    p.add_argument("--declaration", required=True)
+    p.add_argument("--guard", required=True, help="diff, or the flipped guard's key (or <key>=<value>)")
+    p.add_argument("--before", required=True, help="the commit whose manifests the regeneration replaces")
+    p.add_argument("--after", required=True, help="the commit with the regenerated manifests, or a "
+                                                  "make_references preview directory (DIR or DIR/references)")
+    p.add_argument("--out", required=True, help="an empty or new working directory")
     p = sub.add_parser("_child", help="inside the built venv: evaluate")
     p.add_argument("--family", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--defaults", action="store_true")
     p.add_argument("--ids", help="a JSON list of variant ids")
+    p.add_argument("--guards", help="a JSON list of guards to turn on (guard_specs)")
     args = parser.parse_args(argv[1:])
     try:
         if args.cmd == "_child":
             ids = json.loads(Path(args.ids).read_text()) if args.ids else []
-            child(args.family, args.out, args.defaults, ids)
+            guards = json.loads(Path(args.guards).read_text()) if args.guards else None
+            child(args.family, args.out, args.defaults, ids, guards)
             return 0
         if args.cmd == "parse":
             return parse_cmd(args.declaration)
+        if args.cmd == "regen-check":
+            return regen_check(args)
         if args.jobs < 1:
             raise Stop(2, "--jobs {}: need at least 1".format(args.jobs))
-        return diff(args)
+        return switch(args) if args.cmd == "switch" else diff(args)
     except (Stop, mr.Stop, rm.Stop) as e:
         print(str(e), file=sys.stderr)
         return e.code
+    except crc.GuardError as e:  # a failed git command reading the manifests
+        print(str(e), file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

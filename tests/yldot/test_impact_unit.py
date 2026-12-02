@@ -1,7 +1,8 @@
-"""Unit tests of impact.py (epic T161, Phase 1; tracker T263): the declaration parser and its refusals, judge on
+"""Unit tests of impact.py (epic T161; trackers T263, T264): the declaration parser and its refusals, judge on
 synthetic child results (and its agreement with run_mutations.verdict where both apply), the variant selection, the
-stale-build rule, the sketch report reader and the report. No build, no uedge import; the real families' blocks,
-manifests and inventory are read for the translated mutation headers.
+stale-build rule, the sketch report reader and the report; switch mode's guard hook (on fake packages), guard sets,
+unions, passes and report; regen-check's rules on copies of a real manifest. No build, no uedge import; the real
+families' blocks, manifests and inventory are read for the translated mutation headers.
 """
 import json
 import sys
@@ -695,3 +696,406 @@ def test_references_problem(tmp_path):
     assert calls[0][-4:] == ["a" * 40, "c" * 40, "--", "tests/yldot/references"]
     with pytest.raises(impact.Stop):
         impact.references_problem("a" * 40, "c" * 40, tmp_path, lambda cmd, cwd=None: (128, "", "bad"))
+
+
+# ---------------------------------------------------------------- switch mode (T264)
+
+
+def test_array_guard_refused():
+    f = fx()
+    f.inventory["bbb.arr"] = inputs.Var(key="bbb.arr", package="bbb", name="arr", type="real", dims="(10)",
+                                        dynamic=False, group="G", attrs=(), tagged=True)
+    assert any("a guard is a scalar switch" in p for p in impact.problems(decls(block(Guard="bbb.arr=1")), f))
+    assert impact.problems(decls(block(Guard="bbb.cfnew=1")), f) == []
+
+
+def test_guard_specs_phase():
+    f = fx()
+    f.plan["bbb.dyn=2"] = variants.Variant(id="bbb.dyn=2", key="bbb.dyn", rule="default", phase="POST")
+    f.inventory["bbb.dyn"] = var("bbb.dyn")
+    f.inventory["bbb.alloc"] = inputs.Var(key="bbb.alloc", package="bbb", name="alloc", type="real", dims="",
+                                          dynamic=True, group="G", attrs=(), tagged=True)
+    ds = decls(block(Guard="bbb.istepfc=4"), block(Guard="bbb.dyn=1.5"), block(Guard="bbb.alloc=2"),
+               block(Guard="all"))
+    assert impact.guard_specs([d for d in ds if d.switch], f) == [
+        {"key": "bbb.istepfc", "value": 4.0, "phase": "PRE"},  # the inventory variant's phase
+        {"key": "bbb.dyn", "value": 1.5, "phase": "POST"},  # a POST variant
+        {"key": "bbb.alloc", "value": 2.0, "phase": "POST"}]  # no variant: dynamic, so POST
+
+
+class Pkg:
+    def __init__(self, **values):
+        self.__dict__.update(values)
+
+
+class Stuck(Pkg):
+    """A package whose variable reads back a value other than the one set."""
+
+    def __setattr__(self, name, value):
+        super().__setattr__(name, value + 1)
+
+
+def guards_env(monkeypatch, *guards):
+    monkeypatch.setitem(impact.__dict__, "GUARDS_ENV", "IMPACT_GUARDS_TEST")
+    monkeypatch.setenv("IMPACT_GUARDS_TEST", json.dumps(list(guards)))
+
+
+def test_apply_guards(monkeypatch):
+    import numpy as np
+
+    bbb = Pkg(istepfc=np.int64(3), cf=np.float64(0.0), other=np.int64(1))
+    guards_env(monkeypatch, {"key": "bbb.istepfc", "value": 4.0, "phase": "PRE"},
+               {"key": "bbb.cf", "value": 0.25, "phase": "PRE"}, {"key": "bbb.other", "value": 7.0, "phase": "POST"})
+    impact.apply_guards("PRE", {"bbb": bbb})
+    assert bbb.istepfc == 4 and np.asarray(bbb.istepfc).dtype.kind == "i" and bbb.cf == 0.25
+    assert bbb.other == 1  # another phase: untouched
+    impact.apply_guards("POST", {"bbb": bbb})
+    assert bbb.other == 7
+
+
+@pytest.mark.parametrize("pkg, value, match", [
+    (Pkg(x=__import__("numpy").int64(3)), 4.5, "not exact"),
+    (Pkg(x=__import__("numpy").zeros(3)), 1.0, "scalar switch"),
+    (Stuck(x=3), 4.0, "reads back"),
+])
+def test_apply_guards_refused(monkeypatch, pkg, value, match):
+    guards_env(monkeypatch, {"key": "bbb.x", "value": value, "phase": "PRE"})
+    with pytest.raises(RuntimeError, match=match):
+        impact.apply_guards("PRE", {"bbb": pkg})
+
+
+def test_apply_guards_none_set(monkeypatch):
+    monkeypatch.setitem(impact.__dict__, "GUARDS_ENV", "IMPACT_GUARDS_TEST_UNSET")
+    impact.apply_guards("PRE", {})  # no guards: nothing read, nothing imported
+
+
+G1 = block(Guard="bbb.cfnew=1", Blocks=["fa: primary te[1]; coupled ni[1]"])
+G2 = block(Guard="bbb.cfold=1", Families="fa, fb", Blocks=["fa: primary ti[1], ni[1]", "fb: primary up[1]"])
+G3 = block(Guard="bbb.istepfc=4", Blocks=["fa: primary phi[1]"])
+ALL = block(Guard="all", Families="fa, fb", Blocks=["fa: primary te[1], ti[1], ni[1], phi[1]", "fb: primary up[1]"])
+
+
+@pytest.mark.parametrize("texts, names, sizes", [
+    ((G1,), ["bbb.cfnew=1"], [1]),
+    ((G1, G2, ALL), ["bbb.cfnew=1", "bbb.cfold=1", "all"], [1, 1, 2]),
+    ((G1, G2, G3, ALL), ["bbb.cfnew=1", "bbb.cfold=1", "bbb.istepfc=4", "bbb.cfnew=1 + bbb.cfold=1", "all"],
+     [1, 1, 1, 2, 3]),
+])
+def test_guard_sets(texts, names, sizes):
+    sets = impact.guard_sets(decls(*texts))
+    assert [n for n, _, _ in sets] == names
+    assert [len(g) for _, g, _ in sets] == sizes
+    if len(names) > 1:
+        assert sets[-1][2].guard == "all"
+
+
+def test_union():
+    u = impact.union(decls(G1, G2), "both")
+    assert u.families == ["fa", "fb"] and u.guard == "both" and u.variant == {}
+    assert u.blocks["yldot"]["fa"] == {"primary": ["te[1]", "ti[1]", "ni[1]"], "coupled": []}  # ni[1]: primary wins
+    assert u.blocks["yldot"]["fb"] == {"primary": ["up[1]"], "coupled": []}
+    assert u.cells == {} and u.intermediate is None
+
+
+def test_union_bases():
+    a = block(Guard="bbb.cfnew=1", Variant="bbb.istepfc=4", Blocks=["fa: primary te[1]"])
+    b = block(Guard="bbb.cfold=1", Variant="bbb.istepfc=4", Blocks=["fa: primary ti[1]"])
+    c = block(Guard="bbb.ibctepl=1", Blocks=["fa: primary up[1]"])
+    same = impact.union(decls(a, b), "ab")
+    assert same.variant == {"fa": "bbb.istepfc=4"} and same.primary("yldot", "fa") == ["te[1]", "ti[1]"]
+    mixed = impact.union(decls(a, c), "ac")  # bases differ: the defaults, a's primaries only coupled
+    assert mixed.variant == {} and mixed.blocks["yldot"]["fa"] == {"primary": ["up[1]"], "coupled": ["te[1]"]}
+
+
+def test_switch_runs(tmp_path):
+    ids = {"fa": ["bbb.istepfc=4", "bbb.inert", "set:a"], "fb": ["bbb.inert"]}
+    skipped = {"fa": {"MARGINAL": 2}, "fb": {}}
+    one = block(Guard="bbb.ibctepl=1", Families="fa, fb", Blocks=["fa: primary te[1]", "fb: primary te[1]"])
+    two = block(Guard="bbb.istepfc=1", Families="fa, fb", Blocks=["fa: primary ti[1]", "fb: primary ti[1]"])
+    every = block(Guard="all", Families="fa, fb", Blocks=["fa: primary te[1], ti[1]", "fb: primary te[1], ti[1]"])
+    passes = impact.switch_runs(decls(one, two, every), ids, skipped, plan(), tmp_path, 2, weight=lambda f: 1)
+    assert [(p["name"], p["dir"]) for p in passes] == [("guards off", "off"), ("bbb.ibctepl=1", "set-1"),
+                                                       ("bbb.istepfc=1", "set-2"), ("all", "set-3")]
+    assert passes[0]["ids"] == ids and passes[0]["guards"] == [] and passes[0]["judged"] is None
+    assert passes[1]["ids"]["fa"] == ["bbb.istepfc=4", "bbb.inert"]  # set:a assigns bbb.ibctepl
+    assert passes[1]["skipped"]["fa"] == {"MARGINAL": 2, "sets a guard key": 1} and passes[1]["skipped"]["fb"] == {}
+    assert passes[2]["ids"]["fa"] == ["bbb.inert", "set:a"]
+    assert passes[3]["ids"]["fa"] == ["bbb.inert"] and passes[3]["skipped"]["fa"]["sets a guard key"] == 2
+    assert all(t[1].parent.parent == tmp_path / p["dir"] for p in passes for t in p["tasks"])
+    assert skipped == {"fa": {"MARGINAL": 2}, "fb": {}}  # not modified
+
+
+def test_guards_off_problems():
+    results = {"fa": {"defaults": run(yldot=TE), "bbb.inert": run(("steady",), yldot=TE)},
+               "fb": {"defaults": {"steady": {"status": "error", "message": "boom"}}, "bbb.inert": run(("steady",))}}
+    probs, notes = impact.guards_off_problems(results)
+    assert len(probs) == 3 and "fa defaults steady: fired" in probs[0] and "fb defaults steady: error: boom" in probs[2]
+    assert notes == ["fa bbb.inert steady: fired ['yldot [\\'te[1]\\']']"] or len(notes) == 1
+
+
+def passes_of(text, on, off):
+    ds = decls(text)
+    sets = impact.guard_sets(ds)
+    return [{"name": "guards off", "dir": "off", "guards": [], "judged": None, "results": off, "skipped": {}}] + [
+        {"name": n, "dir": "set-1", "guards": g, "judged": j, "results": on, "skipped": {"fa": {}, "fb": {}}}
+        for n, g, j in sets]
+
+
+QUIET_FAMS = {"fa": {"defaults": QUIET}, "fb": {"defaults": QUIET}}
+
+
+@pytest.mark.parametrize("on, off, code, text", [
+    ({"fa": {"defaults": run(yldot=TE)}, "fb": {"defaults": QUIET}}, QUIET_FAMS, 0, "every default passes"),
+    (QUIET_FAMS, QUIET_FAMS, 3, "primary ['te[1]'] did not fire"),
+    ({"fa": {"defaults": run(yldot=TE)}, "fb": {"defaults": run(yldot=TE)}}, QUIET_FAMS, 3, "where the change is "
+                                                                                              "inactive"),
+    ({"fa": {"defaults": run(yldot=TE)}, "fb": {"defaults": QUIET}}, {"fa": {"defaults": QUIET},
+                                                                       "fb": {"defaults": run(yldot=TE)}}, 3,
+     "problem: fb defaults steady: fired"),
+])
+def test_switch_report(tmp_path, on, off, code, text):
+    meta = {"declaration": "decl.md", "change": "c" * 40, "times": {}, "runs": {"guards off": 4}}
+    got, digest = impact.switch_report(passes_of(block(Guard="bbb.cfnew=1"), on, off), ["fa", "fb"], meta, tmp_path)
+    md = (tmp_path / "impact.md").read_text()
+    assert got == code and text in md and digest == impact.sha256_file(tmp_path / "impact.md")
+    assert "## Guard set bbb.cfnew=1: judged against bbb.cfnew=1" in md and "### Variants" in md
+    j = json.loads((tmp_path / "impact.json").read_text())
+    assert j["meta"]["exit"] == code and list(j["sets"]) == ["bbb.cfnew=1"]
+
+
+def test_children_argv(tmp_path):
+    seen = []
+
+    def fake_parallel(argv, jobs, popen):
+        seen.extend(argv)
+        for _, cmd in argv:
+            Path(cmd[cmd.index("--out") + 1]).write_text(json.dumps({"defaults": {}}))
+
+    c = impact.Installed(tmp_path / "venv" / "bin" / "python", tmp_path)
+    assert c.venv == tmp_path / "venv" and c.env["OMP_NUM_THREADS"] == "1"
+    tasks = [("fa", tmp_path / "fa" / "defaults.json", True, []), ("fa", tmp_path / "fa" / "v.json", False, ["x"])]
+    g = [{"key": "bbb.cfnew", "value": 1.0, "phase": "PRE"}]
+    assert c.evaluate(tasks, 2, g, run_parallel=fake_parallel) == {"fa": {"defaults": {}}}
+    assert all("--guards" in cmd for _, cmd in seen)
+    assert json.loads((tmp_path / "fa" / "defaults.guards.json").read_text()) == g
+    seen.clear()
+    c.evaluate(tasks, 2, [], run_parallel=fake_parallel)
+    assert not any("--guards" in cmd for _, cmd in seen) and "--ids" in seen[1][1]
+
+
+def fake_venv(tmp_path, sha, dirty=False):
+    site = tmp_path / "venv" / "lib" / "python3.x" / "site-packages" / "uedge"
+    site.mkdir(parents=True)
+    (site / "bbbpy.cpython-3x.so").write_bytes(b"x")
+    (site / "_build_info.json").write_text(json.dumps({"git_sha": sha, "git_dirty": dirty}))
+    return tmp_path / "venv" / "bin" / "python"
+
+
+def switch_env(monkeypatch, tmp_path, sha, evaluate):
+    monkeypatch.setattr(impact.rm, "referenced", lambda: ["fa", "fb"])
+    monkeypatch.setattr(impact, "facts", lambda families=None: fx())
+    monkeypatch.setattr(impact.mr, "resolve", lambda rev, root, run=None: sha)
+    monkeypatch.setattr(impact.mr, "owner_assets", lambda families, suite: {})
+    monkeypatch.setattr(impact.mr, "check_tree", lambda *a, **k: None)
+    monkeypatch.setattr(impact, "merge_base", lambda *a, **k: "b" * 40)
+    monkeypatch.setattr(impact, "references_problem", lambda *a, **k: None)
+    monkeypatch.setattr(impact.Installed, "evaluate", evaluate)
+    monkeypatch.setattr(impact.mr, "family_weight", lambda f: 1)
+    decl = tmp_path / "decl.md"
+    decl.write_text(block(Guard="bbb.cfnew=1", Families="fa", Blocks=["fa: primary te[1]"]))
+    import argparse
+    return argparse.Namespace(declaration=str(decl), change="HEAD", python=None, variants="none",
+                              owner_variants=False, jobs=2, out=str(tmp_path / "out"))
+
+
+def test_switch_with_python(monkeypatch, tmp_path, capsys):
+    calls = []
+
+    def evaluate(self, tasks, jobs, guards=None):
+        calls.append(guards)
+        on = bool(guards)
+        return {f: {"defaults": run(yldot=TE) if on and f == "fa" else QUIET} for f, _, _, _ in tasks}
+
+    args = switch_env(monkeypatch, tmp_path, "c" * 40, evaluate)
+    args.python = str(fake_venv(tmp_path, "c" * 40))
+    assert impact.switch(args, run=None, stream=lambda cmd: 0) == 0
+    assert calls == [[], [{"key": "bbb.cfnew", "value": 1.0, "phase": "PRE"}]]
+    assert "switch bbb.cfnew exit 0 sha256 " in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("sha, dirty, match", [("d" * 40, False, "names commit"), ("c" * 40, True, "dirty")])
+def test_switch_python_not_the_change(monkeypatch, tmp_path, sha, dirty, match):
+    args = switch_env(monkeypatch, tmp_path, "c" * 40, None)
+    args.python = str(fake_venv(tmp_path, sha, dirty))
+    with pytest.raises(impact.Stop, match=match) as e:
+        impact.switch(args, run=None, stream=lambda cmd: 0)
+    assert e.value.code == 1
+
+
+def test_switch_refuses_diff(monkeypatch, tmp_path):
+    args = switch_env(monkeypatch, tmp_path, "c" * 40, None)
+    Path(args.declaration).write_text(block())
+    with pytest.raises(impact.Stop, match="use diff mode"):
+        impact.switch(args, run=None, stream=lambda cmd: 0)
+
+
+# ---------------------------------------------------------------- regen-check (T264)
+
+
+IMAGE = "yldot-linux:24.04 sha256:{} (ubuntu:24.04@sha256:{})"
+
+
+@pytest.fixture
+def manifest():
+    import copy
+
+    m = json.loads((SUITE / "references" / "d_only.manifest.json").read_text())
+    return lambda: copy.deepcopy(m)
+
+
+def moved(m, *keys):
+    for k in keys:
+        m["guarded"][k] = "0" * 64 if m["guarded"][k] != "0" * 64 else "1" * 64
+    return m
+
+
+def regen(text, before, after):
+    return impact.regen_judge(decls(text)[0], before, after)
+
+
+STAND_IN = block(Guard="bbb.istepfc=4", Families="d_only", Blocks=["d_only: primary te[1]"])
+
+
+def test_base_image_of(manifest):
+    assert impact.base_image_of(manifest()["provenance"]["runner_image"]).startswith("ubuntu:24.04@sha256:")
+    assert impact.base_image_of("host preview macOS 26.5.1 arm64 (T14-serial)") is None
+
+
+def test_regen_declared_family_moves(manifest):
+    _, res, _, code = regen(STAND_IN, {"d_only": manifest()}, {"d_only": moved(manifest(), "steady/default",
+                                                                               "timestep/default")})
+    assert code == 0 and len(res["d_only"]["moved"]) == 2
+    _, res, _, code = regen(STAND_IN, {"d_only": manifest()}, {"d_only": moved(manifest(), "steady/default")})
+    assert code == 3 and res["d_only"]["missed"] == ["d_only:timestep/default: the base entry did not move"]
+    one = block(Guard="bbb.istepfc=4", Families="d_only", Configs="steady", Blocks=["d_only: primary te[1]"])
+    assert regen(one, {"d_only": manifest()}, {"d_only": moved(manifest(), "steady/default")})[3] == 0
+
+
+def test_regen_variant_base(manifest):
+    text = block(Guard="bbb.istepfc=4", Families="d_only", Variant="bbb.istepfc=0", Blocks=["d_only: primary te[1]"])
+    after = manifest()
+    after["variables"]["bbb.istepfc=0"]["sha256"] = "2" * 64
+    _, res, _, code = regen(text, {"d_only": manifest()}, {"d_only": after})
+    assert code == 0 and res["d_only"]["moved"][0].startswith("d_only:bbb.istepfc=0: variant bbb.istepfc=0 changed")
+    assert regen(text, {"d_only": manifest()}, {"d_only": moved(manifest(), "steady/default")})[3] == 3
+
+
+def test_regen_unlisted_family(manifest):
+    before = {"d_only": manifest(), "ortho": manifest()}
+    after = {"d_only": moved(manifest(), "steady/default", "timestep/default"),
+             "ortho": moved(manifest(), "steady/default")}
+    _, res, _, code = regen(STAND_IN, before, after)
+    assert code == 3 and "ortho:steady/default" in res["ortho"]["unexpected"][0]
+    accepted = block(Guard="bbb.istepfc=4", Families="d_only", Blocks=["d_only: primary te[1]"],
+                     Accepted=["ortho:steady/default (owner, 2026-12-02, the shared sheath row)"])
+    _, res, _, code = regen(accepted, before, after)
+    assert code == 0 and res["ortho"]["unexpected"] == [] and "the shared sheath row" in res["ortho"]["accepted"][0]
+
+
+def test_regen_notes_are_not_moves(manifest):
+    """A finding the guard does not count as a default change (an added variant) is a note, not a moved item."""
+    after = manifest()
+    after["variables"]["bbb.new=1"] = dict(after["variables"]["bbb.istepfc=3"])
+    before = {"d_only": manifest(), "ortho": manifest()}
+    _, res, _, code = regen(STAND_IN, before, {"d_only": moved(manifest(), "steady/default", "timestep/default"),
+                                               "ortho": after})
+    assert code == 0 and res["ortho"]["moved"] == [] and res["ortho"]["notes"] == ["addition: variants ['bbb.new=1']"]
+
+
+@pytest.mark.parametrize("cls, fields, code", [
+    ("INERT", {}, 0),  # EXCLUDED -> INERT, d and reason changed: the switch's own entry
+    ("SENSITIVE", {}, 3),  # moved in a family where the switch is inactive
+    ("INERT", {"block_l2": {"te[1] guard": 1.0}}, 3),  # changed beyond d, applied, reason and class
+])
+def test_regen_own_entry(manifest, cls, fields, code):
+    after = manifest()
+    e = after["variables"]["bbb.istepfc=3"]
+    assert e["class"] == "EXCLUDED"
+    e.update({"class": cls, "d": {"data": [4], "dtype": "int64", "shape": []}, "reason": ""}, **fields)
+    before = {"d_only": manifest(), "ortho": manifest()}
+    after_all = {"d_only": moved(manifest(), "steady/default", "timestep/default"), "ortho": after}
+    _, res, _, got = regen(STAND_IN, before, after_all)
+    assert got == code and (res["ortho"]["own"] != []) == (code == 0)
+    other = block(Guard="bbb.cfnew=1", Families="d_only", Blocks=["d_only: primary te[1]"])  # not its own entry
+    assert regen(other, before, after_all)[3] == 3
+
+
+@pytest.mark.parametrize("change, match", [
+    (lambda p: p.update(compiler="GNU Fortran (Homebrew GCC 15.2.0_1) 15.2.0"), "compiler"),
+    (lambda p: p.update(flags="--serial --debug"), "flags"),
+    (lambda p: p.update(runner_image=IMAGE.format("1" * 64, "2" * 64)), "base image"),
+    (lambda p: p.update(runner_image="host preview macOS 26.5.1 arm64 (T14-serial)"), "base image"),
+])
+def test_regen_provenance(manifest, change, match):
+    after = moved(manifest(), "steady/default", "timestep/default")
+    change(after["provenance"])
+    prov, _, _, code = regen(STAND_IN, {"d_only": manifest()}, {"d_only": after})
+    assert code == 1 and match in prov[0]
+
+
+def test_regen_provenance_local_image_id(manifest):
+    """A local --platform linux preview builds its own image: another image id, the same base image."""
+    after = moved(manifest(), "steady/default", "timestep/default")
+    base = impact.base_image_of(after["provenance"]["runner_image"])
+    after["provenance"]["runner_image"] = "yldot-linux:24.04 sha256:{} ({})".format("9" * 64, base)
+    assert regen(STAND_IN, {"d_only": manifest()}, {"d_only": after})[:1] == ([],)
+
+
+@pytest.mark.parametrize("nested", [True, False])
+def test_preview_manifests(manifest, tmp_path, nested):
+    ref = tmp_path / "references" if nested else tmp_path
+    ref.mkdir(exist_ok=True)
+    m = moved(manifest(), "steady/default", "timestep/default")
+    release, external = m.pop("release"), m.pop("external")
+    (ref / "d_only.json").write_text(json.dumps(m))
+    (ref / "d_only.cost.json").write_text("[]")
+    (ref / "d_only.findings.json").write_text("[]")
+    before = {"d_only": manifest(), "ortho": manifest()}
+    got = impact.preview_manifests(tmp_path, before)
+    assert list(got) == ["d_only"] and got["d_only"][1] is None
+    assert got["d_only"][0]["release"] is None and got["d_only"][0]["external"] == external and release
+    _, _, not_checked, code = regen(STAND_IN, before, {"d_only": got["d_only"][0]})
+    assert code == 0 and not_checked == ["ortho: not in the preview"]
+    (ref / "d_only.json").write_text(json.dumps(dict(m, family="ortho")))
+    m_, problem = impact.preview_manifests(tmp_path, before)["d_only"]
+    assert m_ is None and problem.startswith("d_only: ") and "ortho" in problem
+
+
+def test_accepted_item_parse():
+    d = decls(block(Accepted=["ortho:steady/default (owner, 2026-12-02, why)", "fa ti[1] (owner, 2026-12-02, w)"]))[0]
+    assert d.accepted_items == [("ortho", "steady/default", "owner, 2026-12-02, why")]
+    assert d.accepted == [("fa", "ti[1]", "owner, 2026-12-02, w")]
+
+
+def test_regen_check_command(monkeypatch, tmp_path, manifest, capsys):
+    import argparse
+
+    monkeypatch.setattr(impact.rm, "referenced", lambda: ["d_only"])
+    monkeypatch.setattr(impact, "facts", lambda families=None: impact.Facts(
+        {"d_only": {"neq": 1, "blocks": ["te[1]"], "equations": ["te"]}}, {"d_only": manifest()}, {},
+        {"bbb.istepfc": var("bbb.istepfc")}))
+    monkeypatch.setattr(impact.mr, "resolve", lambda rev, root, run=None: rev * 40)
+    sides = {"b" * 40: {"d_only": (manifest(), None)},
+             "a" * 40: {"d_only": (moved(manifest(), "steady/default", "timestep/default"), None)}}
+    monkeypatch.setattr(impact.crc, "manifests_at", lambda root, rev: sides[rev])
+    decl = tmp_path / "decl.md"
+    decl.write_text(STAND_IN)
+    args = argparse.Namespace(declaration=str(decl), guard="bbb.istepfc", before="b", after="a",
+                              out=str(tmp_path / "out"))
+    assert impact.regen_check(args) == 0
+    out = capsys.readouterr().out
+    assert "regen bbb.istepfc exit 0 sha256 " in out
+    assert (tmp_path / "out" / "regen.md").is_file() and (tmp_path / "out" / "regen.json").is_file()
+    for guard, match in (("all", "one guard"), ("bbb.cfnew", "no such block")):
+        with pytest.raises(impact.Stop, match=match):
+            impact.regen_check(argparse.Namespace(**dict(vars(args), guard=guard, out=str(tmp_path / guard))))
