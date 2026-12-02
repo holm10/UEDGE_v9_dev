@@ -1174,6 +1174,20 @@ def classified(changed, records=RECORDS, compiled=True, m=M_TEXT, f=F_TEXT, path
     return {e["m_lines"][0]: e for e in es}
 
 
+def test_record_wins_over_not_executable():
+    """A line the text rule calls not executable but gcov records (a labelled continue, END SUBROUTINE, an automatic
+    array's declaration) is judged by its count (T344 review I2-m1); without a record it stays not executable."""
+    src = "      subroutine bar(n)\n      integer n\n      if (n .gt. 0) goto 10\n   10 continue\n      end subroutine bar"
+    recs = {1: (1, []), 3: (1, [1, 0]), 4: (0, []), 5: (1, [])}
+    c = classified([4, 5], records=recs, m=src, f=src)
+    assert (c[4]["class"], c[4]["verdict"], c[4]["count"]) == ("statement", "untaken", 0)
+    assert (c[5]["class"], c[5]["verdict"], c[5]["count"]) == ("statement", "executed", 1)
+    c = classified([4, 5], records={1: (1, []), 3: (1, [1, 0])}, m=src, f=src)
+    assert c[4]["class"] == c[5]["class"] == "not executable"
+    c = classified([4], records=recs, m=src, f=src, compiled=False)
+    assert c[4]["class"] == "not executable"
+
+
 def test_m2f_pairs_are_setup_pys():
     import ast
     tree = ast.parse((SUITE.parents[1] / "setup.py").read_text())

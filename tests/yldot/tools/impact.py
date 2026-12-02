@@ -71,7 +71,8 @@ coverage (D7) every changed Fortran statement executed, or disposed of by an Unt
        them, P2; a fixed-form line with a tab in columns 1-6 is a continuation only when blanks precede the tab and a
        digit 1-9 follows it, gfortran's tab form): not executable (blank, comment, preprocessor, declaration, format,
        an F90 module's module/private/public line, a statement function whose name its unit types as a scalar,
-       else/endif/enddo/continue/end/contains: no verdict);
+       else/endif/enddo/continue/end/contains: no verdict, unless gcov records the line, as for a labelled
+       continue, END SUBROUTINE or an automatic array's declaration: then judged by its count);
        executed (a record in the span with a count > 0); untaken: count 0, not compiled in this build (no .gcno for
        the file, or no record inside a #if branch of the compiled text), no record (outside one), unmapped. Branches
        on a changed statement are reported, never gating. Runs that do not finish ok are listed (no counts from a
@@ -2109,6 +2110,12 @@ def classify_file(path, changed, src, flines, records, compiled):
         e = {"path": path, "m_lines": [a, b], "changed": lines, "class": None, "verdict": None, "reason": None,
              "f_lines": None, "count": None, "branches": None, "text": src[a - 1].strip(), "disposition": None}
         why = not_executable(text[a - 1], form) or ("statement function" if statement_function(text, a, form) else None)
+        if why and compiled and flines is not None and all(fmap.get(n) is not None for n in lines):
+            # gcov's records win over the text rule: a labelled continue, END SUBROUTINE or an automatic array's
+            # declaration has one (T344 review I2-m1), and such a line is judged by its count
+            fa, fb = statement_span(fl, fmap[lines[0]], form)
+            if any(j in records for j in range(fa, fb + 1)):
+                why = None
         if why:
             e.update({"class": "not executable", "reason": why})
         elif not compiled or flines is None:
