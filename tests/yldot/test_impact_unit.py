@@ -1470,7 +1470,7 @@ def test_coverage_untaken_then_disposed(monkeypatch, tmp_path, capsys):
     args = coverage_env(monkeypatch, tmp_path, {"bbb/foo.m": [7, 10, 17, 19]})
     assert impact.coverage(args, run=None, stream=lambda cmd: 0) == 3
     out = capsys.readouterr().out
-    assert "untaken: bbb/foo.m:10 (count 0" in out and "coverage: {} exit 3 sha256 ".format(args.declaration) in out
+    assert "untaken: bbb/foo.m:10 (no run executed it)" in out and "coverage: {} exit 3 sha256 ".format(args.declaration) in out
     md = (tmp_path / "out" / "coverage.md").read_text()
     assert "**untaken** `bbb/foo.m:10` (`bbb/foo.F` 10) changed 10" in md and "disposition: **none**" in md
     assert "`bbb/foo.m:17-18` (`bbb/foo.F` 17-18) changed 17: executed; count 3" in md

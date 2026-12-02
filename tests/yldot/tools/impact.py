@@ -2026,7 +2026,7 @@ def classify_file(path, changed, src, flines, records, compiled):
                 br = [x for _, bs in recs for x in bs]
                 e.update({"class": "statement", "verdict": "executed" if count > 0 else "untaken", "count": count,
                           "branches": [sum(1 for x in br if x > 0), len(br)] if br else None,
-                          "reason": None if count > 0 else "count 0: no run executed it"})
+                          "reason": None if count > 0 else "no run executed it"})
             elif any(j in pre for j in range(fa, fb + 1)):
                 e.update({"class": "not compiled", "verdict": "untaken",
                           "reason": "not compiled in this build (a preprocessor branch of the compiled text, no "
