@@ -408,7 +408,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   slab_fixrb1 after their twins with the twins' blocks in those 18 of the 19 (Cells (18,1), sigma 0 in slab_fixrb2,
   7.3e-12 in slab_fixrb1), in `range_window_coupling` both (4.89 and 3.51 times m_loc; kept by the owner, T305), and in the left-plate
   `plate_atom_recycling_dropped` and `plate_te_sheath_factor2`, their plate being at ix = 0; the right-plate
-  `plate_bohm_sign` keeps them as controls; discovery run at da2b8d71, confirmed at ee880de1). The
+  `plate_bohm_sign` keeps them as controls; discovery run at da2b8d71, confirmed at ee880de1; T310: the owner
+  families dnbot_d in 21 of 38 with dnull_imp2's blocks (controls: no ng or phi block, isnicore, wall selectors),
+  sf105_imp6 and sf75_imp6 in 27 with imp7's, the INGRID snowflakes sf15a_imp6, sf45_imp6, sf15_imp6, sf165_imp6 and
+  sf75i_imp6 in 26, all but `range_window_coupling`, whose locality they do not catch; Cells (18,1) in all eight and
+  measured X-point cells (ixpt+1 per mesh half); dnbot_d's `range_window_coupling` margin 7.43 times m_loc, listed
+  (owner, 2026-12-01); placed in ascending `neq` among the owner families; discovery run on the drafted headers
+  (7dc61891), confirmed on the fitted ones (2ffd0521)). The
   two range mutations
   (AIUE-100) are `initialize_ranges`' `i5` bound (`bbb/pandf.m:73`) and the point-wise `vsoree` copy
   (`bbb/pandf_plasma_energy.m:646`, a weak `te` self-coupling; owner, D1, after the `j5p` site proved window padding).
@@ -591,7 +597,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `test_locality.py`'s `test_locality[<family>]` cases as its cross-check (by node id, `locality_cases`: a `-k`
   expression also selects every `test_locality_variant`, AIUE-101), the others never (owner, 2026-10-22, AIUE-100 D4), and only in families
   with `[locality]` (owner, 2026-10-23, AIUE-92), over the family's column set; every family has one since AIUE-101,
-  and both range mutations list the owner families, except `range_window_coupling` dnull_imp2 and imp7 (T169, T197); writes the coverage matrix `matrix.json`/`matrix.md` (a working
+  and both range mutations list the owner families, except `range_window_coupling` dnull_imp2 and imp7 (T169, T197)
+  and the five INGRID snowflakes, whose stored pattern it leaves as it is (T310); writes the coverage matrix `matrix.json`/`matrix.md` (a working
   document, not committed) and its four gates (PRD §7.11 c; a run of named mutations evaluates G1 and G2 only and
   prints G3 and G4 as `SKIP`, exit 0 when no gate fails; owner, 2026-11-20, T26 D2; `test_mutations_unit.py`);
   `gates DIR`; exit 3 = owner; run at the end of every phase, about 3 min per mutation; a range mutation about
