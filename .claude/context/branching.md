@@ -149,7 +149,8 @@ move the same reference families share one CI cycle and one regeneration.
 - Every ticket keeps its own record: the batch, branch and PR in its header (by hand, `ticket-page` → Process) and its
   own Findings and decisions, Validation and Reviews entries.
 - A batch is never stacked and is not an integration branch. Batches that share source files or regenerated families
-  are ordered; the later one rebases onto the earlier one's merge and regenerates on top of it.
+  are ordered; the one that merges second rebases onto the other's merge and regenerates the families they share on
+  top of it (`run-batches` → Events).
 - `run-batches T<E>` starts the approved batches, staggers them around the shared regeneration queue and the owner's
   gates, and resumes from the records (T338).
 - **On a batch branch** the pipeline skills take the batch key `T<E>-B<k>` (working folder `.claude/work/T<E>-B<k>/`),

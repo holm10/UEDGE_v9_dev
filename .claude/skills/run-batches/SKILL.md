@@ -44,20 +44,25 @@ of truth).
    per batch run `gh run view <id> --repo holm10/UEDGE_v9_dev --json jobs --jq '.jobs[] |
    [.name,.status,.startedAt,.completedAt,.conclusion] | @tsv'` (jobs `gate`, `generate`, `publish`; a `publish`
    waiting means the owner's approval in `yldot-data`). Locally: `git worktree list`, each batch worktree's
-   `.claude/work/T<E>-B<k>/handoff.md`.
-3. Each batch's state, the first that holds: **merged** (PR merged) · **waiting on owner: <gate>** (Step 4) ·
-   **regenerating** (a run of its branch in progress) · **CI** (PR open, checks pending or red) · **in review**
-   (handoff says implementation done, no APPROVE in the records) · **implementing** (worktree or Executing status) ·
-   **ready** or **blocked: <why>** (Step 2) · **not started**. A conflict between the sources (a record says
-   Committed, the PR is open) is reported, never resolved by guess.
+   `.claude/work/T<E>-B<k>/handoff.md`, and per unmerged batch branch whether its base is current (`git fetch
+   origin`, then `git merge-base --is-ancestor origin/v9-develop origin/<branch>`: exit 1 means `v9-develop` moved
+   under it).
+3. Each batch's state, the first that holds: **merged** (PR merged) · **stale** (a batch merged under it that shares
+   regions or families: Step 5) · **waiting on owner: <gate>** (Step 4) · **regenerating** (a run of its branch in
+   progress) · **CI** (PR open, checks pending or red) · **waiting to dispatch: <why>** (validated, held by Step 2
+   rule 3 or 4) · **in review** (handoff says implementation done, no APPROVE in the records) · **implementing**
+   (worktree or Executing status) · **not started**, which Step 2 splits into **ready** and **blocked: <why>**. A
+   conflict between the sources (a record says Committed, the PR is open) is reported, never resolved by guess.
 4. Write the table (batch, tickets, state, since, PR, run, next action) to the working copy. `--status` stops here.
 
 ### Step 2: Schedule
 
 A batch is **ready** when `### Order` allows it (its predecessors merged, or in CI or regeneration where the order
-lets the next one be implemented meanwhile) and its tickets' owner decisions are made. An undecided ticket doesn't hold
-the batch: it waits for the next batch on the same families, as `### Rules for a batch that moves results` says,
-recorded by hand (Step 5). Among ready batches, in this order:
+lets the next one be implemented meanwhile) and its tickets' owner decisions are made ("scope at plan" counts as
+made: the batch's plan settles it). Otherwise an undecided ticket doesn't hold the batch: it waits for the next batch
+on the same families, as `### Rules for a batch that moves results` says, recorded by hand (Step 5). A condition the
+approved section names for a batch (T107: "B4 ... once T301's rows are decided") wins over that default; where the
+two disagree, ask the owner. Among ready batches, in this order:
 
 1. Owner decisions on the critical path first: list them per batch, earliest batch first, and ask (AskUserQuestion)
    before starting anything that depends on them.
@@ -65,31 +70,36 @@ recorded by hand (Step 5). Among ready batches, in this order:
    Families and `regenerate-references.yml`, never variant counts). Batches that move nothing fill the gaps.
 3. Shared limits, counted over everything running, other tickets included: at most two publishes in
    `yldot-data-release` (one running, one pending; a third queued publish cancels the pending one), so a batch whose
-   dispatch would be the third waits implemented and validated; at most about 3 background agents and the machine's
+   dispatch would be the third waits implemented and validated. A `publish` job waiting on the owner's approval
+   counts as one of the two (*assumed*: whether GitHub holds the group's slot before the approval is not probed; the
+   count errs on the side of never cancelling a pending publish); at most about 3 background agents and the machine's
    cores (`process-tiers.md` → Session SOP; a batch is one ticket in a wave).
 4. Batches that share edited regions or regenerated families never run at once (`batch-epic` Step 3 rule 9): the
-   later one is implemented while the earlier one is in CI or regeneration, and dispatches only after it merges.
+   later one is implemented while the earlier one is past its implementation (in review, CI, regeneration, stale or
+   waiting on the owner), and dispatches only after it merges.
 
 ### Step 3: Start a batch
 
 1. From the main checkout: `git fetch origin`, then `git worktree add -b feature/v9-T<E>-B<k>-<slug>
-   ../uedge-wt/T<E>-B<k> origin/v9-develop` (the branch from the `### The batches` table). Never stacked.
-2. Each ticket's record: the Branch row by hand (`ticket-page` → Process; one tracker commit for the batch, with a
-   Progress entry per ticket saying so); one `progress` line for the batch, written through its first ticket
-   (`ticket-page T<N> progress "B<k> started: T<a>, T<b>, …; branch …"`).
+   ../uedge-wt/T<E>-B<k> origin/v9-develop` (the branch from the `### The batches` table's Branch column; a section
+   without one, like T107's, gets a slug from the batch's name, written into the table by hand). Never stacked.
+2. Each ticket's record: the Branch row by hand (`ticket-page` → Process, one tracker commit for the batch), then the
+   start logged as every event is (Step 5, last bullet).
 3. One fresh background agent per batch, in the batch worktree, runs `end-to-end-feature T<E>-B<k>`. Its prompt names
    the batch key, the tickets in commit order, the worktree, the tier (the batch's highest), `branching.md` →
    Batched PRs, and that it returns at the first owner gate (Step 4), at APPROVE with the PR body ready, or at an
    escalation, with `handoff.md` current. `model` by tier (`process-tiers.md` → Model mix). If it cannot spawn its
-   reviewer, it returns the prompt and this coordinator runs the review loop.
+   reviewer, it returns the prompt and this coordinator runs the review loop. A batch that Step 1 finds
+   implementing with no agent of this session on it (agents don't outlive their session) gets a fresh agent that
+   continues from its `handoff.md`.
 4. Opening the PR, a dispatch and every push are the coordinator's, after `execute` 2e's re-read (issue comments of
    every ticket in the batch, sibling records). The PR body follows `commit` → The pull request description (the
    ticket table). Then the PR row of each record, by hand as in 2.
 
 ### Step 4: Owner gates (wait points, never a block)
 
-At each gate: hand over the exact command or link, `progress "B<k> waiting on owner: <gate>"`, and go on with
-another ready batch. The gates:
+At each gate: hand over the exact command or link, log "B<k> waiting on owner: <gate>" (Step 5, last bullet), and go
+on with another ready batch. The gates:
 
 - the publishing dispatch (auto mode refuses it for an agent): the exact `gh workflow run regenerate-references.yml
   …` command of `execute` 2e, after `git ls-remote` shows the validated tip;
@@ -105,15 +115,21 @@ When the owner reports a gate done (or Step 1 sees it), log it and continue the 
 
 - **Red CI**: account for every FAILED or ERROR line (`execute` step 4); a fix is a fresh small agent from the batch's
   `handoff.md` (`process-tiers.md` → Fresh fixer), and after an APPROVE it gets a verification round.
-- **A merge moves `v9-develop`** under a batch not yet merged: a batch sharing files or regenerated families with
-  the merged one rebases, re-validates and regenerates only the shared families (its earlier release, if any, is
-  superseded; the force-push is a gate); others rebase at PR time. Say which and why in a Progress entry.
+- **A merge moves `v9-develop`** under a batch not yet merged (whichever order `### Order` planned; a later batch
+  that merged first is the earlier one now): a batch sharing edited regions (`batch-epic` Step 3 rule 9: the same
+  file in different regions is no overlap) or regenerated families (full or entry sets) with the merged one is
+  **stale**. A fresh small agent from its `handoff.md` rebases it, dropping its own data-only commit (the manifests
+  come back from the new release), and re-validates; the owner force-pushes (gate), which restarts its CI (a run
+  still going on the old tip is not read); then a publishing dispatch with `families=` the shared ones and `mode` as the
+  batch's plan set it for them (gate), and a new data-only and code-facts commit as `execute` 2e says (its earlier
+  release is superseded). Batches sharing nothing rebase at PR time. Say which and why in a Progress entry.
 - **A decision after its batch dispatched**: the ticket moves to the next batch on the same families; edit `## Batches`
   by hand (one tracker commit) and log a Findings and decisions entry in the ticket's record.
 - **A batch fails its review** (REJECT, or round 3 without APPROVE): the batch is escalated; the others go on unless
   they depend on it.
-- Each start, PR, dispatch, approval, merge and re-plan is one `progress.md` line and a Progress entry in each of the
-  batch's tickets' records, so a fresh session resumes from Step 1. After a merge: `ticket-page T<N> status
+- Each start, PR, gate, dispatch, approval, merge and re-plan is logged twice: one `progress.md` line for the batch,
+  written through its first ticket (`ticket-page T<N> progress "B<k> <event>"`), and a Progress entry in each of the
+  batch's tickets' records (`ticket-page T<N> log Progress "B<k> <event>"`), so a fresh session resumes from Step 1. After a merge: `ticket-page T<N> status
   Committed <merge sha>` for each ticket, and the batch worktree removed once its records hold everything
   (`branching.md` → worktree removal).
 
@@ -125,7 +141,7 @@ duration, not polled every minute; agent completions arrive as notifications.
 Per batch, from GitHub timestamps (record dates are days only): planned order and ETA against actual; implementation
 (batch start to PR `createdAt`); CI (first check `startedAt` to last `completedAt`); regeneration (`generate` job);
 waiting on the owner (`generate` `completedAt` to `publish` `startedAt`; last check to `mergedAt`); total. Probed
-2026-12-02: PR #179 checks 02:47:07-02:47:34, merged 02:55:38; run 46675408383 `generate` ended 15:21:59, `publish`
+2026-12-01 (UTC timestamps): PR #179 checks 02:47:07-02:47:34, merged 02:55:38; run 46675408383 `generate` ended 15:21:59, `publish`
 started 15:43:18 (21 min waiting on the owner). One `progress.md` line per batch, the table in the output.
 
 ## Output
