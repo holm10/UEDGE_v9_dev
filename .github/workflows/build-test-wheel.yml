@@ -269,7 +269,10 @@ jobs:
             gh release create "$TAG" wheels/*.whl --draft --verify-tag --title "$TAG" --notes "Wheels built by run $GITHUB_RUN_ID"
           elif [ "$state" = "true" ]; then
             gh release upload "$TAG" wheels/*.whl --clobber
+          elif [ "$state" = "false" ]; then
+            echo "Release $TAG is published (immutable): wheels not attached; they are in the all_wheels artifact" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
           else
-            echo "Release $TAG is published (immutable) or not unique ($state): wheels not attached; they are in the all_wheels artifact" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Tag $TAG has several releases ($(echo "$state" | tr '\n' ' ')): wheels not attached; they are in the all_wheels artifact" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
