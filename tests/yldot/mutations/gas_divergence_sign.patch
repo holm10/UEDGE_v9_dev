@@ -7,10 +7,17 @@ Configs: steady, timestep
 Blocks: d_mols: primary ng[2]
  d_c: primary ng[2]
  d_mols_tg: primary ng[2]; coupled tg[2]
+ sf15a_imp6: primary ng[2]
+ sf45_imp6: primary ng[2]
+ sf15_imp6: primary ng[2]
+ sf165_imp6: primary ng[2]
+ sf75i_imp6: primary ng[2]
  large_dd2c: primary ng[2], ng[3]; coupled tg[2]
+ sf105_imp6: primary ng[2]
+ sf75_imp6: primary ng[2]
  imp7: primary ng[2]
 Intermediate: resng
-Families: d_mols, d_c, d_mols_tg, large_dd2c, imp7
+Families: d_mols, d_c, d_mols_tg, sf15a_imp6, sf45_imp6, sf15_imp6, sf165_imp6, sf75i_imp6, large_dd2c, sf105_imp6, sf75_imp6, imp7
 Source: bbb/pandf_gas_continuity.m:1057 (at 8a67572)
 Description: sign flip of the gas flux divergence in resng (calc_gas_continuity_residuals). Only gas species 2 is
  evolved in the small families: d_mols' molecules, d_c's carbon gas (isngon(1) = 0: the hydrogenic atoms

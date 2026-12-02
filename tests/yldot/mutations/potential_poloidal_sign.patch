@@ -15,11 +15,18 @@ Blocks: d_only: primary phi[1]
  slab_fixrb2: primary phi[1]
  slab_fixrb1: primary phi[1]
  limiter_d: primary phi[1]
+ sf15a_imp6: primary phi[1]
+ sf45_imp6: primary phi[1]
+ sf15_imp6: primary phi[1]
+ sf165_imp6: primary phi[1]
+ sf75i_imp6: primary phi[1]
  dnull_imp2: primary phi[1]
  large_dd2c: primary phi[1]
+ sf105_imp6: primary phi[1]
+ sf75_imp6: primary phi[1]
  imp7: primary phi[1]
 Intermediate: resphi
-Families: d_only, ortho, d_mols, slab_phi, d_only_tg, d_mols_tg, slab_fixlb2, slab_fixlb1, slab_fixrb2, slab_fixrb1, limiter_d, dnull_imp2, large_dd2c, imp7
+Families: d_only, ortho, d_mols, slab_phi, d_only_tg, d_mols_tg, slab_fixlb2, slab_fixlb1, slab_fixrb2, slab_fixrb1, limiter_d, sf15a_imp6, sf45_imp6, sf15_imp6, sf165_imp6, sf75i_imp6, dnull_imp2, large_dd2c, sf105_imp6, sf75_imp6, imp7
 Source: bbb/pandf_potencur.m:700 (at 8a67572)
 Description: sign flip of the poloidal current divergence in the potential residual resphi
  (calc_potential_residuals). d_c does not evolve phi (no phi block).

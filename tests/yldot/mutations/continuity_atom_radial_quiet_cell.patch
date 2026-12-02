@@ -9,19 +9,35 @@ Blocks: slab_fixlb1: primary ni[2]; coupled up[2], ti[1]
  slab_fixlb2: primary ni[2]; coupled up[2], ti[1]
  slab_fixrb2: primary ni[2]; coupled up[2], ti[1]
  slab_fixrb1: primary ni[2]; coupled up[2], ti[1]
+ sf15a_imp6: primary ni[2]; coupled up[2], ti[1]
+ sf45_imp6: primary ni[2]; coupled up[2], ti[1]
+ sf15_imp6: primary ni[2]; coupled up[2], ti[1]
+ sf165_imp6: primary ni[2]; coupled up[2], ti[1]
+ sf75i_imp6: primary ni[2]; coupled up[2], ti[1]
+ dnbot_d: primary ni[2]; coupled up[2], ti[1]
  dnull_imp2: primary ni[2]; coupled up[2], ti[1]
  large_dd2c: primary ni[2]; coupled up[2], ti[1]
+ sf105_imp6: primary ni[2]; coupled up[2], ti[1]
+ sf75_imp6: primary ni[2]; coupled up[2], ti[1]
  imp7: primary ni[2]; coupled up[2], ti[1]
 Cells: slab_fixlb1: ni[2] (18,1)
  slab_phi: ni[2] (18,1)
  slab_fixlb2: ni[2] (18,1)
  slab_fixrb2: ni[2] (18,1)
  slab_fixrb1: ni[2] (18,1)
+ sf15a_imp6: ni[2] (18,1)
+ sf45_imp6: ni[2] (18,1)
+ sf15_imp6: ni[2] (18,1)
+ sf165_imp6: ni[2] (18,1)
+ sf75i_imp6: ni[2] (18,1)
+ dnbot_d: ni[2] (18,1)
  dnull_imp2: ni[2] (18,1)
  large_dd2c: ni[2] (18,1)
+ sf105_imp6: ni[2] (18,1)
+ sf75_imp6: ni[2] (18,1)
  imp7: ni[2] (18,1)
 Intermediate: resco
-Families: slab_fixlb1, slab_phi, slab_fixlb2, slab_fixrb2, slab_fixrb1, dnull_imp2, large_dd2c, imp7
+Families: slab_fixlb1, slab_phi, slab_fixlb2, slab_fixrb2, slab_fixrb1, sf15a_imp6, sf45_imp6, sf15_imp6, sf165_imp6, sf75i_imp6, dnbot_d, dnull_imp2, large_dd2c, sf105_imp6, sf75_imp6, imp7
 Source: bbb/pandf_plasma_continuity.m:1062 (at 8a67572)
 Description: factor 2 on the atom's radial flux divergence (zi = 0 branch of calc_plasma_particle_residuals) in one
  quiet cell only, ix = 18, iy = 1: slab_phi's pf region has the highest zero-sigma fraction of the small
