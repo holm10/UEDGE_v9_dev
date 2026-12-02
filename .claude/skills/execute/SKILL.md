@@ -112,6 +112,9 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
 - Run `validate` with `--ticket T<N>` (and `--no-tracker` / `--tracker-dry-run` if given), so its result is a
   `log Validation` entry in the same record.
 - A failed ticket-page call never stops execution: note it in the report with its error verbatim.
+- **A batch** `T<E>-B<k>` (`branching.md` → Batched PRs): every call above runs for each ticket it concerns, never
+  for `T<E>`; one commit per ticket in the plan's order, its subject ending `(tracker T<N>)`; `validate --ticket
+  T<a>,T<b>,…`.
 
 #### e. Owner questions and handovers (also without a ticket record)
 - A probe that shows stored suite data is wrong (an INVALID reason, a manifest field, a release asset, a tolerance's

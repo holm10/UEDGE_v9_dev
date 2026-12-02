@@ -150,10 +150,16 @@ move the same reference families share one CI cycle and one regeneration.
   own Findings and decisions, Validation and Reviews entries.
 - A batch is never stacked and is not an integration branch. Batches that share source files or regenerated families
   are ordered; the later one rebases onto the earlier one's merge and regenerates on top of it.
-- How `plan-feature`, `execute`, `validate`, the review gates and `commit` run on a batch, and the staggered start of
-  the batches (`run-batches`), are T338's; until it lands the coordinator applies these rules by hand. One trap
-  meanwhile: `validate` reads the ticket key from the branch name when no `--ticket` is given, and on a batch branch
-  that is the epic's key, so pass `--ticket T<N>` for each ticket's Validation entry.
+- `run-batches T<E>` starts the approved batches, staggers them around the shared regeneration queue and the owner's
+  gates, and resumes from the records (T338).
+- **On a batch branch** the pipeline skills take the batch key `T<E>-B<k>` (working folder `.claude/work/T<E>-B<k>/`),
+  never the epic's `T<E>`, which has no record. `plan-feature` writes one plan for the batch, its tasks grouped per
+  ticket in commit order, each group naming the `<family>:<id>` entries it expects to move, and publishes it to every
+  ticket's record (`ticket-page publish T<N> --plan .claude/work/T<E>-B<k>/plan.md`). `execute` commits one ticket
+  at a time in that order. Every record call (status, Progress, Validation, Reviews, Findings and decisions) goes to
+  each ticket it concerns: `validate --ticket T<a>,T<b>,…` logs one Validation entry per ticket with that ticket's
+  moved entries; the review loop reviews the batch's whole diff once and logs each round to every ticket.
+  `commit` → The pull request description adds the ticket table.
 
 **Stacked tickets.** A ticket that depends on an unmerged ticket branches from that ticket's branch, and its PR
 targets that branch. After the parent merges, rebase it onto `v9-develop` (`git rebase --onto v9-develop <parent>`).

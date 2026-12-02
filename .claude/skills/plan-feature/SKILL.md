@@ -47,6 +47,8 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    `bugfix/v9-issue-<N>-<slug>` for a GitHub issue, and `feature/v9-<slug>` when there is no ticket.
    **If the request changes the AI layer itself** (skills, agents, hooks, settings), use `feature/v9-ai-<slug>`
    (the issue carries the label `ai-layer`) and note that the plan is process work.
+   **A batch** `T<E>-B<k>` takes its branch from the epic's `## Batches` and the key `T<E>-B<k>`: one plan, its tasks
+   grouped per ticket, published to each ticket in Phase 6 (`branching.md` → Batched PRs).
 2. If the current branch already is that branch, continue. Otherwise create a worktree from the base: `origin/v9-develop`, or
    the parent ticket's branch for a stacked ticket. Until the AI layer is merged, use the AI-layer tip (see Bootstrap in
    `branching.md`).
@@ -474,7 +476,8 @@ with each one's wall-time estimate (AIUE-235).
    record, cited by publish date and sha256; the Ticket section and any earlier entries stay. Pass on `--no-tracker`
    (skip the record) or `--tracker-dry-run` (as `--dry-run`: show the calls without running them; the plan is still
    written). Each call is one commit in the tracker checkout; a failed push is noted in the report and goes out with
-   the next call. It never stops planning.
+   the next call. It never stops planning. On a batch `T<E>-B<k>`, the three calls run for each ticket, with
+   `publish T<N> --plan .claude/work/T<E>-B<k>/plan.md`.
 3. Done follows the merge (`status T<N> Committed <merge sha>`; `branching.md` → worktree removal; AIUE-201).
 
 ## Adversarial plan review (L tier only)

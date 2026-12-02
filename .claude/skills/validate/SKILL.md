@@ -1,7 +1,7 @@
 ---
 name: validate
 description: Run UEDGE's quality gate — serial build (as CI), import smoke test, the yldot suite (`tests/yldot`), the AIUE-8 OpenMP test flow when RHS/Jacobian code changed, and the serial old-vs-new bitwise check when Fortran, `.v` or `ppp/` changed — and report health with ✅/❌. Use before opening a PR and at the end of execute/implement-fix.
-argument-hint: [nightly] [--omp] [--ticket T<N>] [--no-tracker] [--tracker-dry-run]
+argument-hint: [nightly] [--omp] [--ticket T<N>[,T<M>...]] [--no-tracker] [--tracker-dry-run]
 ---
 
 # Validate
@@ -221,7 +221,9 @@ ticket's record (below): the report block and every failure verbatim.
 The tracker key `T<N>` comes from `--ticket T<N>` (callers pass it: `execute`, `implement-fix` and
 `end-to-end-feature` always do, since a `bugfix/v9-issue-<N>-…` branch has none), else from the branch name
 (`feature/v9-T<N>-…`, `bugfix/v9-T<N>-…`), else from the `**Ticket**` line or the H1 of the plan or RCA in the
-worktree's working folder (`.claude/work/*/`). No key: no record (the report block then belongs in the PR
+worktree's working folder (`.claude/work/*/`). A batch branch (`feature/v9-T<E>-B<k>-…`) gives no key (its `T<E>` is
+the epic, which has no record): `--ticket T<a>,T<b>,…` names the batch's tickets, and each gets its own Validation
+entry, with the `<family>:<id>` entries its commit moved (`branching.md` → Batched PRs). No key: no record (the report block then belongs in the PR
 description). With a key, run `ticket-page T<N> log Validation "<entry>"` from the worktree (`uv run
 .claude/skills/ticket-page/ticket_page.py --caller validate log T<N> Validation "<entry>"`): the report block's lines
 with the branch tip, and for each ❌ the failing output verbatim, trimmed to the failing part (the first error, the

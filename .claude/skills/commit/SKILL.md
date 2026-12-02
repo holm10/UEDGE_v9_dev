@@ -65,6 +65,9 @@ This skill doesn't open PRs, but the description that goes with this branch's PR
 can't keep:
 - with a ticket record: a link to the ticket's record (`docs/<epic>/T<N>-<slug>/record.md` in the tracker), the
   criteria not independently verified, and which default results changed (`CLAUDE.md` → Hard rules);
+- **on a batch** `T<E>-B<k>` (`branching.md` → Batched PRs): a table of its tickets (ticket, commit, the
+  `<family>:<id>` entries it moves, record path), since the squash merge keeps only the PR; the guard reads the union
+  of the moved entries under `Default results: changed`;
 - **without a ticket record** (no tracker key, `--no-tracker`, physics without a ticket): also the review summary, i.e.
   each round's verdict, counts, one line per finding and the response, and the validate report block, since nothing
   else keeps them once the worktree is removed (`.claude/context/branching.md`).
