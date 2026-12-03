@@ -1094,6 +1094,21 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   opens, including those Claude opens through `gh`, merges only through that bypass, which GitHub records. B first had
   0 required approvals and then demanded nothing on the owner's own PRs (test PR #86: `CLEAN`, `reviewDecision`
   null), hence 1 (owner, 2026-11-10).
+- **The Actions policy the reference guard needs** (T360): since 2026-12-02 GitHub blocks `pull_request_target` in a
+  public repository that has no Actions event policy of its own. From 2026-12-03 17:22 UTC every guard run ended in
+  `startup_failure` until the owner added policy 21615 the same day: name "Reference guard runs on
+  pull_request_target." (Settings → Actions → Policies), enforcement Active, target workflow
+  `.github/workflows/reference-guard.yml`, rule Restrict events with `pull_request_target` alone. The guard keeps
+  `pull_request_target` rather than `pull_request` because `v9-develop`'s copy of the guard judges the PR (a PR cannot
+  change the rule that judges it) and the PR's code is never checked out or run (GitHub's guidance for this trigger).
+  Check it with `gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/<owner>/<repo>/actions/policies` (lists id, name
+  and enforcement; the list omits conditions and rules), then `gh api -H "X-GitHub-Api-Version: 2026-03-10"
+  repos/<owner>/<repo>/actions/policies/<id>` for `conditions.workflow_path.include` and the
+  `restrict_action_events` rule's `allowed_events` (probed 2026-12-03 on holm10/UEDGE_v9_dev; works without the
+  header too). **Symptom:** a guard run in `startup_failure` (GitHub shows only "likely a workflow file issue", the
+  run cannot be re-run, the REST API gives no reason) means the policy is missing, inactive or does not name the
+  workflow file; after fixing it, edit the PR description to trigger a new run. **Setup step:** a fork, a fresh
+  repository or a transfer sets this policy up together with rulesets A and B above (owner, 2026-12-03, T361 Q2 (a)).
 - **The yldot nightly tier** (AIUE-104): `.github/workflows/nightly-tests.yml` on `schedule` (04:43 UTC, default
   branch), `pull_request` (path filter above) and `workflow_dispatch`. It builds the serial wheel as
   `build-test-wheel.yml` does and runs `pytest tests/yldot -n auto --dist worksteal -m nightly --yldot-shard <shard>
