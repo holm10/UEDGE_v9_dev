@@ -1041,7 +1041,9 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   step. One product file in the change runs everything; tag pushes, the nightly schedule and dispatches are
   unaffected. Such a PR still gets `claude-context-drift.yml` and the reference guard. A required
   check whose workflow a path filter skips stays pending and blocks the merge, so the one workflow meant to be
-  required, `reference-guard.yml`, has no path filter.
+  required, `reference-guard.yml`, has no path filter. `build-test-wheel.yml` runs nothing on the data tags
+  (`tags-ignore: ["yldot-data-*"]`, with `branches: ["**"]` next to it, since a push filter with tags only would stop
+  every branch push; T212).
 - **The reference guard in CI** (AIUE-104, archived Confluence page 5111855): `.github/workflows/reference-guard.yml`, on
   `pull_request_target` (opened, synchronize, reopened, edited; any base branch), job name `reference guard` (the
   required-check context: rename it only together with the ruleset). GitHub takes a `pull_request_target` workflow
@@ -1104,8 +1106,13 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   keyed by the manifests, run `tests/yldot/tools/fetch_data.py` (D2: it re-hashes every cached file) and
   `pytest tests/yldot -n auto -m "not nightly" --yldot-shard <shard>` (D3). The references are built in the pinned Linux
   image (`tests/yldot/linux/`), so the tier passes by tolerance, not bit for bit. It does not exercise
-  OpenMP. The wheel jobs need the tier and run only on pushes to `v9-develop`, `main` and tags (D5);
-  `gather_wheels` takes only the `cibw-*` artifacts, and runs whenever `build_wheels` ran (`!cancelled()`), so a
+  OpenMP. The wheel jobs run only on a tag push (not `yldot-data-*`) or a `workflow_dispatch`, never on a branch push
+  or a PR, and start alongside the tier without waiting for it (owner, 2026-12-02, T212; replaces D5): one build per
+  tag. On a tag push `release_wheels` (the only job with `contents: write`) attaches the gathered wheels to a draft
+  release of that tag, creating it or replacing its files (`--clobber`, a re-run after failed legs), and fails when
+  the tag's release is already published: releases here are immutable, so push the tag, then publish the draft CI
+  made (a release published from the web UI with a new tag cannot take them; the wheels stay in `all_wheels`). A
+  partial set is attached as built. A dispatch on a tag builds but attaches nothing. `gather_wheels` takes only the `cibw-*` artifacts, and runs whenever `build_wheels` ran (`!cancelled()`), so a
   failed leg, or one GitHub cancels for lack of runners, costs only its own wheels. `build_wheels` (T145; owner,
   2026-11-26) runs `pypa/cibuildwheel@v4.3.5` on `ubuntu-24.04` (manylinux_2_28 x86_64, no musllinux), `macos-15`
   (arm64) and `macos-15-intel`, for cp310–cp315: cibuildwheel v4 builds no cp38, and `import uedge` fails on Python

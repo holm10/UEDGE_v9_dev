@@ -6,15 +6,22 @@ name: Build and test UEDGE - write wheel files if tests pass
 # extra, restores tests/yldot/.data from the cache keyed by the manifests, runs tools/fetch_data.py (it checks the
 # SHA-256 of every cached file and downloads what is absent, owner D2) and runs
 # `pytest tests/yldot -n auto -m "not nightly" --yldot-shard <shard>`. A test is in exactly one shard (its "family"
-# parameter, else common; owner D3), so the legs together run the whole PR tier once. The wheel jobs need the tier and
-# run only on pushes to v9-develop, main and tags (owner D5). Locally: pip install ".[test]" and
-# pytest tests/yldot -n auto -m "not nightly" (.claude/context/testing.md).
+# parameter, else common; owner D3), so the legs together run the whole PR tier once. Locally: pip install ".[test]"
+# and pytest tests/yldot -n auto -m "not nightly" (.claude/context/testing.md).
+#
+# The wheels (build_wheels, gather_wheels, release_wheels) build once per tag push and on a manual dispatch, never on
+# a branch push or a PR, and start alongside the tier instead of waiting for it (owner, 2026-12-02, T212; replaces
+# AIUE-103's D5). A tag push also attaches them to a draft release of that tag, which the owner then publishes.
 
 # A push or PR that changes only AI-layer files (process paths) runs nothing here (owner, 2026-10-28). The list is
 # the PROCESS pattern of .claude/hooks/change_kind.py; keep the two in step. One product file in the change runs
-# everything. Path filters are not evaluated for tag pushes, so wheel builds on tags are unaffected.
+# everything. Path filters are not evaluated for tag pushes, so wheel builds on tags are unaffected. The yldot-data-*
+# tags of the reference data releases run nothing here (owner, T212); "branches" must stay next to "tags-ignore", or
+# no branch push would run the workflow.
 on:
   push:
+    branches: ["**"]
+    tags-ignore: ["yldot-data-*"]
     paths-ignore:
       - "CLAUDE.md"
       - ".mcp.json"
@@ -22,6 +29,7 @@ on:
       - ".githooks/**"
       - ".github/workflows/claude-*.yml"
       - ".github/workflows/claude-*.yaml"
+  workflow_dispatch:
   pull_request:
     paths-ignore:
       - "CLAUDE.md"
@@ -155,12 +163,11 @@ jobs:
 
   build_wheels:
     name: Build wheels on ${{ matrix.os }} for Python ${{ matrix.pyver }}
-    needs: yldot-pr-tier
-    # Wheels only on pushes to v9-develop, main and tags (owner D5, AIUE-103). Legs, build options and the cp315 test
-    # skip: owner decisions of T145 (2026-11-26). cibuildwheel v4 builds manylinux_2_28; it no longer builds cp38.
-    if: >-
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/v9-develop' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
+    # Wheels only on a tag push (not yldot-data-*: tags-ignore above) or a dispatch, with no tier gate (owner, T212).
+    # A dispatch on a tag builds but attaches nothing (release_wheels): to retry a tag, re-run its run. Legs, build
+    # options and the cp315 test skip: owner decisions of T145 (2026-11-26). cibuildwheel v4 builds manylinux_2_28; it
+    # no longer builds cp38.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag')
     runs-on: ${{ matrix.os }}
     continue-on-error: true
     timeout-minutes: 60
@@ -212,7 +219,7 @@ jobs:
     name: Gather built wheels
     needs: [build_wheels]
     # Collects every wheel that was built, also when a leg failed or GitHub cancelled it for lack of runners (owner,
-    # T145); skipped with build_wheels (pull requests, other branches)
+    # T145); skipped with build_wheels (pull requests, branch pushes)
     if: ${{ !cancelled() && needs.build_wheels.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
@@ -228,3 +235,44 @@ jobs:
         with:
           name: all_wheels
           path: wheels
+
+  # Releases on this repository are immutable once published, so the wheels go into a draft that the owner publishes
+  # (push the tag first; a release published from the web UI with a new tag cannot take them). It creates the draft,
+  # or replaces the files of an existing one (a re-run after failed legs), and fails when the tag's release is already
+  # published: the wheels are then only in all_wheels. A partial set is attached as built (owner, 2026-12-02, T212).
+  release_wheels:
+    name: Attach the wheels to the tag's draft release
+    needs: [gather_wheels]
+    if: ${{ !cancelled() && needs.gather_wheels.result == 'success' && github.event_name == 'push' && github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Download the gathered wheels
+        uses: actions/download-artifact@v4
+        with:
+          name: all_wheels
+          path: wheels
+
+      - name: Create or update the draft release
+        run: |
+          n=$(find wheels -name "*.whl" | wc -l)
+          echo "Wheels built: $n (one per leg that succeeded)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$n" -eq 0 ]; then echo "No wheel to attach"; exit 1; fi
+          # The releases list includes drafts (the tags endpoint does not); one line per release of this tag
+          state=$(gh api "repos/$GH_REPO/releases" --paginate --jq ".[] | select(.tag_name == \"$TAG\") | .draft")
+          if [ -z "$state" ]; then
+            gh release create "$TAG" wheels/*.whl --draft --verify-tag --title "$TAG" --notes "Wheels built by run $GITHUB_RUN_ID"
+          elif [ "$state" = "true" ]; then
+            gh release upload "$TAG" wheels/*.whl --clobber
+          elif [ "$state" = "false" ]; then
+            echo "Release $TAG is published (immutable): wheels not attached; they are in the all_wheels artifact" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          else
+            echo "Tag $TAG has several releases ($(echo "$state" | tr '\n' ' ')): wheels not attached; they are in the all_wheels artifact" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
