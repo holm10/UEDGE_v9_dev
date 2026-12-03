@@ -607,7 +607,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   against its declared impact: fenced ```` ```impact ```` blocks in a spec, plan or RCA (`Guard` `diff`, a switch
   `<pkg>.<name>=<value>` or `all`; `Check` yldot and/or flag difference; `Configs`; `Families`, the others negative
   controls; `Blocks`/`Flag blocks` in the mutation header's form; optional `Cells` (limits the named primary block in every checked part where it fires), `Variant` (a base other than the
-  defaults, full stores only), `Variant blocks` (part-agnostic; a part with no `Blocks`/`Flag blocks` key of its own is declared by it alone and moves only in those variants), `Intermediate`, `Accepted` (owner acceptances, `<family>:<manifest item>` for `regen-check`, `unobservable`);
+  defaults, full stores only), `Variant blocks` (part-agnostic; a part with no `Blocks`/`Flag blocks` key of its own is declared by it alone and moves only in those variants), `Intermediate`, `Accepted` (owner acceptances: `<family> <eq[sp]>`; `<family> [<variant id> | defaults] [yldot |
+  flag difference] <eq[sp]>`, a block let through in a run, part or configuration the declaration does not name and
+  listed apart, never a miss (T359); `<family>:<manifest item>` for `regen-check`; `unobservable`);
   the module docstring holds the grammar). `parse DECLARATION` checks every block against the stored references and
   the inventory (exit 1 refused). `diff --declaration FILE [--from-commit BASE] [--change REV] [--variants all|none]
   [--owner-variants] [--jobs N] --out DIR`: one `Guard: diff` block; builds BASE (default the merge base with
@@ -632,7 +634,15 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   17 s at `--jobs 8` on macOS arm64, two builds of about 87 s each (T263 smoke run, 2026-11-29); after the rebase (eleven
   families) an api change with `--variants none` took 196 s at `--jobs 6`; 16 runs at `--jobs 6`
   took 463-631 s each (T263 S2/S3). Declarations translated from a mutation header describe the defaults only:
-  timestep and equation-switch variants then fire undeclared blocks (exit 3, T263). `switch --declaration FILE
+  timestep and equation-switch variants then fire undeclared blocks (exit 3, T263). Derived (T359): in a declared
+  family's run of an equation-off timestep variant (`bbb.fdtnixy`, `fdtupxy`, `fdttexy`, `fdttixy`, `fdtngxy`,
+  `fdttgxy`, any value; not the family's base), when `Check` names yldot and `Configs` timestep, the timestep flag
+  difference of every block of that equation the yldot part allows (primary and coupled) is expected and listed apart
+  (`impact.md` → Derived): `add_timestep` (`bbb/pandf.m:738-741`) scales only the unflagged evaluation's physics part
+  by `(1 - fdt…xy)`. Probed on a build with a term added in both evaluations (T361-B2, 1b2becb9): each of ni, up, te,
+  ti, ng, tg moves its flag difference on every row only in its own off variant, and so do blocks moved through
+  `rscalf`; phi never (`add_timestep` touches phi rows only with `isbcwdt = 1`, `bbb.fdtphixy` INERT in every
+  manifest), so phi is left out. `switch --declaration FILE
   [--change REV] [--python VENV/bin/python] [--variants all|none] [--owner-variants] [--jobs N] --out DIR` (D2's
   default-off guards; refuses a `Guard: diff` block): one `--serial` build of REV, or `--python`, a venv whose build
   record names REV and a clean tree (else exit 1); runs the defaults and judged variants with every guard off (the

@@ -151,6 +151,8 @@
  "bbb/pandf.m:67": "else",
  "bbb/pandf.m:724": "if(isflxvar.ne.1 .and. isrscalf.eq.1) call rscalf(yl,yldot)",
  "bbb/pandf.m:73": "i5 = min(nx, xc+xrinc_loc)",
+ "bbb/pandf.m:738": "if(dtreal < 1.e15) then",
+ "bbb/pandf.m:741": "endif #if-test on svrpkg and yl(neq+1)",
  "bbb/pandf.m:747": "END SUBROUTINE pandf",
  "bbb/pandf.m:77": "i8 = min(nx+1, xc+xrinc)",
  "bbb/pandf_boundary.m:1038": "real function fluxsurfav2(inarray)",
