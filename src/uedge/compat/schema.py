@@ -9,7 +9,8 @@ Three kinds of JSON document, each with ``"schema": SCHEMA_VERSION`` and a ``"ki
   git tag names (a snapshot's ``uedge_version`` holds the same string).
 - ``snapshot`` (``data/snapshots/<tag>.json``, ``data/snapshots/dev.json``): the tracked variables' default values of
   one build, written by ``snapshot.py``. ``dev.json`` names no tag, commit or version.
-- ``changes`` (``data/changes.json``): the change log, entries ``C0001``, ``C0002``, ...
+- ``changes`` (``data/changes.json``): the change log, entries ``C0001``, ``C0002``, ..., and the ``graph`` of the
+  snapshots it was seeded along (``{snapshot: [maximal ancestor snapshots]}``, ``tools/compat/seed_changes.py``).
 
 This module uses the standard library only: ``snapshot.py`` loads it by path in the interpreters of old builds.
 """
@@ -49,6 +50,15 @@ CHANGE_KINDS = {
     "equivalent": ("replaces", "settings", "tolerance", "test"),
 }
 CHANGE_COMMON = ("id", "kind", "reason", "source")
+# Optional fields of any entry: the commit that made the change (40 hex digits, or null when git names none or the
+# entry's pull request is not merged yet: its squash commit does not exist, T256); on an `added` variable, whether its
+# introduction default is presumed neutral (epic 7.2 neutral policy). A non-neutral added variable also carries its
+# `default` at the snapshot that added it, which differs from its `neutral` value (the one that keeps the old behaviour)
+CHANGE_OPTIONAL = ("commit", "neutral_status")
+NEUTRAL_STATUS = ("presumed", "non-neutral", "unknown")
+# Fields a kind may carry besides its required ones (an added variable or routine; a behaviour change's declaration)
+CHANGE_KIND_OPTIONAL = {"added": ("var", "neutral", "routine", "default"), "behaviour-changed": ("yldot",)}
+COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 
 SNAPSHOT_KEYS = ("build", "counts", "entries", "exclusions_sha256", "forthon_methods", "kind", "packages",
                  "packages_absent", "platform", "reference_allocation", "schema", "variables", "versions")
@@ -281,10 +291,48 @@ def exclusions_problems(doc):
     return problems
 
 
+def graph_problems(graph):
+    """Problems of a change log's snapshot graph {snapshot: [parent snapshots]}: names are tag file stems or dev,
+    every parent is a node, and the graph is acyclic."""
+    problems = []
+    if not isinstance(graph, dict):
+        return ["graph: an object {snapshot: [parents]} expected"]
+    for node, parents in graph.items():
+        if not (isinstance(parents, list) and all(isinstance(p, str) for p in parents)
+                and len(set(parents)) == len(parents)):
+            problems.append("graph.%s: a list of unique snapshot names expected" % node)
+            continue
+        for p in parents:
+            if p not in graph:
+                problems.append("graph.%s: parent %r is not a node" % (node, p))
+    if problems:
+        return problems
+    state = {}
+
+    def visit(n, path):
+        if state.get(n) == 1:
+            problems.append("graph: cycle through %s" % " -> ".join(path + [n]))
+            return
+        if state.get(n) == 2:
+            return
+        state[n] = 1
+        for p in graph[n]:
+            visit(p, path + [n])
+        state[n] = 2
+    for n in sorted(graph):
+        visit(n, [])
+    return problems
+
+
 def changes_problems(doc):
     problems = []
     if not _check_header(doc, "changes", problems):
         return problems
+    unknown = set(doc) - {"schema", "kind", "source", "graph", "entries"}
+    if unknown:
+        problems.append("changes: unknown keys %s" % sorted(unknown))
+    if "graph" in doc:
+        problems += graph_problems(doc["graph"])
     entries = doc.get("entries")
     if not isinstance(entries, list):
         return problems + ["changes: entries must be a list"]
@@ -307,6 +355,32 @@ def changes_problems(doc):
         for k in ("var", "routine", "old_name", "new_name"):
             if k in e and not NAME_RE.match(str(e[k])):
                 problems.append("%s: bad %s %r" % (e.get("id"), k, e[k]))
+        extra = (set(e) - set(CHANGE_COMMON) - set(CHANGE_KINDS[kind]) - set(CHANGE_OPTIONAL)
+                 - set(CHANGE_KIND_OPTIONAL.get(kind, ())))
+        if extra:
+            problems.append("%s: unknown keys %s" % (e.get("id"), sorted(extra)))
+        if "commit" in e and not (e["commit"] is None or COMMIT_RE.match(str(e["commit"]))):
+            problems.append("%s: commit must be 40 hex digits or null" % e.get("id"))
+        if "neutral_status" in e and not (kind == "added" and "var" in e and e["neutral_status"] in NEUTRAL_STATUS):
+            problems.append("%s: neutral_status (%s) belongs on an added variable" % (
+                e.get("id"), "|".join(NEUTRAL_STATUS)))
+        if "default" in e and e.get("neutral_status") != "non-neutral":
+            problems.append("%s: default belongs on a non-neutral added variable" % e.get("id"))
+        if kind == "model-removed":
+            r = e.get("routines")
+            if not (isinstance(r, list) and all(NAME_RE.match(str(x)) for x in r)):
+                problems.append("%s: routines must be a list of pkg.name" % e.get("id"))
+            sb = e.get("selected_by")
+            if not (sb == "unknown" or (isinstance(sb, list) and all(isinstance(x, str) and x for x in sb))):
+                problems.append("%s: selected_by must be \"unknown\" or a list of settings ([] when none selects it)"
+                                % e.get("id"))
+        if kind == "behaviour-changed" and not all(isinstance(e[k], str) and e[k].strip()
+                                                   for k in ("summary", "yldot") if k in e):
+            problems.append("%s: summary and yldot must be non-empty text" % e.get("id"))
+        if kind in ("removed", "model-removed"):
+            lt = e.get("last_tags")
+            if not (isinstance(lt, list) and lt and all(isinstance(t, str) and t for t in lt)):
+                problems.append("%s: last_tags must be a non-empty list of snapshot names" % e.get("id"))
     return problems
 
 

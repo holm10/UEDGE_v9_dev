@@ -69,7 +69,9 @@ def test_committed_dev_validates_and_holds_no_commit(schema):
     dev = schema.load(schema.data_path("snapshots", "dev.json"))
     assert schema.snapshot_problems(dev, dev=True) == []
     assert not {"tag", "commit", "uedge_version"} & set(dev)
-    assert dev["entries"] == []
+    # the tip's history in the change log (T256: seed_changes.py), sorted ids that all exist
+    ids = [e["id"] for e in schema.load(schema.data_path("changes.json"))["entries"]]
+    assert dev["entries"] == sorted(dev["entries"]) and set(dev["entries"]) <= set(ids) and dev["entries"]
     assert dev["exclusions_sha256"] == schema.sha256_file(schema.data_path("exclusions.json"))
 
 

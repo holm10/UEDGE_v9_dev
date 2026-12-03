@@ -7,6 +7,8 @@
   rules of tracked ones (reviewed by the owner, T253).
 - ``data/snapshots/dev.json``: the snapshot of the development tip (no tag, commit or version); ``<tag>.json``: the
   snapshots of the 20 v8/v9 release tags (``tools/compat/build_history.py``, T255).
+- ``data/changes.json``: the change log and the snapshot graph it was seeded along (``tools/compat/seed_changes.py``,
+  T256); each snapshot's ``entries`` lists the ids in its history.
 
 Importing this package imports nothing else: the restore engine comes later (T257).
 """

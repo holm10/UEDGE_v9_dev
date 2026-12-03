@@ -73,5 +73,5 @@ BASIS build (legacy, no CI since AIUE-178) uses `*/Package`, `*/PackageMake`, `u
 | `rundt.py` | `UeRun` / `rundt()` — robust time-step continuation driver |
 | `balance.py` | `UeBalance` / `checkbal()` — particle & power balance diagnostics |
 | `gridue.py`, `uedgeplots.py`, `uedge_lists.py` | Grid file I/O, plotting, Forthon var-list helpers |
-| `_banner.py`, `_provenance.py`, `_checkver.py`, `defaults.yaml` | Startup banner, run provenance, PyPI version check |
-| `compat/` (`schema.py`, `snapshot.py`, `src/uedge/compat/data/exclusions.json`, `src/uedge/compat/data/snapshots/dev.json` and the 20 tag snapshots `<tag>.json`; built by `tools/compat/build_history.py`) | Version compatibility of inputs (epic T159): the tracked set, the defaults snapshots of the tip and the release tags, their schema; not imported by `__init__.py` (`python-layer.md` → Version-compatibility data) |
+| `_banner.py`, `_provenance.py`, `_checkver.py` | Startup banner, run provenance, PyPI version check |
+| `compat/` (`schema.py`, `snapshot.py`, `src/uedge/compat/data/exclusions.json`, `src/uedge/compat/data/snapshots/dev.json` and the 20 tag snapshots `<tag>.json`, built by `tools/compat/build_history.py`; the change log `src/uedge/compat/data/changes.json`, seeded by `tools/compat/seed_changes.py`) | Version compatibility of inputs (epic T159): the tracked set, the defaults snapshots of the tip and the release tags, the change log, their schema; not imported by `__init__.py` (`python-layer.md` → Version-compatibility data) |

@@ -80,6 +80,50 @@ setup, the Jacobian and the preconditioner, every step restarted at the first `d
   (owner, T256, review I1-m3): `test_history.py` keeps requiring each snapshot's `exclusions_sha256` to equal the
   committed file's, so the change fails all 20 tag tests until then. `--dump-only` needs the kept `--work` builds;
   without them, the tags are rebuilt.
+- **Change log** (`src/uedge/compat/data/changes.json`, T256): entries `C<NNNN>` of the kinds of epic §7.2 (`schema.CHANGE_KINDS`;
+  optional `commit`, 40 hex or `null`, and `neutral_status` `presumed`/`non-neutral`/`unknown` on an added variable;
+  a non-neutral one also has its `default` at the snapshot, its `neutral` being the value that keeps the old behaviour)
+  and the `graph` of the 21 snapshots (`{snapshot: [maximal ancestor snapshots]}` by git ancestry of the tag commits,
+  `dev` = `HEAD`; two lines, merged at `v8.1.2-patch.0` and `v9.0.0-beta.1`). `tools/compat/seed_changes.py` (host
+  Python, git with the tags) seeds it: along each edge A -> B every difference of the tracked variables (added,
+  removed, type, value or `unreadable`) and of the routines is an entry unless an entry already in B's history and not
+  in A's names it with B's end state (the other parent's line); group and attribute changes make none. Annotation from
+  git: the commit whose `.v` declaration line of the name changed in A..B (earliest for an addition, latest
+  otherwise), else the package's first build for a package A lacks (`ncl` before 8.0.0rc3), else the only commit in
+  A..B whose changed `.m`/Python lines name it, else `reason` `"unknown"`; removed routines are grouped into `model-removed` entries by that commit. **Membership,
+  one entry per change** (owner, T256 review I1-M1): an entry belongs to every snapshot whose git history
+  (`git rev-list` of the tag commit, `HEAD` for `dev`) holds its commit, so a commit both lines contain (out of
+  `v8.0.6-beta.2`) is one entry, found on one edge and reused on the other line's; an entry without a commit belongs
+  to the snapshot it was found in and every descendant. Each snapshot's `entries` lists those ids. Every entry's
+  commit is in `HEAD`'s history (not every commit of `v8.1.2-patch.0` is), so `dev.json` holds every entry today. A change
+  that a later commit undid before the next snapshot shows on no edge, though both commits are in that snapshot's
+  history: a second pass compares every pair of snapshots and gives such an undoing its own entry (40f8c8fc, which
+  moved `coronalimpfname` back from `api` to `com`); `pair_coverage()` checks that every difference between any two
+  snapshots is explained by an entry in exactly one of their lists (the restore's symmetric difference, epic §6).
+  The converse does not hold: a symmetric difference can hold entries that cancel, whose subject is equal in T and R
+  (an addition and its later removal, `cfvgpgx`/`cfvgpgy`, `override`; the six `coronalimpfname`/`coronalimppath`
+  entries between `v8.1.2-beta.0` and `dev`), and a history can hold a tombstone of a name that is live again
+  (C0182 `com.coronalimpfname`, re-added by C0240). So the restore engine (T257) takes what differs from the two
+  snapshots and the entries only to explain it, and the data check (T261) reads "a tombstoned name reappears" from
+  the latest entry per name. A removal's `last_tags` are the last snapshots that had the name: every snapshot that
+  holds it and lacks the entry, and is the parent of an edge on which it disappears or the latest such snapshot of
+  its line (a leaf such as `v8.1.2-patch.0` included). A pull request that adds an entry
+  for its own change appends its id to `dev.json`'s `entries`, with `commit` `null` until a later change fills it
+  (the squash commit does not exist before merge). The change log's version is its last id plus the file's sha256.
+  The `CURATED` table sets what the seed cannot: the owner's answers to the unknown list (`selected_by` `[]` for
+  `bbb.rundt` and `bbb.pandf1`), the history's evidence against a presumed-neutral addition (`bbb.ismolcrm`), and the
+  `behaviour-changed` entries (results changed with no input to restore them; no snapshot difference shows them),
+  keyed by commit and appended after the seeded entries with `summary` and the pull request's `Default results:
+  changed` declaration in `yldot`: every commit of the history whose declaration covers a change to UEDGE, plus
+  ee8ff04f (AIUE-254), 174ce097's albedo coupling and the non-default changes of #6, #12 and #30 (AIUE-110, -116,
+  -141; their `yldot` is the pull request's own Default results section) (owner, T256; the search and what it left
+  out are in T256's record).
+  `--check` recomputes and compares (exit 1 on drift; it reseeds the `dev` edge from `HEAD`, so it holds only for the
+  seed: after the first entry a pull request adds by hand, or a new tag, it reports drift and is no longer a check);
+  `--unknown` lists the unknown fields;
+  `seed_changes.coverage()` is the git-free check of `tests/compat/test_changes.py`. The
+  former per-version defaults file is gone (T256): its `oldseec` (type-changed, then default-changed) and
+  `isoldalbarea` (default-changed) are entries.
 - `import uedge.compat` (and `python -m uedge.compat.snapshot`) runs `src/uedge/__init__.py` first: the Fortran packages,
   `.uedgerc.py`, the PyPI check. Code that must not, such as a base-run data check or a test without a build, loads
   `schema.py` (stdlib only) and `snapshot.py` by path, as `tests/compat/conftest.py` does.
