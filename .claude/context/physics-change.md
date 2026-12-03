@@ -69,8 +69,20 @@ diff` block, the only block of its file. Keys (grammar in `impact.py`'s docstrin
   SENSITIVE, EQSET or INERT entry of a full-store family, for code the defaults never run), `Variant blocks` (blocks
   one variant may move besides the family's), `Intermediate` (the first differing residual array expected on the
   defaults; absent: reported, not judged).
-- Written after a run, never part of the prediction: `Accepted` (owner acceptances, below) and `Untaken` (coverage
-  dispositions, below). `Description`: the route of every coupled block, never empty.
+- **Equation-off variants.** `--variants all` runs each family's stored per-cell equation-off timestep variants
+  (`bbb.fdtnixy`, `fdtupxy`, `fdttexy`, `fdttixy`, `fdtngxy`, `fdttgxy`, `fdtphixy` = 1, in every manifest):
+  `add_timestep` (`bbb/pandf.m`) scales the physics part of that equation's residual by `(1 - fdt…xy)`, so a term
+  in that residual can move its block's flag difference (`yldot_J - yldot`) in the matching variant, for every guard
+  set that switches the term on (T267 rehearsal: sources in `tg[1]` and `ti[1]` fired the flag difference under
+  `fdttgxy` and `fdttixy` in both families, run switch-all-1, exit 3). Predict it with the rest: for each primary
+  block, find the family's stored variant for that equation (judged when SENSITIVE, EQSET or INERT) and declare
+  `Check: yldot, flag difference` with a `Variant blocks` entry `<family> bbb.fdt…xy: <eq[sp]>` where it moves the
+  block. Tracker T359 (open) is to make `impact.py` derive this expectation itself (after probing that it holds for
+  every equation) and to add an `Accepted` form for a part or variant the declaration did not name; until it lands,
+  the declaration names them, and an undeclared one has no `Accepted` form (Exit 3, below).
+- Written after a run, never part of the prediction: `Accepted` (owner acceptances, with the per-family
+  `Intermediate` exceptions that go with them, below) and `Untaken` (coverage dispositions, below). `Description`:
+  the route of every coupled block, never empty.
 
 **Check it:** from the worktree root, with the stored references installed:
 
@@ -97,25 +109,38 @@ file`). Before that (the spec stage), parse a copy with each guard replaced by a
 4. **Freeze** (below): a record entry with the declaration's blocks, before any `diff`, `switch` or `coverage` run.
 5. **Implement** behind the switches (`uedge-implementer`).
 6. **Guards-off proof**: `serial_check.py` `RESULT: AGREE` (`validate` step 5); the yldot PR tier passes except
-   `test_manifest_inventory`'s `missing:` entries for the new switches (`validate` step 3).
+   four tests, all failing on the new switches' absent manifest entries (`validate` step 3):
+   `test_manifest_inventory` (`missing: <pkg>.<name>`, in every family), `test_inventory_detects_removed_entry` and
+   `test_owner_family_must_be_complete` (the same `missing:` entries), and
+   `test_make_references_unit.py::test_manifests_with_data` (the new keys extra in the inventory) (T267 rehearsal).
 7. **Impact check**: `python tests/yldot/tools/impact.py switch --declaration docs/physics_specs/<feature>.md
    --variants none --jobs <N> --out <abs dir>` while iterating, `--variants all` (plus `--owner-variants` when
    Families names dnull_imp2, large_dd2c or imp7) for the final run (`validate` step 6). It builds the change in
    `<dir>` (or takes `--python <venv>/bin/python`, a venv built from HEAD on a clean tree), runs the guards off, each
-   guard alone, the first k together, then all. Exit 0, or 3: the owner (below). A re-run after an `Accepted` or
-   `Untaken` line is added: the edited declaration is read from the working tree, but `--python` and the default
-   `--change HEAD` must name the build's commit, so commit the edit and pass `--change <the sha the venv was built
-   from>` (the edit touches no compiled code), or leave `--python` out and let the run build HEAD again.
+   guard alone, the first k together, then all. `--variants all` includes the per-cell equation-off timestep
+   variants, which move a source term's flag difference in every guard set (The declaration → equation-off
+   variants): declared from the start, never after the run. Exit 0, or 3: the code is fixed, or the owner accepts
+   (below). A re-run after an `Accepted` or `Untaken` line is added: the edited declaration is read from the working
+   tree, but `--python` and the default `--change HEAD` must name the build's commit. A committed declaration (a
+   spec): commit the edit and pass `--change <the sha the venv was built from>` (the edit touches no compiled code),
+   or leave `--python` out and let the run build HEAD again. A declaration in the gitignored working folder
+   (`.claude/work/<KEY>/rca.md` or `plan.md`, a rehearsal's spec) is never committed: edit it in place and re-run
+   with the same `--python` and no `--change`, since HEAD is still the build's commit (T267 rehearsal, run
+   switch-all-2).
 8. **Coverage check** (the change touches `.m`, `.F90` or hand-written `.f` sources): `python
    tests/yldot/tools/impact.py coverage --declaration docs/physics_specs/<feature>.md --variants all --jobs <N> --out
    <abs dir>`. Exit 0, or 3: an untaken changed statement without a disposition (below).
 9. **Review** (`uedge-reviewer`, implementation stage): the reports, the frozen and final text, every `Accepted`
-   and `Untaken` line.
+   line, `Intermediate` exception and `Untaken` line.
 10. **PR 1** (the switches land, defaults unchanged): the new switches' variants by `make_references.py generate
     --from-commit <sha> <families> --only <pkg>.<name> …` through `regenerate-references.yml`
-    (`physics-workflow.md` → A new switch in the yldot suite). The new entries are an addition: no `Default
-    results` and no `Impact:` line is required. The impact check (7) comes first, so a code fix it forces does not use
-    up a release number (releases are never reused).
+    (`physics-workflow.md` → A new switch in the yldot suite). `<families>` is every family, not only the declared
+    ones: a new `+input` is a variant key of every manifest (`test_manifest_inventory` reports it `missing:` in each,
+    23 failures in the T267 rehearsal), and the default list (no family named) leaves out every owner family (a
+    family whose manifest names release assets under `families/<family>/`, `manifest.owner_family`; 11 of the 23
+    at the time of writing), so name every family explicitly. The new entries are an addition: no `Default results`
+    and no `Impact:` line is required. The impact check (7) comes first, so a code fix it forces does not use up a
+    release number (releases are never reused).
 11. **One flip PR per switch**, in the declared order: the default changed in the `.v`, a full regeneration of the
     families (`regenerate-references.yml`), then `python tests/yldot/tools/impact.py regen-check --declaration
     docs/physics_specs/<feature>.md --guard <pkg>.<name> --before origin/v9-develop --after HEAD --out <abs dir>`
@@ -156,27 +181,49 @@ $blocks"
 ```
 
 The reviewer recomputes the digest with `sed -n '/^```impact[[:space:]]*$/,/^```[[:space:]]*$/p' <decl> | shasum -a
-256`. Before the first run, a corrected declaration is frozen again (a new entry saying what changed and why). After
-the first run the declaration changes only by `Accepted` lines with the move each one records (a block to
-`coupled`, a primary dropped) and by `Untaken` lines; any other change is a new prediction fitted to a run, refused
-by the reviewer.
+256`. Before the first run, a corrected declaration is frozen again (a new entry saying what changed and why).
+
+**After the first run the freeze is strict** (owner, 2026-12-03, #352): the declaration changes only by added
+`Accepted` lines, with the move each one records (a block to `coupled`, a primary dropped) and the per-family
+`Intermediate` exceptions that go with them, and by added `Untaken` lines. A miss is fixed in the code or accepted
+by the owner (Exit 3, below), never re-declared: no new `Check` part, family, block or `Variant blocks` entry. Any
+other change is a new prediction fitted to a run, refused by the reviewer. The T267 rehearsal re-declared `Check`
+and `Variant blocks` after its `--variants all` run on a stand-in ruling (record T267); that is no precedent.
 
 ## Exit 3 and owner acceptance
 
 `impact.py` never widens a declaration. Exit 3 (missed, unexpected, crash, an intermediate flag) goes to the owner,
 with the report's table (`impact.md`: family, configuration, defaults or variant, block, largest |diff|/tol, first
-differing intermediate, cells). The owner either has the code fixed, or accepts:
+differing intermediate, cells). It has two outcomes, and only two:
+
+1. **The code is fixed** (the term was wrong, or reached a residual it should not), and the run repeated: the
+   declaration is unchanged.
+2. **The owner accepts** the result as it is, in one of the forms below, each written after the run.
+
+Re-declaring (another `Check` part, family, block or `Variant blocks` entry) is not an outcome (The freeze, above).
+A result in a part or variant the declaration did not name, such as an undeclared flag difference in an
+equation-off variant, has no `Accepted` form yet (tracker T359, open, is to add one): until then the only outcome
+available is the code fix (it rarely applies to an undeclared equation-off flag difference, which comes from
+`add_timestep`'s `(1 - fdt…xy)` scaling of a correctly placed term, so such a difference must be declared from the
+start); the owner may instead hold the ticket until T359 gives the acceptance form. The owner's forms:
 
 - an unexpected block: `Accepted: <family> <eq[sp]> (<owner>, <YYYY-MM-DD>, <why>)` and the block moved to `coupled`
   with its route in `Description`; a missed primary: the same line and the primary dropped;
+- an intermediate flag (the first differing intermediate on a family's defaults is not the declared one): a
+  per-family exception on the `Intermediate` line, `Intermediate: <declared>; <family>: <array or none> (<owner>,
+  <YYYY-MM-DD>, <why>)`, one `; <family>: …` per family (`run_mutations.parse_intermediate`; the line is split at
+  `; `, so the why contains none). It goes with the `Accepted` line of the block that intermediate moved, when there
+  is one (T267: a write to `seic` moved `ti[1]`, `Accepted: d_only_tg ti[1] (…)` with `Intermediate: segc;
+  d_only_tg: seic (…)`);
 - a moved manifest item for `regen-check`: `Accepted: <family>:<item> (<owner>, <date>, <why>)`;
 - a guard with no primary block in any family: `Accepted: unobservable (<owner>, <date>, T<N>)` with a coverage-gap
   ticket filed (the test-suite extension's scope); the guard is then checked by the guards-off proof only. A term
   that only MARGINAL variants reach (never judged) is the same case.
 
-Each acceptance is mirrored by an Owner entry in Findings and decisions (`Owner: accepted … (<source>)`). An agent
-never writes an `Accepted` line on its own; unattended, it records the report, the options and its proposal, sets
-the ticket Escalated (`end-to-end-feature` → Escalation) and stops at the decision.
+Each acceptance (an `Accepted` line or an `Intermediate` exception) is mirrored by an Owner entry in Findings and
+decisions (`Owner: accepted … (<source>)`). An agent never writes either on its own; unattended, it records the
+report, the options and its proposal, sets the ticket Escalated (`end-to-end-feature` → Escalation) and stops at the
+decision.
 
 ## Coverage and dispositions (D7)
 
@@ -226,12 +273,13 @@ Every step before a publish can run without a data release (a rehearsal, a check
 - the `--only` step as a preview in the pinned Linux image (`--platform linux`, the default), without `--release`
   and `--write`: `python tests/yldot/tools/make_references.py generate --from-commit <sha> --no-audit --out <abs
   dir> <families> --only <pkg>.<name> …` (families before `--only`, which takes every following word). Exit 0 means
-  the stored defaults are reproduced with the switches off; exit 3, a default moved. Its manifests have `release:
-  null`.
+  the stored defaults are reproduced with the switches off; exit 3, a default moved. Its `references/<family>.json`
+  carry no `release` key (only `--write` installs manifests with one). A preview of the declared families alone is
+  enough to check the defaults; the real PR 1 names every family (step 10).
 - a flip as a full preview of the flipped commit (`--only` left out; the families the declaration names), then
-  `impact.py regen-check … --after <abs dir>/references`. Its provenance must match the released manifests'
-  (compiler, flags, base image by digest): a Linux-image preview does, a `--platform host` preview names no base
-  image and is refused (exit 1).
+  `impact.py regen-check … --after <abs dir>/references`, which needs no `release` key in the preview's manifests
+  (T267 rehearsal: exit 0). Its provenance must match the released manifests' (compiler, flags, base image by
+  digest): a Linux-image preview does, a `--platform host` preview names no base image and is refused (exit 1).
 
 ## Worked example
 

@@ -1579,19 +1579,29 @@ def test_coverage_passes_switch(tmp_path):
     assert all({t[0] for t in p["tasks"]} == set(p["families"]) for p in passes)
 
 
-def test_gcov_executable(monkeypatch):
+BREW_GCOV = (
+    "gcov (Homebrew GCC 15.2.0_1) 15.2.0\nJSON format version: 2\nCopyright (C) 2025 Free Software Foundation, Inc.\n"
+    "This is free software; see the source for copying conditions.  There is NO\nwarranty; not even for "
+    "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n"
+)
+UBUNTU_GCOV = BREW_GCOV.replace("Homebrew GCC 15.2.0_1) 15.2.0", "Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0").replace("2025", "2023")
+LLVM_GCOV = "Apple LLVM version 17.0.0\n  Optimized build.\n"
+
+
+@pytest.mark.parametrize("version, ok", [(BREW_GCOV, True), (UBUNTU_GCOV, True), (LLVM_GCOV, False), ("", False)])
+def test_gcov_executable(monkeypatch, version, ok):
     monkeypatch.delenv("GCOV", raising=False)
-    calls = []
 
     def run(cmd):
-        calls.append(cmd)
-        return (0, "15.2.0\n", "") if cmd[0] == "gfortran" else (0, "gcov (Homebrew GCC 15.2.0) 15.2.0\n", "")
+        return (0, "15.2.0\n", "") if cmd[0] == "gfortran" else (0, version, "")
 
-    assert impact.gcov_executable(run, which=lambda name: "/x/" + name) == "gcov-15"
-    assert impact.gcov_executable(run, which=lambda name: None) == "gcov"
-    with pytest.raises(impact.Stop, match="not GCC's gcov") as e:
-        impact.gcov_executable(lambda cmd: (0, "Apple LLVM version 17\n", ""), which=lambda name: None)
-    assert e.value.code == 2
+    if ok:
+        assert impact.gcov_executable(run, which=lambda name: "/x/" + name) == "gcov-15"
+        assert impact.gcov_executable(run, which=lambda name: None) == "gcov"
+    else:
+        with pytest.raises(impact.Stop, match="not GCC's gcov") as e:
+            impact.gcov_executable(run, which=lambda name: None)
+        assert e.value.code == 2
 
 
 @pytest.mark.parametrize("fargs, match", [("-O0 --coverage", None), ("-O3", "not a coverage build")])

@@ -54,7 +54,7 @@ Specify how the implementation will be judged correct:
 
 ## 5. Write the specification
 
-Write the spec to `docs/physics_specs/<short-feature-name>.md` (create the folder if needed). Use this structure:
+Write the spec to `docs/physics_specs/<short-feature-name>.md` (create the folder if needed), or to the path the caller gives (a rehearsal or throwaway change whose spec is never committed, such as `.claude/work/<KEY>/`). Use this structure:
 
 1. **Summary** — what is being added and why, and the proposed kind of change (step 1).
 2. **Physics model** — governing equations, assumptions, regime of validity.
@@ -72,10 +72,14 @@ Write the spec to `docs/physics_specs/<short-feature-name>.md` (create the folde
    enters as `primary` and the blocks it may move as `coupled`, each coupled block with its residual-level route in
    `Description` (`rscalf`, an intermediate the term writes that another residual reads, a boundary row that reads
    the changed quantity; none for a term in one energy residual alone). Use the block labels the stored references
-   have (the listing command in `physics-change.md`), Fortran's 1-based species. Check the blocks with `impact.py
-   parse` on a copy whose guards are replaced by existing switches, as `physics-change.md` says, and report its
-   output. Never add `Accepted` or `Untaken` lines: they are written after a run, by the owner's decision or the
-   coverage step.
+   have (the listing command in `physics-change.md`), Fortran's 1-based species. For a source term in an evolved
+   equation, check the per-cell equation-off timestep variants too (`physics-change.md` → The declaration,
+   equation-off variants): the family's stored `bbb.fdt…xy` variant for each primary block's equation can move that
+   block's flag difference, also for a cell-local term (the T267 rehearsal's spec argued "no flag difference" and
+   missed it). Declare `Check: yldot, flag difference` and a `Variant blocks` entry `<family> bbb.fdt…xy: <eq[sp]>`
+   where it moves it. Check the blocks with `impact.py parse` on a copy whose guards are replaced by existing
+   switches, as `physics-change.md` says, and report its output. Never add `Accepted` or `Untaken` lines or an
+   owner's `Intermediate` exception: they are written after a run, by the owner's decision or the coverage step.
 7. **Numerical notes** — smoothing, limiters, stiffness, expected impact on convergence.
 8. **Validation plan** — tests and acceptance criteria from step 4.
 9. **Open questions and risks** — anything uncertain or needing a decision from the user.

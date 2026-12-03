@@ -2408,7 +2408,9 @@ def gcov_executable(run=mr.run, which=None):
         rc, out, _ = run([g, "--version"])
     except OSError:
         rc, out = 1, ""
-    if rc != 0 or "GCC" not in (out.splitlines() or [""])[0]:
+    # GCC's gcov (Homebrew "GCC 15.2.0", Ubuntu "Ubuntu 13.3.0") prints the Free Software Foundation's copyright; Apple's
+    # and LLVM's (llvm-cov) print "LLVM" and no such line
+    if rc != 0 or "LLVM" in out or "Free Software Foundation" not in out:
         raise Stop(2, "{} is not GCC's gcov (set GCOV, e.g. GCOV=gcov-15)".format(g))
     return g
 

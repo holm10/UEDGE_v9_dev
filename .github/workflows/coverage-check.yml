@@ -18,6 +18,8 @@ name: Changed-line coverage of Fortran changes
 # path filter skips stays pending (.claude/context/testing.md -> CI facts); the guard's required Coverage line is the
 # required half. Edit the PR description (an Untaken line, the declaration) to run it again.
 #
+# Python 3.12, not build-test-wheel.yml's 3.11: the scratch venv installs make_references.PINS (numpy 2.5.4, which
+# needs Python >= 3.12; trial run 47204526718 and its container replay).
 # The PR's own code is built and run, as in build-test-wheel.yml: pull_request, read-only token, no secrets. The PR
 # description reaches the tools through an environment variable and a file only. No ${{ }} inside run: blocks.
 
@@ -55,10 +57,10 @@ jobs:
         ref: ${{ github.event.pull_request.head.sha }}
         fetch-depth: 0
 
-    - name: Set up Python 3.11
+    - name: Set up Python 3.12
       uses: actions/setup-python@v5
       with:
-        python-version: "3.11"
+        python-version: "3.12"
 
     - name: Install the tools' dependencies
       run: |
@@ -123,10 +125,10 @@ jobs:
         ref: ${{ github.event.pull_request.head.sha }}
         fetch-depth: 0
 
-    - name: Set up Python 3.11
+    - name: Set up Python 3.12
       uses: actions/setup-python@v5
       with:
-        python-version: "3.11"
+        python-version: "3.12"
 
     - name: Install the tools' dependencies
       run: |
@@ -191,10 +193,10 @@ jobs:
       with:
         ref: ${{ github.event.pull_request.head.sha }}
 
-    - name: Set up Python 3.11
+    - name: Set up Python 3.12
       uses: actions/setup-python@v5
       with:
-        python-version: "3.11"
+        python-version: "3.12"
 
     - name: Install the tools' dependencies
       run: |
