@@ -135,6 +135,7 @@
  "bbb/pandf.m:31": "SUBROUTINE initialize_ranges(xc, yc, xlinc_loc, xrinc_loc, yinc_loc)",
  "bbb/pandf.m:390": "SUBROUTINE add_timestep(neq, yl, yldot)",
  "bbb/pandf.m:48": "c ... Upper limit of species loops with ion sources/fluxes/velocities. nfsp (com",
+ "bbb/pandf.m:492": "if (isphionxy(ix,iy).eq.1 .and. isbcwdt.eq.1) then",
  "bbb/pandf.m:51": "if (isimpon.ne.3 .and. isimpon.ne.4 .and. nfsp.ne.nisp) nfsp = nisp",
  "bbb/pandf.m:513": "SUBROUTINE pandf (xc, yc, neq, time, yl, yldot)",
  "bbb/pandf.m:53": "if ( (xc .lt. 0) .or.",

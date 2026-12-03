@@ -69,17 +69,22 @@ diff` block, the only block of its file. Keys (grammar in `impact.py`'s docstrin
   SENSITIVE, EQSET or INERT entry of a full-store family, for code the defaults never run), `Variant blocks` (blocks
   one variant may move besides the family's), `Intermediate` (the first differing residual array expected on the
   defaults; absent: reported, not judged).
-- **Equation-off variants.** `--variants all` runs each family's stored per-cell equation-off timestep variants
-  (`bbb.fdtnixy`, `fdtupxy`, `fdttexy`, `fdttixy`, `fdtngxy`, `fdttgxy`, `fdtphixy` = 1, in every manifest):
-  `add_timestep` (`bbb/pandf.m`) scales the physics part of that equation's residual by `(1 - fdt…xy)`, so a term
-  in that residual can move its block's flag difference (`yldot_J - yldot`) in the matching variant, for every guard
-  set that switches the term on (T267 rehearsal: sources in `tg[1]` and `ti[1]` fired the flag difference under
-  `fdttgxy` and `fdttixy` in both families, run switch-all-1, exit 3). Predict it with the rest: for each primary
-  block, find the family's stored variant for that equation (judged when SENSITIVE, EQSET or INERT) and declare
-  `Check: yldot, flag difference` with a `Variant blocks` entry `<family> bbb.fdt…xy: <eq[sp]>` where it moves the
-  block. Tracker T359 (open) is to make `impact.py` derive this expectation itself (after probing that it holds for
-  every equation) and to add an `Accepted` form for a part or variant the declaration did not name; until it lands,
-  the declaration names them, and an undeclared one has no `Accepted` form (Exit 3, below).
+- **Equation-off variants** (derived, T359). `--variants all` runs each family's stored per-cell equation-off
+  timestep variants (`bbb.fdtnixy`, `fdtupxy`, `fdttexy`, `fdttixy`, `fdtngxy`, `fdttgxy`, `fdtphixy` = 1, in every
+  manifest). `add_timestep` (called for the unflagged evaluation only, `bbb/pandf.m:738-741`) scales the physics part
+  of that equation's residual by `(1 - fdt…xy)`, so a term in that residual moves its block's flag difference
+  (`yldot_J - yldot`) in the matching variant, for every guard set that switches the term on (T267 rehearsal:
+  sources in `tg[1]` and `ti[1]` fired the flag difference under `fdttgxy` and `fdttixy`, run switch-all-1, exit 3).
+  `impact.py` derives this expectation itself: in a declared family's run of the equation-off variant of
+  `bbb.fdtnixy`, `fdtupxy`, `fdttexy`, `fdttixy`, `fdtngxy` or `fdttgxy` (any value; not the family's base run),
+  when `Check` names yldot and `Configs` timestep, the timestep flag difference of every declared yldot block of that
+  equation, primary and coupled (owner, 2026-12-03), is expected and listed apart as derived (`impact.md` →
+  Derived), never a problem and never a miss. Not the base run, and not phi: `add_timestep` touches phi rows only
+  with `isbcwdt = 1` (`bbb/pandf.m:492`), and `bbb.fdtphixy` is INERT in every manifest. Probed for the other six
+  equations on a build with a term added in both evaluations (T361-B2 probe P1, 1b2becb9): each moves its flag
+  difference on every row only in its own off variant, and so do blocks moved through `rscalf`. These need no
+  `Flag blocks` or `Variant blocks` entry; any other flag difference (another equation's block, a block not in the
+  yldot part, the base run, a declaration without yldot or timestep) is judged by the declaration as before.
 - Written after a run, never part of the prediction: `Accepted` (owner acceptances, with the per-family
   `Intermediate` exceptions that go with them, below) and `Untaken` (coverage dispositions, below). `Description`:
   the route of every coupled block, never empty.
@@ -118,8 +123,9 @@ file`). Before that (the spec stage), parse a copy with each guard replaced by a
    Families names dnull_imp2, large_dd2c or imp7) for the final run (`validate` step 6). It builds the change in
    `<dir>` (or takes `--python <venv>/bin/python`, a venv built from HEAD on a clean tree), runs the guards off, each
    guard alone, the first k together, then all. `--variants all` includes the per-cell equation-off timestep
-   variants, which move a source term's flag difference in every guard set (The declaration → equation-off
-   variants): declared from the start, never after the run. Exit 0, or 3: the code is fixed, or the owner accepts
+   variants, which move a source term's flag difference in every guard set; `impact.py` derives that expectation
+   from the declared yldot blocks (The declaration → equation-off variants). Exit 0, or 3: the code is fixed, or the
+   owner accepts
    (below). A re-run after an `Accepted` or `Untaken` line is added: the edited declaration is read from the working
    tree, but `--python` and the default `--change HEAD` must name the build's commit. A committed declaration (a
    spec): commit the edit and pass `--change <the sha the venv was built from>` (the edit touches no compiled code),
@@ -184,7 +190,8 @@ The reviewer recomputes the digest with `sed -n '/^```impact[[:space:]]*$/,/^```
 256`. Before the first run, a corrected declaration is frozen again (a new entry saying what changed and why).
 
 **After the first run the freeze is strict** (owner, 2026-12-03, #352): the declaration changes only by added
-`Accepted` lines, with the move each one records (a block to `coupled`, a primary dropped) and the per-family
+`Accepted` lines, with the move each one records (a block to `coupled`, a primary dropped; none for a line naming a
+run or part, Exit 3 below) and the per-family
 `Intermediate` exceptions that go with them, and by added `Untaken` lines. A miss is fixed in the code or accepted
 by the owner (Exit 3, below), never re-declared: no new `Check` part, family, block or `Variant blocks` entry. Any
 other change is a new prediction fitted to a run, refused by the reviewer. The T267 rehearsal re-declared `Check`
@@ -201,14 +208,17 @@ differing intermediate, cells). It has two outcomes, and only two:
 2. **The owner accepts** the result as it is, in one of the forms below, each written after the run.
 
 Re-declaring (another `Check` part, family, block or `Variant blocks` entry) is not an outcome (The freeze, above).
-A result in a part or variant the declaration did not name, such as an undeclared flag difference in an
-equation-off variant, has no `Accepted` form yet (tracker T359, open, is to add one): until then the only outcome
-available is the code fix (it rarely applies to an undeclared equation-off flag difference, which comes from
-`add_timestep`'s `(1 - fdt…xy)` scaling of a correctly placed term, so such a difference must be declared from the
-start); the owner may instead hold the ticket until T359 gives the acceptance form. The owner's forms:
+A result in a run, part or configuration the declaration did not name (such as a flag difference in an
+equation-off variant outside the derived set) is accepted with the run/part form below (T359), which moves nothing
+in the declaration. The owner's forms:
 
 - an unexpected block: `Accepted: <family> <eq[sp]> (<owner>, <YYYY-MM-DD>, <why>)` and the block moved to `coupled`
   with its route in `Description`; a missed primary: the same line and the primary dropped;
+- an unexpected block in a run or part the declaration does not name: `Accepted: <family> [<variant id>|defaults]
+  [yldot|flag difference] <eq[sp]> (<who, date, why>)`, at least one of the run and the part (T359). In that
+  declared family's run and/or part the block may fire, also outside `Check`, `Configs` or the declared blocks, and
+  is listed apart as accepted; the declaration's blocks are not widened. It turns an unexpected block into an
+  accepted one only: it never passes a missed primary or a `Cells` violation, nor a block in a negative control;
 - an intermediate flag (the first differing intermediate on a family's defaults is not the declared one): a
   per-family exception on the `Intermediate` line, `Intermediate: <declared>; <family>: <array or none> (<owner>,
   <YYYY-MM-DD>, <why>)`, one `; <family>: …` per family (`run_mutations.parse_intermediate`; the line is split at
