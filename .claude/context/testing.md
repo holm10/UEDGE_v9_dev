@@ -1127,7 +1127,7 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   plan` runs `impact.py coverage-plan` on the merge base of the head with the PR base; one `coverage (<shard>)` leg
   per shard (ubuntu-24.04, timeout 45 min) runs `impact.py coverage --families <shard's> --variants all --jobs
   $(nproc)` (exit 3 there is left to the merge; the plan and leg jobs install `forthon>=0.10.7` beside numpy and h5py,
-  because `impact.py` reads the decks through `Forthon.interfaceparser` before any build, T358 run 47203664982); `coverage merge` runs `coverage-merge`, puts `coverage.md` in the
+  because `impact.py` reads the decks through `Forthon.interfaceparser` before any build, T358 run 47203664982; the jobs run Python 3.12, not 3.11, because the `--coverage` scratch venv installs `make_references.PINS`, whose numpy 2.5.4 needs Python >= 3.12; `gcov_executable` and `coverage.sh` take a gcov as GCC's by the Free Software Foundation copyright line in `--version` and no "LLVM", since Ubuntu's prints `gcov (Ubuntu 13.3.0-...)` with no "GCC", T358 run 47204526718); `coverage merge` runs `coverage-merge`, puts `coverage.md` in the
   step summary and fails on an untaken statement without an `Untaken` line (exit 3) or a leg that did not succeed.
   Not a required check (a path-filtered required check stays pending, above); the guard's required `Coverage:` line
   is the required half. A refactor's `Guard: none` with `Families: all` runs every family, one leg each (owner (c)).
