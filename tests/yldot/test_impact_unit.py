@@ -502,6 +502,159 @@ def test_accepted_blocks_listed_apart():
     assert "## Accepted (owner)" in md and "fa ti[1]: owner, 2026-11-29, rscalf" in md
 
 
+# T359: the derived flag difference of an equation-off timestep variant, and Accepted lines naming a run or a part
+FLAG_TE = {"te[1]": [[1, 1], [2, 1]]}
+
+
+def eqoff(run_id, text=None, yldot=None, flag=None, configs=("timestep",)):
+    """The judged run run_id of family fa (its defaults fire te[1] in yldot) with flag (and yldot) fired."""
+    text = text if text is not None else block()
+    r = judged(text, "fa", {"defaults": run(yldot=TE), run_id: run(configs, yldot=yldot, flag=flag)})
+    return r["runs"][run_id]
+
+
+COUPLED_TI = {"Blocks": ["fa: primary te[1]; coupled ti[1]"]}
+
+
+@pytest.mark.parametrize("run_id, over, flag, verdict, derived", [
+    ("bbb.fdttexy", {}, FLAG_TE, "expected", ["timestep flag difference: te[1]"]),
+    ("bbb.fdttexy=0.5", {}, FLAG_TE, "expected", ["timestep flag difference: te[1]"]),  # any value of the key
+    ("bbb.fdttixy", {}, FLAG_TE, "unexpected", []),  # another equation's off variant
+    ("bbb.fdttixy", COUPLED_TI, {"ti[1]": [[1, 1]]}, "expected", ["timestep flag difference: ti[1]"]),  # coupled
+    ("bbb.fdttexy", COUPLED_TI, {"ti[1]": [[1, 1]]}, "unexpected", []),  # ti[1] in te's off variant
+    ("bbb.fdttexy", {"Configs": "steady"}, FLAG_TE, "unexpected", []),  # timestep not among Configs
+    ("bbb.istepfc=4", {}, FLAG_TE, "unexpected", []),  # not an equation-off variant
+])
+def test_derived_equation_off(run_id, over, flag, verdict, derived):
+    r = eqoff(run_id, block(**over), flag=flag)
+    assert r["verdict"] == verdict, r["problems"]
+    assert r["derived"] == derived
+
+
+def test_derived_needs_yldot_in_check():
+    """A declaration that checks only the flag difference derives nothing (its blocks are the flag ones)."""
+    text = block(Check="flag difference", Blocks=None, **{"Flag blocks": ["fa: primary ti[1]"]})
+    r = judged(text, "fa", {"defaults": run(flag={"ti[1]": [[1, 1]]}), "bbb.fdttexy": run(("timestep",), flag=FLAG_TE)})
+    assert r["runs"]["bbb.fdttexy"]["derived"] == []
+    assert r["runs"]["bbb.fdttexy"]["verdict"] == "unexpected"
+
+
+def test_derived_not_in_steady_nor_yldot():
+    """Only the timestep flag difference is derived: the same block in steady, or in yldot, stays unexpected."""
+    r = eqoff("bbb.fdttexy", flag=FLAG_TE, configs=("steady", "timestep"))
+    assert r["derived"] == ["timestep flag difference: te[1]"]
+    assert [p["config"] for p in r["problems"]] == ["steady"]
+    r = eqoff("bbb.fdttexy", text=block(Blocks=["fa: primary te[1]"]), yldot={"ti[1]": [[1, 1]]})
+    assert r["verdict"] == "unexpected" and r["derived"] == []
+
+
+def test_derived_excludes_phi():
+    text = block(Blocks=["fa: primary phi[1]"])
+    r = judged(text, "fa", {"defaults": run(yldot={"phi[1]": [[1, 1]]}),
+                            "bbb.fdtphixy": run(("timestep",), flag={"phi[1]": [[1, 1]]})})
+    assert "fdtphixy" not in "".join(impact.EQ_OFF.values())
+    assert r["runs"]["bbb.fdtphixy"]["verdict"] == "unexpected" and r["runs"]["bbb.fdtphixy"]["derived"] == []
+
+
+def test_derived_not_on_the_base_run():
+    """A family whose base is the equation-off variant is judged as declared (agreement with run_mutations)."""
+    text = block(Variant=["bbb.fdttexy"])
+    r = judged(text, "fa", {"defaults": QUIET, "bbb.fdttexy": run(("timestep",), yldot=TE, flag=FLAG_TE)})
+    assert r["runs"]["bbb.fdttexy"]["base"] and r["runs"]["bbb.fdttexy"]["derived"] == []
+    assert r["runs"]["bbb.fdttexy"]["verdict"] == "unexpected"
+
+
+def test_derived_not_in_a_negative_control():
+    text = block(Families="fa, fb", Blocks=["fa: primary te[1]", "fb: primary ni[1]"])
+    r = judged(text, "fa", {"defaults": run(yldot=TE), "bbb.fdtnixy": run(("timestep",), flag={"ni[1]": [[1, 1]]})})
+    assert r["runs"]["bbb.fdtnixy"]["verdict"] == "unexpected"  # ni[1] is fb's, not fa's
+    text = block(Families="fb", Blocks=["fb: primary ni[1]"])
+    r = judged(text, "fa", {"defaults": QUIET, "bbb.fdttexy": run(("timestep",), flag=FLAG_TE)})
+    assert r["runs"]["bbb.fdttexy"]["verdict"] == "unexpected" and r["runs"]["bbb.fdttexy"]["derived"] == []
+
+
+def test_derived_listed_in_markdown():
+    text = block()
+    r = judged(text, "fa", {"defaults": run(yldot=TE), "bbb.fdttexy": run(("timestep",), flag=FLAG_TE)})
+    assert r["verdict"] == "expected"
+    md = impact.markdown(decls(text)[0], {"fa": r}, {"base": "b" * 40, "change": "c" * 40})
+    assert "## Derived (equation-off timestep variants)" in md
+    assert "- fa bbb.fdttexy: timestep flag difference: te[1]" in md
+
+
+def test_t267_switch_all_1_rejudged():
+    """T267's switch-all-1 (exit 3): its ti term (yldot primary ti[1] in d_mols_tg) fired the flag difference ti[1] in
+    bbb.fdttixy; with the derivation that run is expected."""
+    text = block(Blocks=["fa: primary ti[1]"])
+    r = judged(text, "fa", {"defaults": run(yldot={"ti[1]": [[3, 4]]}),
+                            "bbb.fdttixy": run(("timestep",), yldot={"ti[1]": [[3, 4]]}, flag={"ti[1]": [[3, 4]]})})
+    assert r["verdict"] == "expected" and impact.exit_code({"fa": r}) == 0
+    assert r["runs"]["bbb.fdttixy"]["derived"] == ["timestep flag difference: ti[1]"]
+
+
+@pytest.mark.parametrize("entry, want", [
+    ("fa bbb.fdttixy flag difference ti[1] (owner, 2026-12-03, w)",
+     ("fa", "bbb.fdttixy", "flag difference", "ti[1]", "owner, 2026-12-03, w")),
+    ("fa bbb.ts ti[1] (owner, 2026-12-03, w)", ("fa", "bbb.ts", None, "ti[1]", "owner, 2026-12-03, w")),
+    ("fa flag difference te[1] (owner, 2026-12-03, w)", ("fa", None, "flag difference", "te[1]",
+                                                         "owner, 2026-12-03, w")),
+    ("fa yldot ni[1] (owner, 2026-12-03, w)", ("fa", None, "yldot", "ni[1]", "owner, 2026-12-03, w")),
+    ("fa defaults yldot ni[1] (owner, 2026-12-03, w)", ("fa", "defaults", "yldot", "ni[1]", "owner, 2026-12-03, w")),
+])
+def test_accepted_part_parse(entry, want):
+    d = decls(block(Accepted=[entry]))[0]
+    assert d.accepted_parts == [want] and d.accepted == []
+
+
+@pytest.mark.parametrize("entry, match", [
+    ("fb bbb.ts yldot ti[1] (owner, 2026-12-03, w)", "fb is not in Families"),
+    ("fa bbb.nostored yldot ti[1] (owner, 2026-12-03, w)", "stores no variant bbb.nostored"),
+    ("fa bbb.ts yldot tz[1] (owner, 2026-12-03, w)", "not eq[species]"),
+    ("fa bbb.ts yldot tg[1] (owner, 2026-12-03, w)", "not a block of the stored reference"),
+    ("fa flag difference te[1] (owner, 2026-12-03, w)", None),  # a primary may be named with a part
+    ("fa defaults yldot ni[1] (owner, 2026-12-03, w)", None),
+])
+def test_accepted_part_refusals(entry, match):
+    found = refused(block(Accepted=[entry]))
+    if match is None:
+        assert found == []
+    else:
+        assert any(match in p for p in found), found
+
+
+@pytest.mark.parametrize("entry, run_id, verdict", [
+    ("fa bbb.fdttixy flag difference ti[1] (o, 2026-12-03, w)", "bbb.fdttixy", "expected"),
+    ("fa bbb.fdttixy ti[1] (o, 2026-12-03, w)", "bbb.fdttixy", "expected"),  # any part of that run
+    ("fa flag difference ti[1] (o, 2026-12-03, w)", "bbb.fdttixy", "expected"),  # any run, that part
+    ("fa bbb.fdttixy yldot ti[1] (o, 2026-12-03, w)", "bbb.fdttixy", "unexpected"),  # another part
+    ("fa bbb.fdtnixy flag difference ti[1] (o, 2026-12-03, w)", "bbb.fdttixy", "unexpected"),  # another run
+    ("fa bbb.fdttixy flag difference up[1] (o, 2026-12-03, w)", "bbb.fdttixy", "unexpected"),  # another block
+])
+def test_accepted_part_judged(entry, run_id, verdict):
+    """An Accepted line naming a run or part passes that block there only, listed apart; Check stays yldot."""
+    text = block(Accepted=[entry])
+    r = judged(text, "fa", {"defaults": run(yldot=TE), run_id: run(("timestep",), flag={"ti[1]": [[1, 1]]})})
+    x = r["runs"][run_id]
+    assert x["verdict"] == verdict, x["problems"]
+    assert x["accepted"] == (["timestep flag difference: ti[1]"] if verdict == "expected" else [])
+    assert decls(text)[0].check == ["yldot"]
+
+
+def test_accepted_part_never_passes_a_miss():
+    text = block(Accepted=["fa defaults yldot te[1] (o, 2026-12-03, w)"])
+    r = judged(text, "fa", {"defaults": QUIET})
+    assert r["verdict"] == "missed"
+
+
+def test_accepted_part_in_markdown_and_union():
+    text = block(Accepted=["fa bbb.fdttixy flag difference ti[1] (owner, 2026-12-03, why)"])
+    d = decls(text)[0]
+    r = judged(text, "fa", {"defaults": run(yldot=TE), "bbb.fdttixy": run(("timestep",), flag={"ti[1]": [[1, 1]]})})
+    md = impact.markdown(d, {"fa": r}, {"base": "b" * 40, "change": "c" * 40})
+    assert "- fa bbb.fdttixy flag difference ti[1]: owner, 2026-12-03, why" in md
+    assert impact.union([d], "all").accepted_parts == d.accepted_parts
+
+
 @pytest.mark.parametrize("intermediate, first, flagged", [
     ("resee", "resee", False), ("resee", "resco", True), ("none", None, False), ("none", "resee", True),
     ("resee; fa: none (owner, 2026-11-29, why)", None, False), (None, "resco", False)])

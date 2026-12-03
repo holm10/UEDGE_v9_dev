@@ -122,7 +122,10 @@ continues the previous key, one entry per line for the list keys):
     Intermediate   (optional) the first differing intermediate expected on the defaults, or none, with optional
                    per-family exceptions (run_mutations.parse_intermediate's form); absent: reported, not judged
     Accepted       (list, optional) <family> <eq[sp]> (<who, date, why>): an owner acceptance (the block moved to
-                   coupled, or a dropped primary; never a primary); <family>:<manifest item> (<who, date, why>): a
+                   coupled, or a dropped primary; never a primary); <family> [<variant id> | defaults] [yldot | flag
+                   difference] <eq[sp]> (<who, date, why>), at least one of run and part (T359): the block may fire
+                   in that run and/or part, also outside Check, Configs or the declared blocks, listed apart (never
+                   a miss or a Cells violation); <family>:<manifest item> (<who, date, why>): a
                    moved manifest item regen-check lets pass (an item as check_reference_change names it:
                    steady/default, a variant id, ...); unobservable (<who, date, ticket>): the guard has no primary
                    block in any family (a coverage gap, checked by the guards-off proof only)
@@ -147,12 +150,18 @@ Judging (judge), per family and run (the defaults, or a variant id), the fired b
     says unexpected there); Cells limits the primary block's failing cells; a declared Intermediate that differs is a
     flag (the defaults only: no variant stores diagnostics); a primary that does not fire in another variant is not
     a miss (the variant may switch the term off);
+  - derived (T359, listed apart, never a problem): in a declared family's run of an equation-off timestep variant
+    (EQ_OFF: bbb.fdtnixy, fdtupxy, fdttexy, fdttixy, fdtngxy, fdttgxy, any value; not the family's base), when Check
+    names yldot and Configs timestep, the flag difference in timestep of every block of that equation the yldot part
+    allows (primary and coupled): add_timestep scales the unflagged evaluation's physics part only. phi is left out
+    (add_timestep touches its rows only with isbcwdt = 1);
   - verdict crash (failed on the change, ok on the baseline) > unexpected > missed > expected; excluded when every
     configuration of the run failed or fired on the baseline. A guard whose base runs were all excluded is missed,
     and so is a declared configuration that no base run of a family with a primary block judged (a declaration
     problem, exit 3).
 Owner acceptance: the tool never widens a declaration; an Accepted line, mirrored by an Owner entry in the ticket
-record's Decisions, is the only way past an unexpected or missed block, and accepted blocks are listed apart.
+record's Decisions, is the only way past an unexpected or missed block, and accepted blocks are listed apart (an
+Accepted line naming a run or a part passes an unexpected block only).
 
 Exit codes (as run_mutations.py): 0 every verdict expected (parse: valid); 1 refused (an invalid declaration, a tree
 that differs, absent or moved references, a non-empty --out, a --python venv not built from the change, invalid
@@ -196,7 +205,9 @@ KEY_RE = re.compile(r"^[A-Z][a-z]+( [a-z]+)?$")
 GUARD_RE = re.compile(r"^([a-z]{3}\.\w+)=(\S+)$")
 OPEN_RE = re.compile(r"^```impact\s*$")
 CLOSE_RE = re.compile(r"^```\s*$")
-ACCEPTED_RE = re.compile(r"^(\w+) (\w+\[\d+\]) \((.+)\)$")
+# <family> [<run>] [<part>] <eq[sp]> (<why>): the run a variant id or defaults (never the words flag or yldot), the part
+# yldot or flag difference; neither given: the bare form (a block moved to coupled, or a dropped primary)
+ACCEPTED_RE = re.compile(r"^(\w+)(?: (?!flag\b|yldot\b)(\S+))?(?: (yldot|flag difference))? (\w+\[\d+\]) \((.+)\)$")
 ACCEPTED_ITEM_RE = re.compile(r"^(\w+):(\S+) \((.+)\)$")
 UNOBSERVABLE_RE = re.compile(r"^unobservable \((.+)\)$")
 VARIANT_BLOCKS_RE = re.compile(r"^(\w+) (\S+): (.+)$")
@@ -211,6 +222,13 @@ ENTRY_RE = re.compile(r"^  (\w+\[\d+\]) ix=")
 SEVERITY = ("expected", "missed", "unexpected", "crash")  # worst last; "excluded" is outside the order
 GUARDS_ENV = "IMPACT_GUARDS"  # the child's guards (switch mode), JSON: guard_specs
 HOOK_PRE, HOOK_POST = "impact:guard_pre", "impact:guard_post"  # tools/ is on the harness child's sys.path
+# the per-cell equation-off timestep variants: add_timestep (bbb/pandf.m:390-495, called for the unflagged evaluation
+# only, bbb/pandf.m:738-741) scales the physics part of that equation's residual by (1 - fdt...xy), so a term in both
+# evaluations moves its block's flag difference there (T359 probes). phi is left out: add_timestep touches its rows
+# only with isbcwdt = 1, and bbb.fdtphixy is INERT in every manifest
+EQ_OFF = {"ni": "bbb.fdtnixy", "up": "bbb.fdtupxy", "te": "bbb.fdttexy", "ti": "bbb.fdttixy", "ng": "bbb.fdtngxy",
+          "tg": "bbb.fdttgxy"}
+EQ_OF_OFF = {v: k for k, v in EQ_OFF.items()}
 OWNER = ("a block moved outside the declaration, or a declared one did not: ask the owner; fix the code, or record "
          "an Accepted line with an Owner decision in the ticket record. Never widen a declaration to pass.")
 
@@ -240,6 +258,7 @@ class Impact:
     intermediate_by: dict = field(default_factory=dict)
     accepted: list = field(default_factory=list)  # [(family, block, why)]
     accepted_items: list = field(default_factory=list)  # [(family, manifest item, why)]: regen-check's
+    accepted_parts: list = field(default_factory=list)  # [(family, run or None, part or None, block, why)]
     unobservable: str = None
     untaken: list = field(default_factory=list)  # [Untaken]: coverage's dispositions
     description: str = ""
@@ -269,6 +288,22 @@ class Impact:
     def accepted_blocks(self, family):
         return {b for f, b, _ in self.accepted if f == family}
 
+    def accepted_part(self, family, run, part, block):
+        """The why of an Accepted line naming a run and/or a part that lets block pass in family's run and part, or
+        None."""
+        return next((why for f, r, p, b, why in self.accepted_parts
+                     if f == family and b == block and r in (None, run) and p in (None, part)), None)
+
+    def derived(self, family, run):
+        """The flag-difference blocks expected without being declared in family's run (T359): when the run is the
+        equation-off timestep variant of an equation (EQ_OFF, also with a value), not the family's base, and the
+        declaration checks yldot in the timestep configuration, the blocks of that equation the yldot part allows
+        (primary and coupled): add_timestep scales the unflagged evaluation's physics part only."""
+        eq = EQ_OF_OFF.get(run.partition("=")[0])
+        if eq is None or run == self.base(family) or "yldot" not in self.check or "timestep" not in self.configs:
+            return set()
+        return {b for b in self.allowed("yldot", family) if b.partition("[")[0] == eq}
+
     def summary(self):
         return {"source": self.source, "guard": self.guard, "check": self.check, "configs": self.configs,
                 "families": self.families, "blocks": self.blocks,
@@ -277,7 +312,8 @@ class Impact:
                 "variant_blocks": {"{} {}".format(*k): v for k, v in self.variant_blocks.items()},
                 "intermediate": self.intermediate, "intermediate_by": self.intermediate_by,
                 "accepted": [list(a) for a in self.accepted],
-                "accepted_items": [list(a) for a in self.accepted_items], "unobservable": self.unobservable,
+                "accepted_items": [list(a) for a in self.accepted_items],
+                "accepted_parts": [list(a) for a in self.accepted_parts], "unobservable": self.unobservable,
                 "untaken": [u.text for u in self.untaken]}
 
 
@@ -417,12 +453,15 @@ def build(keys, source):
             if d.unobservable is not None:
                 raise ValueError("Accepted: unobservable twice")
             d.unobservable = un.group(1)
+        elif hit and (hit.group(2) or hit.group(3)):
+            d.accepted_parts.append((hit.group(1), hit.group(2), hit.group(3), hit.group(4), hit.group(5)))
         elif hit:
-            d.accepted.append((hit.group(1), hit.group(2), hit.group(3)))
+            d.accepted.append((hit.group(1), hit.group(4), hit.group(5)))
         elif item:
             d.accepted_items.append((item.group(1), item.group(2), item.group(3)))
         else:
-            raise ValueError("Accepted entry {!r}: need `<family> <eq[sp]> (<who, date, why>)`, "
+            raise ValueError("Accepted entry {!r}: need `<family> <eq[sp]> (<who, date, why>)`, `<family> [<variant "
+                             "id | defaults>] [yldot | flag difference] <eq[sp]> (<who, date, why>)`, "
                              "`<family>:<manifest item> (<who, date, why>)` or `unobservable (<who, date, ticket>)`"
                              .format(entry))
     d.untaken = [parse_untaken(e) for e in keys.get("Untaken", [])]
@@ -584,6 +623,14 @@ def block_problems(d, fx):
             out.append("Accepted {} {}: still a primary block (an acceptance moves it to coupled or drops it)".format(
                 f, block))
         out += label_problems("Accepted {}".format(f), [block], fx.stores.get(f, {}).get("blocks"))
+    for f, run, part, block, _ in d.accepted_parts:
+        where = "Accepted {} {}{}".format(f, run + " " if run else "", part + " " if part else "")
+        if f not in d.families:
+            out.append("{}: {} is not in Families".format(where, f))
+        m = fx.manifests.get(f)
+        if run not in (None, "defaults") and m is not None and run not in (m.get("variables") or {}):
+            out.append("{}: {} stores no variant {}".format(where, f, run))
+        out += label_problems(where.rstrip(), [block], fx.stores.get(f, {}).get("blocks"))
     return out
 
 
@@ -682,8 +729,8 @@ def judge_run(d, family, name, result, baseline):
     build. problems: dicts {kind, text, config, part, block, ratio, cells, intermediate}."""
     active = family in d.families
     base = active and name == d.base(family)
-    out = {"verdict": "expected", "problems": [], "flags": [], "excluded": [], "accepted": [], "fired": {},
-           "max_ratio": 0.0, "base": base}
+    out = {"verdict": "expected", "problems": [], "flags": [], "excluded": [], "accepted": [], "derived": [],
+           "fired": {}, "max_ratio": 0.0, "base": base}
     ok = {}
     for config, r in result.items():
         b = (baseline or {}).get(config)
@@ -709,6 +756,7 @@ def judge_run(d, family, name, result, baseline):
     got = rm.fired(ok)
     out["intermediate"] = {c: r["intermediate"] for c, r in ok.items() if r.get("intermediate")}
     accepted = d.accepted_blocks(family) if active else set()
+    derived = d.derived(family, name) if active else set()
     for (config, part), cells in sorted(got.items()):
         p = ok[config]["parts"][part]
         ratios = p.get("block_ratio", {})
@@ -716,10 +764,17 @@ def judge_run(d, family, name, result, baseline):
         out["fired"]["{} {}".format(config, part)] = sorted(cells)
 
         def unexpected(block, why):
+            owner = d.accepted_part(family, name, part, block) if active else None
+            if owner is not None:  # an Accepted line naming the run or part: listed apart, never a problem
+                out["accepted"].append("{} {}: {}".format(config, part, block))
+                return
             out["problems"].append({"kind": "unexpected", "config": config, "part": part, "block": block,
                                     "ratio": ratios.get(block), "cells": cells.get(block, []),
                                     "intermediate": ok[config].get("intermediate"), "text": why})
 
+        if derived and config == "timestep" and part == "flag difference":
+            out["derived"] += ["{} {}: {}".format(config, part, b) for b in sorted(set(cells) & derived)]
+            cells = {b: c for b, c in cells.items() if b not in derived}
         if not active:
             for block in sorted(cells):
                 unexpected(block, "{} {}: {} fired where the change is inactive (not in Families)".format(
@@ -884,7 +939,16 @@ def markdown(d, results, meta):
     lines += ["", "## Problems", ""] + (probs or ["none"])
     if excluded:
         lines += ["", "## Excluded by the baseline (not attributed to the change)", ""] + excluded
+    derived = ["- {} {}: {}".format(f, n, "; ".join(x["derived"])) for f in fams
+               for n, x in results[f]["runs"].items() if x.get("derived")]
+    if derived:
+        lines += ["", "## Derived (equation-off timestep variants)", "",
+                  "Expected without a declaration (T359): add_timestep scales the unflagged evaluation's physics part "
+                  "of the equation by (1 - fdt...xy) (bbb/pandf.m:738-741), so a declared yldot block of that equation "
+                  "(phi excepted) moves its flag difference in the equation's off variant.", ""] + derived
     acc = ["- {} {}: {}".format(f, b, why) for f, b, why in d.accepted]
+    acc += ["- {} {}{}{}: {}".format(f, r + " " if r else "", p + " " if p else "", b, why)
+            for f, r, p, b, why in d.accepted_parts]
     if d.unobservable:
         acc.append("- unobservable: {}".format(d.unobservable))
     if acc:
@@ -1400,6 +1464,7 @@ def union(ds, name):
         for k, v in d.variant_blocks.items():
             u.variant_blocks[k] = sorted(set(u.variant_blocks.get(k, [])) | set(v))
         u.accepted += [a for a in d.accepted if a not in u.accepted]
+        u.accepted_parts += [a for a in d.accepted_parts if a not in u.accepted_parts]
     for f in u.families:
         bases = {d.base(f) for d in ds if f in d.families}
         base = bases.pop() if len(bases) == 1 else "defaults"
