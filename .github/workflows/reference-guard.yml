@@ -10,6 +10,14 @@ name: yldot reference guard
 # default branch (since 2025-12-08), so it is v9-develop's copy of the guard that runs, also for a stacked PR. The PR
 # head is fetched as data only, never checked out or run, and the PR description reaches the script through an
 # environment variable only. No ${{ }} inside run: blocks. "[skip ci]" does not skip pull_request_target.
+#
+# Actions policy (T360): since 2026-12-02 GitHub blocks pull_request_target in a public repository that has no Actions
+# event policy of its own. This repository's policy 21615, "Reference guard runs on pull_request_target." (Settings ->
+# Actions -> Policies; enforcement Active, target workflow .github/workflows/reference-guard.yml, Restrict events:
+# pull_request_target alone), lets this workflow run. Without it, or when it does not name this file (a renamed
+# workflow, a fork, a fresh repository, a transfer), every run ends in startup_failure ("likely a workflow file
+# issue", no re-run, no reason in the API). Fix the policy, then edit the PR description to start a new run.
+# .claude/context/testing.md -> CI facts.
 
 on:
   pull_request_target:
