@@ -2119,3 +2119,20 @@ def test_coverage_cli_parses(tmp_path):
     """The new subcommands and --families reach their functions through main."""
     assert impact.main(["impact.py", "coverage-merge", "--plan", str(tmp_path / "none"), "--out",
                         str(tmp_path / "o")]) != 0
+
+
+def test_accepted_part_never_passes_a_cells_violation():
+    """Review I1-m1: an Accepted line naming the primary's run and part does not waive Cells."""
+    text = block(Cells=["fa: te[1] (1,1)"], Accepted=["fa defaults yldot te[1] (o, 2026-12-03, w)"])
+    r = judged(text, "fa", {"defaults": run(yldot=TE)})  # TE fails in (2,1) too
+    assert r["verdict"] == "unexpected" and any("outside" in p["text"] for p in r["runs"]["defaults"]["problems"])
+
+
+def test_derived_when_check_names_only_yldot():
+    """Review I1-m2: with Check yldot alone a flag difference elsewhere is unexpected (a part Check does not name), but
+    in the equation's off variant it is derived (T359: the yldot term moves it there by add_timestep)."""
+    r = eqoff("bbb.fdttexy", flag=FLAG_TE)
+    assert decls(block())[0].check == ["yldot"]
+    assert r["verdict"] == "expected" and r["derived"] == ["timestep flag difference: te[1]"]
+    r = eqoff("bbb.istepfc=4", flag=FLAG_TE)
+    assert r["verdict"] == "unexpected" and "a part Check does not name" in r["problems"][0]["text"]

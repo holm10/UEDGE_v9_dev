@@ -805,8 +805,8 @@ def judge_run(d, family, name, result, baseline):
         out["max_ratio"] = max(out["max_ratio"], p.get("max_ratio", 0.0))
         out["fired"]["{} {}".format(config, part)] = sorted(cells)
 
-        def unexpected(block, why):
-            owner = d.accepted_part(family, name, part, block) if active else None
+        def unexpected(block, why, acceptable=True):
+            owner = d.accepted_part(family, name, part, block) if active and acceptable else None
             if owner is not None:  # an Accepted line naming the run or part: listed apart, never a problem
                 out["accepted"].append("{} {}: {}".format(config, part, block))
                 return
@@ -839,7 +839,8 @@ def judge_run(d, family, name, result, baseline):
             block, want = d.cells[family]
             outside = sorted({tuple(c) for c in cells.get(block, [])} - set(want))
             if outside:
-                unexpected(block, "{} {}: {} failed in cells {} outside {}".format(config, part, block, outside, want))
+                unexpected(block, "{} {}: {} failed in cells {} outside {}".format(config, part, block, outside, want),
+                           acceptable=False)  # a Cells violation is never accepted
     if base:
         for config in sorted(ok):
             if config not in d.configs:
