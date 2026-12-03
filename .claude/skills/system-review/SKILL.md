@@ -181,19 +181,32 @@ Don't apply any of these actions yourself. Each one is a **process change** and 
 `feature/v9-ai-<slug>` branch and PR (`.claude/context/branching.md`). File them in the tracker so they aren't lost
 (owner, repo and Project number from `.claude/tracker.toml`; never hard-code them):
 
-1. If `gh` is available and authenticated, find the parent issue "AI-layer improvements" by its title
-   (`.claude/context/branching.md` → Guard rails):
+1. If `gh` is available and authenticated, file each action as an issue with the label `ai-layer`, which is the
+   grouping (owner, 2026-12-03, #357; `.claude/context/branching.md` → Guard rails). Find the parent issue
+   "AI-layer improvements" by its title:
    `gh issue list -R <owner>/<repo> --label ai-layer --state open --search "AI-layer improvements in:title" --json
    number,title --jq '[.[] | select(.title == "AI-layer improvements")]'`. The search matches words, so keep the
    exact title only; anything but exactly one match is a stop: file nothing and use the fallback below.
+   Then make room under it before filing:
+   - Count its sub-issues, open and closed (GitHub caps a parent at 100): `gh api graphql -f query='{repository(owner:
+     "<owner>", name: "<repo>") {issue(number: <parent n>) {subIssuesSummary {total}}}}' --jq
+     .data.repository.issue.subIssuesSummary.total`.
+   - At 80 or more, detach its completed sub-issues first. List their ids: `gh api --paginate
+     'repos/<owner>/<repo>/issues/<parent n>/sub_issues?per_page=100' --jq '.[] | select(.state == "closed") | .id'`
+     (the REST `id`, not the issue number); detach each: `gh api -X DELETE
+     repos/<owner>/<repo>/issues/<parent n>/sub_issue -F sub_issue_id=<id>` (`-F`: the id is an integer). A detached
+     issue stays closed and keeps its label and Project item. Count again. The threshold leaves room for a whole
+     review's filings.
    Then, for each action:
    - Search for duplicates: `gh issue list -R <owner>/<repo> --label ai-layer --state open --search "<2-4 key words>"
      --json number,title`. If an open issue already covers it, add a comment with this review's evidence (`gh issue
      comment <n> -R <owner>/<repo> --body-file <file>`) instead of a new issue.
    - Otherwise write the body to a file in the working folder (the evidence: the divergence, plan and report paths;
-     the target file(s); the proposed change) and create a sub-issue of the parent:
-     `gh issue create -R <owner>/<repo> --type Task --label ai-layer --parent <parent n> --title "AI layer: <action>"
-     --body-file <file>` (`--type Bug` for a defect in a skill, hook or helper). It prints the issue URL.
+     the target file(s); the proposed change) and create it: `gh issue create -R <owner>/<repo> --type Task --label
+     ai-layer --parent <parent n> --title "AI layer: <action>" --body-file <file>` (`--type Bug` for a defect in a
+     skill, hook or helper) while the parent holds fewer than 100 sub-issues; with no room left (100, even after the
+     flush), leave out `--parent`: the label and the Project item are the grouping, so this is not a failure, and
+     the report says so. It prints the issue URL.
    - Add it to the Project with Tier S: `gh project item-add <project> --owner <owner> --url <issue URL> --format json
      --jq .id` gives the item id; then `gh project item-edit --id <item id> --project-id <project node id> --field-id
      <Tier field id> --single-select-option-id <S option id>`, with the ids from `gh project view <project> --owner
