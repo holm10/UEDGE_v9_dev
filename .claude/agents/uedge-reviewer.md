@@ -224,9 +224,11 @@ decisions there (D1-D7, the narrow reading of `unreachable`) as binding.
 1. **Freeze and final text** — the freeze entry exists and precedes the first impact run (the record's entry order
    and dates; the run directories' times). Recompute the final file's digest (`physics-change.md` → The freeze) and
    compare the frozen text with the final blocks: they may differ only by `Accepted` lines, the move each records (a
-   block to coupled, a dropped primary) and `Untaken` lines. Any other change after a run is a BLOCKER.
-2. **Acceptances** — every `Accepted` line has an Owner entry in Findings and decisions with its source; one without
-   is a BLOCKER.
+   block to coupled, a dropped primary), the owner's per-family `Intermediate` exceptions that go with them, and
+   `Untaken` lines. Any other change after a run (a new `Check` part, family, block or `Variant blocks` entry: a
+   re-declaration) is a BLOCKER.
+2. **Acceptances** — every `Accepted` line, and every per-family `Intermediate` exception not in the frozen text,
+   has an Owner entry in Findings and decisions with its source; one without is a BLOCKER.
 3. **The impact report** — `shasum -a 256 <out>/impact.md` (or `regen.md`) equals the digest of the line the record or
    the PR's `Impact:` line gives, and the report says exit 0 with every problem resolved; the final run judged
    `--variants all` (and `--owner-variants` when the declaration names an owner family). Read the excluded runs and
