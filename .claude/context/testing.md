@@ -1131,7 +1131,10 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   Not a required check (a path-filtered required check stays pending, above); the guard's required `Coverage:` line
   is the required half. A refactor's `Guard: none` with `Families: all` runs every family, one leg each (owner (c)).
   Run time per leg on the runner: *assumed* (no run yet; T344 S8 measured 0.53 job-s per run on an M4 Pro, d_c's
-  1168 runs the largest leg), measured by the first run.
+  1168 runs the largest leg), measured by the first run. The workflow runs the PR's own `impact.py`, and neither it
+  nor the guard checks that a `deferred` `Untaken` line's owner acceptance exists: that stays the reviewer's check
+  against the ticket record (Owner entry). The plan job takes `git merge-base HEAD <PR base sha>`, so a head
+  without a common history with the base fails there (exit, no verdict), never passes.
 - **The Actions policy the reference guard needs** (T360): since 2026-12-02 GitHub blocks `pull_request_target` in a
   public repository that has no Actions event policy of its own. From 2026-12-03 17:22 UTC every guard run ended in
   `startup_failure` until the owner added policy 21615 the same day: name "Reference guard runs on
