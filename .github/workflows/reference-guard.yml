@@ -2,8 +2,10 @@ name: yldot reference guard
 
 # The reference guard of the yldot suite (epic AIUE-9, PRD section 7.6; AIUE-104). It runs
 # tests/yldot/tools/check_reference_change.py on every pull request: each change to the references, the tolerances,
-# the test code or the four yldot workflows needs its declaration line in the PR description (Default results:
-# changed, Test criteria: changed, Test criteria: loosened; .claude/context/testing.md). The job "reference guard" is
+# the test code or the five yldot workflows needs its declaration line in the PR description (Default results:
+# changed with its Impact line, Test criteria: changed, Test criteria: loosened), and each added or modified .m, .F90
+# or .f source outside tests/ the Coverage line of impact.py coverage (T358; coverage-check.yml runs the check
+# itself); .claude/context/testing.md. The job "reference guard" is
 # a required check on v9-develop (ruleset A); CODEOWNER approval of a loosening is ruleset B.
 #
 # pull_request_target, so the PR cannot change the judge: GitHub takes this workflow file and the checkout from the

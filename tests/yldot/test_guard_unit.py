@@ -2042,3 +2042,106 @@ def test_stored_names_the_group(tmp_path):
     m, _ = make_ref(tmp_path, "fam", {"bbb.a": ("SENSITIVE", 1), "bbb.b": ("EQSET", 24)})
     assert {g for g, _ in guard.stored(m, "steady", "bbb.a")} == {"variants"}
     assert {g for g, _ in guard.stored(m, "steady", "bbb.b")} == {"eqset"}
+
+
+# ---------------------------------------------------------------- the Coverage line (T358)
+
+COV = "Coverage: docs/physics_specs/newterm.md exit 0 sha256 " + HEX
+COV_DESC = "Coverage: description exit 0 sha256 " + HEX
+
+
+@pytest.mark.parametrize("path, status, kind", [
+    ("bbb/pandf.m", "M", "coverage"),
+    ("bbb/new_term.m", "A", "coverage"),
+    ("com/blas.f", "M", "coverage"),
+    ("bbb/module.F90", "A", "coverage"),
+    ("bbb/pandf.m", "T", "coverage"),
+    ("bbb/old.m", "D", None),  # a deletion leaves no changed line
+    ("bbb/pandf.F", "M", None),  # generated
+    ("bbb/bbb.v", "M", None),
+    ("tests/yldot/families/fam/x.f", "M", "changed"),  # under tests/: the guarded set's own rule
+    ("tests/other/x.m", "M", None),
+    ("setup.py", "M", None),
+    (".github/workflows/coverage-check.yml", "M", "loosened"),
+    (".github/workflows/coverage-check.yml", "A", "loosened"),
+])
+def test_coverage_path_class(path, status, kind):
+    assert guard.path_class(path, status) == kind
+
+
+@pytest.mark.parametrize("text, source", [
+    (COV, "docs/physics_specs/newterm.md"),
+    (COV_DESC, "description"),
+    ("coverage: description exit 0 sha256 " + HEX, "description"),  # impact.py's printed form
+    ("- **" + COV + "**", "docs/physics_specs/newterm.md"),
+    ("Coverage: `description` exit 0 sha256 `" + HEX.upper() + "`.", "description"),
+])
+def test_coverage_line_accepted(text, source):
+    got = guard.parse_coverage(text)
+    assert got == {"lines": [{"source": source, "digest": HEX}], "malformed": []}
+
+
+@pytest.mark.parametrize("text", [
+    COV.replace("exit 0", "exit 3"),
+    COV_DESC.replace(HEX, HEX[:62]),
+    "Coverage: docs/T361-x/T358-y/record.md exit 0 sha256 " + HEX,  # a record is not readable in CI
+    "Coverage: .claude/work/T1/declaration.md exit 0 sha256 " + HEX,
+    "Coverage: description",
+    "Coverage: not applicable: comments only",  # no such form
+])
+def test_coverage_line_malformed(text):
+    got = guard.parse_coverage(text)
+    assert got["lines"] == [] and len(got["malformed"]) == 1
+
+
+@pytest.mark.parametrize("body, code, note", [
+    ("", 1, None),
+    (COV, 0, None),
+    (COV_DESC, 0, None),
+    ("- " + COV_DESC, 0, None),
+    (COV.replace("exit 0", "exit 3"), 1, "a Coverage line not in the form"),
+    ("```\n" + COV + "\n```", 1, None),  # hidden: a fence
+    ("<!-- " + COV + " -->", 1, None),  # hidden: a comment
+    (REGEN, 1, None),  # an Impact line is not a Coverage line
+])
+def test_coverage_rule(repo, body, code, note):
+    """A change to a Fortran source needs a well-formed Coverage line anywhere in the description."""
+    repo.write("bbb/pandf.m", "      x = 1\n")
+    code_got, v, text = repo.check(body)
+    assert code_got == code, text
+    assert reqs(v) == {"coverage"}
+    assert v["missing"] == ([] if code == 0 else [guard.COVERAGE_MISSING])
+    assert v["codeowner_approval"] is False
+    if note:
+        assert any(note in n for n in v["notes"]), v["notes"]
+    if code == 1:
+        assert "missing: " + guard.COVERAGE_MISSING in text.splitlines()
+
+
+def test_coverage_line_unneeded_is_a_note(repo):
+    repo.write("README.md", "new\n")
+    code, v, text = repo.check(COV_DESC)
+    assert code == 0 and v["required"] == [] and v["present"] == ["Coverage:"], text
+    assert "'Coverage:' is declared but this change does not need it" in v["notes"]
+
+
+def test_coverage_line_is_not_a_justification(repo):
+    repo.write(G + "tools/fetch_data.py", "x = 2\n")
+    code, v, _ = repo.check("Test criteria: changed\n" + COV_DESC)
+    assert code == 1 and v["missing"] == ["Test criteria: changed (with a justification)"]
+
+
+def test_coverage_with_other_requirements(repo):
+    """A Fortran change beside a test-code change needs both, in ORDER."""
+    repo.write("com/x.f", "      y = 2\n")
+    repo.write(G + "harness/state.py", "x = 2\n")
+    code, v, text = repo.check("Test criteria: changed: c\nTest criteria: loosened: l\n")
+    assert code == 1 and v["required"] == ["Coverage:", "Test criteria: changed", "Test criteria: loosened"], text
+    assert v["missing"] == [guard.COVERAGE_MISSING]
+    code, v, _ = repo.check("Test criteria: changed: c\nTest criteria: loosened: l\n" + COV_DESC)
+    assert code == 0 and v["present"] == ["Coverage:", "Test criteria: changed", "Test criteria: loosened"]
+
+
+def test_fortran_suffixes_shared_with_impact():
+    import impact
+    assert impact.FORTRAN_SUFFIXES is guard.FORTRAN_SUFFIXES

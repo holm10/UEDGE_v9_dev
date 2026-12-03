@@ -1,5 +1,6 @@
 """Check a result-moving change against its declared impact on the yldot references (epic T161; trackers T263 parse,
-diff; T264 switch, regen-check; T344 coverage).
+diff; T264 switch, regen-check; T344 coverage; T359 derived equation-off blocks; T358 Guard: none and coverage in
+CI).
 
 Usage (from a checkout whose tests/yldot is the change's, references/ aside):
     python impact.py parse DECLARATION
@@ -9,7 +10,9 @@ Usage (from a checkout whose tests/yldot is the change's, references/ aside):
                             [--owner-variants] [--jobs N] --out DIR
     python impact.py regen-check --declaration FILE --guard KEY|diff --before REV --after REV|DIR --out DIR
     python impact.py coverage --declaration FILE [--from-commit BASE] [--change REV] [--variants all|none]
-                              [--owner-variants] [--jobs N] --out DIR
+                              [--owner-variants] [--families F[,F...]] [--jobs N] --out DIR
+    python impact.py coverage-plan --body FILE [--from-commit BASE] [--change REV] --out DIR
+    python impact.py coverage-merge --plan DIR --out DIR [SHARD_DIR ...]
     <built python> impact.py _child --family F --out FILE [--defaults] [--ids FILE] [--guards FILE]
 
 parse  reads every fenced ```impact block of DECLARATION (any markdown file: a spec, a plan, an RCA) and checks it
@@ -71,16 +74,32 @@ coverage (D7) every changed Fortran statement executed, or disposed of by an Unt
        is judged by its whole statement (initial and continuation lines: gcov counts a continued statement on one of
        them, P2; a fixed-form line with a tab in columns 1-6 is a continuation only when blanks precede the tab and a
        digit 1-9 follows it, gfortran's tab form): not executable (blank, comment, preprocessor, declaration, format,
-       an F90 module's module/private/public line, a statement function whose name its unit types as a scalar,
-       else/endif/enddo/continue/end/contains: no verdict, unless gcov records the line, as for a labelled
-       continue, END SUBROUTINE or an automatic array's declaration: then judged by its count);
+       an F90 module's module/private/public line, an entry statement, a statement function whose name its unit
+       types as a scalar, else/endif/enddo/continue/end/contains: no verdict, unless gcov records the line, as for a
+       labelled continue, END SUBROUTINE, an automatic array's declaration or (GCC 15) an entry statement: then
+       judged by its count; Linux GCC 13.3 and macOS GCC 15.2 record the same lines but entry, T358 P2);
        executed (a record in the span with a count > 0); untaken: count 0, not compiled in this build (no .gcno for
        the file, or no record inside a #if branch of the compiled text), no record (outside one), unmapped. Branches
        on a changed statement are reported, never gating. Runs that do not finish ok are listed (no counts from a
-       killed child). No changed Fortran lines: nothing is built, exit 0. Refusals as diff. Writes DIR/coverage.md
+       killed child). No changed Fortran lines: nothing is built, exit 0. A Guard: none block runs as a diff block
+       (its Families, one pass). --families: only those families of the declaration (a CI shard; others refused,
+       exit 1). Refusals as diff, except that the references are only checked in the working tree against REV's
+       (the runs are counted, not judged: a change that regenerates references is covered). Writes DIR/coverage.md
        and coverage.json, copies the changed sources and their compiled text to DIR/sources (DIR/src, the scratch
        tree, is removed), prints `coverage: <declaration> exit <code> sha256 <digest of coverage.md>` (not an Impact:
        line).
+coverage-plan (the coverage-check workflow's plan job, T358) reads the Coverage line of the PR description in --body
+       (check_reference_change.parse_coverage, outside comments and fences): exactly one declaration source, a
+       docs/physics_specs/....md of the checkout or `description` (the description's own ```impact blocks, its HTML
+       comments dropped); writes it to DIR/declaration.md, checks it as parse does (exit 1) and writes DIR/plan.json:
+       base, change, changed files and the shards (coverage_shards: one per full-store family of the declaration,
+       the largest first, and one `owner` shard with the sketch-store families). No changed Fortran line: no shard,
+       no Coverage line needed, exit 0.
+coverage-merge (its merge job) reads each SHARD_DIR/coverage.json (coverage --families on the shard's families), refuses
+       (exit 2) a shard of another base, change or changed files, and a plan family no shard ran; one entry per
+       statement (executed when any shard executed it, its largest count), the declaration's Untaken lines applied
+       after the merge; writes DIR/coverage.md and coverage.json, prints `coverage: <source> exit <code> sha256
+       <digest>`, the Coverage line's form.
 _child runs inside the built venv: one family's defaults and/or the variant ids listed in a JSON file, each in a
        fresh child, every comparison against a STORED reference (a live default would carry the change on both sides);
        with --guards FILE, those guards on in every run.
@@ -101,8 +120,10 @@ combination sets, their recorded applied value replayed:
 Declaration (a fenced block opened by a line ```impact and closed by ```; `Key: value`, a line starting with a space
 continues the previous key, one entry per line for the list keys):
     Guard          diff (a bug fix: the only block of its file), <pkg>.<name>=<number> (a tagged +input/+maybeinput
-                   variable of the inventory, the value that turns the guard on), or all (every guard on: required with
-                   two or more switch guards, and its Families and blocks cover the union of theirs)
+                   variable of the inventory, the value that turns the guard on), all (every guard on: required with
+                   two or more switch guards, and its Families and blocks cover the union of theirs), or none (T358:
+                   a change that moves no result, a refactor; the only block of its file; only Families, Description
+                   and Untaken, Families `all` = every family with references; only parse and coverage take it)
     Check          yldot, flag difference, or both (comma-separated): the parts the change may move; a part with
                    no Blocks / Flag blocks key of its own moves only in the runs that Variant blocks names (never
                    on the defaults) and needs a Variant blocks entry (any one, of any family, waives the refusal)
@@ -198,6 +219,9 @@ CONFIGS = rm.CONFIGS
 PARTS = ("yldot", "flag difference")
 PART_KEYS = {"yldot": "Blocks", "flag difference": "Flag blocks"}
 REQUIRED = ("Guard", "Check", "Configs", "Families", "Description")
+REQUIRED_NONE = ("Guard", "Families", "Description")  # Guard: none (T358): a change that predicts no result
+NONE_FORBIDDEN = ("Check", "Configs", "Blocks", "Flag blocks", "Cells", "Variant", "Variant blocks", "Intermediate",
+                  "Accepted")
 OPTIONAL = ("Blocks", "Flag blocks", "Cells", "Variant", "Variant blocks", "Intermediate", "Accepted", "Untaken")
 LIST_KEYS = ("Blocks", "Flag blocks", "Cells", "Variant", "Variant blocks", "Accepted", "Untaken")
 JUDGED = ("SENSITIVE", "EQSET", "INERT")
@@ -211,7 +235,7 @@ ACCEPTED_RE = re.compile(r"^(\w+)(?: (?!flag\b|yldot\b)(\S+))?(?: (yldot|flag di
 ACCEPTED_ITEM_RE = re.compile(r"^(\w+):(\S+) \((.+)\)$")
 UNOBSERVABLE_RE = re.compile(r"^unobservable \((.+)\)$")
 VARIANT_BLOCKS_RE = re.compile(r"^(\w+) (\S+): (.+)$")
-FORTRAN_SUFFIXES = (".m", ".F90", ".f")  # the changed sources coverage judges (.F is generated, .v is not code)
+FORTRAN_SUFFIXES = crc.FORTRAN_SUFFIXES  # the changed sources coverage judges (one list with the guard, T358)
 UNTAKEN_RE = re.compile(r"^([\w./-]+\.(?:m|F90|f)):(\d+)(?:-(\d+))? (deferred|unreachable) (.+)$")
 DEFERRED_RE = re.compile(r"^T(\d+) \(([^,()]+), (\d{4}-\d{2}-\d{2}), (.+)\)$")
 UNREACHABLE_RE = re.compile(r"^\((.+); ([\w./-]+:\d+(?:-\d+)?)\)$")
@@ -229,6 +253,7 @@ HOOK_PRE, HOOK_POST = "impact:guard_pre", "impact:guard_post"  # tools/ is on th
 EQ_OFF = {"ni": "bbb.fdtnixy", "up": "bbb.fdtupxy", "te": "bbb.fdttexy", "ti": "bbb.fdttixy", "ng": "bbb.fdtngxy",
           "tg": "bbb.fdttgxy"}
 EQ_OF_OFF = {v: k for k, v in EQ_OFF.items()}
+NONE_ONLY = "a Guard: none block predicts no result: only parse and coverage take it"
 OWNER = ("a block moved outside the declaration, or a declared one did not: ask the owner; fix the code, or record "
          "an Accepted line with an Owner decision in the ticket record. Never widen a declaration to pass.")
 
@@ -265,7 +290,7 @@ class Impact:
 
     @property
     def switch(self):
-        return self.guard not in ("diff", "all")
+        return self.guard not in ("diff", "all", "none")
 
     @property
     def guard_key(self):
@@ -401,7 +426,7 @@ def parse_keys(text):
             raise ValueError("unknown key {}".format(key))
         keys[key] = [value.strip()] if key in LIST_KEYS else value.strip()
         last = key
-    missing = [k for k in REQUIRED if k not in keys]
+    missing = [k for k in (REQUIRED_NONE if keys.get("Guard") == "none" else REQUIRED) if k not in keys]
     if missing:
         raise ValueError("keys missing {}".format(missing))
     return keys
@@ -427,8 +452,8 @@ def build(keys, source):
     if not keys["Description"].strip():
         raise ValueError("Description is empty: it must give the route of every coupled block")
     d = Impact(source, keys, guard=keys["Guard"], description=keys["Description"])
-    d.check = rm.split_list(keys["Check"])
-    d.configs = rm.split_list(keys["Configs"])
+    d.check = rm.split_list(keys.get("Check", ""))
+    d.configs = rm.split_list(keys.get("Configs", ""))
     d.families = rm.split_list(keys["Families"])
     for part, key in PART_KEYS.items():
         if key in keys:
@@ -548,13 +573,26 @@ def variant_entry_problems(d, where, family, vid, fx, base):
     return out, valid
 
 
+def none_problems(d, fx):
+    """Every defect of a Guard: none block (T358): Families (every family with references, or all) and Description;
+    no key that predicts a result; Untaken lines allowed."""
+    out = ["Guard none predicts no result: {} is not allowed (use Guard diff or a switch to declare one)".format(k)
+           for k in NONE_FORBIDDEN if k in d.keys]
+    if not d.families or len(set(d.families)) != len(d.families):
+        out.append("Families {} empty or repeated".format(d.families))
+    out += ["Families: {} is not a family with references".format(f) for f in d.families if f not in fx.stores]
+    return out
+
+
 def block_problems(d, fx):
     """Every defect of one block taken alone."""
+    if d.guard == "none":
+        return none_problems(d, fx)
     out = []
     if d.guard not in ("diff", "all"):
         hit = GUARD_RE.match(d.guard)
         if not hit:
-            out.append("Guard {!r}: need diff, all or <pkg>.<name>=<number>".format(d.guard))
+            out.append("Guard {!r}: need diff, all, none or <pkg>.<name>=<number>".format(d.guard))
         else:
             var = fx.inventory.get(hit.group(1))
             if var is None:
@@ -639,15 +677,19 @@ def problems(decls, fx, root=None):
     paths are checked in (default this checkout)."""
     out = []
     root = Path(root) if root is not None else SUITE.parents[1]
+    for d in decls:  # Guard: none's Families: all is every family with references (owner, T358 (c))
+        if d.guard == "none" and d.families == ["all"]:
+            d.families = sorted(fx.stores)
     for d in decls:
         out += ["{}: {}".format(d.source, p) for p in block_problems(d, fx)]
         out += ["{}: Untaken names {}: no such file in the tree".format(d.source, u.path) for u in d.untaken
                 if not (root / u.path).is_file()]
     guards = [d for d in decls if d.switch]
     alls = [d for d in decls if d.guard == "all"]
-    diffs = [d for d in decls if d.guard == "diff"]
+    diffs = [d for d in decls if d.guard in ("diff", "none")]
     if diffs and len(decls) > 1:
-        out.append("a Guard: diff block must be the only block of its file ({} blocks)".format(len(decls)))
+        out.append("a Guard: {} block must be the only block of its file ({} blocks)".format(diffs[0].guard,
+                                                                                          len(decls)))
     keys = [d.guard_key for d in guards]
     for k in sorted({k for k in keys if keys.count(k) > 1}):
         out.append("Guard {} in more than one block".format(k))
@@ -1339,14 +1381,17 @@ def tasks_of(families, ids, out, jobs, weight=mr.family_weight):
     return tasks
 
 
-def references_problem(base, change, root, run=mr.run):
+def references_problem(base, change, root, run=mr.run, why="impact is checked against the base's references"):
     """Why the stored references cannot judge the change, or None: they must be the base's at the change and in the
-    working tree (an impact check runs before any regeneration)."""
-    for args, what in (([base, change], "between {} and {}".format(base[:12], change[:12])),
-                       ([base], "between {} and the working tree".format(base[:12]))):
+    working tree (an impact check runs before any regeneration). With base == change: only the working tree against
+    the change (coverage, whose runs are counted, not judged)."""
+    pairs = [([base], "between {} and the working tree".format(base[:12]))]
+    if base != change:
+        pairs.insert(0, ([base, change], "between {} and {}".format(base[:12], change[:12])))
+    for args, what in pairs:
         rc, _, err = run(["git", "-C", str(root), "diff", "--quiet"] + args + ["--", "tests/yldot/references"])
         if rc == 1:
-            return "tests/yldot/references differs {}: impact is checked against the base's references".format(what)
+            return "tests/yldot/references differs {}: {}".format(what, why)
         if rc != 0:
             raise Stop(2, "git diff failed: {}".format(err.strip()))
     return None
@@ -1373,6 +1418,8 @@ def diff(args, run=mr.run, stream=mr.stream):
     families = rm.referenced()
     fx = facts(families)
     bad = problems(decls, fx)
+    if not bad and decls[0].guard == "none":
+        bad.append(NONE_ONLY)
     if not bad and (len(decls) != 1 or decls[0].guard != "diff"):
         bad.append("diff mode takes one Guard: diff block")
     if bad:
@@ -1590,6 +1637,8 @@ def switch(args, run=mr.run, stream=mr.stream):
     bad = problems(decls, fx)
     if not bad and any(d.guard == "diff" for d in decls):
         bad.append("a Guard: diff block: use diff mode")
+    if not bad and any(d.guard == "none" for d in decls):
+        bad.append(NONE_ONLY)
     if bad:
         raise Stop(1, "invalid declaration:\n  " + "\n  ".join(bad))
     change = mr.resolve(args.change, root, run)
@@ -1854,6 +1903,8 @@ def regen_check(args, run=mr.run):
         raise Stop(2, "--guard {}: no such block in {} (guards {})".format(args.guard, args.declaration,
                                                                          [d.guard for d in decls]))
     d = pick[0]
+    if d.guard == "none":
+        raise Stop(1, NONE_ONLY)
     out = fresh_out(args.out)
     before_sha = mr.resolve(args.before, root, run)
     before = crc.manifests_at(root, before_sha)
@@ -1907,8 +1958,10 @@ ASSIGNMENT_RE = re.compile(r"^\w+\s*(\([^=]*\))?\s*=[^=]")
 BLOCK_RE = re.compile(r"^(else|end\s*if(\s+\w+)?|end\s*do(\s+\w+)?|continue|end|contains|"
                       r"end\s*(subroutine|function|module|program|select|where|type|interface|forall|block)\b.*)$")
 LABEL_RE = re.compile(r"^\d+\s+")
-# no gcov record (T344 round 1): a format statement, an F90 module header, module procedure, private, public
-SPECIFICATION_RE = re.compile(r"^(module\s+\w+|module\s+procedure\b.*|(private|public)(\s*::.*|\s+\w[\w\s,]*)?)$")
+# no gcov record (T344 round 1): a format statement, an F90 module header, module procedure, private, public; an
+# entry statement (GCC 13 on Linux gives none, GCC 15 one, which then wins: T358 probe, T361-B2 P2)
+SPECIFICATION_RE = re.compile(r"^(module\s+\w+|module\s+procedure\b.*|(private|public)(\s*::.*|\s+\w[\w\s,]*)?|"
+                              r"entry\s+\w+.*)$")
 FORMAT_RE = re.compile(r"^format\s*\(")
 STMT_FN_RE = re.compile(r"^([a-z_]\w*)\s*\(\s*[a-z_]\w*(\s*,\s*[a-z_]\w*)*\s*\)\s*=[^=]")  # on statement_text
 TYPE_RE = re.compile(r"^(double\s*precision|real|integer|logical|complex|character)\b(\s*\*\s*(\d+|\([^)]*\)))?"
@@ -2024,9 +2077,9 @@ def statement_span(lines, n, form):
 def not_executable(line, form):
     """Why a statement's initial line is not executable (no verdict), or None: blank, a comment, a preprocessor line
     (c!include, c!ifdef ... in .m after m2f), a declaration, a format statement, a specification line of an F90 module
-    (module <name>, module procedure, private, public), or a block-structure line gcov gives no record (else, endif,
-    enddo, continue, end, end <unit>, contains; T344 probe P2). A statement function needs its unit's declarations:
-    statement_function."""
+    (module <name>, module procedure, private, public, entry), or a block-structure line gcov gives no record (else,
+    endif, enddo, continue, end, end <unit>, contains; T344 probe P2). A statement function needs its unit's
+    declarations: statement_function."""
     if not line.strip():
         return "blank"
     if is_comment(line, form):
@@ -2247,16 +2300,17 @@ def coverage_exit(entries):
 
 
 def coverage_passes(decls, fx, ids, skipped, out, jobs, weight=None):
-    """The evaluations coverage runs, as [{"name", "dir", "guards", "families", "ids", "tasks"}]: a Guard: diff block's
-    Families (defaults, Variant bases, judged variants: ids); for switch guards, switch_runs' guards-off pass over the
-    union of the guard blocks' Families, each guard alone on its block's Families, and all guards on the Guard: all
-    block's (the cumulative sets are not repeated: their lines are the union of the alone and all runs)."""
+    """The evaluations coverage runs, as [{"name", "dir", "guards", "families", "ids", "tasks"}]: a Guard: diff (or
+    none) block's Families (defaults, Variant bases, judged variants: ids); for switch guards, switch_runs' guards-off
+    pass over the union of the guard blocks' Families, each guard alone on its block's Families, and all guards on the
+    Guard: all block's (the cumulative sets are not repeated: their lines are the union of the alone and all runs)."""
     weight = weight or mr.family_weight
-    if len(decls) == 1 and decls[0].guard == "diff":
+    if len(decls) == 1 and decls[0].guard in ("diff", "none"):
+        g = decls[0].guard
         fam = list(decls[0].families)
         pid = {f: ids.get(f, []) for f in fam}
-        return [{"name": "diff", "dir": "diff", "guards": [], "families": fam, "ids": pid,
-                 "tasks": tasks_of(fam, pid, out / "diff", jobs, weight)}]
+        return [{"name": g, "dir": g, "guards": [], "families": fam, "ids": pid,
+                 "tasks": tasks_of(fam, pid, out / g, jobs, weight)}]
     union_f = []
     for d in decls:
         if d.switch:
@@ -2274,6 +2328,29 @@ def coverage_passes(decls, fx, ids, skipped, out, jobs, weight=None):
         passes.append({"name": p["name"], "dir": p["dir"], "guards": p["guards"], "families": fam, "ids": pid,
                        "tasks": tasks_of(fam, pid, out / p["dir"], jobs, weight)})
     return passes
+
+
+def coverage_scope(decls):
+    """Every family of the declaration's blocks, in their order: the families coverage runs."""
+    scope = []
+    for d in decls:
+        scope += [f for f in d.families if f not in scope]
+    return scope
+
+
+def restrict_passes(passes, subset, out, jobs, weight=None):
+    """The passes limited to the families of subset (coverage --families, one CI shard; None: all), passes left with
+    no family dropped."""
+    if subset is None:
+        return passes
+    weight = weight or mr.family_weight
+    kept = []
+    for p in passes:
+        fam = [f for f in p["families"] if f in subset]
+        if fam:
+            pid = {f: p["ids"].get(f, []) for f in fam}
+            kept.append(dict(p, families=fam, ids=pid, tasks=tasks_of(fam, pid, out / p["dir"], jobs, weight)))
+    return kept
 
 
 class CoverageScratch(ImpactScratch):
@@ -2453,23 +2530,31 @@ def coverage(args, run=mr.run, stream=mr.stream):
     if changed:
         owner = mr.owner_assets(families, SUITE)
         mr.check_tree(change, root, families, run, {"tests/yldot/" + p for a in owner.values() for p in a})
-        problem = references_problem(base, change, root, run)
+        # the change's own references (a PR may regenerate them): the runs are counted, not judged (T358)
+        problem = references_problem(change, change, root, run, why="coverage runs the change's references")
         if problem:
             raise Stop(1, problem)
         rc = stream([sys.executable, str(Path(__file__).resolve().parent / "fetch_data.py"), "--check"] + families)
         if rc != 0:
             raise Stop(1, "the reference files are not all present: run tests/yldot/tools/fetch_data.py {}".format(
                 " ".join(families)))
+    scope = coverage_scope(decls)
+    subset = None
+    if getattr(args, "families", None):
+        subset = rm.split_list(args.families)
+        outside = [f for f in subset if f not in scope]
+        if outside:
+            raise Stop(1, "--families {}: not in the declaration's coverage scope {}".format(outside, scope))
+        meta["families_subset"] = subset
     out = fresh_out(args.out)
     if changed:
         gcov = gcov_executable(run)
-        scope, bases = [], {}
+        bases = {}
         for d in decls:
-            scope += [f for f in d.families if f not in scope]
             for f, vid in d.variant.items():
                 bases.setdefault(f, set()).add(vid)
         ids, skipped = selection(scope, fx.manifests, bases, args.variants, args.owner_variants)
-        passes = coverage_passes(decls, fx, ids, skipped, out, args.jobs)
+        passes = restrict_passes(coverage_passes(decls, fx, ids, skipped, out, args.jobs), subset, out, args.jobs)
         scratch = CoverageScratch(change, out, root, run, stream)
         not_ok = []
         try:
@@ -2531,6 +2616,152 @@ def coverage(args, run=mr.run, stream=mr.stream):
     return code
 
 
+# ---------------------------------------------------------------- coverage in CI (T358 Step 2)
+
+
+def declaration_text(source, body, root):
+    """The declaration a Coverage line names: the PR description (its HTML comments dropped, so a commented-out block
+    does not count) or a docs/physics_specs/….md of the checkout."""
+    if source == "description":
+        return re.sub(r"<!--.*?(?:-->|\Z)", "", body, flags=re.DOTALL)
+    path = Path(root) / source
+    if not path.is_file():
+        raise Stop(1, "the Coverage line names {}, which the change does not hold".format(source))
+    return path.read_text()
+
+
+def coverage_shards(scope, manifests, weight=None):
+    """[{"name", "families"}]: one shard per full-store family of the scope (the largest first), and one "owner" shard
+    with the sketch-store families (their defaults only without --owner-variants)."""
+    weight = weight or mr.family_weight
+    full = sorted((f for f in scope if manifests[f]["store"] == "full"), key=lambda f: (-weight(f), f))
+    owner = [f for f in scope if manifests[f]["store"] != "full"]
+    return [{"name": f, "families": [f]} for f in full] + ([{"name": "owner", "families": owner}] if owner else [])
+
+
+def coverage_plan(args, run=mr.run):
+    """The coverage workflow's plan job: the PR's Coverage line (one source), its declaration written to
+    DIR/declaration.md and checked, the changed Fortran lines, and DIR/plan.json {"source", "base", "change",
+    "changed_files", "shards"}; no changed line: no shard (and no Coverage line needed)."""
+    root = SUITE.parents[1]
+    body = Path(args.body).read_text()
+    change = mr.resolve(args.change, root, run)
+    base = mr.resolve(args.from_commit, root, run) if args.from_commit else merge_base(change, root, run)
+    changed = changed_lines(base, change, root, run) if base != change else {}
+    out = fresh_out(args.out)
+    plan = {"source": None, "base": base, "change": change, "changed_files": sorted(changed), "shards": []}
+    if changed:
+        cov = crc.parse_coverage(crc.strip_noise(body))
+        sources = sorted({x["source"] for x in cov["lines"]})
+        if len(sources) != 1:
+            raise Stop(1, "need one Coverage line naming the declaration ('{}'), found {}{}".format(
+                crc.COVERAGE_FORM, sources or "none", "; not in the form: {}".format(cov["malformed"])
+                if cov["malformed"] else ""))
+        plan["source"] = sources[0]
+        (out / "declaration.md").write_text(declaration_text(sources[0], body, root))
+        try:
+            decls = load(out / "declaration.md")
+        except (OSError, ValueError) as e:
+            raise Stop(1, "the declaration ({}): {}".format(sources[0], e))
+        fx = facts(rm.referenced())
+        bad = problems(decls, fx)
+        if bad:
+            raise Stop(1, "invalid declaration ({}):\n  ".format(sources[0]) + "\n  ".join(bad))
+        plan["shards"] = coverage_shards(coverage_scope(decls), fx.manifests)
+    (out / "plan.json").write_text(json.dumps(plan, indent=1) + "\n")
+    print("changed Fortran files: {}".format(", ".join(plan["changed_files"]) or "none"))
+    print("shards: {}".format(json.dumps([x["name"] for x in plan["shards"]])))
+    return 0
+
+
+def merge_entries(shards):
+    """One entry per changed statement (path, m_lines) over the shards' entries: an executed one with the largest
+    count when any shard executed it (branches taken: the largest over the shards that executed it), else the first;
+    dispositions cleared (the merge disposes again)."""
+    merged, order = {}, []
+    for entries in shards:
+        for e in entries:
+            k = (e["path"], tuple(e["m_lines"]))
+            if k not in merged:
+                merged[k] = dict(e)
+                order.append(k)
+                continue
+            m = merged[k]
+            if e["verdict"] == "executed" and (m["verdict"] != "executed" or (e["count"] or 0) > (m["count"] or 0)):
+                br = m["branches"] if m["verdict"] == "executed" else None
+                merged[k] = m = dict(e)
+                if br and e["branches"]:
+                    m["branches"] = [max(br[0], e["branches"][0]), e["branches"][1]]
+            elif e["verdict"] == "executed" and m["verdict"] == "executed" and e["branches"] and m["branches"]:
+                m["branches"] = [max(m["branches"][0], e["branches"][0]), m["branches"][1]]
+    out = []
+    for k in sorted(order):
+        e = dict(merged[k], disposition=None)
+        out.append(e)
+    return out
+
+
+def coverage_merge(args):
+    """The coverage workflow's merge job: every shard's coverage.json (the base, change and changed files of the
+    plan; together the plan's families), one entry per statement (merge_entries), the declaration's Untaken lines
+    applied, coverage.md and coverage.json in --out, and the line `coverage: <source> exit <code> sha256 <digest>`."""
+    plan_dir = Path(args.plan)
+    try:
+        plan = json.loads((plan_dir / "plan.json").read_text())
+    except (OSError, ValueError) as e:
+        raise Stop(2, "the plan: {}".format(e))
+    untaken = []
+    if plan["shards"]:
+        try:
+            untaken = [u for d in load(plan_dir / "declaration.md") for u in d.untaken]
+        except (OSError, ValueError) as e:
+            raise Stop(1, "the declaration: {}".format(e))
+    shards, runs, covered = [], [], set()
+    meta = {"declaration": plan["source"] or "none", "base": plan["base"], "change": plan["change"], "times": {},
+            "changed_files": plan["changed_files"], "shards": [], "not_ok": [], "gcda_files": 0}
+    for d in args.shards:
+        try:
+            c = json.loads((Path(d) / "coverage.json").read_text())
+        except (OSError, ValueError) as e:
+            raise Stop(2, "shard {}: no coverage.json ({})".format(d, e))
+        m = c["meta"]
+        for k in ("base", "change", "changed_files"):
+            if m.get(k) != plan[k]:
+                raise Stop(2, "shard {}: {} {} is not the plan's {}".format(d, k, m.get(k), plan[k]))
+        sub = m.get("families_subset") or []
+        covered |= set(sub)
+        name = "+".join(sub) or Path(d).name
+        meta["shards"].append(name)
+        meta["not_ok"] += ["{}: {}".format(name, x) for x in m.get("not_ok", [])]
+        meta["gcda_files"] += m.get("gcda_files") or 0
+        meta["times"].update({"{} {}".format(name, k): v for k, v in m.get("times", {}).items()})
+        runs += [dict(r, name="{} {}".format(name, r["name"])) for r in c["runs"]]
+        shards.append(c["statements"])
+    want = {f for x in plan["shards"] for f in x["families"]}
+    if want - covered:
+        raise Stop(2, "no shard covered {} of the plan".format(sorted(want - covered)))
+    entries = merge_entries(shards)
+    out = fresh_out(args.out)
+    stale = dispose(entries, untaken)
+    code = coverage_exit(entries)
+    meta["exit"] = code
+    (out / "coverage.md").write_text(coverage_markdown(entries, stale, runs, meta))
+    digest = sha256_file(out / "coverage.md")
+    (out / "coverage.json").write_text(json.dumps({"meta": meta, "runs": runs, "statements": entries,
+                                                   "stale": [list(s) for s in stale],
+                                                   "coverage_md_sha256": digest}, indent=1) + "\n")
+    for e in entries:
+        if e["verdict"] == "untaken":
+            a, b = e["m_lines"]
+            print("untaken: {}:{} ({}){}".format(e["path"], a if a == b else "{}-{}".format(a, b), e["reason"],
+                                                 "; disposed: " + e["disposition"] if e["disposition"] else ""))
+    for t, why in stale:
+        print("stale Untaken line: {}: {}".format(t, why))
+    print("report: {} (sha256 {}) and {}".format(out / "coverage.md", digest, out / "coverage.json"))
+    print("coverage: {} exit {} sha256 {}".format(meta["declaration"], code, digest))
+    return code
+
+
 def parse_cmd(path):
     try:
         decls = load(path)
@@ -2582,8 +2813,18 @@ def main(argv):
     p.add_argument("--change", default="HEAD", help="the commit holding the change (default HEAD)")
     p.add_argument("--variants", choices=("all", "none"), default="all")
     p.add_argument("--owner-variants", action="store_true", help="also the sketch-store owner families' variants")
+    p.add_argument("--families", help="only these families of the declaration (comma-separated; a CI shard)")
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--out", required=True, help="an empty or new working directory")
+    p = sub.add_parser("coverage-plan", help="CI: read the PR's Coverage line, write its declaration and the shards")
+    p.add_argument("--body", required=True, help="a file holding the PR description")
+    p.add_argument("--from-commit", help="the base (default: the merge base of --change with origin/v9-develop)")
+    p.add_argument("--change", default="HEAD", help="the commit holding the change (default HEAD)")
+    p.add_argument("--out", required=True, help="an empty or new working directory")
+    p = sub.add_parser("coverage-merge", help="CI: merge the shards' coverage.json, apply Untaken, report")
+    p.add_argument("--plan", required=True, help="coverage-plan's --out directory")
+    p.add_argument("--out", required=True, help="an empty or new working directory")
+    p.add_argument("shards", nargs="*", help="each shard's coverage --out directory")
     p = sub.add_parser("_child", help="inside the built venv: evaluate")
     p.add_argument("--family", required=True)
     p.add_argument("--out", required=True)
@@ -2601,6 +2842,10 @@ def main(argv):
             return parse_cmd(args.declaration)
         if args.cmd == "regen-check":
             return regen_check(args)
+        if args.cmd == "coverage-plan":
+            return coverage_plan(args)
+        if args.cmd == "coverage-merge":
+            return coverage_merge(args)
         if args.jobs < 1:
             raise Stop(2, "--jobs {}: need at least 1".format(args.jobs))
         if args.cmd == "coverage":
