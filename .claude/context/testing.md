@@ -680,7 +680,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   macOS GCC 15; `else`, `endif`, `enddo`, `end` and an unlabelled `continue` have no record, subroutine headers and
   `return` have one; T344 probes, c7708dee; Linux GCC 13.3 (the ubuntu-24.04 runner's gfortran, in the yldot Linux
   image) records the same lines as macOS GCC 15.2 on all 52 `.F` of 1b2becb9 after the same run, executed state equal
-  on every line, except three `entry` statements of `bbb/oderhs.F` that only GCC 15 records (T361-B2 probe P2,
+  on every line, except three `entry` statements of `bbb/oderhs.m` that only GCC 15 records (T361-B2 probe P2,
   2026-12-03); a fixed-form line with a tab in columns 1-6 continues the statement only
   when blanks precede the tab and a digit 1-9 follows it, gfortran's tab form, probed with GCC 15): not executable
   (no verdict; also `format`, an F90 module's `module`/`private`/`public` lines, an `entry` statement and a statement
