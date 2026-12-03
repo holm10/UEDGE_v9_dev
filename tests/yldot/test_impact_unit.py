@@ -502,6 +502,159 @@ def test_accepted_blocks_listed_apart():
     assert "## Accepted (owner)" in md and "fa ti[1]: owner, 2026-11-29, rscalf" in md
 
 
+# T359: the derived flag difference of an equation-off timestep variant, and Accepted lines naming a run or a part
+FLAG_TE = {"te[1]": [[1, 1], [2, 1]]}
+
+
+def eqoff(run_id, text=None, yldot=None, flag=None, configs=("timestep",)):
+    """The judged run run_id of family fa (its defaults fire te[1] in yldot) with flag (and yldot) fired."""
+    text = text if text is not None else block()
+    r = judged(text, "fa", {"defaults": run(yldot=TE), run_id: run(configs, yldot=yldot, flag=flag)})
+    return r["runs"][run_id]
+
+
+COUPLED_TI = {"Blocks": ["fa: primary te[1]; coupled ti[1]"]}
+
+
+@pytest.mark.parametrize("run_id, over, flag, verdict, derived", [
+    ("bbb.fdttexy", {}, FLAG_TE, "expected", ["timestep flag difference: te[1]"]),
+    ("bbb.fdttexy=0.5", {}, FLAG_TE, "expected", ["timestep flag difference: te[1]"]),  # any value of the key
+    ("bbb.fdttixy", {}, FLAG_TE, "unexpected", []),  # another equation's off variant
+    ("bbb.fdttixy", COUPLED_TI, {"ti[1]": [[1, 1]]}, "expected", ["timestep flag difference: ti[1]"]),  # coupled
+    ("bbb.fdttexy", COUPLED_TI, {"ti[1]": [[1, 1]]}, "unexpected", []),  # ti[1] in te's off variant
+    ("bbb.fdttexy", {"Configs": "steady"}, FLAG_TE, "unexpected", []),  # timestep not among Configs
+    ("bbb.istepfc=4", {}, FLAG_TE, "unexpected", []),  # not an equation-off variant
+])
+def test_derived_equation_off(run_id, over, flag, verdict, derived):
+    r = eqoff(run_id, block(**over), flag=flag)
+    assert r["verdict"] == verdict, r["problems"]
+    assert r["derived"] == derived
+
+
+def test_derived_needs_yldot_in_check():
+    """A declaration that checks only the flag difference derives nothing (its blocks are the flag ones)."""
+    text = block(Check="flag difference", Blocks=None, **{"Flag blocks": ["fa: primary ti[1]"]})
+    r = judged(text, "fa", {"defaults": run(flag={"ti[1]": [[1, 1]]}), "bbb.fdttexy": run(("timestep",), flag=FLAG_TE)})
+    assert r["runs"]["bbb.fdttexy"]["derived"] == []
+    assert r["runs"]["bbb.fdttexy"]["verdict"] == "unexpected"
+
+
+def test_derived_not_in_steady_nor_yldot():
+    """Only the timestep flag difference is derived: the same block in steady, or in yldot, stays unexpected."""
+    r = eqoff("bbb.fdttexy", flag=FLAG_TE, configs=("steady", "timestep"))
+    assert r["derived"] == ["timestep flag difference: te[1]"]
+    assert [p["config"] for p in r["problems"]] == ["steady"]
+    r = eqoff("bbb.fdttexy", text=block(Blocks=["fa: primary te[1]"]), yldot={"ti[1]": [[1, 1]]})
+    assert r["verdict"] == "unexpected" and r["derived"] == []
+
+
+def test_derived_excludes_phi():
+    text = block(Blocks=["fa: primary phi[1]"])
+    r = judged(text, "fa", {"defaults": run(yldot={"phi[1]": [[1, 1]]}),
+                            "bbb.fdtphixy": run(("timestep",), flag={"phi[1]": [[1, 1]]})})
+    assert "fdtphixy" not in "".join(impact.EQ_OFF.values())
+    assert r["runs"]["bbb.fdtphixy"]["verdict"] == "unexpected" and r["runs"]["bbb.fdtphixy"]["derived"] == []
+
+
+def test_derived_not_on_the_base_run():
+    """A family whose base is the equation-off variant is judged as declared (agreement with run_mutations)."""
+    text = block(Variant=["bbb.fdttexy"])
+    r = judged(text, "fa", {"defaults": QUIET, "bbb.fdttexy": run(("timestep",), yldot=TE, flag=FLAG_TE)})
+    assert r["runs"]["bbb.fdttexy"]["base"] and r["runs"]["bbb.fdttexy"]["derived"] == []
+    assert r["runs"]["bbb.fdttexy"]["verdict"] == "unexpected"
+
+
+def test_derived_not_in_a_negative_control():
+    text = block(Families="fa, fb", Blocks=["fa: primary te[1]", "fb: primary ni[1]"])
+    r = judged(text, "fa", {"defaults": run(yldot=TE), "bbb.fdtnixy": run(("timestep",), flag={"ni[1]": [[1, 1]]})})
+    assert r["runs"]["bbb.fdtnixy"]["verdict"] == "unexpected"  # ni[1] is fb's, not fa's
+    text = block(Families="fb", Blocks=["fb: primary ni[1]"])
+    r = judged(text, "fa", {"defaults": QUIET, "bbb.fdttexy": run(("timestep",), flag=FLAG_TE)})
+    assert r["runs"]["bbb.fdttexy"]["verdict"] == "unexpected" and r["runs"]["bbb.fdttexy"]["derived"] == []
+
+
+def test_derived_listed_in_markdown():
+    text = block()
+    r = judged(text, "fa", {"defaults": run(yldot=TE), "bbb.fdttexy": run(("timestep",), flag=FLAG_TE)})
+    assert r["verdict"] == "expected"
+    md = impact.markdown(decls(text)[0], {"fa": r}, {"base": "b" * 40, "change": "c" * 40})
+    assert "## Derived (equation-off timestep variants)" in md
+    assert "- fa bbb.fdttexy: timestep flag difference: te[1]" in md
+
+
+def test_t267_switch_all_1_rejudged():
+    """T267's switch-all-1 (exit 3): its ti term (yldot primary ti[1] in d_mols_tg) fired the flag difference ti[1] in
+    bbb.fdttixy; with the derivation that run is expected."""
+    text = block(Blocks=["fa: primary ti[1]"])
+    r = judged(text, "fa", {"defaults": run(yldot={"ti[1]": [[3, 4]]}),
+                            "bbb.fdttixy": run(("timestep",), yldot={"ti[1]": [[3, 4]]}, flag={"ti[1]": [[3, 4]]})})
+    assert r["verdict"] == "expected" and impact.exit_code({"fa": r}) == 0
+    assert r["runs"]["bbb.fdttixy"]["derived"] == ["timestep flag difference: ti[1]"]
+
+
+@pytest.mark.parametrize("entry, want", [
+    ("fa bbb.fdttixy flag difference ti[1] (owner, 2026-12-03, w)",
+     ("fa", "bbb.fdttixy", "flag difference", "ti[1]", "owner, 2026-12-03, w")),
+    ("fa bbb.ts ti[1] (owner, 2026-12-03, w)", ("fa", "bbb.ts", None, "ti[1]", "owner, 2026-12-03, w")),
+    ("fa flag difference te[1] (owner, 2026-12-03, w)", ("fa", None, "flag difference", "te[1]",
+                                                         "owner, 2026-12-03, w")),
+    ("fa yldot ni[1] (owner, 2026-12-03, w)", ("fa", None, "yldot", "ni[1]", "owner, 2026-12-03, w")),
+    ("fa defaults yldot ni[1] (owner, 2026-12-03, w)", ("fa", "defaults", "yldot", "ni[1]", "owner, 2026-12-03, w")),
+])
+def test_accepted_part_parse(entry, want):
+    d = decls(block(Accepted=[entry]))[0]
+    assert d.accepted_parts == [want] and d.accepted == []
+
+
+@pytest.mark.parametrize("entry, match", [
+    ("fb bbb.ts yldot ti[1] (owner, 2026-12-03, w)", "fb is not in Families"),
+    ("fa bbb.nostored yldot ti[1] (owner, 2026-12-03, w)", "stores no variant bbb.nostored"),
+    ("fa bbb.ts yldot tz[1] (owner, 2026-12-03, w)", "not eq[species]"),
+    ("fa bbb.ts yldot tg[1] (owner, 2026-12-03, w)", "not a block of the stored reference"),
+    ("fa flag difference te[1] (owner, 2026-12-03, w)", None),  # a primary may be named with a part
+    ("fa defaults yldot ni[1] (owner, 2026-12-03, w)", None),
+])
+def test_accepted_part_refusals(entry, match):
+    found = refused(block(Accepted=[entry]))
+    if match is None:
+        assert found == []
+    else:
+        assert any(match in p for p in found), found
+
+
+@pytest.mark.parametrize("entry, run_id, verdict", [
+    ("fa bbb.fdttixy flag difference ti[1] (o, 2026-12-03, w)", "bbb.fdttixy", "expected"),
+    ("fa bbb.fdttixy ti[1] (o, 2026-12-03, w)", "bbb.fdttixy", "expected"),  # any part of that run
+    ("fa flag difference ti[1] (o, 2026-12-03, w)", "bbb.fdttixy", "expected"),  # any run, that part
+    ("fa bbb.fdttixy yldot ti[1] (o, 2026-12-03, w)", "bbb.fdttixy", "unexpected"),  # another part
+    ("fa bbb.fdtnixy flag difference ti[1] (o, 2026-12-03, w)", "bbb.fdttixy", "unexpected"),  # another run
+    ("fa bbb.fdttixy flag difference up[1] (o, 2026-12-03, w)", "bbb.fdttixy", "unexpected"),  # another block
+])
+def test_accepted_part_judged(entry, run_id, verdict):
+    """An Accepted line naming a run or part passes that block there only, listed apart; Check stays yldot."""
+    text = block(Accepted=[entry])
+    r = judged(text, "fa", {"defaults": run(yldot=TE), run_id: run(("timestep",), flag={"ti[1]": [[1, 1]]})})
+    x = r["runs"][run_id]
+    assert x["verdict"] == verdict, x["problems"]
+    assert x["accepted"] == (["timestep flag difference: ti[1]"] if verdict == "expected" else [])
+    assert decls(text)[0].check == ["yldot"]
+
+
+def test_accepted_part_never_passes_a_miss():
+    text = block(Accepted=["fa defaults yldot te[1] (o, 2026-12-03, w)"])
+    r = judged(text, "fa", {"defaults": QUIET})
+    assert r["verdict"] == "missed"
+
+
+def test_accepted_part_in_markdown_and_union():
+    text = block(Accepted=["fa bbb.fdttixy flag difference ti[1] (owner, 2026-12-03, why)"])
+    d = decls(text)[0]
+    r = judged(text, "fa", {"defaults": run(yldot=TE), "bbb.fdttixy": run(("timestep",), flag={"ti[1]": [[1, 1]]})})
+    md = impact.markdown(d, {"fa": r}, {"base": "b" * 40, "change": "c" * 40})
+    assert "- fa bbb.fdttixy flag difference ti[1]: owner, 2026-12-03, why" in md
+    assert impact.union([d], "all").accepted_parts == d.accepted_parts
+
+
 @pytest.mark.parametrize("intermediate, first, flagged", [
     ("resee", "resee", False), ("resee", "resco", True), ("none", None, False), ("none", "resee", True),
     ("resee; fa: none (owner, 2026-11-29, why)", None, False), (None, "resco", False)])
@@ -1426,19 +1579,29 @@ def test_coverage_passes_switch(tmp_path):
     assert all({t[0] for t in p["tasks"]} == set(p["families"]) for p in passes)
 
 
-def test_gcov_executable(monkeypatch):
+BREW_GCOV = (
+    "gcov (Homebrew GCC 15.2.0_1) 15.2.0\nJSON format version: 2\nCopyright (C) 2025 Free Software Foundation, Inc.\n"
+    "This is free software; see the source for copying conditions.  There is NO\nwarranty; not even for "
+    "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n"
+)
+UBUNTU_GCOV = BREW_GCOV.replace("Homebrew GCC 15.2.0_1) 15.2.0", "Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0").replace("2025", "2023")
+LLVM_GCOV = "Apple LLVM version 17.0.0\n  Optimized build.\n"
+
+
+@pytest.mark.parametrize("version, ok", [(BREW_GCOV, True), (UBUNTU_GCOV, True), (LLVM_GCOV, False), ("", False)])
+def test_gcov_executable(monkeypatch, version, ok):
     monkeypatch.delenv("GCOV", raising=False)
-    calls = []
 
     def run(cmd):
-        calls.append(cmd)
-        return (0, "15.2.0\n", "") if cmd[0] == "gfortran" else (0, "gcov (Homebrew GCC 15.2.0) 15.2.0\n", "")
+        return (0, "15.2.0\n", "") if cmd[0] == "gfortran" else (0, version, "")
 
-    assert impact.gcov_executable(run, which=lambda name: "/x/" + name) == "gcov-15"
-    assert impact.gcov_executable(run, which=lambda name: None) == "gcov"
-    with pytest.raises(impact.Stop, match="not GCC's gcov") as e:
-        impact.gcov_executable(lambda cmd: (0, "Apple LLVM version 17\n", ""), which=lambda name: None)
-    assert e.value.code == 2
+    if ok:
+        assert impact.gcov_executable(run, which=lambda name: "/x/" + name) == "gcov-15"
+        assert impact.gcov_executable(run, which=lambda name: None) == "gcov"
+    else:
+        with pytest.raises(impact.Stop, match="not GCC's gcov") as e:
+            impact.gcov_executable(run, which=lambda name: None)
+        assert e.value.code == 2
 
 
 @pytest.mark.parametrize("fargs, match", [("-O0 --coverage", None), ("-O3", "not a coverage build")])
@@ -1664,3 +1827,322 @@ def test_statement_function_not_executable():
     c = classified([3, 4], {1: (1, []), 4: (1, []), 5: (1, [])}, m=m, f=m, path="bbb/s.m")
     assert c[3]["class"] == "not executable" and c[3]["reason"] == "statement function" and c[3]["verdict"] is None
     assert c[4]["verdict"] == "executed"
+
+
+# ---------------------------------------------------------------- Guard: none and coverage in CI (T358)
+
+
+def none_block(**keys):
+    base = {"Guard": "none", "Check": None, "Configs": None, "Blocks": None, "Families": "fa"}
+    base.update(keys)
+    return block(**base)
+
+
+def test_guard_none_parse():
+    d = decls(none_block(Untaken=["bbb/a.m:3 deferred T12 (owner, 2026-12-03, why)"]))[0]
+    assert d.guard == "none" and d.families == ["fa"] and d.check == [] and d.configs == []
+    assert not d.switch and d.guard_key is None and len(d.untaken) == 1
+    assert refused(none_block()) == []
+
+
+def test_guard_none_families_all():
+    ds = decls(none_block(Families="all"))
+    assert impact.problems(ds, fx()) == [] and ds[0].families == ["fa", "fb", "fc"]
+
+
+@pytest.mark.parametrize("key, value", [
+    ("Check", "yldot"), ("Configs", "steady"), ("Blocks", ["fa: primary te[1]"]),
+    ("Flag blocks", ["fa: primary te[1]"]), ("Cells", ["fa: te[1] (1,2)"]), ("Variant", ["bbb.inert"]),
+    ("Variant blocks", ["fa bbb.inert: te[1]"]), ("Intermediate", "none"),
+    ("Accepted", ["fa ti[1] (owner, 2026-12-03, why)"])])
+def test_guard_none_refuses_predictions(key, value):
+    found = refused(none_block(**{key: value}))
+    assert any("Guard none predicts no result: {} is not allowed".format(key) in p for p in found), found
+
+
+@pytest.mark.parametrize("over, match", [
+    ({"Families": "fa, fz"}, "fz is not a family with references"),
+    ({"Families": "fa, fa"}, "empty or repeated"),
+])
+def test_guard_none_family_refusals(over, match):
+    assert any(match in p for p in refused(none_block(**over)))
+
+
+def test_guard_none_needs_families():
+    with pytest.raises(ValueError, match="keys missing"):
+        decls("```impact\nGuard: none\nDescription: d\n```\n")
+
+
+def test_guard_none_only_block():
+    found = refused(none_block(), block(Guard="bbb.cfnew=1"))
+    assert any("a Guard: none block must be the only block of its file" in p for p in found)
+
+
+def test_guard_none_refused_by_diff_switch_regen(monkeypatch, tmp_path):
+    import argparse
+
+    args = switch_env(monkeypatch, tmp_path, "c" * 40, None)
+    Path(args.declaration).write_text(none_block())
+    with pytest.raises(impact.Stop, match="only parse and coverage"):
+        impact.switch(args, run=None, stream=lambda cmd: 0)
+    with pytest.raises(impact.Stop, match="only parse and coverage"):
+        impact.diff(argparse.Namespace(**dict(vars(args), from_commit=None)), run=None, stream=lambda cmd: 0)
+    with pytest.raises(impact.Stop, match="only parse and coverage"):
+        impact.regen_check(argparse.Namespace(declaration=args.declaration, guard="none", before="b", after="a",
+                                              out=str(tmp_path / "r")))
+
+
+def test_coverage_passes_none(tmp_path):
+    ids = {"fa": ["bbb.inert"], "fb": []}
+    passes = impact.coverage_passes(decls(none_block(Families="fa, fb")), fx(), ids, {}, tmp_path, 2,
+                                    weight=lambda f: 1)
+    assert [(p["name"], p["families"], p["guards"]) for p in passes] == [("none", ["fa", "fb"], [])]
+
+
+def test_restrict_passes(tmp_path):
+    ids = {"fa": ["bbb.istepfc=4", "bbb.inert"], "fb": ["bbb.inert"]}
+    g1 = block(Guard="bbb.cfnew=1", Families="fa", Blocks=["fa: primary te[1]"])
+    g2 = block(Guard="bbb.cfold=1", Families="fb", Blocks=["fb: primary te[1]"])
+    every = block(Guard="all", Families="fa, fb", Blocks=["fa: primary te[1]", "fb: primary te[1]"])
+    passes = impact.coverage_passes(decls(g1, g2, every), fx(), ids, {}, tmp_path, 2, weight=lambda f: 1)
+    kept = impact.restrict_passes(passes, ["fb"], tmp_path, 2, weight=lambda f: 1)
+    assert [(p["name"], p["families"]) for p in kept] == [("guards off", ["fb"]), ("bbb.cfold=1", ["fb"]),
+                                                         ("all", ["fb"])]
+    assert all({t[0] for t in p["tasks"]} == {"fb"} for p in kept)
+    assert impact.restrict_passes(passes, None, tmp_path, 2) is passes
+
+
+def test_coverage_families_option(monkeypatch, tmp_path, capsys):
+    args = coverage_env(monkeypatch, tmp_path, {"bbb/foo.m": [7, 10, 17, 19]})
+    args.families = "fa"
+    assert impact.coverage(args, run=None, stream=lambda cmd: 0) == 3
+    c = json.loads((tmp_path / "out" / "coverage.json").read_text())
+    assert c["meta"]["families_subset"] == ["fa"] and c["runs"][0]["families"] == ["fa"]
+    (tmp_path / "x").mkdir()
+    args = coverage_env(monkeypatch, tmp_path / "x", {"bbb/foo.m": [7]})
+    args.families = "fb"
+    with pytest.raises(impact.Stop, match="not in the declaration's coverage scope") as e:
+        impact.coverage(args, run=None, stream=lambda cmd: 0)
+    assert e.value.code == 1
+
+
+def test_coverage_references_rule(monkeypatch, tmp_path):
+    """coverage checks the working tree's references against the change's only, never the base's."""
+    calls = []
+
+    def run(cmd):
+        calls.append(cmd[4:])
+        return 0, "", ""
+
+    assert impact.references_problem("c" * 40, "c" * 40, tmp_path, run) is None
+    assert calls == [["--quiet", "c" * 40, "--", "tests/yldot/references"]]
+    got = impact.references_problem("c" * 40, "c" * 40, tmp_path, lambda cmd: (1, "", ""), why="w")
+    assert got == "tests/yldot/references differs between {} and the working tree: w".format("c" * 12)
+    calls.clear()
+    impact.references_problem("b" * 40, "c" * 40, tmp_path, run)
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("line, why", [
+    ("      entry rhsnk (neq, yl, yldot)", "specification"),
+    ("      entry e", "specification"),
+    ("      entryx = 1", None),  # an assignment
+])
+def test_entry_not_executable(line, why):
+    assert impact.not_executable(line, "fixed") == why
+
+
+def test_entry_with_a_record_is_judged():
+    """GCC 15 records an entry statement (GCC 13 does not): the record wins, as for END SUBROUTINE."""
+    src = ["      subroutine f(n)", "      integer n", "      n = 1", "      entry g(n)", "      n = 2",
+           "      return", "      end"]
+    e = impact.classify_file("a/x.f", [4], src, src, {4: (2, [])}, True)
+    assert e[0]["class"] == "statement" and e[0]["verdict"] == "executed"
+    e = impact.classify_file("a/x.f", [4], src, src, {3: (2, [])}, True)
+    assert e[0]["class"] == "not executable" and e[0]["verdict"] is None
+
+
+# coverage-plan and coverage-merge
+
+
+def test_coverage_shards():
+    manifests = {"fa": {"store": "full"}, "fb": {"store": "full"}, "fc": {"store": "sketch"}, "fd": {"store": "sketch"}}
+    got = impact.coverage_shards(["fa", "fc", "fb", "fd"], manifests, weight=lambda f: {"fb": 3}.get(f, 1))
+    assert got == [{"name": "fb", "families": ["fb"]}, {"name": "fa", "families": ["fa"]},
+                   {"name": "owner", "families": ["fc", "fd"]}]
+    assert impact.coverage_shards(["fa"], manifests, weight=lambda f: 1) == [{"name": "fa",
+                                                                             "families": ["fa"]}]
+
+
+def test_declaration_text(tmp_path):
+    body = "intro\n<!-- ```impact\nGuard: diff\n``` -->\n" + none_block()
+    assert impact.declaration_text("description", body, tmp_path) == "intro\n\n" + none_block()
+    (tmp_path / "docs" / "physics_specs").mkdir(parents=True)
+    (tmp_path / "docs" / "physics_specs" / "x.md").write_text("spec")
+    assert impact.declaration_text("docs/physics_specs/x.md", body, tmp_path) == "spec"
+    with pytest.raises(impact.Stop, match="which the change does not hold"):
+        impact.declaration_text("docs/physics_specs/y.md", body, tmp_path)
+
+
+def plan_env(monkeypatch, tmp_path, changed, body):
+    import argparse
+
+    switch_env(monkeypatch, tmp_path, "c" * 40, None)
+    monkeypatch.setattr(impact, "changed_lines", lambda base, change, root, run=None: changed)
+    monkeypatch.setattr(impact.mr, "resolve", lambda rev, root, run=None: ("c" if rev == "HEAD" else rev) * 40)
+    (tmp_path / "body.md").write_text(body)
+    return argparse.Namespace(body=str(tmp_path / "body.md"), from_commit="b", change="HEAD",
+                              out=str(tmp_path / "plan"))
+
+
+COV_LINE = "Coverage: description exit 0 sha256 " + "3f" * 32
+
+
+@pytest.mark.parametrize("body, code, shards, source", [
+    ("A refactor.\n\n" + none_block(Families="fa, fc") + "\n" + COV_LINE + "\n", 0, ["fa", "owner"], "description"),
+    ("- `" + COV_LINE + "`\n" + none_block(Families="all"), 0, ["fa", "fb", "owner"], "description"),
+    (none_block(), 1, None, None),  # no Coverage line
+    (COV_LINE + "\n" + COV_LINE.replace("description", "docs/physics_specs/x.md") + "\n" + none_block(), 1, None,
+     None),  # two sources
+    ("```\n" + COV_LINE + "\n```\n" + none_block(), 1, None, None),  # hidden in a fence
+    (COV_LINE + "\nno block here\n", 1, None, None),
+    (COV_LINE + "\n" + none_block(Check="yldot"), 1, None, None),  # an invalid declaration
+])
+def test_coverage_plan(monkeypatch, tmp_path, capsys, body, code, shards, source):
+    args = plan_env(monkeypatch, tmp_path, {"bbb/foo.m": [7]}, body)
+    if code:
+        with pytest.raises(impact.Stop) as e:
+            impact.coverage_plan(args, run=None)
+        assert e.value.code == code
+        return
+    assert impact.coverage_plan(args, run=None) == 0
+    plan = json.loads((tmp_path / "plan" / "plan.json").read_text())
+    assert [x["name"] for x in plan["shards"]] == shards and plan["source"] == source
+    assert plan["changed_files"] == ["bbb/foo.m"] and plan["base"] == "b" * 40
+    assert "```impact" in (tmp_path / "plan" / "declaration.md").read_text()
+    assert "shards: {}".format(json.dumps(shards)) in capsys.readouterr().out
+
+
+def test_coverage_plan_no_fortran_change(monkeypatch, tmp_path, capsys):
+    """No changed Fortran line: no shard, and no Coverage line needed."""
+    args = plan_env(monkeypatch, tmp_path, {}, "a workflow change only")
+    assert impact.coverage_plan(args, run=None) == 0
+    plan = json.loads((tmp_path / "plan" / "plan.json").read_text())
+    assert plan["shards"] == [] and plan["source"] is None
+    assert "shards: []" in capsys.readouterr().out
+
+
+def cstmt(path, lines, verdict, count=None, branches=None):
+    return {"path": path, "m_lines": list(lines), "changed": [lines[0]], "class": "statement", "verdict": verdict,
+            "reason": None if verdict != "untaken" else "no run executed it", "f_lines": list(lines),
+            "count": count, "branches": branches, "text": "x = 1", "disposition": None}
+
+
+def write_shard(d, families, statements, change="c" * 40, files=("bbb/foo.m",), not_ok=()):
+    d.mkdir(parents=True)
+    meta = {"declaration": "decl.md", "base": "b" * 40, "change": change, "changed_files": list(files),
+            "families_subset": families, "times": {"build_s": 1.0}, "not_ok": list(not_ok), "gcda_files": 77}
+    runs = [{"name": "none", "guards": [], "families": families, "runs": 3, "seconds": 1.0}]
+    (d / "coverage.json").write_text(json.dumps({"meta": meta, "runs": runs, "statements": statements}))
+    return str(d)
+
+
+def merge_env(tmp_path, decl_text, shards=("fa", "fb")):
+    import argparse
+
+    plan = tmp_path / "plan"
+    plan.mkdir()
+    (plan / "declaration.md").write_text(decl_text)
+    (plan / "plan.json").write_text(json.dumps({
+        "source": "description", "base": "b" * 40, "change": "c" * 40, "changed_files": ["bbb/foo.m"],
+        "shards": [{"name": f, "families": [f]} for f in shards]}))
+    return lambda dirs: argparse.Namespace(plan=str(plan), out=str(tmp_path / "out"), shards=dirs)
+
+
+def test_coverage_merge(tmp_path, capsys):
+    args = merge_env(tmp_path, none_block())
+    a = write_shard(tmp_path / "a", ["fa"], [cstmt("bbb/foo.m", (7, 7), "untaken", 0, [0, 2]),
+                                              cstmt("bbb/foo.m", (10, 10), "untaken", 0),
+                                              cstmt("bbb/foo.m", (12, 12), "executed", 4, [1, 2])])
+    b = write_shard(tmp_path / "b", ["fb"], [cstmt("bbb/foo.m", (7, 7), "executed", 5, [1, 2]),
+                                              cstmt("bbb/foo.m", (10, 10), "untaken", 0),
+                                              cstmt("bbb/foo.m", (12, 12), "executed", 9, [2, 2])])
+    assert impact.coverage_merge(args([a, b])) == 3
+    out = capsys.readouterr().out
+    assert "untaken: bbb/foo.m:10 (no run executed it)" in out and "untaken: bbb/foo.m:7" not in out
+    assert "coverage: description exit 3 sha256 " in out
+    c = json.loads((tmp_path / "out" / "coverage.json").read_text())
+    by = {tuple(e["m_lines"]): e for e in c["statements"]}
+    assert by[(7, 7)]["verdict"] == "executed" and by[(7, 7)]["count"] == 5
+    assert by[(12, 12)]["count"] == 9 and by[(12, 12)]["branches"] == [2, 2]
+    assert c["meta"]["shards"] == ["fa", "fb"] and c["meta"]["gcda_files"] == 154
+    md = (tmp_path / "out" / "coverage.md").read_text()
+    assert "# Coverage: description" in md and "| fa none | none | fa | 3 |" in md
+    assert c["coverage_md_sha256"] in out
+
+
+def test_coverage_merge_untaken_applied(tmp_path):
+    args = merge_env(tmp_path, none_block(Untaken=["bbb/foo.m:10 deferred T12 (owner, 2026-12-03, why)",
+                                                   "bbb/foo.m:7 unreachable (r; bbb/foo.m:6)"]))
+    a = write_shard(tmp_path / "a", ["fa"], [cstmt("bbb/foo.m", (7, 7), "untaken", 0),
+                                              cstmt("bbb/foo.m", (10, 10), "untaken", 0)])
+    b = write_shard(tmp_path / "b", ["fb"], [cstmt("bbb/foo.m", (7, 7), "executed", 1),
+                                              cstmt("bbb/foo.m", (10, 10), "untaken", 0)])
+    assert impact.coverage_merge(args([a, b])) == 0
+    md = (tmp_path / "out" / "coverage.md").read_text()
+    assert "- `Untaken: bbb/foo.m:7 unreachable (r; bbb/foo.m:6)`: names only executed statements" in md
+
+
+@pytest.mark.parametrize("kw, match", [
+    ({"change": "d" * 40}, "change"),
+    ({"files": ("bbb/bar.m",)}, "changed_files"),
+])
+def test_coverage_merge_mismatch(tmp_path, kw, match):
+    args = merge_env(tmp_path, none_block(), shards=("fa",))
+    a = write_shard(tmp_path / "a", ["fa"], [], **kw)
+    with pytest.raises(impact.Stop, match=match) as e:
+        impact.coverage_merge(args([a]))
+    assert e.value.code == 2
+
+
+def test_coverage_merge_missing_shard(tmp_path):
+    args = merge_env(tmp_path, none_block())
+    a = write_shard(tmp_path / "a", ["fa"], [cstmt("bbb/foo.m", (7, 7), "executed", 1)])
+    with pytest.raises(impact.Stop, match=r"no shard covered \['fb'\]"):
+        impact.coverage_merge(args([a]))
+    with pytest.raises(impact.Stop, match="no coverage.json"):
+        impact.coverage_merge(args([str(tmp_path / "nothing")]))
+
+
+def test_coverage_merge_no_shards(tmp_path, capsys):
+    import argparse
+
+    plan = tmp_path / "plan"
+    plan.mkdir()
+    (plan / "plan.json").write_text(json.dumps({"source": None, "base": "b" * 40, "change": "c" * 40,
+                                                "changed_files": [], "shards": []}))
+    assert impact.coverage_merge(argparse.Namespace(plan=str(plan), out=str(tmp_path / "out"), shards=[])) == 0
+    assert "coverage: none exit 0 sha256 " in capsys.readouterr().out
+
+
+def test_coverage_cli_parses(tmp_path):
+    """The new subcommands and --families reach their functions through main."""
+    assert impact.main(["impact.py", "coverage-merge", "--plan", str(tmp_path / "none"), "--out",
+                        str(tmp_path / "o")]) != 0
+
+
+def test_accepted_part_never_passes_a_cells_violation():
+    """Review I1-m1: an Accepted line naming the primary's run and part does not waive Cells."""
+    text = block(Cells=["fa: te[1] (1,1)"], Accepted=["fa defaults yldot te[1] (o, 2026-12-03, w)"])
+    r = judged(text, "fa", {"defaults": run(yldot=TE)})  # TE fails in (2,1) too
+    assert r["verdict"] == "unexpected" and any("outside" in p["text"] for p in r["runs"]["defaults"]["problems"])
+
+
+def test_derived_when_check_names_only_yldot():
+    """Review I1-m2: with Check yldot alone a flag difference elsewhere is unexpected (a part Check does not name), but
+    in the equation's off variant it is derived (T359: the yldot term moves it there by add_timestep)."""
+    r = eqoff("bbb.fdttexy", flag=FLAG_TE)
+    assert decls(block())[0].check == ["yldot"]
+    assert r["verdict"] == "expected" and r["derived"] == ["timestep flag difference: te[1]"]
+    r = eqoff("bbb.istepfc=4", flag=FLAG_TE)
+    assert r["verdict"] == "unexpected" and "a part Check does not name" in r["problems"][0]["text"]

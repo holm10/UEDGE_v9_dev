@@ -2,14 +2,24 @@ name: yldot reference guard
 
 # The reference guard of the yldot suite (epic AIUE-9, PRD section 7.6; AIUE-104). It runs
 # tests/yldot/tools/check_reference_change.py on every pull request: each change to the references, the tolerances,
-# the test code or the four yldot workflows needs its declaration line in the PR description (Default results:
-# changed, Test criteria: changed, Test criteria: loosened; .claude/context/testing.md). The job "reference guard" is
+# the test code or the five yldot workflows needs its declaration line in the PR description (Default results:
+# changed with its Impact line, Test criteria: changed, Test criteria: loosened), and each added or modified .m, .F90
+# or .f source outside tests/ the Coverage line of impact.py coverage (T358; coverage-check.yml runs the check
+# itself); .claude/context/testing.md. The job "reference guard" is
 # a required check on v9-develop (ruleset A); CODEOWNER approval of a loosening is ruleset B.
 #
 # pull_request_target, so the PR cannot change the judge: GitHub takes this workflow file and the checkout from the
 # default branch (since 2025-12-08), so it is v9-develop's copy of the guard that runs, also for a stacked PR. The PR
 # head is fetched as data only, never checked out or run, and the PR description reaches the script through an
 # environment variable only. No ${{ }} inside run: blocks. "[skip ci]" does not skip pull_request_target.
+#
+# Actions policy (T360): since 2026-12-02 GitHub blocks pull_request_target in a public repository that has no Actions
+# event policy of its own. This repository's policy 21615, "Reference guard runs on pull_request_target." (Settings ->
+# Actions -> Policies; enforcement Active, target workflow .github/workflows/reference-guard.yml, Restrict events:
+# pull_request_target alone), lets this workflow run. Without it, or when it does not name this file (a renamed
+# workflow, a fork, a fresh repository, a transfer), every run ends in startup_failure ("likely a workflow file
+# issue", no re-run, no reason in the API). Fix the policy, then edit the PR description to start a new run.
+# .claude/context/testing.md -> CI facts.
 
 on:
   pull_request_target:

@@ -31,7 +31,13 @@ declaration lines in the PR description (owner decisions, 2026-10-22, AIUE-97 ti
                                  (bbb.cfnewterm) or the word diff (any token, not checked), the digest 64 hex digits
                                  (the SHA-256 of impact.py's report). Presence and form only: the guard never reads
                                  the report or the declaration (owner D5, 2026-11-29, epic T161; T265)
-    Test criteria: changed       any change to the guarded set (tests/yldot/** and the four workflows) other than
+    Coverage:                    any added or modified .m, .F90 or .f source outside tests/ (T358): one line
+                                 Coverage: <declaration source> exit 0 sha256 <coverage.md digest>, the line
+                                 impact.py coverage prints (Coverage: or coverage:), the source a
+                                 docs/physics_specs/….md (a physics change's declaration) or the word description
+                                 (the ```impact blocks of the PR description, owner T358 (b)); presence and form only,
+                                 the coverage-check workflow runs the check itself
+    Test criteria: changed       any change to the guarded set (tests/yldot/** and the five workflows) other than
                                  manifests and new files under mutations/; with a justification
     Test criteria: loosened      a loosening (PRD 7.6: larger tolerances, changed sigma or stored sketch thresholds,
                                  changed or removed overrides or combination sets,
@@ -46,9 +52,9 @@ pytest does not load (not *.py, conftest.py, *.ini, *.cfg, *.toml) is not guarde
 ([tool.pytest] / [tool:pytest]) changes or either side does not parse (other edits of those two are not guarded).
 
 A line matches with leading list markers, '>' and surrounding ** or backticks ignored; the keywords are exact. Only
-the first line of each of the three declarations counts; every Impact line counts, anywhere in the description (outside
-comments and fences; backticks and ** anywhere in it are ignored), and one that starts with Impact: but is not in the
-form is reported as a note and covers nothing.
+the first line of each of the three declarations counts; every Impact and Coverage line counts, anywhere in the
+description (outside comments and fences; backticks and ** anywhere in it are ignored), and one that starts with
+Impact: (or Coverage:) but is not in the form is reported as a note and covers nothing.
 
 A digest line (owner, 2026-11-20, T18) declares all of one family's changed items at once, so that a full
 regeneration fits GitHub's 65,536-character description limit:
@@ -108,12 +114,15 @@ GUARDED = "tests/yldot/"
 REFERENCES = GUARDED + "references/"
 WORKFLOWS = {".github/workflows/build-test-wheel.yml": "changed", ".github/workflows/nightly-tests.yml": "changed",
              ".github/workflows/reference-guard.yml": "loosened",
-             ".github/workflows/regenerate-references.yml": "changed"}
-DEFAULT, IMPACT, CHANGED, LOOSENED = "default", "impact", "changed", "loosened"
-KEYWORDS = {DEFAULT: "Default results: changed", IMPACT: "Impact:", CHANGED: "Test criteria: changed",
-            LOOSENED: "Test criteria: loosened"}
-ORDER = (DEFAULT, IMPACT, CHANGED, LOOSENED)  # the order of the required and present lists
+             ".github/workflows/regenerate-references.yml": "changed",
+             ".github/workflows/coverage-check.yml": "loosened"}
+DEFAULT, IMPACT, COVERAGE, CHANGED, LOOSENED = "default", "impact", "coverage", "changed", "loosened"
+KEYWORDS = {DEFAULT: "Default results: changed", IMPACT: "Impact:", COVERAGE: "Coverage:",
+            CHANGED: "Test criteria: changed", LOOSENED: "Test criteria: loosened"}
+ORDER = (DEFAULT, IMPACT, COVERAGE, CHANGED, LOOSENED)  # the order of the required and present lists
 DECLARED = (DEFAULT, CHANGED, LOOSENED)  # the declarations parse_declarations reads; Impact lines: parse_impact
+# the Fortran sources whose changed lines impact.py coverage judges (.F is generated, .v is not code; T358)
+FORTRAN_SUFFIXES = (".m", ".F90", ".f")
 CODEOWNER = "REQUIRED: CODEOWNER approval of tests/yldot/** (enforced by branch protection, AIUE-104)"
 MANIFEST_RE = re.compile(r"^references/([^/]+)\.manifest\.json$")
 FAMILY_TOML_RE = re.compile(r"^families/([^/]+)/family\.toml$")
@@ -241,6 +250,8 @@ def path_class(path, status):
     """None (not guarded), "manifest", "tolerances", "overrides", "family", or a requirement for the path itself."""
     if path in WORKFLOWS:
         return WORKFLOWS[path]
+    if path.endswith(FORTRAN_SUFFIXES) and not path.startswith("tests/"):
+        return COVERAGE if status != "D" else None  # a deletion leaves no changed line to cover (T358)
     if not path.startswith(GUARDED):
         above = path[len("tests/"):] if path.startswith("tests/") else path  # the repository root or tests/
         if above == "conftest.py" or above in PYTEST_INI:  # a name only: tests/other/pytest.ini is not matched
@@ -583,7 +594,7 @@ def guarded_paths(repo, base, head):
         kind = path_class(path, status)
         if kind is None:
             continue
-        if kind in (DEFAULT, CHANGED, LOOSENED):
+        if kind in (DEFAULT, COVERAGE, CHANGED, LOOSENED):
             why = "deleted" if status == "D" else "added" if status == "A" else "modified"
             found.append(Finding(kind, path, why))
         elif kind == "pytestcfg":
@@ -762,6 +773,13 @@ IMPACT_SOURCE_RE = re.compile(r"^docs/(?:physics_specs/\S+\.md|\S+/record\.md)$"
 IMPACT_MODES = ("diff", "switch", "regen")
 HEX64_RE = re.compile(r"^[0-9A-Fa-f]{64}$")
 NOT_APPLICABLE_RE = re.compile(r"^Impact:\s+not applicable(?!\w)(?P<rest>.*)$")
+# the Coverage line (T358): impact.py coverage's printed line, its declaration a physics spec or the PR description
+COVERAGE_FORM = "Coverage: <docs/physics_specs/….md | description> exit 0 sha256 <coverage.md digest>"
+COVERAGE_MISSING = ("{} (the line impact.py coverage prints for a change to .m, .F90 or .f sources: a physics "
+                    "change's declaration in its spec, any other change's ```impact blocks in this description)"
+                    .format(COVERAGE_FORM))
+COVERAGE_RE = re.compile(r"^[Cc]overage:\s+(?P<source>\S+)\s+exit\s+(?P<exit>\S+)\s+sha256[:\s]\s*(?P<hex>\S+?)[\s.]*$")
+COVERAGE_SOURCE_RE = re.compile(r"^(?:docs/physics_specs/\S+\.md|description)$")
 
 
 def impact_text(line):
@@ -795,6 +813,31 @@ def parse_impact(body):
     return out
 
 
+def coverage_text(line):
+    """The line without its list markers, '>', backticks and ** if it is a Coverage line (it starts with Coverage: or
+    coverage:, as impact.py prints it), else None."""
+    s = PREFIX.sub("", line, count=1).replace("`", "").replace("**", "").strip()
+    return s if s.startswith(("Coverage:", "coverage:")) else None
+
+
+def parse_coverage(body):
+    """{"lines": [{"source", "digest"}] of the well-formed Coverage lines, "malformed": [the other Coverage lines]},
+    every line of body counted. Well-formed: a docs/physics_specs/….md source or the word description (the ```impact
+    blocks of the PR description), exit 0 and a 64-digit hex digest. Presence and form only, as for Impact lines:
+    the guard never reads the report; the coverage workflow runs it (T358)."""
+    out = {"lines": [], "malformed": []}
+    for line in body.splitlines():
+        s = coverage_text(line)
+        if s is None:
+            continue
+        hit = COVERAGE_RE.match(s)
+        if hit and COVERAGE_SOURCE_RE.match(hit["source"]) and hit["exit"] == "0" and HEX64_RE.match(hit["hex"]):
+            out["lines"].append({"source": hit["source"], "digest": hit["hex"].lower()})
+        else:
+            out["malformed"].append(s)
+    return out
+
+
 def parse_declarations(body):
     """{requirement: {"line": index, "justification": text}} of the first line of each declaration in body."""
     lines = body.splitlines()
@@ -806,7 +849,7 @@ def parse_declarations(body):
         req, text = hit
         if not text:
             nxt = next((x for x in lines[i + 1:] if x.strip()), "")
-            if not declaration(nxt) and impact_text(nxt) is None:
+            if not declaration(nxt) and impact_text(nxt) is None and coverage_text(nxt) is None:
                 text = PREFIX.sub("", nxt, count=1).strip(PUNCT + "*`")
         out[req] = {"line": i, "justification": text}
     return out
@@ -892,9 +935,13 @@ def judge(found, errors, body):
     impact = parse_impact(body)
     if impact["lines"] or impact["not_applicable"]:
         decl[IMPACT] = impact
+    coverage = parse_coverage(body)
+    if coverage["lines"]:
+        decl[COVERAGE] = coverage
     missing, notes, missing_items = [], [], []
     notes += ["an Impact line not in the form '{}' or 'Impact: not applicable <justification>': {}".format(
         IMPACT_FORM.replace(" regen ", " <diff|switch|regen> "), s) for s in impact["malformed"]]
+    notes += ["a Coverage line not in the form '{}': {}".format(COVERAGE_FORM, s) for s in coverage["malformed"]]
     for req in ORDER:
         if req not in required:
             if req in decl:
@@ -906,6 +953,9 @@ def judge(found, errors, body):
                 if impact["lines"]:
                     notes.append("the Impact lines have modes {}; one of mode regen is required".format(
                         ", ".join(sorted({x["mode"] for x in impact["lines"]}))))
+        elif req == COVERAGE:
+            if req not in decl:
+                missing.append(COVERAGE_MISSING)
         elif req not in decl:
             missing.append(KEYWORDS[req])
         elif req == DEFAULT:
@@ -924,7 +974,7 @@ def judge(found, errors, body):
     return {"required": [KEYWORDS[r] for r in ORDER if r in required],
             "present": [KEYWORDS[r] for r in ORDER if r in decl],
             "missing": missing, "items": items, "digests": {f: list(d) for f, d in digests.items()},
-            "missing_items": missing_items, "notes": notes, "impact": impact,
+            "missing_items": missing_items, "notes": notes, "impact": impact, "coverage": coverage,
             "codeowner_approval": LOOSENED in required, "errors": errors,
             "findings": [f.as_dict() for f in found]}
 

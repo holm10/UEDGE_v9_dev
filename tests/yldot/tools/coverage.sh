@@ -105,7 +105,9 @@ else
   GC="gcov"
   [ -n "$major" ] && command -v "gcov-$major" >/dev/null && GC="gcov-$major"
 fi
-"$GC" --version 2>/dev/null | head -1 | grep -q GCC || die "$GC is not GCC's gcov (set GCOV, e.g. GCOV=gcov-15)"
+# GCC's gcov (Homebrew, Ubuntu) prints the Free Software Foundation's copyright; Apple's/LLVM's prints "LLVM" and none
+gv="$("$GC" --version 2>/dev/null || true)"
+{ printf '%s\n' "$gv" | grep -q 'Free Software Foundation' && ! printf '%s\n' "$gv" | grep -q LLVM; } || die "$GC is not GCC's gcov (set GCOV, e.g. GCOV=gcov-15)"
 "$PY" -I -m gcovr --version >/dev/null 2>&1 || die "gcovr is not installed for $PY (pip install gcovr)"
 [ -f "$HOME/.uedgerc.py" ] && echo "coverage.sh: warning: $HOME/.uedgerc.py exists and runs on import uedge" >&2
 
