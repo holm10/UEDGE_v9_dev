@@ -5,7 +5,9 @@ retired (AIUE-107): the yldot PR and nightly tiers take more `bbb/pandf*.F` bran
 and its last state is kept in "Retired suite" below. CI runs the yldot PR tier (`build-test-wheel.yml`, AIUE-103, CI
 facts below). There are no unit tests of individual Fortran routines.
 
-The repository holds two test trees. `tests/deterministic_omp/` is the OpenMP Jacobian reproducer of AIUE-8 (deck, trimmed
+The repository holds three test trees. `tests/compat/` (T254) tests the `uedge.compat` package: the schema of its data,
+the committed `exclusions.json` and `dev.json`, and the defaults snapshot of the installed build (`python-layer.md` →
+Version-compatibility data); run it as `pytest tests/compat`, a few seconds; no CI job runs it yet. `tests/deterministic_omp/` is the OpenMP Jacobian reproducer of AIUE-8 (deck, trimmed
 data, `tests/deterministic_omp/tools/fingerprint.py`; see `tests/deterministic_omp/README.md`; its rate
 files are the synthetic ones of `tests/yldot/data`, T169), with the bitwise harness in `tests/deterministic_omp/harness/` (OpenMP vs serial: `cli.py`, with the test flow `cli.py flow`, see
 `openmp-jacobian.md`; serial old vs new: `serial_check.py`). No CI job runs them yet. Each run directory's
