@@ -4,11 +4,17 @@ New physics (transport terms, atomic/molecular processes, BCs, sources, closures
 a fixed agent pipeline defined in `.claude/agents/`:
 
 1. **`uedge-physics`** — researches literature, derives the equations in UEDGE's formulation/units, writes
-   `docs/physics_specs/<feature>.md`. Does not touch Fortran.
-2. **`uedge-reviewer`** — adversarial review of the spec → APPROVE / REVISE / REJECT.
-3. **`uedge-implementer`** — implements the approved spec in `.m`/`.v`, builds, runs tests. Does not change the
-   physics; returns questions instead.
-4. **`uedge-reviewer`** — reviews the implementation, including the model's row in `physics-models.md`.
+   `docs/physics_specs/<feature>.md` with its Guards and Expected impact. Does not touch Fortran.
+2. **`uedge-reviewer`** — adversarial review of the spec, the declared impact included → APPROVE / REVISE / REJECT.
+   The owner confirms the kind of change; the declaration is frozen in the ticket's record.
+3. **`uedge-implementer`** — implements the approved spec in `.m`/`.v` behind its default-off guards, builds, runs
+   tests, the impact check and the coverage check. Does not change the physics; returns questions instead.
+4. **`uedge-reviewer`** — reviews the implementation, including the impact and coverage reports and the model's row
+   in `physics-models.md`.
+
+Every step that moves results on purpose (this pipeline, a numerics change, a bug fix that moves defaults) follows
+`.claude/context/physics-change.md`: the kinds and who decides, the guards, the declaration, the freeze, the order of
+the impact, coverage, release and flip steps, owner acceptance and the PR lines.
 
 The spec is the one ticket document that is committed: `docs/physics_specs/<feature>.md` goes on the ticket branch
 with the physics change it specifies. The review reports and the implementer's responses are working documents in
@@ -37,28 +43,36 @@ implementer updates it on the same branch as the code (trailer `AI-layer: code-f
 
 ## Implementation conventions
 
-- Gate with a switch (`is<name>on`) or multiplier (`cf<name>`). Default it to **off / old behaviour** unless changing the default model is part of the spec. Then the spec and the PR must state which defaults change and which reference cases move.
+- Gate each separable term with a switch (`is<name>on`) or multiplier (`cf<name>`), default **off / old behaviour**,
+  bit for bit (owner, 2026-11-29, epic T161 D2). A default is flipped later, one switch per PR, with its own
+  regeneration and `regen-check` (`physics-change.md` → The order of steps); that PR states which defaults change
+  and which reference cases move.
 - Respect existing switch semantics (`isnion`, `isupon`, `isteon`, `istion`, `isngon`, `istgon`, `isphion`) and
   `meth*` differencing choices.
 - SI units except temperatures, which are stored in **Joules** internally (`te`, `ti` in J; `ev` conversion factor).
   Check neighbours before assuming.
 - Read `openmp-jacobian.md` before writing anything inside the `pandf` tree.
-- Validate: the yldot suite unchanged with feature off (or the changes explained, if defaults moved on purpose); with feature on, check `checkbal()` (`src/uedge/balance.py`)
-  for particle/power balance, and run the AIUE-8 OpenMP test flow (`validate` step 4).
+- Validate: with the feature off, the serial bitwise check agrees and the yldot suite is unchanged but for the new
+  switches' `missing:` inventory entries; the impact and coverage checks (`validate` step 6); with feature on, check
+  `checkbal()` (`src/uedge/balance.py`) for particle/power balance, and run the AIUE-8 OpenMP test flow (`validate`
+  step 4).
 
 ## A new switch in the yldot suite
 
 The yldot suite's input inventory is read from the `.v` files (`tests/yldot/harness/inputs.py`), so a new `+input`
 switch is a new variant key (`<pkg>.<name>`) at once, and `test_manifest_inventory` fails with `missing:` in every
-family whose manifest classifies variants (`tests/yldot/test_inventory.py`). Give it its variant on the ticket branch:
+family whose manifest classifies variants (`tests/yldot/test_inventory.py`). Give it its variant on the ticket branch,
+after the impact check and the implementation review (`physics-change.md` → The order of steps, step 10: a code fix
+they force then costs no release number):
 
 1. With the switch off by default, regenerate only its key from the committed tree:
    `python tests/yldot/tools/make_references.py generate --from-commit <sha> --only <pkg>.<name> --release
    yldot-data-v<N> --write` (the Linux image, the only release-grade path). The run must reproduce the stored
    defaults bit for bit (exit 3 otherwise: the default moved). The new entries are an addition, which needs no PR
-   declaration. A switch that is on by default changes the defaults: that is a full regeneration and needs
-   `Default results: changed` with every moved `<family>:<id>`, or each family's digest line
-   (`CLAUDE.md` → Hard rules; `testing.md` → Reference guard).
+   declaration. A switch turned on by default (a flip PR) changes the defaults: that is a full regeneration and needs
+   `Default results: changed` with every moved `<family>:<id>`, or each family's digest line, and an `Impact:` line
+   of mode `regen` (`CLAUDE.md` → Hard rules; `testing.md` → Reference guard; `physics-change.md` → The PR
+   description lines).
 2. Reserve `N` in the ticket's record once the owner agrees, and have the owner publish the release with
    `release_data.py` (`.claude/context/testing.md` → Tools).
 3. If the generic value rules don't fit the switch (an index, a cell range, an enumerated selector), it needs an

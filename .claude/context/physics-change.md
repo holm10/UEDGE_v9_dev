@@ -1,0 +1,294 @@
+# Changing results on purpose — the physics-change workflow
+
+Load this module for any change meant to move UEDGE's results: new physics, a change to existing physics, a numerics
+change that moves results, or a bug fix that moves defaults (epic T161; owner decisions D1-D7, 2026-11-29 and
+2026-12-02, in the tracker's `docs/T161-create-physics-change-workflow/epic.md`). A refactor never moves results
+(`CLAUDE.md` → Hard rules) and does not use this workflow.
+
+The rule it enforces: every moved residual block traces back to a declared guard and a declared route, written down
+**before** the change is run, and nothing moves that was not predicted. The tool is `tests/yldot/tools/impact.py`
+(its module docstring is the reference for every key, class and exit code); the reference guard
+(`tests/yldot/tools/check_reference_change.py`) refuses a default-moving PR without its `Impact:` line.
+
+## Kinds of change and who decides (D4, D6)
+
+| Kind | Guard | Declaration lives in | Mode |
+|---|---|---|---|
+| New physics | new `is<x>on` / `cf<x>` switches, default off, permanent | the spec, `docs/physics_specs/<feature>.md` (committed) | `switch`, then one flip per switch |
+| Change to existing physics (another closure, coefficient or form of a model) | a new selector value or switch that keeps the old form selectable | the spec | `switch`, then flips |
+| Numerics (differencing, limiters, any method change that moves results) | always a new selector value (`meth*`) or switch | the spec, or the plan (`plan.md` next to the ticket's record) | `switch`, then flips |
+| Bug fix that moves defaults | none: the old behaviour is a defect nobody would select (a wrong index, sign, unit, loop bound, or code contradicting its own documented intent) | the RCA or plan (`rca.md` / `plan.md` next to the record) | `diff`, one regeneration |
+
+The author of the spec, RCA or plan proposes the kind with this table; `uedge-reviewer` checks it; the **owner
+confirms it** as an Owner entry in the record's Findings and decisions before the declaration is frozen. In doubt
+between a bug fix and a change to existing physics, it is a change to existing physics (the old form stays
+selectable). Only a bug fix lands without a switch.
+
+## The guard model (D2)
+
+- One switch per **separable** term (a term that can be right while another is wrong): `is<x>on` for on/off,
+  `cf<x>` for a multiplier, a new value of an existing selector for an alternative form. Each is an `+input` scalar in
+  the matching `.v` group with a units bracket and a `#` description (`CLAUDE.md` → Hard rules;
+  `variables-forthon.md`).
+- **Default off, bit for bit.** With every new switch at its default, the code reproduces the base exactly: the
+  serial old-vs-new bitwise check (`testing.md` → Serial old-vs-new bitwise check) gives `RESULT: AGREE`.
+- **Permanent.** The switches stay as user inputs after their defaults are flipped.
+- **One switch, one flip, one regeneration.** Defaults move one switch at a time, each in its own PR, so every
+  moved reference item belongs to one declared guard.
+- A new `+input` switch is a new yldot variant key at once (`physics-workflow.md` → A new switch in the yldot suite).
+
+## The declaration
+
+Fenced ```` ```impact ```` blocks (an opening line ```` ```impact ```` at column 1, `Key: value` lines, a line starting
+with a space continues the previous key). A spec or plan with switch guards has one block per guard plus a `Guard:
+all` block (required with two or more guards: its Families and blocks cover the union); a bug fix has one `Guard:
+diff` block, the only block of its file. Keys (grammar in `impact.py`'s docstring):
+
+- `Guard`: `<pkg>.<name>=<value>` (the value that turns it on), `all`, or `diff`. `Check`: `yldot`, `flag difference`
+  or both. `Configs`: `steady`, `timestep`.
+- `Families`: every family where the code runs in some judged run (the defaults or a stored variant). Every other
+  family is a **negative control**: any block that fires there is unexpected. Find them from the condition the code
+  needs (molecules, impurities, geometry, a switch) in each family's `input.py`/`family.toml` and `testing.md` →
+  Families; a condition a variant can switch on in another family counts when that variant is judged (its manifest
+  class SENSITIVE, EQSET or INERT; a family-level switch such as `bbb.ishymol` is EXCLUDED everywhere).
+- `Blocks` (and `Flag blocks` for the flag-difference part): per family `primary <eq[sp]>, …; coupled <eq[sp]>, …`.
+  **Primary** = the residuals the term enters; each must fire in the family's base run. **Coupled** = blocks it may
+  move, each only with a **residual-level route** named in `Description`: `rscalf` (`bbb/pandf.m:724`,
+  `bbb/oderhs.m:537-692`: a change to an ion density residual moves the `up`, `te` and `ti` rows; a change to a gas
+  density residual moves that gas species' `tg` row where `tg` is evolved, `yl(iv)*nbg2dot(igsp)`; and depending on
+  the family's switches also others: the inertial atoms' density (`isupgon(1)=1`) reaches `ti` through `cftiexclg`
+  and `tg[1]`, the gas `ng(,,1)` reaches `ti` through `cngtgx(1)` when `isupgon(1)=0`; read the whole routine for the
+  full set; `uedge-gotchas.md` → the rscalf coupling), an intermediate the term writes that another residual reads,
+  or a boundary row that reads the changed quantity. A term in one evaluation never couples through the physics the state
+  would evolve under: a term in `resee` alone has no coupled block (equipartition couples `te` and `ti` through the
+  state, not within one evaluation). Species are Fortran's 1-based `ifld`/`igsp`.
+- Labels must be blocks of each family's stored reference. List them (after `fetch_data.py`, below):
+  `python -c "import sys; sys.path[:0] = ['tests', 'tests/yldot/tools']; import run_mutations as rm; [print(f, *v['blocks']) for f, v in rm.store_facts(rm.referenced()).items()]"`
+  (from the worktree root; e.g. d_mols' atoms are the inertial ion species `ni[2]`, so it has no `ng[1]` block).
+- Optional: `Cells` (the cells where a primary block may fail), `Variant` (a base other than the defaults: a stored
+  SENSITIVE, EQSET or INERT entry of a full-store family, for code the defaults never run), `Variant blocks` (blocks
+  one variant may move besides the family's), `Intermediate` (the first differing residual array expected on the
+  defaults; absent: reported, not judged).
+- Written after a run, never part of the prediction: `Accepted` (owner acceptances, below) and `Untaken` (coverage
+  dispositions, below). `Description`: the route of every coupled block, never empty.
+
+**Check it:** from the worktree root, with the stored references installed:
+
+```bash
+python tests/yldot/tools/fetch_data.py                        # once per worktree; parse needs every reference file
+python tests/yldot/tools/impact.py parse docs/physics_specs/<feature>.md      # exit 0 valid, 1 refused (all listed)
+```
+
+`parse` accepts a switch guard only once a `.v` file declares it (`Guard bbb.<name>: no such variable in any .v
+file`). Before that (the spec stage), parse a copy with each guard replaced by an existing tagged scalar (e.g.
+`bbb.cfrecom`, `bbb.cfgti`): every other refusal is the declaration's. For a bug fix, parse the working copy
+`.claude/work/<KEY>/rca.md` (or `plan.md`).
+
+## The order of steps
+
+**Switch kinds** (new physics, changed physics, numerics):
+
+1. **Spec or plan** with Guards and Expected impact (`uedge-physics` → step 5; `plan-feature` for numerics). Kind
+   proposed.
+2. **Review** (`uedge-reviewer`, spec or plan stage): physics, the kind, every declared block against the code. For a
+   numerics change this is the plan-stage loop of `end-to-end-feature`, run by `plan-feature` whatever the tier.
+   **Owner confirms the kind** (Decisions entry).
+3. **Switches in the `.v`** (default off), then `impact.py parse` on the declaration: exit 0.
+4. **Freeze** (below): a record entry with the declaration's blocks, before any `diff`, `switch` or `coverage` run.
+5. **Implement** behind the switches (`uedge-implementer`).
+6. **Guards-off proof**: `serial_check.py` `RESULT: AGREE` (`validate` step 5); the yldot PR tier passes except
+   `test_manifest_inventory`'s `missing:` entries for the new switches (`validate` step 3).
+7. **Impact check**: `python tests/yldot/tools/impact.py switch --declaration docs/physics_specs/<feature>.md
+   --variants none --jobs <N> --out <abs dir>` while iterating, `--variants all` (plus `--owner-variants` when
+   Families names dnull_imp2, large_dd2c or imp7) for the final run (`validate` step 6). It builds the change in
+   `<dir>` (or takes `--python <venv>/bin/python`, a venv built from HEAD on a clean tree), runs the guards off, each
+   guard alone, the first k together, then all. Exit 0, or 3: the owner (below). A re-run after an `Accepted` or
+   `Untaken` line is added: the edited declaration is read from the working tree, but `--python` and the default
+   `--change HEAD` must name the build's commit, so commit the edit and pass `--change <the sha the venv was built
+   from>` (the edit touches no compiled code), or leave `--python` out and let the run build HEAD again.
+8. **Coverage check** (the change touches `.m`, `.F90` or hand-written `.f` sources): `python
+   tests/yldot/tools/impact.py coverage --declaration docs/physics_specs/<feature>.md --variants all --jobs <N> --out
+   <abs dir>`. Exit 0, or 3: an untaken changed statement without a disposition (below).
+9. **Review** (`uedge-reviewer`, implementation stage): the reports, the frozen and final text, every `Accepted`
+   and `Untaken` line.
+10. **PR 1** (the switches land, defaults unchanged): the new switches' variants by `make_references.py generate
+    --from-commit <sha> <families> --only <pkg>.<name> …` through `regenerate-references.yml`
+    (`physics-workflow.md` → A new switch in the yldot suite). The new entries are an addition: no `Default
+    results` and no `Impact:` line is required. The impact check (7) comes first, so a code fix it forces does not use
+    up a release number (releases are never reused).
+11. **One flip PR per switch**, in the declared order: the default changed in the `.v`, a full regeneration of the
+    families (`regenerate-references.yml`), then `python tests/yldot/tools/impact.py regen-check --declaration
+    docs/physics_specs/<feature>.md --guard <pkg>.<name> --before origin/v9-develop --after HEAD --out <abs dir>`
+    (`--after` the regenerated commit, or a preview's directory): exit 0. Its `regen.md` digest goes in the PR's
+    `Impact:` line; `physics-models.md` gets the new default.
+
+**Bug fix** (`Guard: diff`): RCA with Expected impact (`rca`), review (the plan-stage loop, run by `implement-fix`
+§2b whatever the tier) and the owner's kind entry, `parse`, freeze, the fix (`implement-fix`), `impact.py diff
+--declaration .claude/work/<KEY>/rca.md --variants all --jobs <N> --out <abs dir>` (it builds the merge base and HEAD
+itself), `impact.py coverage` with the same declaration, review, then
+the one regeneration and `regen-check --guard diff` in the same PR. The freeze and the `Impact:` line's source need
+a ticket record, so a fix from a GitHub issue with no tracker key gets a ticket (the owner files it) before the freeze.
+
+Run every command from the worktree root, the declaration path relative to it (the tool prints it into its
+`Impact:` line), `--out` a new absolute directory, kept outside the worktree so the reviewer can re-check it:
+`<uedge-wt>/data/<KEY>/<mode>-<n>/` (`branching.md` → Working documents). Each run prints its line: `Impact:
+<declaration> <diff|switch|regen> <guard> exit <code> sha256 <digest of impact.md|regen.md>`, or `coverage:
+<declaration> exit <code> sha256 <digest of coverage.md>`. `validate` logs these lines and the directories in the
+record's Validation section.
+
+## The freeze
+
+The prediction is fixed before the change is run (principle 1), as a mutation header is drafted before its run.
+A branch commit can't hold it (branches are rebased and squash-merged): the freeze is a Findings and decisions entry
+in the ticket's record holding the blocks' text and their SHA-256. Write it with a script file (the helper takes the
+text as an argument; `CLAUDE.md` → Gotchas, the Bash workaround):
+
+```bash
+#!/bin/bash
+set -eu
+cd <worktree> || exit 1
+decl=docs/physics_specs/<feature>.md          # or .claude/work/<KEY>/rca.md, plan.md
+blocks="$(sed -n '/^```impact[[:space:]]*$/,/^```[[:space:]]*$/p' "$decl")"
+digest="$(printf '%s\n' "$blocks" | shasum -a 256 | cut -c1-64)"
+uv run .claude/skills/ticket-page/ticket_page.py --caller <skill> log T<N> "Findings and decisions" \
+  "Freeze: impact declaration $decl at $(git rev-parse --short HEAD), blocks sha256 $digest, before any impact run
+$blocks"
+```
+
+The reviewer recomputes the digest with `sed -n '/^```impact[[:space:]]*$/,/^```[[:space:]]*$/p' <decl> | shasum -a
+256`. Before the first run, a corrected declaration is frozen again (a new entry saying what changed and why). After
+the first run the declaration changes only by `Accepted` lines with the move each one records (a block to
+`coupled`, a primary dropped) and by `Untaken` lines; any other change is a new prediction fitted to a run, refused
+by the reviewer.
+
+## Exit 3 and owner acceptance
+
+`impact.py` never widens a declaration. Exit 3 (missed, unexpected, crash, an intermediate flag) goes to the owner,
+with the report's table (`impact.md`: family, configuration, defaults or variant, block, largest |diff|/tol, first
+differing intermediate, cells). The owner either has the code fixed, or accepts:
+
+- an unexpected block: `Accepted: <family> <eq[sp]> (<owner>, <YYYY-MM-DD>, <why>)` and the block moved to `coupled`
+  with its route in `Description`; a missed primary: the same line and the primary dropped;
+- a moved manifest item for `regen-check`: `Accepted: <family>:<item> (<owner>, <date>, <why>)`;
+- a guard with no primary block in any family: `Accepted: unobservable (<owner>, <date>, T<N>)` with a coverage-gap
+  ticket filed (the test-suite extension's scope); the guard is then checked by the guards-off proof only. A term
+  that only MARGINAL variants reach (never judged) is the same case.
+
+Each acceptance is mirrored by an Owner entry in Findings and decisions (`Owner: accepted … (<source>)`). An agent
+never writes an `Accepted` line on its own; unattended, it records the report, the options and its proposal, sets
+the ticket Escalated (`end-to-end-feature` → Escalation) and stops at the decision.
+
+## Coverage and dispositions (D7)
+
+`impact.py coverage` repeats the declaration's evaluations on a `--coverage` build (serial, `-O0`, never judged) and
+reports every changed Fortran statement (`git diff -U0 -w` of `.m`, `.F90`, `.f`) as executed, or untaken with a
+reason: no run executed it (count 0), not compiled in this build, no record, unmapped. Branches are reported, never
+gating. An untaken statement passes only with an `Untaken` line in the declaration (any block), written after the
+run:
+
+- `Untaken: <path>:<a>[-<b>] unreachable (<reason>; <file>:<line>)`: **no run of this build can execute it, whatever
+  the inputs**: not compiled in the serial coverage build (an OpenMP, PETSc or MPI branch; a file outside
+  `Makefile.Forthon`), an input combination the code refuses (the cited `xerrab`), a condition the code itself
+  excludes (the cited line). The agent writes it; the reviewer checks the cited line.
+- `Untaken: <path>:<a>[-<b>] deferred T<N> (<owner>, <YYYY-MM-DD>, <why>)`: some input reaches it, but no judged run
+  of the declared families sets that input. A coverage gap: **only the owner** accepts it, with a filed ticket and an
+  Owner entry in Findings and decisions (owner, 2026-12-02, the narrow reading: an input-reachable branch is never
+  `unreachable`).
+
+`parse` refuses a `deferred` line without a ticket and an attribution (exit 1). A line that names a statement some
+run executed, or no changed statement, is listed as stale and does not change the exit. Exit 2 is a build or
+harness problem (a missing gcov or gcovr, a `.F` whose line count differs from its `.m`, runs that left no counts).
+T344's acceptance runs show the cycle (S8, c265f0d0): a statement added in a branch no judged run of the declared
+families sets gave exit 3 naming it, and exit 0 once an owner-attributed `deferred` line covered it; a continued
+statement whose count gcov puts on its last line was reported executed through it.
+
+## The PR description lines
+
+A PR that moves stored results (a flip PR, a bug fix's regeneration PR) carries the guard's lines (`CLAUDE.md` →
+Hard rules; `testing.md` → Reference guard): `Default results: changed` with every moved `<family>:<id>` or the
+families' digest lines, and at least one
+
+```
+Impact: docs/physics_specs/<feature>.md regen <pkg>.<name> exit 0 sha256 <digest of regen.md>
+```
+
+The source is the spec's path, or for a declaration in an RCA or plan the record's path
+`docs/<epic>/T<N>-<slug>/record.md` (it holds the frozen text, with `rca.md`/`plan.md` beside it), in place of the
+local path the tool printed. `diff` and `switch` lines may be added beside the `regen` line. The guard checks the
+form only; the reviewer checks the digest against the report. A regeneration with no result-moving code change (new
+rate files, tolerances) writes `Impact: not applicable <justification>` instead. The coverage line is not an
+`Impact:` line: it goes in the record and the PR body as text.
+
+## The release-free preview path
+
+Every step before a publish can run without a data release (a rehearsal, a check before the owner's dispatch):
+
+- the `--only` step as a preview in the pinned Linux image (`--platform linux`, the default), without `--release`
+  and `--write`: `python tests/yldot/tools/make_references.py generate --from-commit <sha> --no-audit --out <abs
+  dir> <families> --only <pkg>.<name> …` (families before `--only`, which takes every following word). Exit 0 means
+  the stored defaults are reproduced with the switches off; exit 3, a default moved. Its manifests have `release:
+  null`.
+- a flip as a full preview of the flipped commit (`--only` left out; the families the declaration names), then
+  `impact.py regen-check … --after <abs dir>/references`. Its provenance must match the released manifests'
+  (compiler, flags, base image by digest): a Linux-image preview does, a `--platform host` preview names no base
+  image and is refused (exit 1).
+
+## Worked example
+
+Two hypothetical terms in the molecular families, behind `bbb.cfmoldiss` (an electron energy loss to molecular
+dissociation, in `resee` only) and `bbb.cfmolion` (molecular ionization: an ion source in `resco(,,1)` and the
+molecule loss in `resng(,,2)`). Both run only with `ishymol=1`: d_mols, d_mols_tg and large_dd2c (`bbb.ishymol` is
+EXCLUDED in every manifest, so no variant switches it on elsewhere). The spec's Expected impact:
+
+````
+```impact
+Guard: bbb.cfmoldiss=1
+Check: yldot
+Configs: steady, timestep
+Families: d_mols, d_mols_tg, large_dd2c
+Blocks: d_mols: primary te[1]
+ d_mols_tg: primary te[1]
+ large_dd2c: primary te[1]
+Description: the dissociation loss enters resee only, and only where molecules are evolved (ishymol=1, the three
+ families). No coupled block: no density residual changes, so rscalf carries nothing into another row.
+```
+
+```impact
+Guard: bbb.cfmolion=1
+Check: yldot
+Configs: steady, timestep
+Families: d_mols, d_mols_tg, large_dd2c
+Blocks: d_mols: primary ni[1], ng[2]; coupled up[1], te[1], ti[1]
+ d_mols_tg: primary ni[1], ng[2]; coupled up[1], te[1], ti[1], tg[2]
+ large_dd2c: primary ni[1], ng[2]; coupled up[1], te[1], ti[1], tg[2]
+Description: the source enters resco(,,1) and the loss resng(,,2): primary ni[1] and ng[2]. Coupled, all through
+ rscalf (isflxvar=0, isrscalf=1): up[1] from yldot(ni(,,1)) in nbvdot, te[1] and ti[1] from the ion density
+ derivatives; tg[2] from yldot(ng(,,2)) in the families that evolve tg(,,2) (d_mols_tg, large_dd2c).
+```
+
+```impact
+Guard: all
+Check: yldot
+Configs: steady, timestep
+Families: d_mols, d_mols_tg, large_dd2c
+Blocks: d_mols: primary te[1], ni[1], ng[2]; coupled up[1], ti[1]
+ d_mols_tg: primary te[1], ni[1], ng[2]; coupled up[1], ti[1], tg[2]
+ large_dd2c: primary te[1], ni[1], ng[2]; coupled up[1], ti[1], tg[2]
+Description: both guards on; the coupled blocks and their routes are bbb.cfmolion's (rscalf).
+```
+````
+
+The other 20 families are negative controls. Before the switches exist, `parse` of this text refuses only the two
+guards; with them replaced by `bbb.cfrecom` and `bbb.cfgti` it prints "3 block(s) valid", exit 0 (probed at
+c265f0d0, T266). Then: the owner confirms "new physics"; the `.v` gets both switches (default 0); `parse` exit 0;
+the freeze entry; the code; `serial_check.py` AGREE and the PR tier red only on `missing: bbb.cfmoldiss`,
+`bbb.cfmolion`; `impact.py switch` (cfmoldiss alone, cfmolion alone, all). Suppose cfmolion's code also wrote an
+intermediate that the potential residual reads: `phi[1]` fires in d_mols outside the declaration, and the report
+names `unexpected`, d_mols, the run, `phi[1]`, its largest |diff|/tol and the first differing intermediate, exit 3.
+The owner decides: the code is fixed, or the owner accepts (`Accepted: d_mols phi[1] (owner, <date>, <why>)`,
+`phi[1]` moved to coupled with that intermediate as its route, an Owner entry). `impact.py coverage` lists, say, a
+changed statement in a branch that no judged run of the three families reaches: the owner defers it with a ticket
+(`Untaken: … deferred T<N> (owner, …)`); until then the run stays exit 3. After the
+implementation review: PR 1 with the `--only` release; then a flip PR for `bbb.cfmoldiss`
+with `regen-check --guard bbb.cfmoldiss` exit 0 and `Impact: docs/physics_specs/<feature>.md regen bbb.cfmoldiss exit
+0 sha256 <regen.md>`, and later one for `bbb.cfmolion`.

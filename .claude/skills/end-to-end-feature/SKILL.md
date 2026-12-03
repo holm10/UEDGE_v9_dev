@@ -92,9 +92,11 @@ Run the `plan-feature` skill (`.claude/skills/plan-feature/SKILL.md`) with the f
 ## Step 2b: Adversarial plan review (required for high-risk plans)
 
 **Required** when the plan touches the `pandf` tree (`architecture.md` → RHS evaluation order), `ppp/`, Jacobian or
-preconditioner code, a `.v` file, or the build (`setup.py`, `Makefile.Forthon`): the L tier. **Skipped** for every
-other ticket (S, and M outside those areas). A wrong design costs more to fix after execution than before, which is
-why the high-risk plans keep this gate.
+preconditioner code, a `.v` file, or the build (`setup.py`, `Makefile.Forthon`): the L tier. It is also
+**required**, whatever the tier, when the plan (or the RCA of a fix) declares impact: a Default results line of
+Changed with its own Expected impact, not a plan that only implements a reviewed spec
+(`.claude/context/physics-change.md`). **Skipped** for every other ticket (S, and M outside those areas). A wrong
+design costs more to fix after execution than before, which is why the high-risk plans keep this gate.
 
 Run the **Adversarial review loop** below with `stage: plan`. The reviewer checks the plan against the ticket's
 acceptance criteria and the code it cites. Revise the plan, not the code, until it is approved. Nothing is built
@@ -167,6 +169,9 @@ For AI-layer changes, one round plus their tests; round 2 only for an open BLOCK
      published copy);
    - for `implementation`: the diff range (`git diff <base>...HEAD` plus uncommitted changes), the validation
      output you got, and the handoff's Testing-strategy item list (each item's result or "not run: <why>").
+     For a change that moves results on purpose (`.claude/context/physics-change.md`), also the declaration's path,
+     the record's kind and freeze entries, and the `--out` directories of the impact and coverage runs with their
+     printed lines (`validate` step 6), so the reviewer can check them ("Declared impact: after the run").
      Before spawning the reviewer, `git fetch origin v9-develop` again: if the base moved past the merge base, say so in the prompt with the new commits and the files they touch, and record the decision (rebase
      and re-validate now, or at PR time) as a Progress entry (AIUE-234: AIUE-225 merged during AIUE-224's 4 h
      validate run, after `validate` §0's fetch);

@@ -1,6 +1,6 @@
 ---
 name: validate
-description: Run UEDGE's quality gate — serial build (as CI), import smoke test, the yldot suite (`tests/yldot`), the AIUE-8 OpenMP test flow when RHS/Jacobian code changed, and the serial old-vs-new bitwise check when Fortran, `.v` or `ppp/` changed — and report health with ✅/❌. Use before opening a PR and at the end of execute/implement-fix.
+description: Run UEDGE's quality gate — serial build (as CI), import smoke test, the yldot suite (`tests/yldot`), the AIUE-8 OpenMP test flow when RHS/Jacobian code changed, the serial old-vs-new bitwise check when Fortran, `.v` or `ppp/` changed, and the impact and coverage checks of a change that moves results on purpose — and report health with ✅/❌. Use before opening a PR and at the end of execute/implement-fix.
 argument-hint: [nightly] [--omp] [--ticket T<N>[,T<M>...]] [--no-tracker] [--tracker-dry-run]
 ---
 
@@ -19,7 +19,7 @@ Fast iteration).
 
 **Scope of a process-only diff** (T167). When every file line of `change_kind.py --range origin/v9-develop...HEAD`
 (step 0) is `process` and none is a script (`*.py`, `*.sh`), a hook, a test or a workflow, i.e. Markdown and config
-only, steps 1-3 report `n/a (process-only diff)` and steps 4-5 are skipped as usual: no build or yldot run can see the
+only, steps 1-3 report `n/a (process-only diff)` and steps 4-6 are skipped as usual: no build or yldot run can see the
 change. Step 0 still runs. A diff that changes a hook or helper script runs that script's tests instead of steps 1-3
 (`.claude/hooks/README.md` names each hook's test; the `ticket-page` skill has `selftest.sh`), and a workflow change is
 judged by its CI run on the PR.
@@ -120,7 +120,9 @@ the reference data first and nothing skips (`.claude/context/testing.md` → the
 - A `test_default.py` failure means the defaults moved. Refactor: ❌. Physics or bug fix: ⚠️ only for the
   `<family>:<id>` entries the plan or RCA names, ❌ for any other.
 - `test_manifest_inventory` failing with `missing:` after a new `+input` variable: regenerate its variant
-  (`.claude/context/physics-workflow.md` → A new switch in the yldot suite).
+  (`.claude/context/physics-workflow.md` → A new switch in the yldot suite). For the new guard switches of a change
+  that moves results on purpose, before its `--only` release, these `missing:` entries are the expected ⚠️ of the
+  guards-off proof (`.claude/context/physics-change.md` → The order of steps), and every other failure is ❌.
 - On a macOS `-O3` build the `BuildLimitWarning`s that `testing.md` lists as known (search it for `BuildLimitWarning`s:
   the PR-tier bullet of the yldot suite, for both tiers) are recorded limits: ⚠️, not ❌; any other is the change's. That list is the only copy (T192
   spent a base-tree check on two that only it named; T214).
@@ -194,6 +196,29 @@ Build the compared venvs from the final committed HEAD, code and code-facts incl
 comment, needs a rebuild before the gate counts (`RESULT: INCOMPLETE … build older than HEAD`). Keep review-minor
 fixes to comments on existing lines where possible, so the AI layer's line references don't move.
 
+## 6. Impact and coverage (results moved on purpose: the plan, RCA or spec has `impact` blocks)
+
+The final runs of `.claude/context/physics-change.md` → The order of steps, steps 7-8, on the committed HEAD, from
+the worktree root with the stored references of the merge base installed (step 3's fetch). `<decl>` is the
+declaration's path relative to the worktree root (`docs/physics_specs/<feature>.md`, or the working copy
+`.claude/work/<KEY>/rca.md` or `plan.md`), `<out>` a new absolute directory under `<uedge-wt>/data/<KEY>/`.
+
+1. Before any run: the record holds the owner's kind entry and the freeze entry (`physics-change.md` → The freeze).
+   Missing: ❌, do not run.
+2. `python tests/yldot/tools/impact.py switch --declaration <decl> --variants all --jobs <N> --out <out>` for switch
+   guards (add `--python <venv>/bin/python` to use step 1's build when its record names HEAD and a clean tree), or
+   `impact.py diff --declaration <decl> --variants all --jobs <N> --out <out>` for `Guard: diff`. Add
+   `--owner-variants` when the declaration's Families names dnull_imp2, large_dd2c or imp7. ✅ on exit 0; ❌ on exit 1
+   or 2 (quote the refusal); exit 3 is the owner's (⚠️ until an `Accepted` line with its Owner entry and a re-run at
+   exit 0, with `--change` as `physics-change.md` step 7 says; never widen the declaration).
+3. When the change touches `.m`, `.F90` or hand-written `.f` files: `python tests/yldot/tools/impact.py coverage
+   --declaration <decl> --variants all --jobs <N> --out <out2>` (same `--owner-variants` rule). ✅ on exit 0; exit 3
+   names each untaken statement without an `Untaken` line: ⚠️ until the owner's `deferred` line or an `unreachable`
+   line with its cited reason (`physics-change.md` → Coverage and dispositions) and a re-run at exit 0.
+4. Record both printed lines (`Impact: … exit <code> sha256 <digest>`, `coverage: … exit <code> sha256 <digest>`)
+   and both `<out>` directories in the ticket's Validation entry; the reviewer checks the reports against these
+   digests.
+
 ## Report
 
 ```
@@ -203,6 +228,8 @@ UEDGE validation — <branch> @ <short sha>
   yldot suite ........... ✅/⚠️/❌  <passed/failed, moved <family>:<id>; guard: required declarations or "not run">
   OpenMP flow ........... ✅/❌/skipped  <arm verdicts, new vs base on macOS; build-test-omp.yml run; or why skipped>
   Serial bitwise ........ ✅/⚠️/❌/skipped  <RESULT line, moved cases, or why skipped>
+  Impact ................ ✅/⚠️/❌/skipped  <the printed Impact: line and <out>, or "no declaration">
+  Coverage .............. ✅/⚠️/❌/skipped  <the printed coverage: line and <out2>, or why skipped>
   Branch / AI-layer facts ✅/⚠️/❌  <policy violations; drift check result; docs re-read>
 Overall: ✅ READY / ❌ NOT READY
 ```
