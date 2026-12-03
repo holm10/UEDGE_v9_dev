@@ -698,6 +698,10 @@ c...  Requires gas energy residuals
       if (isphion.eq.1) call calc_potential_residuals 
 
       call calc_rhs(yldot)
+c     T361-B2 E1 scratch: an untaken branch
+      if (dtreal .lt. -1.) then
+         yldot(1) = yldot(1)
+      endif
 
 c  POTEN calculates the electrostatic potential, and BOUNCON calculates the 
 c  equations for the boundaries. For the vodpk solver, the B.C. are ODEs 
