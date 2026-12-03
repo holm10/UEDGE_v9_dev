@@ -23,7 +23,8 @@ The main session tells you:
   acceptance criteria and its plan;
 - the **feature name** and paths (spec file, changed files or branch/diff); for a change that moves results on
   purpose, also the declaration file, the ticket's record (the kind's Owner entry, the freeze entry) and the
-  `--out` directories of the impact and coverage runs;
+  `--out` directories of the impact runs; for any change that adds or modifies a `.m`, `.F90` or `.f` outside
+  `tests/` (a refactor included, T358), the coverage run's declaration and `--out` directory;
 - the **round number** and **mode**: `full` (round 1) or `verification` (rounds 2+, unless the prompt says the fix is
   large); on rounds after the first, the previous review, the authors' response and the fix diff range.
 
@@ -163,6 +164,10 @@ not.
 6. **Declared impact** — a plan or RCA whose default results change (a bug fix that moves defaults, a numerics change,
    or a plan implementing a spec): as "Declared impact: before the run" below. The same stage reviews an RCA
    (`implement-fix` step 2b, which runs it for any fix whose RCA declares impact, whatever the tier).
+7. **Coverage** — a plan that adds or modifies a `.m`, `.F90` or `.f` outside `tests/` names its coverage
+   declaration and run (`validate` step 6, item 3): the spec, the RCA's or plan's `Guard: diff`, or for a change
+   that predicts no result one `Guard: none` block with `Families: all` (`physics-change.md` → Coverage and
+   dispositions). Missing: MAJOR, since the guard refuses the PR without its `Coverage:` line (T358).
 
 Don't build or run cases for a plan review unless a claim can't be checked any other way.
 
@@ -183,6 +188,10 @@ criterion yourself, with the commands it names where possible.
 8. **Style and maintainability** — Matches surrounding code, comments reference spec equations, no unrelated changes, no magic numbers. These are minor unless they hide a bug.
 9. **AI-layer facts** — `.claude/context/physics-models.md` has a correct row for the model (switches, default, routines, spec link), and `uv run .claude/hooks/check_context_refs.py --changed origin/v9-develop` is clean. A landed model with no row, or a wrong row, is MAJOR. Any change to skills, agents or hooks on the ticket branch is a BLOCKER (`branching.md`).
 10. **Impact and coverage** — for a change that moves results on purpose: as "Declared impact: after the run" below.
+    For every change that adds or modifies a `.m`, `.F90` or `.f` outside `tests/`, whether or not it moves results
+    (T358): its item 5 (Coverage), and for a change that predicts no result its `Guard: none` block: the only block
+    of its file, only `Families` (`all`, owner 2026-12-03, T358 (c)), `Description` and `Untaken`, carried in the PR
+    description.
 
 Stay within the run budget the prompt gives you (builds and venvs you may use, scratch builds, time limit). If it
 gives none, keep to short runs and say what you could not run. Never reinstall into a venv you were given.
@@ -195,7 +204,9 @@ decides. A criterion that is checkable here but unchecked is a finding as usual.
 # Declared impact (a change that moves results on purpose)
 
 The workflow and its rules are `.claude/context/physics-change.md`; check against it, and treat the owner's
-decisions there (D1-D7, the narrow reading of `unreachable`) as binding.
+decisions there (D1-D7, the narrow reading of `unreachable`, T358's and T359's) as binding. Its coverage check (After
+the run, item 5) is not result-moving only: it applies to every change to a Fortran source (implementation stage,
+item 10).
 
 **Before the run** (spec, plan or RCA stage):
 
@@ -215,12 +226,17 @@ decisions there (D1-D7, the narrow reading of `unreachable`) as binding.
    families' inputs, and the manifest class of any variant that switches the condition on); a missing one would fire
    as a negative control: MAJOR.
 5. **Equation-off variants** — for a source term in an evolved equation, the declaration covers the per-cell
-   equation-off timestep variants (`physics-change.md` → The declaration, equation-off variants): for each primary
-   block, look up the family's stored `bbb.fdt…xy` variant for that equation in its manifest; where a judged one
-   (SENSITIVE, EQSET, INERT) can move the block's flag difference, `Check` names `flag difference` and a `Variant
-   blocks` entry `<family> bbb.fdt…xy: <eq[sp]>` declares it. Missing: MAJOR, like a missing family (after the run it
-   can't be added, and until T359 lands there is no `Accepted` form for it). "Cell-local, so no flag difference" is
-   not a reason (T267 rehearsal).
+   equation-off timestep variants (`physics-change.md` → The declaration, equation-off variants). `impact.py`
+   derives the flag difference of every declared yldot block (primary and coupled) of `ni`, `up`, `te`, `ti`, `ng`
+   or `tg` in its own equation's off variant, when `Check` names yldot and `Configs` timestep (T359): no entry is
+   needed for those. Check by hand the cases the derivation does not cover (owner, 2026-12-03, T353), as that
+   section lists them: look up the family's stored `bbb.fdt…xy` variants in its manifest; where a judged one
+   (SENSITIVE, EQSET, INERT) can move a flag difference in another equation's block or a block outside the yldot
+   part, in phi, in the family's base run, or under a declaration without yldot or timestep, `Check` names `flag
+   difference` and a `Variant blocks` entry `<family> bbb.fdt…xy: <eq[sp]>` declares it in a variant run (a `Flag
+   blocks` entry in the family's base run). Missing: MAJOR, like a
+   missing family (after the run it can't be added; only the owner's run/part `Accepted` line passes it, Exit 3).
+   "Cell-local, so no flag difference" is not a reason (T267 rehearsal).
 6. **parse** — run `python tests/yldot/tools/impact.py parse <declaration>` yourself (a copy with the guards replaced
    by existing switches while the `.v` lacks them, `physics-change.md` → The declaration); any refusal other than the
    missing guards is MAJOR.
@@ -231,25 +247,34 @@ decisions there (D1-D7, the narrow reading of `unreachable`) as binding.
 1. **Freeze and final text** — the freeze entry exists and precedes the first impact run (the record's entry order
    and dates; the run directories' times). Recompute the final file's digest (`physics-change.md` → The freeze) and
    compare the frozen text with the final blocks: they may differ only by `Accepted` lines, the move each records (a
-   block to coupled, a dropped primary), the owner's per-family `Intermediate` exceptions that go with them, and
-   `Untaken` lines. Any other change after a run (a new `Check` part, family, block or `Variant blocks` entry: a
+   block to coupled, a dropped primary; none for a line naming a run or part, T359), the owner's per-family
+   `Intermediate` exceptions that go with them, and `Untaken` lines. Any other change after a run (a new `Check` part, family, block or `Variant blocks` entry: a
    re-declaration) is a BLOCKER.
 2. **Acceptances** — every `Accepted` line, and every per-family `Intermediate` exception not in the frozen text,
-   has an Owner entry in Findings and decisions with its source; one without is a BLOCKER.
+   has an Owner entry in Findings and decisions with its source; one without is a BLOCKER. Each line is in one of
+   `physics-change.md` → Exit 3's forms; a line naming a run or part (T359) passes only an unexpected block in that
+   family's run or part, never a missed primary, a `Cells` violation or a negative control: one used for those is
+   MAJOR.
 3. **The impact report** — `shasum -a 256 <out>/impact.md` (or `regen.md`) equals the digest of the line the record or
    the PR's `Impact:` line gives, and the report says exit 0 with every problem resolved; the final run judged
    `--variants all` (and `--owner-variants` when the declaration names an owner family). Read the excluded runs and
-   the not-judged counts: an exclusion that is not a baseline failure is MAJOR.
+   the not-judged counts: an exclusion that is not a baseline failure is MAJOR. Read the derived list too: each entry
+   is a timestep flag difference of a declared yldot block in its own equation's off variant (`physics-change.md` →
+   The declaration, equation-off variants), never phi and never the base run; any other entry is MAJOR.
 4. **Guards-off proof** (switch kinds) — `serial_check.py` `RESULT: AGREE`, and the yldot PR tier fails only with
    `missing:` entries for the new switches.
-5. **Coverage** (Fortran sources changed) — `<out>/coverage.md`'s digest equals the recorded `coverage:` line's, and
-   every untaken changed statement it lists has an `Untaken` line: `deferred T<N>` with an Owner entry and a filed
-   ticket (`gh issue view <N> -R <owner>/<repo>`, from `.claude/tracker.toml`); `unreachable` only for code no run of
-   the build can execute whatever the inputs, the cited line showing it (open it). An untaken statement with neither,
-   an input-reachable branch disposed of as `unreachable`, or a `deferred` line without its Owner entry or ticket, is
-   MAJOR. A stale `Untaken` line is MINOR.
+5. **Coverage** (any change that adds or modifies a `.m`, `.F90` or `.f` outside `tests/`, refactors and fixes that
+   move no result included, T358) — the run used the declaration the PR's `Coverage:` line names (the spec's path,
+   or `description`: the PR description's own `Guard: diff` or `Guard: none` block, never a tracker record;
+   `physics-change.md` → The PR description lines); `<out>/coverage.md`'s digest equals the recorded `coverage:`
+   line's, and every untaken changed statement it lists has an `Untaken` line: `deferred T<N>` with an Owner entry
+   and a filed ticket (`gh issue view <N> -R <owner>/<repo>`, from `.claude/tracker.toml`); `unreachable` only for
+   code no run of the build can execute whatever the inputs, the cited line showing it (open it). An untaken
+   statement with neither, an input-reachable branch disposed of as `unreachable`, or a `deferred` line without its
+   Owner entry or ticket, is MAJOR. A stale `Untaken` line is MINOR.
 6. **PR lines** (a flip or regeneration PR) — the `Impact:` line's source is the spec path or the record path, its
-   digest that of the `regen-check` report, exit 0.
+   digest that of the `regen-check` report, exit 0. Any PR with a changed Fortran source: the `Coverage:` line, its
+   digest that of the final `coverage.md` (the `coverage merge` job of `coverage-check.yml` re-runs it on the PR).
 
 # Findings
 

@@ -21,7 +21,7 @@ Classify first — it decides the workflow and how the defaults rule applies (`C
 | Type | Examples | Workflow |
 |---|---|---|
 | **New physics** | new transport term, atomic/molecular process, BC, source, closure, neutral/impurity model | **Stop.** Physics goes through `uedge-physics` → `uedge-reviewer` → `uedge-implementer` (`.claude/context/physics-workflow.md`). Only plan here if an **approved** spec exists in `docs/physics_specs/`; then the plan implements that spec and must not change its physics, and carries its impact steps (`.claude/context/physics-change.md` → The order of steps). |
-| **Refactor / restructure** | splitting routines, v9 reorganisation, renaming, moving code between files/packages | Plan here. Default results must be unchanged to round-off. |
+| **Refactor / restructure** | splitting routines, v9 reorganisation, renaming, moving code between files/packages | Plan here. Default results must be unchanged to round-off. A change to Fortran sources still runs the coverage check, on a `Guard: none` declaration (Phase 2, step 7; T358). |
 | **Numerics / parallel** | OpenMP chunking, Jacobian, preconditioner, solver options | Plan here. Defaults unchanged unless the change is an intended, documented numerics change: then it adds a selector value or switch and follows `.claude/context/physics-change.md` (the declaration in this plan). |
 | **Bug fix** | wrong results, crash, wrong BC indexing | Prefer `rca` → `implement-fix`; plan here if large. A fix that moves defaults follows `.claude/context/physics-change.md` (`Guard: diff`, the declaration in the RCA or plan). |
 | **Python / build / tooling** | `src/uedge/*.py`, `setup.py`, `Makefile.Forthon`, CI | Plan here. |
@@ -221,7 +221,7 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    - **A supported-version range** (a CI or wheel matrix, `requires-python`): run the smoke import on the lowest and
      the highest version the plan keeps, in a venv each; the dependencies' wheel availability is not enough (T145:
      `import uedge` failed on Python 3.9, so every cp39 leg was red; T216).
-   - **A change to the guarded set** (`tests/yldot/**` and its four workflows): commit a prototype of the planned
+   - **A change to the guarded set** (`tests/yldot/**` and its five workflows): commit a prototype of the planned
      test-tree change in a detached scratch worktree and run the guard on it as `validate` step 3 does (`v9-develop`'s
      copy), with an empty PR description. Copy its `required:` line into the plan's Acceptance criteria and PR-body
      notes, and name the CODEOWNER approval when `Test criteria: loosened` is required. Never infer the declarations
@@ -268,6 +268,14 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
      deferred to <ticket> (owner), or not reachable with <input>, with its cited source line. A line without one is an
      owner question at planning (T300: review found untaken lines of `bbb/pandf_boundary.m` 2255-2330 with no
      disposition, and the owner confirmed them after execute; T322).
+   - **Any change that adds or modifies a `.m`, `.F90` or `.f` outside `tests/`**, a refactor included, runs the
+     changed-line coverage check (`validate` step 6, item 3) and its PR carries a `Coverage:` line (T358). The plan
+     names the declaration it runs on: the spec, the plan's or RCA's `Guard: diff`, or for a change that predicts no
+     result one `Guard: none` block with `Families: all` (owner, 2026-12-03, T358 (c): judged on every family), which
+     the PR description carries (`physics-change.md` → Coverage and dispositions). A changed branch no judged run
+     takes needs a judged run (a yldot variant of a declared family) that takes it or an owner's `deferred` line
+     with a coverage-gap ticket: name the likely ones at planning, from the base's coverage (`testing.md` →
+     Coverage), as owner questions.
 8. Use `research-agent` instances in parallel only when the user has asked for subagents.
 
 ## Phase 3: External research (when needed)
@@ -408,8 +416,15 @@ idiom, error handling via xerrab/remark.>
 <The `impact` blocks (`physics-change.md` → The declaration), or "the spec's" with its path; checked with
 `impact.py parse` (a stand-in copy while the `.v` lacks the switches) and its output line. The tasks then include, in
 `physics-change.md`'s order: the owner's kind entry, the `.v` switches and `parse` exit 0, the freeze entry before
-any run, the guards-off proof (switch kinds), `impact.py switch` or `diff`, and `impact.py coverage` when Fortran
-sources change, each with its command, `--out` directory and expected exit.>
+any run, the guards-off proof (switch kinds), `impact.py switch` or `diff`, and `impact.py coverage`, each with its
+command, `--out` directory and expected exit. The flag differences of the declared yldot blocks in their equations'
+off variants are derived by the tool (`physics-change.md` → The declaration, equation-off variants).>
+
+## Coverage (any change to a `.m`, `.F90` or `.f` outside `tests/`; else omit)
+<The declaration `impact.py coverage` runs on: the spec's or Expected impact's blocks, or for a change that predicts
+no result one `Guard: none` block (`Families: all`, `Description`; `physics-change.md` → Coverage and
+dispositions) for the PR description; the `impact.py coverage` command, its `--out` directory, wall-time estimate and
+expected exit; the changed branches no family is expected to take, each an owner question.>
 
 ## Step-by-step tasks
 Execute top to bottom; each task is atomic.
@@ -424,7 +439,9 @@ Execute top to bottom; each task is atomic.
 - The yldot tier to run (PR, or nightly for L) and expected outcome (unchanged / named cases move).
 - Case-level checks: a specific input deck, `bbb.exmain()` convergence, `checkbal()` balances.
 - The regression suite is the yldot suite (`validate` step 3); a new `+input` switch also gets its variant (`physics-workflow.md`).
-- Results moved on purpose: the impact and coverage runs of `validate` step 6, with their wall-time estimates.
+- Results moved on purpose: the impact runs of `validate` step 6, with their wall-time estimates.
+- Any change to a `.m`, `.F90` or `.f` outside `tests/`, a refactor included: the coverage run of `validate` step 6
+  (item 3), with its declaration and wall-time estimate, and the PR's `Coverage:` line.
 - OpenMP check (the AIUE-8 test flow, `validate` step 4) if the `pandf` tree or threadprivate vars change.
 - Edge cases: <topologies, species counts, switches>.
 - Tooling: each rule the tool applies to data (a match, a selection, a precedence, a skip-if-exists) gets a positive

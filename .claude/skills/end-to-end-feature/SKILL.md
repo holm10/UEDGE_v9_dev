@@ -170,8 +170,10 @@ For AI-layer changes, one round plus their tests; round 2 only for an open BLOCK
    - for `implementation`: the diff range (`git diff <base>...HEAD` plus uncommitted changes), the validation
      output you got, and the handoff's Testing-strategy item list (each item's result or "not run: <why>").
      For a change that moves results on purpose (`.claude/context/physics-change.md`), also the declaration's path,
-     the record's kind and freeze entries, and the `--out` directories of the impact and coverage runs with their
-     printed lines (`validate` step 6), so the reviewer can check them ("Declared impact: after the run").
+     the record's kind and freeze entries, and the `--out` directories of the impact runs with their printed lines
+     (`validate` step 6), so the reviewer can check them ("Declared impact: after the run"). For any change that
+     adds or modifies a `.m`, `.F90` or `.f` outside `tests/`, a refactor included (T358), the coverage run's
+     declaration (`Guard: none` for a change that predicts no result), `--out` directory and printed line.
      Before spawning the reviewer, `git fetch origin v9-develop` again: if the base moved past the merge base, say so in the prompt with the new commits and the files they touch, and record the decision (rebase
      and re-validate now, or at PR time) as a Progress entry (AIUE-234: AIUE-225 merged during AIUE-224's 4 h
      validate run, after `validate` §0's fetch);

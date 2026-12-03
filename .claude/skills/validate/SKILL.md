@@ -1,6 +1,6 @@
 ---
 name: validate
-description: Run UEDGE's quality gate — serial build (as CI), import smoke test, the yldot suite (`tests/yldot`), the AIUE-8 OpenMP test flow when RHS/Jacobian code changed, the serial old-vs-new bitwise check when Fortran, `.v` or `ppp/` changed, and the impact and coverage checks of a change that moves results on purpose — and report health with ✅/❌. Use before opening a PR and at the end of execute/implement-fix.
+description: Run UEDGE's quality gate — serial build (as CI), import smoke test, the yldot suite (`tests/yldot`), the AIUE-8 OpenMP test flow when RHS/Jacobian code changed, the serial old-vs-new bitwise check when Fortran, `.v` or `ppp/` changed, the impact check of a change that moves results on purpose, and the changed-line coverage check of every change to a `.m`, `.F90` or `.f` source — and report health with ✅/❌. Use before opening a PR and at the end of execute/implement-fix.
 argument-hint: [nightly] [--omp] [--ticket T<N>[,T<M>...]] [--no-tracker] [--tracker-dry-run]
 ---
 
@@ -133,7 +133,8 @@ the reference data first and nothing skips (`.claude/context/testing.md` → the
 - Never pass `--yldot-no-fetch`, and never edit a tolerance, override, manifest or `family.toml` to get green. A test,
   variant or block that behaves irregularly goes to the epic owner (AIUE-9 decision 23).
 
-When the branch changes anything under `tests/yldot/`, also run the reference guard, as CI does: `v9-develop`'s copy
+When the branch changes anything under `tests/yldot/`, or adds or modifies a `.m`, `.F90` or `.f` outside `tests/`
+(its `required:` line then names `Coverage:`, step 6), also run the reference guard, as CI does: `v9-develop`'s copy
 of the guard and of `tests/yldot/harness/manifest.py` judges the PR (`testing.md` → The reference guard in CI).
 Write the PR description to a file and run the steps from a script file with absolute paths (the permission check
 refuses a `VAR=… cmd` prefix, `CLAUDE.md` → Gotchas):
@@ -196,12 +197,14 @@ Build the compared venvs from the final committed HEAD, code and code-facts incl
 comment, needs a rebuild before the gate counts (`RESULT: INCOMPLETE … build older than HEAD`). Keep review-minor
 fixes to comments on existing lines where possible, so the AI layer's line references don't move.
 
-## 6. Impact and coverage (results moved on purpose: the plan, RCA or spec has `impact` blocks)
+## 6. Impact and coverage (impact: results moved on purpose, the plan, RCA or spec has `impact` blocks; coverage: every change that adds or modifies a `.m`, `.F90` or `.f` outside `tests/`)
 
 The final runs of `.claude/context/physics-change.md` → The order of steps, steps 7-8, on the committed HEAD, from
 the worktree root with the stored references of the merge base installed (step 3's fetch). `<decl>` is the
 declaration's path relative to the worktree root (`docs/physics_specs/<feature>.md`, or the working copy
 `.claude/work/<KEY>/rca.md` or `plan.md`), `<out>` a new absolute directory under `<uedge-wt>/data/<KEY>/`.
+Items 1-2 run for a change that moves results on purpose; item 3 for every change to those Fortran sources, a
+refactor or a fix that moves no result included (T358).
 
 1. Before any run: the record holds the owner's kind entry and the freeze entry (`physics-change.md` → The freeze).
    Missing: ❌, do not run.
@@ -209,14 +212,22 @@ declaration's path relative to the worktree root (`docs/physics_specs/<feature>.
    guards (add `--python <venv>/bin/python` to use step 1's build when its record names HEAD and a clean tree), or
    `impact.py diff --declaration <decl> --variants all --jobs <N> --out <out>` for `Guard: diff`. Add
    `--owner-variants` when the declaration's Families names dnull_imp2, large_dd2c or imp7. ✅ on exit 0; ❌ on exit 1
-   or 2 (quote the refusal); exit 3 is the owner's (⚠️ until an `Accepted` line with its Owner entry and a re-run at
-   exit 0, with `--change` as `physics-change.md` step 7 says; never widen the declaration).
-3. When the change touches `.m`, `.F90` or hand-written `.f` files: `python tests/yldot/tools/impact.py coverage
-   --declaration <decl> --variants all --jobs <N> --out <out2>` (same `--owner-variants` rule). ✅ on exit 0; exit 3
+   or 2 (quote the refusal); exit 3 is the owner's (⚠️ until an `Accepted` line, in one of `physics-change.md` → Exit 3's
+   forms (the run/part form for a block in a run or part the declaration did not name, T359), with its Owner entry
+   and a re-run at exit 0, with `--change` as `physics-change.md` step 7 says; never widen the declaration). The
+   flag differences of the declared yldot blocks in their equations' off variants are derived, listed apart in
+   `impact.md` and never exit 3 (`physics-change.md` → The declaration, equation-off variants).
+3. When the change adds or modifies `.m`, `.F90` or hand-written `.f` files outside `tests/`: `python
+   tests/yldot/tools/impact.py coverage --declaration <decl> --variants all --jobs <N> --out <out2>` (same
+   `--owner-variants` rule). `<decl>` is the spec, the RCA's or plan's `Guard: diff`, or, for a change that predicts
+   no result, one `Guard: none` block with `Families: all` (judged on every family; `physics-change.md` → Coverage and
+   dispositions) in the PR description draft or the plan; the PR description carries a `Guard: diff` or `Guard:
+   none` block itself, since CI cannot read the tracker. ✅ on exit 0; exit 3
    names each untaken statement without an `Untaken` line: ⚠️ until the owner's `deferred` line or an `unreachable`
-   line with its cited reason (`physics-change.md` → Coverage and dispositions) and a re-run at exit 0.
-4. Record both printed lines (`Impact: … exit <code> sha256 <digest>`, `coverage: … exit <code> sha256 <digest>`)
-   and both `<out>` directories in the ticket's Validation entry; the reviewer checks the reports against these
+   line with its cited reason and a re-run at exit 0. The PR's `Coverage:` line names the spec or `description`
+   (`physics-change.md` → The PR description lines); `coverage-check.yml` runs the check again on the PR.
+4. Record the printed lines (`Impact: … exit <code> sha256 <digest>`, `coverage: … exit <code> sha256 <digest>`)
+   and the `<out>` directories in the ticket's Validation entry; the reviewer checks the reports against these
    digests.
 
 ## Report
@@ -229,7 +240,7 @@ UEDGE validation — <branch> @ <short sha>
   OpenMP flow ........... ✅/❌/skipped  <arm verdicts, new vs base on macOS; build-test-omp.yml run; or why skipped>
   Serial bitwise ........ ✅/⚠️/❌/skipped  <RESULT line, moved cases, or why skipped>
   Impact ................ ✅/⚠️/❌/skipped  <the printed Impact: line and <out>, or "no declaration">
-  Coverage .............. ✅/⚠️/❌/skipped  <the printed coverage: line and <out2>, or why skipped>
+  Coverage .............. ✅/⚠️/❌/skipped  <the printed coverage: line and <out2>, or "no changed .m/.F90/.f">
   Branch / AI-layer facts ✅/⚠️/❌  <policy violations; drift check result; docs re-read>
 Overall: ✅ READY / ❌ NOT READY
 ```
