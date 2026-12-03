@@ -215,28 +215,45 @@ def _run_git(cmd: list[str], cwd: Path) -> str | None:
         return None
 
 
+def _find_checkout_root(pkg_root: Path) -> Path | None:
+    """
+    Returns the root of the source checkout that holds this package (the git
+    repository whose src/uedge is pkg_root), else None. A wheel installed into a
+    virtual environment that happens to sit inside some other repository is not
+    a checkout.
+    """
+    top = _run_git(["rev-parse", "--show-toplevel"], pkg_root)
+    if top is None:
+        return None
+    root = Path(top).resolve()
+    if (root / "src" / "uedge").resolve() != pkg_root.resolve():
+        return None
+    return root
+
+
 def _detect_git_info(pkg_root: Path) -> tuple[str | None, str | None, str | None, bool | None]:
     """
-    Returns (branch, commit, commit_date_iso, dirty) if .git exists; else (None, None, None, None).
+    Returns (branch, commit, commit_date_iso, dirty) for a source checkout; else (None, None, None, None).
     """
-    if not (pkg_root / ".git").exists():
+    root = _find_checkout_root(pkg_root)
+    if root is None:
         return None, None, None, None
 
-    commit = _run_git(["rev-parse", "HEAD"], pkg_root)
-    branch = _run_git(["rev-parse", "--abbrev-ref", "HEAD"], pkg_root)
+    commit = _run_git(["rev-parse", "HEAD"], root)
+    branch = _run_git(["rev-parse", "--abbrev-ref", "HEAD"], root)
 
     # ISO 8601 commit date of HEAD (committer date)
-    commit_date_iso = _run_git(["show", "-s", "--format=%cI", "HEAD"], pkg_root)
+    commit_date_iso = _run_git(["show", "-s", "--format=%cI", "HEAD"], root)
 
-    dirty_txt = _run_git(["status", "--porcelain"], pkg_root)
+    dirty_txt = _run_git(["status", "--porcelain"], root)
     dirty = bool(dirty_txt) if dirty_txt is not None else None
 
     return branch, commit, commit_date_iso, dirty
 
 
 def _detect_build_type(pkg_root: Path) -> str:
-    # Heuristic: if .git exists, likely a checkout / editable use.
-    if (pkg_root / ".git").exists():
+    # A package inside a source checkout is an editable (or in-tree) use.
+    if _find_checkout_root(pkg_root) is not None:
         return "editable"
     return "wheel"
 
