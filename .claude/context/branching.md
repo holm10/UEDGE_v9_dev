@@ -17,7 +17,8 @@ physics, and leaves feature branches depending on unmerged tooling. This module 
 ## Working documents live outside git; the record lives in the tracker
 
 Ticket and epic documentation lives in the private tracker repository, never in this repo. `.claude/tracker.toml` is
-the only place in this repo that names it (owner, repo, Project number); nothing else hard-codes them, and its local
+the only place in this repo that names it (owner, repo, Project number); nothing else hard-codes them (a second Project for UETOOLS tickets, issues labelled `uetools` in the same repository,
+is the `[tracker.uetools]` table there; T252), and its local
 checkout sits next to `uedge-wt/` (AIUE-287, tracker epic #1). The work before the tracker is archived read-only as
 Markdown in the tracker's `docs/archive/` (T164): `jira/AIUE-<n>.md` for every Jira issue, `confluence/<id>-<slug>.md`
 for every Confluence page (the folder's index lists the page ids). AIUE keys and page ids are cited as history; Jira and

@@ -6,3 +6,12 @@
 owner = "uedge-sandbox"
 repo = "uedge-tracker"
 project = 1
+
+# Second Project (T252, owner decision D10): UETOOLS tickets are issues of the same repository, labelled `label`, and
+# sit on this Project instead of `project` above (same Status and Tier fields). Absent table = one Project only.
+# `project = 0` means "not created yet": skills treat the table as absent. Created 2026-12-03 as Project 2 (T252).
+# A labelled sub-issue of an epic on `project` is also auto-added there (that Project's "Auto-add sub-issues"
+# workflow); the owner accepts both (2026-12-03): its Status and Tier on `project` are not maintained.
+[tracker.uetools]
+label = "uetools"
+project = 2

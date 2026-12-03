@@ -44,7 +44,7 @@ Four rules hold throughout:
 
 | Setting | Value |
 |---|---|
-| Tracker | `.claude/tracker.toml` in the main checkout: `owner`, `repo`, `project`. Below, `<o>/<r>` is owner/repo and `<P>` the Project number; never write them out in this skill |
+| Tracker | `.claude/tracker.toml` in the main checkout: `owner`, `repo`, `project`, and the optional `[tracker.uetools]` table (`label`, `project`). Below, `<o>/<r>` is owner/repo and `<P>` the Project number; never write them out in this skill. A sub-issue labelled `<label>` (UETOOLS, T252) is on the second Project `<P2>`; the epic itself is on `<P>` |
 | Tracker checkout `<T>` | `<parent of the main checkout>/<repo>`, as `ticket-page` uses it (the main checkout is the parent of `git rev-parse --path-format=absolute --git-common-dir`) |
 | Public repo `<pub>` | owner/repo of the UEDGE checkout's `origin` remote (`git remote get-url origin`), for `gh pr` calls |
 | Epic directory | `docs/T<E>-<slug>/` in `<T>`: the one line of `git -C <T> ls-tree --name-only origin/main docs/ \| grep "^docs/T<E>-"` (after the fetch of **Tracker reads**; the hyphen keeps `T1` from matching `T10`). Two → stop and say so. None → continue as without `epic.md` (Step 1); Step 7 then creates it, `<slug>` from the epic title as `ticket-page` makes it (lower case, every run of other characters one `-`, no `-` at either end, at most 40 characters) |
@@ -132,7 +132,7 @@ The record states its snapshot (section 10). Facts that change after it are the 
    <o>/<r> --json number,title,state,stateReason,issueType,labels,createdAt,updatedAt,closedAt,comments` (the
    comments too) and its "blocked by" (`gh api repos/<o>/<r>/issues/<N>/dependencies/blocked_by --jq
    '[.[].number]'`).
-3. The Project: `gh project item-list <P> --owner <o> --format json --limit 1000` (keep the epic, its sub-issues and
+3. The Project: `gh project item-list <P> --owner <o> --format json --limit 1000` (and the same for `<P2>` when `[tracker.uetools].project` is set and a sub-issue carries its label; a labelled sub-issue's Status and Tier come from `<P2>`, all others from `<P>`; keep the epic, its sub-issues and
    the PRs the records name) and `gh project field-list <P> --owner <o> --format json` (the Status field and its Done
    option). An item's `Jira key` field names the old key of an imported ticket: use it to find that ticket's older git
    work (below) and cite it as history.
