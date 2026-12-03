@@ -29,7 +29,7 @@ same key; an argument with other words is a task description), for each one:
    ticket not filed as an issue yet) and `progress.md` (one line per milestone). List the sub-issues (`gh api
    repos/<owner>/<repo>/issues/<N>/sub_issues --paginate`: number, title, state) with their Project Status and Tier
    (`gh project item-list <project> --owner <owner> --format json --limit 1000`, the project number also from
-   `.claude/tracker.toml`; sub-issues labelled with `[tracker.uetools].label` are on that table's second Project, listed the same way). A missing `epic.md` means the epic has no PRD yet (`create-prd T<N>`); a missing
+   `.claude/tracker.toml`; sub-issues labelled with `[tracker.uetools].label` take their Status and Tier from that table's second Project, listed the same way, not from their Project 1 item). A missing `epic.md` means the epic has no PRD yet (`create-prd T<N>`); a missing
    `breakdown.md` means it is not sliced yet (`spec T<N>`). Read a ticket's record only when the task is that ticket.
 
 Summarise the goal and acceptance criteria; for an epic, the success criteria, the tickets by state and the next
