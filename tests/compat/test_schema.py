@@ -55,9 +55,11 @@ def test_schema_version(schema):
 def test_committed_exclusions_validate(schema):
     ex = schema.load(schema.data_path("exclusions.json"))
     assert schema.exclusions_problems(ex) == []
-    # the owner-accepted classification (T253, 2026-12-03) as committed by T254
+    # the owner-accepted classification (T253, 2026-12-03) as committed by T254, plus the two names only old tags
+    # expose that T255 excluded (bbb.runid output, bbb.tend workspace), plus api.avgz, api.avgz2 and api.xno moved to
+    # derived with their siblings read from the inelrad namelist (T258 rework, owner D11 review, 2026-12-04)
     assert {c: len(m) for c, m in ex["classes"].items()} == {
-        "derived": 218, "import-set": 2, "output": 1420, "run-state": 18, "state": 14, "workspace": 927}
+        "derived": 221, "import-set": 2, "output": 1421, "run-state": 18, "state": 14, "workspace": 928}
     assert (len(ex["derived_when"]), len(ex["run_state_when"])) == (143, 51)
     assert not any("daspk" in r["condition"] for e in ex["run_state_when"].values() for r in e["rules"])
     assert all(e.get("relative_to") == "pandf" for e in ex["run_state_when"].values())

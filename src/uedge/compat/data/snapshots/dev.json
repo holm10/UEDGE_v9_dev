@@ -6,13 +6,13 @@
   "options": {"checkbounds": false, "coverage": false, "debug": false, "noclean": false, "noopt": false, "serial": true}
  },
  "counts": {
-  "excluded": 2577,
+  "excluded": 2580,
   "exposed": 4301,
-  "tracked": 1724,
+  "tracked": 1721,
   "unreadable": 11
  },
  "entries": [],
- "exclusions_sha256": "962abbc7de61562b1746b5bd9d53f6aab34a2a7c31098a525917a47b47e49b20",
+ "exclusions_sha256": "1c3f500eb2f61f40df6222e750e86da10fdb2a56220a862c92f653e17bcb7650",
  "forthon_methods": ["__setstate__", "addvarattr", "allocated", "delvarattr", "deprefix", "feenableexcept", "forceassign", "gallot", "gchange", "getdict", "getfobject", "getfunctions", "getgroup", "getpyobject", "getstrides", "gettypename", "getvarattr", "getvardoc", "getvartype", "getvarunit", "gfree", "gsetdims", "isdynamic", "listvar", "name", "printtypenum", "reprefix", "setdict", "setvarattr", "totmembytes", "varlist"],
  "kind": "snapshot",
  "packages": {
@@ -54,8 +54,6 @@
   "aph.sgvcxc": {"attrs": [], "dynamic": false, "group": "Data_input", "type": "double", "value": 2e-14},
   "api.acci": {"attrs": [], "dynamic": false, "group": "Reduced_ion_constants", "type": "double", "value": 0.0},
   "api.apidir": {"attrs": [], "dynamic": false, "group": "Impdata", "type": "character(120)", "value": {"fill": ".", "shape": [1]}},
-  "api.avgz": {"attrs": [], "dynamic": false, "group": "Radiation", "type": "double", "value": {"fill": 0.0, "shape": [40, 40, 40]}},
-  "api.avgz2": {"attrs": [], "dynamic": false, "group": "Radiation", "type": "double", "value": {"fill": 0.0, "shape": [40, 40, 40]}},
   "api.caplam": {"attrs": [], "dynamic": false, "group": "Reduced_ion_variables", "type": "double", "value": {"fill": 0.0, "shape": [15]}},
   "api.capm": {"attrs": [], "dynamic": false, "group": "Reduced_ion_variables", "type": "double", "value": {"fill": 0.0, "shape": [225]}},
   "api.capn": {"attrs": [], "dynamic": false, "group": "Reduced_ion_variables", "type": "double", "value": {"fill": 0.0, "shape": [225]}},
@@ -88,7 +86,6 @@
   "api.rminpix": {"attrs": [], "dynamic": false, "group": "Pixels", "type": "double", "value": 0.0},
   "api.sbar": {"attrs": [], "dynamic": false, "group": "Reduced_ion_variables", "type": "double", "value": {"fill": 0.0, "shape": [18]}},
   "api.usol": {"attrs": [], "dynamic": false, "group": "Reduced_ion_variables", "type": "double", "value": {"fill": 0.0, "shape": [390]}},
-  "api.xno": {"attrs": [], "dynamic": false, "group": "Radiation", "type": "double", "value": {"fill": 0.0, "shape": [40]}},
   "api.zi_api": {"attrs": [], "dynamic": false, "group": "Reduced_ion_variables", "type": "double", "value": {"fill": 0.0, "shape": [130]}},
   "api.zmaxpix": {"attrs": [], "dynamic": false, "group": "Pixels", "type": "double", "value": 0.0},
   "api.zminpix": {"attrs": [], "dynamic": false, "group": "Pixels", "type": "double", "value": 0.0},

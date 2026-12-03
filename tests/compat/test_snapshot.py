@@ -170,7 +170,8 @@ def test_compat_files_are_in_the_installed_distribution(schema):
     names = installed_record()
     if names is None:
         pytest.skip("no uedge installed from a wheel (no RECORD with uedge/_build_info.json): an editable install")
-    for rel in ("__init__.py", "schema.py", "snapshot.py", "data/exclusions.json", "data/snapshots/dev.json"):
+    for rel in ("__init__.py", "schema.py", "snapshot.py", "data/exclusions.json", "data/snapshots/dev.json",
+                "data/snapshots/8.0.0rc1.json", "data/snapshots/v9.0.0-beta.1.json"):
         key = "uedge/compat/" + rel
         assert key in names, key
         installed = str(names[key].locate())
