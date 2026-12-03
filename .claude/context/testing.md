@@ -603,7 +603,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   prints G3 and G4 as `SKIP`, exit 0 when no gate fails; owner, 2026-11-20, T26 D2; `test_mutations_unit.py`);
   `gates DIR`; exit 3 = owner; run at the end of every phase, about 3 min per mutation; a range mutation about
   30 min, its locality runs on the owner families' column sets, macOS arm64, 2026-10-26, AIUE-101).
-  `impact.py` (epic T161: `parse` and `diff` T263, `switch` and `regen-check` T264) checks a result-moving change
+  `impact.py` (epic T161: `parse` and `diff` T263, `switch` and `regen-check` T264, `coverage` T344) checks a result-moving change
   against its declared impact: fenced ```` ```impact ```` blocks in a spec, plan or RCA (`Guard` `diff`, a switch
   `<pkg>.<name>=<value>` or `all`; `Check` yldot and/or flag difference; `Configs`; `Families`, the others negative
   controls; `Blocks`/`Flag blocks` in the mutation header's form; optional `Cells` (limits the named primary block in every checked part where it fires), `Variant` (a base other than the
@@ -658,7 +658,29 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   may be a `make_references` preview directory (`DIR` or `DIR/references`, completed as `assemble` does). Prints
   `Impact: <declaration> regen <guard key | diff> exit <code> sha256 <digest>`. A local `--platform linux` preview of
   d_only `--only bbb.istepfc=4` at c6b50730 matched the released manifest's provenance and moved no item (T264
-  acceptance B). `test_impact_unit.py`.
+  acceptance B). `coverage --declaration FILE [--from-commit BASE] [--change REV] [--variants all|none]
+  [--owner-variants] [--jobs N] --out DIR` (D7): the changed lines of `git diff -U0 -w BASE REV` in `.m`, `.F90` and
+  `.f` (not `tests/`); one `--coverage` build of REV (gcovr 8.8 in its venv) runs, under `YLDOT_START_METHOD=spawn`,
+  the evaluations `diff` (a `Guard: diff` block's `Families`) or `switch` (guards off over the guard blocks'
+  `Families`, each guard alone, all; not the cumulative sets) makes, counted and not judged; each changed line is
+  judged by its whole statement in the generated `.F` (gcov counts a continued statement on one line, its last on
+  macOS GCC 15; `else`, `endif`, `enddo`, `end` and an unlabelled `continue` have no record, subroutine headers and
+  `return` have one; T344 probes, c7708dee; a fixed-form line with a tab in columns 1-6 continues the statement only
+  when blanks precede the tab and a digit 1-9 follows it, gfortran's tab form, probed with GCC 15): not executable
+  (no verdict; also `format`, an F90 module's `module`/`private`/`public` lines and a statement function whose name
+  its unit types as a scalar, none of which gcov records; a line gcov does record, such as a labelled `continue`,
+  `END SUBROUTINE` or an automatic array's declaration, is judged by its count), executed, or untaken (count 0, not
+  compiled in this build: no `.gcno`, or a `#if` branch with no record; no record; unmapped). Its `.m`→`.F` map
+  applies setup.py's `M2F` string pairs (`M2F_PAIRS`, a unit test compares them with `setup.py` through `ast`); the
+  52 `.F` keep their `.m` line counts (checked per file, else exit 2). An untaken statement passes only with an
+  `Untaken` line (`<path>:<a>[-<b>] deferred T<N> (<who>, <date>, <why>)`, or `unreachable (<reason>;
+  <file>:<line>)`), else exit 3; a line that disposes of nothing is listed as stale. Writes `coverage.md`,
+  `coverage.json`, keeps the changed sources and their generated `.F` in `DIR/sources` (`DIR/src` is the scratch
+  tree, removed after the run) and prints `coverage: <declaration> exit <code> sha256 <digest>` (not an `Impact:`
+  line). On
+  macOS arm64 at `--jobs 10` (T344 S8, c265f0d0, 2026-12-02): a build about 35 s; `pfwall_te_sheath_factor2` on its
+  five families with every full-store variant, 5721 runs in 301 s, statement 1823-1825 executed through its count
+  on 1825; the `api/fimp.m` change on d_c, `--variants none`, 49 s. `test_impact_unit.py`.
   `sketch_sensitivity.py` (PRD §7.11 d, AIUE-92): `run <family>... --from-collection DIR | --from-store` per
   sketch-store block the weighted single-entry threshold δ_b/w_i (bisection-checked), R_i = δ_b/(tol_i·w_i) against
   R_max = 2·c·sqrt(N) (a block over it is an owner finding), the worst cell's multiple per region and, with

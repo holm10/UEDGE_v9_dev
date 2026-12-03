@@ -1,5 +1,5 @@
 """Check a result-moving change against its declared impact on the yldot references (epic T161; trackers T263 parse,
-diff; T264 switch, regen-check).
+diff; T264 switch, regen-check; T344 coverage).
 
 Usage (from a checkout whose tests/yldot is the change's, references/ aside):
     python impact.py parse DECLARATION
@@ -8,6 +8,8 @@ Usage (from a checkout whose tests/yldot is the change's, references/ aside):
     python impact.py switch --declaration FILE [--change REV] [--python VENV/bin/python] [--variants all|none]
                             [--owner-variants] [--jobs N] --out DIR
     python impact.py regen-check --declaration FILE --guard KEY|diff --before REV --after REV|DIR --out DIR
+    python impact.py coverage --declaration FILE [--from-commit BASE] [--change REV] [--variants all|none]
+                              [--owner-variants] [--jobs N] --out DIR
     <built python> impact.py _child --family F --out FILE [--defaults] [--ids FILE] [--guards FILE]
 
 parse  reads every fenced ```impact block of DECLARATION (any markdown file: a spec, a plan, an RCA) and checks it
@@ -55,6 +57,29 @@ regen-check (after a default flip and its regeneration) the manifest items that 
        runner_image; a local --platform linux preview builds its own image id over the same base); a host preview
        names no base image. A mismatch is exit 1. A family absent from a preview is listed, not checked. Writes
        DIR/regen.md and regen.json, prints `Impact: <declaration> regen <guard key | diff> exit <code> sha256 <digest>`.
+coverage (D7) every changed Fortran statement executed, or disposed of by an Untaken line. The changed lines are
+       those `git diff -U0 -w BASE REV` adds or modifies in .m, .F90 and .f files (not under tests/), numbered in REV
+       (BASE as diff). One --coverage build of REV (serial, -O0 --coverage; gcovr in the venv) in DIR/src and DIR/venv
+       runs, under YLDOT_START_METHOD=spawn (forkserver children leave no counts), counted and not judged: for a
+       Guard: diff block its Families' defaults, Variant bases and judged variants (as diff selects them); for switch
+       guards the guards-off pass over the union of the guard blocks' Families, each guard alone on its block's
+       Families and all of them on the Guard: all block's (cumulative sets not repeated). gcov's records (gcovr JSON,
+       read by coverage_compare.load) are of the compiled text: the generated .F of a .m, which keeps the .m's line
+       count (checked, else exit 2), a .m line n mapped to .F line n when they agree after setup.py's M2F string rules
+       (M2F_PAIRS) and the elseif-then rule, else to the one .F line with that text, else unmapped. Each changed line
+       is judged by its whole statement (initial and continuation lines: gcov counts a continued statement on one of
+       them, P2; a fixed-form line with a tab in columns 1-6 is a continuation only when blanks precede the tab and a
+       digit 1-9 follows it, gfortran's tab form): not executable (blank, comment, preprocessor, declaration, format,
+       an F90 module's module/private/public line, a statement function whose name its unit types as a scalar,
+       else/endif/enddo/continue/end/contains: no verdict, unless gcov records the line, as for a labelled
+       continue, END SUBROUTINE or an automatic array's declaration: then judged by its count);
+       executed (a record in the span with a count > 0); untaken: count 0, not compiled in this build (no .gcno for
+       the file, or no record inside a #if branch of the compiled text), no record (outside one), unmapped. Branches
+       on a changed statement are reported, never gating. Runs that do not finish ok are listed (no counts from a
+       killed child). No changed Fortran lines: nothing is built, exit 0. Refusals as diff. Writes DIR/coverage.md
+       and coverage.json, copies the changed sources and their compiled text to DIR/sources (DIR/src, the scratch
+       tree, is removed), prints `coverage: <declaration> exit <code> sha256 <digest of coverage.md>` (not an Impact:
+       line).
 _child runs inside the built venv: one family's defaults and/or the variant ids listed in a JSON file, each in a
        fresh child, every comparison against a STORED reference (a live default would carry the change on both sides);
        with --guards FILE, those guards on in every run.
@@ -100,6 +125,14 @@ continues the previous key, one entry per line for the list keys):
                    moved manifest item regen-check lets pass (an item as check_reference_change names it:
                    steady/default, a variant id, ...); unobservable (<who, date, ticket>): the guard has no primary
                    block in any family (a coverage gap, checked by the guards-off proof only)
+    Untaken        (list, optional; coverage only, any block) <path>:<line>[-<line>] deferred T<N> (<who>, <YYYY-MM-DD>,
+                   <why>): a branch some input reaches but no judged run sets, accepted by the owner with a ticket;
+                   <path>:<line>[-<line>] unreachable (<reason>; <file>:<line>): code no run of the build can execute,
+                   the cited line showing why. Path relative (.m, .F90, .f), lines numbered in the change; it disposes
+                   of an untaken statement whose source lines its range meets; one that disposes of none is stale
+                   (listed, exit unchanged). Written after the run, like Accepted (D7, narrow reading). parse
+                   checks the form only: that the owner accepted a deferral is the ticket record's Owner entry,
+                   which the reviewer checks
     Description    free text (not empty): the route of every coupled block (rscalf, an intermediate another residual reads, a
                    boundary row that reads the changed quantity)
 Species are Fortran's 1-based ifld/igsp, as in the mutation headers.
@@ -122,8 +155,10 @@ record's Decisions, is the only way past an unexpected or missed block, and acce
 
 Exit codes (as run_mutations.py): 0 every verdict expected (parse: valid); 1 refused (an invalid declaration, a tree
 that differs, absent or moved references, a non-empty --out, a --python venv not built from the change, invalid
-manifests, a provenance mismatch); 2 usage, a failed or stale build or a harness error; 3 the owner (missed,
-unexpected, crash, an intermediate flag, a default that moves with every guard off).
+manifests, a provenance mismatch, an invalid Untaken line); 2 usage, a failed or stale build or a harness error (for
+coverage also a missing gcov or gcovr, a .F whose line count differs from its .m, runs that left no counts); 3 the
+owner (missed, unexpected, crash, an intermediate flag, a default that moves with every guard off; for coverage an
+untaken statement without a disposition).
 """
 import argparse
 import hashlib
@@ -142,6 +177,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # tests/, for the 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tools/, for run_mutations and make_references
 
 import check_reference_change as crc  # noqa: E402
+import coverage_compare as cc  # noqa: E402
 import make_references as mr  # noqa: E402
 import run_mutations as rm  # noqa: E402
 
@@ -152,8 +188,8 @@ CONFIGS = rm.CONFIGS
 PARTS = ("yldot", "flag difference")
 PART_KEYS = {"yldot": "Blocks", "flag difference": "Flag blocks"}
 REQUIRED = ("Guard", "Check", "Configs", "Families", "Description")
-OPTIONAL = ("Blocks", "Flag blocks", "Cells", "Variant", "Variant blocks", "Intermediate", "Accepted")
-LIST_KEYS = ("Blocks", "Flag blocks", "Cells", "Variant", "Variant blocks", "Accepted")
+OPTIONAL = ("Blocks", "Flag blocks", "Cells", "Variant", "Variant blocks", "Intermediate", "Accepted", "Untaken")
+LIST_KEYS = ("Blocks", "Flag blocks", "Cells", "Variant", "Variant blocks", "Accepted", "Untaken")
 JUDGED = ("SENSITIVE", "EQSET", "INERT")
 KEY_RE = re.compile(r"^[A-Z][a-z]+( [a-z]+)?$")
 GUARD_RE = re.compile(r"^([a-z]{3}\.\w+)=(\S+)$")
@@ -163,6 +199,10 @@ ACCEPTED_RE = re.compile(r"^(\w+) (\w+\[\d+\]) \((.+)\)$")
 ACCEPTED_ITEM_RE = re.compile(r"^(\w+):(\S+) \((.+)\)$")
 UNOBSERVABLE_RE = re.compile(r"^unobservable \((.+)\)$")
 VARIANT_BLOCKS_RE = re.compile(r"^(\w+) (\S+): (.+)$")
+FORTRAN_SUFFIXES = (".m", ".F90", ".f")  # the changed sources coverage judges (.F is generated, .v is not code)
+UNTAKEN_RE = re.compile(r"^([\w./-]+\.(?:m|F90|f)):(\d+)(?:-(\d+))? (deferred|unreachable) (.+)$")
+DEFERRED_RE = re.compile(r"^T(\d+) \(([^,()]+), (\d{4}-\d{2}-\d{2}), (.+)\)$")
+UNREACHABLE_RE = re.compile(r"^\((.+); ([\w./-]+:\d+(?:-\d+)?)\)$")
 HEADER_RE = re.compile(r"^(added rows: )?(yldot|flag difference) (PASS|FAIL)")
 FAILING_RE = re.compile(r"^failing per equation: (.*)$")
 SKETCH_LINE_RE = re.compile(r"^  (\w+\[\d+\])\S* .*worst \|dP\|/bound (\S+);")
@@ -200,6 +240,7 @@ class Impact:
     accepted: list = field(default_factory=list)  # [(family, block, why)]
     accepted_items: list = field(default_factory=list)  # [(family, manifest item, why)]: regen-check's
     unobservable: str = None
+    untaken: list = field(default_factory=list)  # [Untaken]: coverage's dispositions
     description: str = ""
 
     @property
@@ -235,7 +276,51 @@ class Impact:
                 "variant_blocks": {"{} {}".format(*k): v for k, v in self.variant_blocks.items()},
                 "intermediate": self.intermediate, "intermediate_by": self.intermediate_by,
                 "accepted": [list(a) for a in self.accepted],
-                "accepted_items": [list(a) for a in self.accepted_items], "unobservable": self.unobservable}
+                "accepted_items": [list(a) for a in self.accepted_items], "unobservable": self.unobservable,
+                "untaken": [u.text for u in self.untaken]}
+
+
+@dataclass(frozen=True)
+class Untaken:
+    """One `Untaken` entry: lines first..last of path (numbered in the change), deferred (ticket, who, date, why) or
+    unreachable (reason, cited line)."""
+    text: str
+    path: str
+    first: int
+    last: int
+    kind: str
+    ticket: str = None
+    who: str = None
+    date: str = None
+    why: str = None
+    cited: str = None
+
+
+def parse_untaken(entry):
+    """The Untaken of one entry; ValueError naming what is missing."""
+    hit = UNTAKEN_RE.match(entry)
+    if not hit:
+        raise ValueError("Untaken entry {!r}: need `<path>:<line>[-<line>] deferred T<N> (<who>, <YYYY-MM-DD>, <why>)` "
+                         "or `<path>:<line>[-<line>] unreachable (<reason>; <file>:<line>)`, path relative with suffix "
+                         ".m, .F90 or .f".format(entry))
+    path, a, b, kind, rest = hit.groups()
+    first, last = int(a), int(b or a)
+    if path.startswith("/") or ".." in Path(path).parts:
+        raise ValueError("Untaken entry {!r}: the path must be relative to the repository root".format(entry))
+    if not 1 <= first <= last:
+        raise ValueError("Untaken entry {!r}: lines {}-{} are not a range".format(entry, first, last))
+    if kind == "deferred":
+        d = DEFERRED_RE.match(rest)
+        if not d:
+            raise ValueError("Untaken entry {!r}: a deferred line needs a ticket and the owner's attribution, "
+                             "`deferred T<N> (<who>, <YYYY-MM-DD>, <why>)`".format(entry))
+        return Untaken(entry, path, first, last, kind, ticket="T" + d.group(1), who=d.group(2).strip(),
+                       date=d.group(3), why=d.group(4).strip())
+    u = UNREACHABLE_RE.match(rest)
+    if not u or not u.group(1).strip():
+        raise ValueError("Untaken entry {!r}: an unreachable line needs its reason and the cited line that shows it, "
+                         "`unreachable (<reason>; <file>:<line>)`".format(entry))
+    return Untaken(entry, path, first, last, kind, why=u.group(1).strip(), cited=u.group(2))
 
 
 def fenced(text):
@@ -339,6 +424,7 @@ def build(keys, source):
             raise ValueError("Accepted entry {!r}: need `<family> <eq[sp]> (<who, date, why>)`, "
                              "`<family>:<manifest item> (<who, date, why>)` or `unobservable (<who, date, ticket>)`"
                              .format(entry))
+    d.untaken = [parse_untaken(e) for e in keys.get("Untaken", [])]
     return d
 
 
@@ -494,11 +580,15 @@ def block_problems(d, fx):
     return out
 
 
-def problems(decls, fx):
-    """Every defect of a declaration file's blocks, each prefixed with its block's source."""
+def problems(decls, fx, root=None):
+    """Every defect of a declaration file's blocks, each prefixed with its block's source. root: the tree the Untaken
+    paths are checked in (default this checkout)."""
     out = []
+    root = Path(root) if root is not None else SUITE.parents[1]
     for d in decls:
         out += ["{}: {}".format(d.source, p) for p in block_problems(d, fx)]
+        out += ["{}: Untaken names {}: no such file in the tree".format(d.source, u.path) for u in d.untaken
+                if not (root / u.path).is_file()]
     guards = [d for d in decls if d.switch]
     alls = [d for d in decls if d.guard == "all"]
     diffs = [d for d in decls if d.guard == "diff"]
@@ -1727,6 +1817,648 @@ def regen_check(args, run=mr.run):
     return code
 
 
+# ---------------------------------------------------------------- coverage mode (T344, D7)
+
+
+COVERAGE_FLAGS = "--coverage"  # setup.py: serial, -O0 --coverage on every Fortran compile (AIUE-105)
+GCOVR_PIN = "gcovr==8.8"  # the coverage venvs' gcovr (coverage.sh)
+# setup.py's M2F string rules, in its order (test_impact_unit reads them from setup.py with ast and compares)
+M2F_PAIRS = (("#", "!"), ("c!ifdef", "#ifdef"), ("do i1=", "do_i1: do i1="), ("break (2) ! exit do_i1", "exit do_i1"),
+             ("enddo ! do_i1", "enddo do_i1"), ("dfloat", "real"), ("float", "real"), ("c!else", "#else"),
+             ("c!endif", "#endif"), ("(Size4)", "(kind=4)::"), (":: function", " function"), (" break ", " exit "),
+             (" break\n", " exit\n"), ("while (", "do while ("), ("endwhile", "end do"),
+             ("      call ruthere", "c     call ruthere"), ("c!include ", "#include "))
+HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+DECLARATION_RE = re.compile(r"^(implicit|real|integer|character|parameter|external|intrinsic|logical|dimension|data|"
+                            r"use|type|save|common|equivalence|namelist|double\s*precision|complex)\b")
+ASSIGNMENT_RE = re.compile(r"^\w+\s*(\([^=]*\))?\s*=[^=]")
+BLOCK_RE = re.compile(r"^(else|end\s*if(\s+\w+)?|end\s*do(\s+\w+)?|continue|end|contains|"
+                      r"end\s*(subroutine|function|module|program|select|where|type|interface|forall|block)\b.*)$")
+LABEL_RE = re.compile(r"^\d+\s+")
+# no gcov record (T344 round 1): a format statement, an F90 module header, module procedure, private, public
+SPECIFICATION_RE = re.compile(r"^(module\s+\w+|module\s+procedure\b.*|(private|public)(\s*::.*|\s+\w[\w\s,]*)?)$")
+FORMAT_RE = re.compile(r"^format\s*\(")
+STMT_FN_RE = re.compile(r"^([a-z_]\w*)\s*\(\s*[a-z_]\w*(\s*,\s*[a-z_]\w*)*\s*\)\s*=[^=]")  # on statement_text
+TYPE_RE = re.compile(r"^(double\s*precision|real|integer|logical|complex|character)\b(\s*\*\s*(\d+|\([^)]*\)))?"
+                     r"(\s*\([^)]*\))?")
+UNIT_RE = re.compile(r"^(\w+(\s*\*\s*\d+)?\s+)*(subroutine|function|program)\s+\w+")
+
+
+def m2f(text):
+    """A .m line after setup.py's M2F string rules (M2F_PAIRS, in order; the rule classes are not applied)."""
+    s = text + "\n"
+    for a, b in M2F_PAIRS:
+        s = s.replace(a, b)
+    return s[:-1] if s.endswith("\n") else s
+
+
+def norm(text):
+    return " ".join(text.split())
+
+
+def drop_then(text):
+    """Without `then` tokens: setup.py's Elseifthen adds one to an elseif that has none."""
+    return norm(re.sub(r"\bthen\b", " ", text))
+
+
+def parse_hunks(text):
+    """{path: [line numbers in the new side]} of a `git diff -U0` text: each hunk's added or modified lines; a hunk
+    that only deletes (+c,0) adds none; a deleted file (+++ /dev/null) none."""
+    out, path = {}, None
+    for line in text.splitlines():
+        if line.startswith("+++ "):
+            p = line[4:]
+            path = p[2:] if p.startswith("b/") else None
+        elif line.startswith("@@") and path:
+            hit = HUNK_RE.match(line)
+            if hit:
+                c, n = int(hit.group(1)), int(hit.group(2) or 1)
+                out.setdefault(path, set()).update(range(c, c + n))
+    return {p: sorted(v) for p, v in out.items() if v}
+
+
+def changed_lines(base, change, root, run=mr.run):
+    """{path: [line numbers in change]} of the Fortran sources (.m, .F90, .f; not under tests/) that
+    `git diff -U0 -w base change` adds or modifies; -w leaves a line that was only re-indented out."""
+    rc, out, err = run(["git", "-C", str(root), "diff", "-U0", "-w", "--no-renames", "--no-color", "--diff-filter=AM",
+                        base, change, "--", "*.m", "*.F90", "*.f"])
+    if rc != 0:
+        raise Stop(2, "git diff failed: {}".format(err.strip()))
+    return {p: v for p, v in parse_hunks(out).items()
+            if p.endswith(FORTRAN_SUFFIXES) and not p.startswith("tests/")}
+
+
+def is_comment(line, form):
+    """A line that holds no code: blank, a comment, or (fixed form) a column-1 comment character."""
+    s = line.strip()
+    if not s or s.startswith("!"):
+        return True
+    return form == "fixed" and line[:1] in "cC*!"
+
+
+def is_continuation(line, form, previous=None):
+    """Fixed form: a tab in columns 1-6 (gfortran's tab form; T344 probe with GCC 15): after blanks only, a
+    continuation when the character after the tab is a digit 1-9, else a new statement; after a label (a digit
+    before it), a new statement. No tab there: column 6 neither blank nor 0, columns 1-5 blank. Free form: the
+    previous code line ends with &."""
+    if is_comment(line, form) or line.lstrip().startswith("#"):
+        return False
+    if form == "fixed":
+        tab = line.find("\t", 0, 6)
+        if tab >= 0:
+            return not line[:tab].strip(" ") and line[tab + 1:tab + 2] in tuple("123456789")
+        return len(line) > 5 and not line[:5].strip() and line[5] not in " 0"
+    return previous is not None and code_part(previous).rstrip().endswith("&")
+
+
+def code_part(line):
+    """A free-form line without its trailing ! comment (left whole when it holds a quote)."""
+    return line if ("'" in line or '"' in line or "!" not in line) else line[:line.index("!")]
+
+
+def statement_span(lines, n, form):
+    """(first, last), 1-based, of the statement holding line n: its initial line and its continuation lines (comment
+    and blank lines between them skipped). A comment, blank or preprocessor line is its own span."""
+    def code(i):
+        return 1 <= i <= len(lines) and not is_comment(lines[i - 1], form) and not lines[i - 1].lstrip().startswith("#")
+
+    def prev_code(i):
+        j = i - 1
+        while j >= 1 and not code(j):
+            j -= 1
+        return j
+
+    def next_code(i):
+        j = i + 1
+        while j <= len(lines) and not code(j):
+            j += 1
+        return j
+
+    def cont(i):
+        p = prev_code(i)
+        return code(i) and is_continuation(lines[i - 1], form, lines[p - 1] if p >= 1 else None)
+
+    if not code(n):
+        return n, n
+    first = n
+    while cont(first) and prev_code(first) >= 1:
+        first = prev_code(first)
+    last = n
+    while next_code(last) <= len(lines) and cont(next_code(last)):
+        last = next_code(last)
+    return first, last
+
+
+def not_executable(line, form):
+    """Why a statement's initial line is not executable (no verdict), or None: blank, a comment, a preprocessor line
+    (c!include, c!ifdef ... in .m after m2f), a declaration, a format statement, a specification line of an F90 module
+    (module <name>, module procedure, private, public), or a block-structure line gcov gives no record (else, endif,
+    enddo, continue, end, end <unit>, contains; T344 probe P2). A statement function needs its unit's declarations:
+    statement_function."""
+    if not line.strip():
+        return "blank"
+    if is_comment(line, form):
+        return "comment"
+    s = line.strip()
+    if s.startswith("#"):
+        return "preprocessor"
+    s = code_part(s).strip().lower()
+    s = LABEL_RE.sub("", s).rstrip("&").strip()
+    if DECLARATION_RE.match(s) and not ASSIGNMENT_RE.match(s) and "function" not in s.split("!")[0]:
+        return "declaration"
+    if BLOCK_RE.match(s):
+        return "block structure"
+    if ASSIGNMENT_RE.match(s):
+        return None
+    if FORMAT_RE.match(s):
+        return "format"
+    if SPECIFICATION_RE.match(s):
+        return "specification"
+    return None
+
+
+def statement_text(lines, a, b, form):
+    """The statement on lines a..b (1-based) as one lower-case string: comment and preprocessor lines dropped, the
+    label field, continuation marks and trailing ! comments taken off."""
+    parts = []
+    for i in range(a, b + 1):
+        t = lines[i - 1]
+        if is_comment(t, form) or t.lstrip().startswith("#"):
+            continue
+        if form == "fixed":
+            tab = t.find("\t", 0, 6)
+            body = (t[tab + 1:] if i == a else t[tab + 2:]) if tab >= 0 else t[6:]
+        else:
+            body = t.strip() if i == a else t.strip().lstrip("&")
+        parts.append(code_part(body).strip().rstrip("&"))
+    return " ".join(parts).strip().lower()
+
+
+def entities(s):
+    """The comma-separated items of a declaration's entity list (commas inside parentheses kept)."""
+    out, depth, cur = [], 0, ""
+    for ch in s:
+        depth += (ch == "(") - (ch == ")")
+        if ch == "," and depth == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    return [e.strip() for e in out + [cur] if e.strip()]
+
+
+def statement_function(lines, n, form):
+    """True when the statement starting at line n is a statement function: `name(a, b) = expr` with plain dummy names,
+    where name is typed earlier in the same program unit by a type declaration that gives it no shape, and no other
+    specification statement there names it (dimension, common, allocatable, pointer, ...: then it may be an array).
+    An array element assignment has the same form, but a name typed as a scalar cannot be subscripted, and with
+    implicit none a statement function's name is always typed, so the reading is unambiguous; anything else (no
+    unit header found before an end, an untyped name) stays executable. gcov gives a statement function no record."""
+    a, b = statement_span(lines, n, form)
+    hit = STMT_FN_RE.match(statement_text(lines, a, b, form))
+    if not hit:
+        return False
+    name, scalar = hit.group(1), False
+    i = a - 1
+    while i >= 1:
+        if is_comment(lines[i - 1], form) or lines[i - 1].lstrip().startswith("#"):
+            i -= 1
+            continue
+        f, last = statement_span(lines, i, form)
+        s = statement_text(lines, f, last, form)
+        i = f - 1
+        if BLOCK_RE.match(s):
+            return False
+        if ASSIGNMENT_RE.match(s):
+            continue
+        if UNIT_RE.match(s):
+            return scalar
+        if not DECLARATION_RE.match(s) and not re.match(r"(allocatable|pointer|target)\b", s):
+            continue
+        if not re.search(r"\b{}\b".format(name), s):
+            continue
+        typ = TYPE_RE.match(s)
+        if not typ:
+            return False  # dimension, common, allocatable, pointer, ... names it
+        head, rest = s.split("::", 1) if "::" in s else (typ.group(0), s[typ.end():])
+        for e in entities(rest):
+            m = re.match(r"(\w+)\s*(.*)$", e)
+            if m and m.group(1) == name:
+                if "dimension" in head or "(" in m.group(2).split("=")[0]:
+                    return False
+                scalar = True
+    return False
+
+
+def preprocessor_lines(lines):
+    """The 1-based lines inside #if/#ifdef/#ifndef ... #endif of a compiled text (directive lines excluded)."""
+    out, depth = set(), 0
+    for i, t in enumerate(lines, 1):
+        s = t.strip()
+        if re.match(r"#\s*(if|ifdef|ifndef)\b", s):
+            depth += 1
+        elif re.match(r"#\s*endif\b", s):
+            depth = max(0, depth - 1)
+        elif re.match(r"#\s*(else|elif)\b", s):
+            continue
+        elif depth:
+            out.add(i)
+    return out
+
+
+def map_lines(mlines, flines, wanted):
+    """{n: the .F line of .m line n, or None (unmapped)} for the lines wanted: n itself when the two agree after
+    m2f and whitespace normalisation (or after dropping `then`, the Elseifthen rule), else the one .F line with that
+    text, else None."""
+    where = {}
+    for k, t in enumerate(flines, 1):
+        where.setdefault(norm(t), []).append(k)
+        where.setdefault("then-less " + drop_then(t), []).append(k)
+    out = {}
+    for n in wanted:
+        key = norm(m2f(mlines[n - 1])) if n <= len(mlines) else None
+        if key is None:
+            out[n] = None
+        elif n <= len(flines) and (norm(flines[n - 1]) == key or drop_then(flines[n - 1]) == drop_then(key)):
+            out[n] = n
+        else:
+            hits = where.get(key, []) if key else []
+            if not hits and key:
+                hits = where.get("then-less " + drop_then(key), [])
+            out[n] = hits[0] if len(hits) == 1 else None
+    return out
+
+
+def classify_file(path, changed, src, flines, records, compiled):
+    """[statement entries] of one changed file. src: the file's lines at the change; flines: the compiled text's
+    lines (the generated .F of a .m; src itself for .F90 and .f), None when there is none; records: {.F line: (count,
+    [branch counts])} from gcovr (empty when gcov gave none); compiled: the build has the file's .gcno. Each entry:
+    path, m_lines [first, last] (the source's statement), changed, class, verdict (executed, untaken or None),
+    reason, f_lines, count, branches [taken >= 1, total], text, disposition."""
+    form = "free" if path.endswith(".F90") else "fixed"
+    is_m = path.endswith(".m")
+    text = [m2f(t) for t in src] if is_m else list(src)
+    fl = flines if flines is not None else []
+    pre = preprocessor_lines(fl)
+    spans = {}
+    for n in changed:
+        if 1 <= n <= len(src):
+            spans.setdefault(statement_span(text, n, form), []).append(n)
+    fmap = map_lines(src, fl, changed) if is_m else {n: n for n in changed}
+    out = []
+    for (a, b), lines in sorted(spans.items()):
+        e = {"path": path, "m_lines": [a, b], "changed": lines, "class": None, "verdict": None, "reason": None,
+             "f_lines": None, "count": None, "branches": None, "text": src[a - 1].strip(), "disposition": None}
+        why = not_executable(text[a - 1], form) or ("statement function" if statement_function(text, a, form) else None)
+        if why and compiled and flines is not None and all(fmap.get(n) is not None for n in lines):
+            # gcov's records win over the text rule: a labelled continue, END SUBROUTINE or an automatic array's
+            # declaration has one (T344 review I2-m1), and such a line is judged by its count
+            fa, fb = statement_span(fl, fmap[lines[0]], form)
+            if any(j in records for j in range(fa, fb + 1)):
+                why = None
+        if why:
+            e.update({"class": "not executable", "reason": why})
+        elif not compiled or flines is None:
+            e.update({"class": "not compiled", "verdict": "untaken",
+                      "reason": "not compiled in this build (no .gcno for {})".format(Path(path).name)})
+        elif any(fmap.get(n) is None for n in lines):
+            e.update({"class": "unmapped", "verdict": "untaken",
+                      "reason": "unmapped: no line of the generated .F has this text"})
+        else:
+            fa, fb = statement_span(fl, fmap[lines[0]], form)
+            recs = [records[j] for j in range(fa, fb + 1) if j in records]
+            e["f_lines"] = [fa, fb]
+            if recs:
+                count = max(c for c, _ in recs)
+                br = [x for _, bs in recs for x in bs]
+                e.update({"class": "statement", "verdict": "executed" if count > 0 else "untaken", "count": count,
+                          "branches": [sum(1 for x in br if x > 0), len(br)] if br else None,
+                          "reason": None if count > 0 else "no run executed it"})
+            elif any(j in pre for j in range(fa, fb + 1)):
+                e.update({"class": "not compiled", "verdict": "untaken",
+                          "reason": "not compiled in this build (a preprocessor branch of the compiled text, no "
+                                    "record)"})
+            else:
+                e.update({"class": "no record", "verdict": "untaken",
+                          "reason": "no record: gcov gives this executable statement none (outside a preprocessor "
+                                    "branch)"})
+        out.append(e)
+    return out
+
+
+def dispose(entries, untaken):
+    """Mark each untaken entry with the first Untaken line of its path whose range meets its source lines; return the
+    stale Untaken lines [(text, reason)]: those that dispose of no untaken statement."""
+    used = set()
+    for e in entries:
+        if e["verdict"] != "untaken":
+            continue
+        a, b = e["m_lines"]
+        for u in untaken:
+            if u.path == e["path"] and u.first <= b and a <= u.last:
+                used.add(u.text)
+                if e["disposition"] is None:
+                    e["disposition"] = u.text
+    stale = []
+    for u in untaken:
+        if u.text in used:
+            continue
+        hit = [e for e in entries if e["path"] == u.path and u.first <= e["m_lines"][1] and e["m_lines"][0] <= u.last
+               and e["verdict"] == "executed"]
+        stale.append((u.text, "names only executed statements" if hit else "names no changed statement"))
+    return stale
+
+
+def coverage_exit(entries):
+    """3 when an untaken statement has no disposition, else 0."""
+    return 3 if any(e["verdict"] == "untaken" and not e["disposition"] for e in entries) else 0
+
+
+def coverage_passes(decls, fx, ids, skipped, out, jobs, weight=None):
+    """The evaluations coverage runs, as [{"name", "dir", "guards", "families", "ids", "tasks"}]: a Guard: diff block's
+    Families (defaults, Variant bases, judged variants: ids); for switch guards, switch_runs' guards-off pass over the
+    union of the guard blocks' Families, each guard alone on its block's Families, and all guards on the Guard: all
+    block's (the cumulative sets are not repeated: their lines are the union of the alone and all runs)."""
+    weight = weight or mr.family_weight
+    if len(decls) == 1 and decls[0].guard == "diff":
+        fam = list(decls[0].families)
+        pid = {f: ids.get(f, []) for f in fam}
+        return [{"name": "diff", "dir": "diff", "guards": [], "families": fam, "ids": pid,
+                 "tasks": tasks_of(fam, pid, out / "diff", jobs, weight)}]
+    union_f = []
+    for d in decls:
+        if d.switch:
+            union_f += [f for f in d.families if f not in union_f]
+    sub = {f: ids.get(f, []) for f in union_f}
+    passes = []
+    for p in switch_runs(decls, sub, {f: skipped.get(f, {}) for f in union_f}, fx.plan, out, jobs, weight):
+        if p["judged"] is None:
+            fam = union_f
+        elif len(p["guards"]) > 1 and p["name"] != "all":
+            continue
+        else:
+            fam = list(p["judged"].families)
+        pid = {f: p["ids"].get(f, []) for f in fam}
+        passes.append({"name": p["name"], "dir": p["dir"], "guards": p["guards"], "families": fam, "ids": pid,
+                       "tasks": tasks_of(fam, pid, out / p["dir"], jobs, weight)})
+    return passes
+
+
+class CoverageScratch(ImpactScratch):
+    """ImpactScratch with a --coverage build (and gcovr) of the change; its children start by spawn, since forkserver
+    children leave no counts (coverage.sh)."""
+
+    def __init__(self, sha, out, root, run=mr.run, stream=mr.stream):
+        super().__init__(sha, out, root, run, stream)
+        self.env = dict(self.env, YLDOT_START_METHOD="spawn")
+
+    def setup(self):
+        super().setup()
+        if self.stream([str(self.python), "-m", "pip", "install", "-q", GCOVR_PIN], env=self.env) != 0:
+            raise Stop(2, "pip install {} failed".format(GCOVR_PIN))
+
+    def build(self, log):
+        """run_mutations.Scratch.build's install with --coverage (its own copy: that file is not changed), then the
+        stale rule and the build record's --coverage."""
+        log.parent.mkdir(parents=True, exist_ok=True)
+        env = dict(self.env, PWD=str(self.src))
+        if self.stream([str(self.python), "-m", "pip", "install", "-v", "--no-build-isolation", "--no-deps", ".",
+                        "-C", "--build-option={}".format(COVERAGE_FLAGS)], cwd=self.src, env=env, log=log) != 0:
+            raise Stop(2, "the coverage build failed (log: {})".format(log))
+        shas, record = extension_shas(self.venv), build_record(self.venv)
+        problem = stale_problem(self.extensions, shas, record, self.at)
+        if problem is None and COVERAGE_FLAGS not in (record.get("fargs") or "").split():
+            problem = "the build record's fargs lack {}: not a coverage build".format(COVERAGE_FLAGS)
+        if problem:
+            raise Stop(2, "{} (log: {})".format(problem, log))
+        self.extensions.append(shas)
+        return shas
+
+    def obj_dir(self):
+        found = [d for d in sorted((self.src / "build").glob("temp.*")) if any(d.glob("*.gcno"))]
+        if len(found) != 1:
+            raise Stop(2, "need one build/temp.* with .gcno files under {}, found {}".format(self.src, len(found)))
+        return found[0]
+
+
+def gcov_executable(run=mr.run, which=None):
+    """GCC's gcov for the build's gfortran: $GCOV, else gcov-<gfortran major> when present, else gcov (coverage.sh)."""
+    import shutil
+
+    which = which or shutil.which
+    g = os.environ.get("GCOV")
+    if not g:
+        try:
+            rc, out, _ = run(["gfortran", "-dumpversion"])
+        except OSError:
+            rc, out = 1, ""
+        major = out.strip().split(".")[0] if rc == 0 else ""
+        g = "gcov-" + major if major and which("gcov-" + major) else "gcov"
+    try:
+        rc, out, _ = run([g, "--version"])
+    except OSError:
+        rc, out = 1, ""
+    if rc != 0 or "GCC" not in (out.splitlines() or [""])[0]:
+        raise Stop(2, "{} is not GCC's gcov (set GCOV, e.g. GCOV=gcov-15)".format(g))
+    return g
+
+
+def gcovr_records(python, src, obj, gcov, keys, out_json, run=mr.run):
+    """{compiled file: {line: (count, [branch counts])}} of the keys (paths of compiled files relative to src), from
+    gcovr's JSON report written to out_json and read with coverage_compare.load."""
+    if not keys:
+        return {}
+    argv = [str(python), "-m", "gcovr", "--gcov-executable", gcov, "--root", str(src), "--object-directory",
+            str(obj), "--gcov-suspicious-hits-threshold", "0", "--json", str(out_json)]
+    for k in keys:
+        argv += ["--filter", re.escape(k) + "$"]
+    rc, _, err = run(argv, cwd=str(src))
+    if rc != 0:
+        raise Stop(2, "gcovr failed: {}".format(err.strip()[-2000:]))
+    if not json.loads(Path(out_json).read_text()).get("files"):
+        return {}
+    return cc.load(out_json)
+
+
+def compiled_key(path):
+    """The compiled file of a changed source: the generated .F of a .m, the source itself otherwise."""
+    return str(Path(path).with_suffix(".F")) if path.endswith(".m") else path
+
+
+def analyse(changed, src_root, obj, records):
+    """[entries] of every changed file, read from the scratch tree src_root (the change's sources and generated .F)
+    with the gcovr records; Stop(2) when a changed .m and its .F differ in line count."""
+    entries = []
+    for path in sorted(changed):
+        src = (src_root / path).read_text(errors="replace").split("\n")
+        key = compiled_key(path)
+        fpath = src_root / key
+        flines = fpath.read_text(errors="replace").split("\n") if fpath.is_file() else None
+        if path.endswith(".m") and flines is not None and len(flines) != len(src):
+            raise Stop(2, "{} has {} lines and its generated {} {}: the .m -> .F map needs equal counts".format(
+                path, len(src), key, len(flines)))
+        compiled = (obj / (Path(path).stem + ".gcno")).is_file()
+        entries += classify_file(path, changed[path], src, flines, records.get(key, {}), compiled)
+    return entries
+
+
+def coverage_markdown(entries, stale, runs, meta):
+    code = meta["exit"]
+    lines = ["# Coverage: {}".format(meta["declaration"]), "",
+             "Change {}, base {}. Exit {}.".format(meta["change"][:12], meta["base"][:12], code), ""]
+    if not entries:
+        lines += ["No changed Fortran lines (.m, .F90, .f) between the base and the change: nothing to run.", ""]
+    else:
+        lines += ["One coverage build of the change (serial, `-O0 --coverage`); every run under "
+                  "`YLDOT_START_METHOD=spawn`, counted and not judged. Counts are merged over the passes.", "",
+                  "## Runs", "", "| pass | guards | families | runs | evaluate (s) |", "|---|---|---|---|---|"]
+        for r in runs:
+            lines.append("| {} | {} | {} | {} | {} |".format(r["name"], ", ".join(r["guards"]) or "none",
+                                                            ", ".join(r["families"]), r["runs"], r["seconds"]))
+        lines += ["", "Times (s): {}. `.gcda` files after the runs: {}.".format(
+            ", ".join("{} {}".format(k, v) for k, v in meta["times"].items()), meta.get("gcda_files")), ""]
+        if meta.get("not_ok"):
+            lines += ["Runs that did not finish ok (a killed child leaves no counts; untaken lines may be due to "
+                      "them):", ""] + ["- {}".format(x) for x in meta["not_ok"]] + [""]
+        lines += ["## Changed lines", "", "| file | changed lines | not executable | executed | untaken, disposed | "
+                  "untaken |", "|---|---|---|---|---|---|"]
+        files = sorted({e["path"] for e in entries})
+        for f in files:
+            es = [e for e in entries if e["path"] == f]
+            lines.append("| `{}` | {} | {} | {} | {} | {} |".format(
+                f, sum(len(e["changed"]) for e in es), sum(len(e["changed"]) for e in es if e["verdict"] is None),
+                sum(1 for e in es if e["verdict"] == "executed"),
+                sum(1 for e in es if e["verdict"] == "untaken" and e["disposition"]),
+                sum(1 for e in es if e["verdict"] == "untaken" and not e["disposition"])))
+        lines.append("")
+        for f in files:
+            lines += ["### `{}`".format(f), ""]
+            for e in (e for e in entries if e["path"] == f):
+                a, b = e["m_lines"]
+                where = "`{}:{}`".format(f, a if a == b else "{}-{}".format(a, b))
+                fl = " (`{}` {})".format(compiled_key(f), "-".join(str(x) for x in sorted(set(e["f_lines"])))) \
+                    if e["f_lines"] else ""
+                ch = ", ".join(str(n) for n in e["changed"])
+                if e["verdict"] is None:
+                    lines.append("- {} changed {}: not executable ({})".format(where, ch, e["reason"]))
+                    continue
+                br = "; branches taken {} of {}".format(*e["branches"]) if e["branches"] else ""
+                cnt = "; count {}".format(e["count"]) if e["count"] is not None else ""
+                if e["verdict"] == "executed":
+                    lines.append("- {}{} changed {}: executed{}{}".format(where, fl, ch, cnt, br))
+                else:
+                    lines.append("- **untaken** {}{} changed {}: `{}`: {}{}{}; disposition: {}".format(
+                        where, fl, ch, e["text"], e["reason"], cnt, br,
+                        "`Untaken: {}`".format(e["disposition"]) if e["disposition"] else "**none**"))
+            lines.append("")
+    lines += ["## Stale Untaken lines", ""]
+    lines += ["- `Untaken: {}`: {}".format(t, why) for t, why in stale] or ["none"]
+    return "\n".join(lines) + "\n"
+
+
+def coverage(args, run=mr.run, stream=mr.stream):
+    root = SUITE.parents[1]
+    try:
+        decls = load(args.declaration)
+    except (OSError, ValueError) as e:
+        raise Stop(1, "the declaration: {}".format(e))
+    families = rm.referenced()
+    fx = facts(families)
+    bad = problems(decls, fx)
+    if bad:
+        raise Stop(1, "invalid declaration:\n  " + "\n  ".join(bad))
+    change = mr.resolve(args.change, root, run)
+    base = mr.resolve(args.from_commit, root, run) if args.from_commit else merge_base(change, root, run)
+    if base == change:
+        raise Stop(1, "the change {} is its base: nothing to check".format(change[:12]))
+    changed = changed_lines(base, change, root, run)
+    untaken = [u for d in decls for u in d.untaken]
+    meta = {"declaration": str(args.declaration), "base": base, "change": change, "jobs": args.jobs,
+            "variants": args.variants, "owner_variants": args.owner_variants, "times": {},
+            "changed_files": sorted(changed)}
+    entries, runs = [], []
+    t0 = time.time()
+    if changed:
+        owner = mr.owner_assets(families, SUITE)
+        mr.check_tree(change, root, families, run, {"tests/yldot/" + p for a in owner.values() for p in a})
+        problem = references_problem(base, change, root, run)
+        if problem:
+            raise Stop(1, problem)
+        rc = stream([sys.executable, str(Path(__file__).resolve().parent / "fetch_data.py"), "--check"] + families)
+        if rc != 0:
+            raise Stop(1, "the reference files are not all present: run tests/yldot/tools/fetch_data.py {}".format(
+                " ".join(families)))
+    out = fresh_out(args.out)
+    if changed:
+        gcov = gcov_executable(run)
+        scope, bases = [], {}
+        for d in decls:
+            scope += [f for f in d.families if f not in scope]
+            for f, vid in d.variant.items():
+                bases.setdefault(f, set()).add(vid)
+        ids, skipped = selection(scope, fx.manifests, bases, args.variants, args.owner_variants)
+        passes = coverage_passes(decls, fx, ids, skipped, out, args.jobs)
+        scratch = CoverageScratch(change, out, root, run, stream)
+        not_ok = []
+        try:
+            scratch.setup()
+            scratch.build(out / "build.log")
+            meta["times"]["build_s"] = round(time.time() - t0, 1)
+            for p in passes:
+                t = time.time()
+                res = scratch.evaluate(p["tasks"], args.jobs, guard_specs(p["guards"], fx))
+                secs = round(time.time() - t, 1)
+                meta["times"][p["dir"] + "_evaluate_s"] = secs
+                n = sum(len(v) for v in res.values())
+                runs.append({"name": p["name"], "guards": [d.guard for d in p["guards"]], "families": p["families"],
+                             "runs": n, "seconds": secs})
+                for f in sorted(res):
+                    for name, r in sorted(res[f].items()):
+                        for config, x in sorted(r.items()):
+                            if x.get("status") != "ok":
+                                not_ok.append("{} {} {} {}: {} {}".format(p["name"], f, name, config, x.get("status"),
+                                                                          (x.get("message") or "")[:200]))
+                print("{}: evaluated ({} runs)".format(p["name"], n), flush=True)
+            t = time.time()
+            obj = scratch.obj_dir()
+            meta["gcda_files"] = len(list(obj.glob("*.gcda")))
+            if meta["gcda_files"] == 0:
+                raise Stop(2, "the runs left no counts (no .gcda in {})".format(obj))
+            keys = [compiled_key(p) for p in changed if (scratch.src / compiled_key(p)).is_file()
+                    and (obj / (Path(p).stem + ".gcno")).is_file()]
+            records = gcovr_records(scratch.python, scratch.src, obj, gcov, keys, out / "gcovr.json", run)
+            entries = analyse(changed, scratch.src, obj, records)
+            for k in set(keys) | {p for p in changed}:  # DIR/sources: DIR/src is the scratch tree, removed below
+                if (scratch.src / k).is_file():
+                    (out / "sources" / k).parent.mkdir(parents=True, exist_ok=True)
+                    (out / "sources" / k).write_bytes((scratch.src / k).read_bytes())
+            meta["times"]["analysis_s"] = round(time.time() - t, 1)
+        finally:
+            scratch.remove()
+        meta["not_ok"] = not_ok
+    meta["times"]["total_s"] = round(time.time() - t0, 1)
+    stale = dispose(entries, untaken)
+    code = coverage_exit(entries)
+    meta["exit"] = code
+    (out / "coverage.md").write_text(coverage_markdown(entries, stale, runs, meta))
+    digest = sha256_file(out / "coverage.md")
+    (out / "coverage.json").write_text(json.dumps({"meta": meta, "runs": runs, "statements": entries,
+                                                   "stale": [list(s) for s in stale],
+                                                   "coverage_md_sha256": digest}, indent=1) + "\n")
+    if not entries:
+        print("no changed Fortran lines")
+    for e in entries:
+        if e["verdict"] == "untaken":
+            a, b = e["m_lines"]
+            print("untaken: {}:{} ({}){}".format(e["path"], a if a == b else "{}-{}".format(a, b), e["reason"],
+                                                 "; disposed: " + e["disposition"] if e["disposition"] else ""))
+    for t, why in stale:
+        print("stale Untaken line: {}: {}".format(t, why))
+    print("report: {} (sha256 {}) and {}".format(out / "coverage.md", digest, out / "coverage.json"))
+    print("coverage: {} exit {} sha256 {}".format(args.declaration, code, digest))
+    return code
+
+
 def parse_cmd(path):
     try:
         decls = load(path)
@@ -1771,6 +2503,15 @@ def main(argv):
     p.add_argument("--after", required=True, help="the commit with the regenerated manifests, or a "
                                                   "make_references preview directory (DIR or DIR/references)")
     p.add_argument("--out", required=True, help="an empty or new working directory")
+    p = sub.add_parser("coverage", help="build the change with --coverage, run the declaration's evaluations, report "
+                                        "each changed Fortran statement as executed or untaken")
+    p.add_argument("--declaration", required=True)
+    p.add_argument("--from-commit", help="the base (default: the merge base of --change with origin/v9-develop)")
+    p.add_argument("--change", default="HEAD", help="the commit holding the change (default HEAD)")
+    p.add_argument("--variants", choices=("all", "none"), default="all")
+    p.add_argument("--owner-variants", action="store_true", help="also the sketch-store owner families' variants")
+    p.add_argument("--jobs", type=int, default=4)
+    p.add_argument("--out", required=True, help="an empty or new working directory")
     p = sub.add_parser("_child", help="inside the built venv: evaluate")
     p.add_argument("--family", required=True)
     p.add_argument("--out", required=True)
@@ -1790,6 +2531,8 @@ def main(argv):
             return regen_check(args)
         if args.jobs < 1:
             raise Stop(2, "--jobs {}: need at least 1".format(args.jobs))
+        if args.cmd == "coverage":
+            return coverage(args)
         return switch(args) if args.cmd == "switch" else diff(args)
     except (Stop, mr.Stop, rm.Stop) as e:
         print(str(e), file=sys.stderr)
