@@ -603,9 +603,12 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   prints G3 and G4 as `SKIP`, exit 0 when no gate fails; owner, 2026-11-20, T26 D2; `test_mutations_unit.py`);
   `gates DIR`; exit 3 = owner; run at the end of every phase, about 3 min per mutation; a range mutation about
   30 min, its locality runs on the owner families' column sets, macOS arm64, 2026-10-26, AIUE-101).
-  `impact.py` (epic T161: `parse` and `diff` T263, `switch` and `regen-check` T264, `coverage` T344) checks a result-moving change
+  `impact.py` (epic T161: `parse` and `diff` T263, `switch` and `regen-check` T264, `coverage` T344, `Guard: none`,
+  `coverage-plan` and `coverage-merge` T358) checks a result-moving change
   against its declared impact: fenced ```` ```impact ```` blocks in a spec, plan or RCA (`Guard` `diff`, a switch
-  `<pkg>.<name>=<value>` or `all`; `Check` yldot and/or flag difference; `Configs`; `Families`, the others negative
+  `<pkg>.<name>=<value>` or `all`; `none` for a change that predicts no result, such as a refactor: only `Families`
+  (`all` = every family with references, owner T358 (c)), `Description` and `Untaken`, the only block of its file,
+  taken by `parse` and `coverage` only; `Check` yldot and/or flag difference; `Configs`; `Families`, the others negative
   controls; `Blocks`/`Flag blocks` in the mutation header's form; optional `Cells` (limits the named primary block in every checked part where it fires), `Variant` (a base other than the
   defaults, full stores only), `Variant blocks` (part-agnostic; a part with no `Blocks`/`Flag blocks` key of its own is declared by it alone and moves only in those variants), `Intermediate`, `Accepted` (owner acceptances: `<family> <eq[sp]>`; `<family> [<variant id> | defaults] [yldot |
   flag difference] <eq[sp]>`, a block let through in a run, part or configuration the declaration does not name and
@@ -675,10 +678,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `Families`, each guard alone, all; not the cumulative sets) makes, counted and not judged; each changed line is
   judged by its whole statement in the generated `.F` (gcov counts a continued statement on one line, its last on
   macOS GCC 15; `else`, `endif`, `enddo`, `end` and an unlabelled `continue` have no record, subroutine headers and
-  `return` have one; T344 probes, c7708dee; a fixed-form line with a tab in columns 1-6 continues the statement only
+  `return` have one; T344 probes, c7708dee; Linux GCC 13.3 (the ubuntu-24.04 runner's gfortran, in the yldot Linux
+  image) records the same lines as macOS GCC 15.2 on all 52 `.F` of 1b2becb9 after the same run, executed state equal
+  on every line, except three `entry` statements of `bbb/oderhs.F` that only GCC 15 records (T361-B2 probe P2,
+  2026-12-03); a fixed-form line with a tab in columns 1-6 continues the statement only
   when blanks precede the tab and a digit 1-9 follows it, gfortran's tab form, probed with GCC 15): not executable
-  (no verdict; also `format`, an F90 module's `module`/`private`/`public` lines and a statement function whose name
-  its unit types as a scalar, none of which gcov records; a line gcov does record, such as a labelled `continue`,
+  (no verdict; also `format`, an F90 module's `module`/`private`/`public` lines, an `entry` statement and a statement
+  function whose name its unit types as a scalar, none of which gcov records, GCC 13; a line gcov does record, such as a labelled `continue`,
   `END SUBROUTINE` or an automatic array's declaration, is judged by its count), executed, or untaken (count 0, not
   compiled in this build: no `.gcno`, or a `#if` branch with no record; no record; unmapped). Its `.m`→`.F` map
   applies setup.py's `M2F` string pairs (`M2F_PAIRS`, a unit test compares them with `setup.py` through `ast`); the
@@ -687,7 +693,19 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   <file>:<line>)`), else exit 3; a line that disposes of nothing is listed as stale. Writes `coverage.md`,
   `coverage.json`, keeps the changed sources and their generated `.F` in `DIR/sources` (`DIR/src` is the scratch
   tree, removed after the run) and prints `coverage: <declaration> exit <code> sha256 <digest>` (not an `Impact:`
-  line). On
+  line). A `Guard: none` block runs as a `diff` block (its `Families`, one pass); `--families F[,F…]` runs only those
+  families of the declaration (one CI shard); the references are checked only in the working tree against REV's,
+  since the runs are counted, not judged (a change that regenerates references is covered too). `coverage-plan
+  --body FILE [--from-commit BASE] [--change REV] --out DIR` (the coverage workflow's plan job): the description's one
+  `Coverage:` line names the declaration (`check_reference_change.parse_coverage`), a `docs/physics_specs/….md` of
+  the change or `description` (the description's own ```` ```impact ```` blocks, HTML comments dropped); writes
+  `declaration.md` in DIR, checks it as `parse` does (exit 1) and writes `plan.json` with base, change, changed
+  files and the shards: one per full-store family of the declaration, the largest first, and one `owner` shard with
+  the sketch-store families (defaults only); no changed Fortran line, no shard and no Coverage line needed.
+  `coverage-merge --plan DIR --out DIR SHARD_DIR…`: every shard's `coverage.json` (another base, change or changed
+  files, or a plan family no shard ran: exit 2), one entry per statement, executed when any shard executed it (its
+  largest count), the `Untaken` lines applied after the merge; writes `coverage.md`/`coverage.json` and prints
+  `coverage: <source> exit <code> sha256 <digest>`, the `Coverage:` line's form. On
   macOS arm64 at `--jobs 10` (T344 S8, c265f0d0, 2026-12-02): a build about 35 s; `pfwall_te_sheath_factor2` on its
   five families with every full-store variant, 5721 runs in 301 s, statement 1823-1825 executed through its count
   on 1825; the `api/fimp.m` change on d_c, `--variants none`, 49 s. `test_impact_unit.py`.
@@ -864,6 +882,15 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
     is a note and covers nothing, so the check fails only when no valid `regen` or not-applicable line is left. The
     guard checks presence and form only: the reviewer checks the report against the digest. It applies to the PRs
     judged after T265's merge, since the CI job runs the default branch's copy.
+  - **Coverage line** (T358): a change that adds or modifies a `.m`, `.F90` or `.f` outside `tests/` (status A, M or T;
+    a deletion has no changed line) needs one line `Coverage: <declaration source> exit 0 sha256 <coverage.md
+    digest>`, the line `impact.py coverage` (or `coverage-merge`) prints (`Coverage:` or `coverage:`). The source is
+    a `docs/physics_specs/….md` (a physics change's declaration) or the word `description`: the ```` ```impact ````
+    blocks of the PR description itself, a bug fix's `Guard: diff` or a refactor's `Guard: none` (owner, 2026-12-03,
+    T358 (b): a declaration that is not physics lives in the description); a tracker record is not readable in CI, so
+    it is not a source. No not-applicable form: a comment-only change runs coverage too (no executable changed
+    statement, exit 0). Form only (`parse_coverage`), like the Impact line; `coverage-check.yml` runs the check. The
+    Fortran suffixes are one list, `FORTRAN_SUFFIXES`, shared with `impact.py`.
 - **Tests** (the whole suite, `-m "not nightly"`: about 5,840 tests, none skipped once the data release stores the
   variant locality patterns (before it, `test_locality_variant` has no parameters), about 17 min, serial build, Darwin
   arm64, 2026-10-24 (AIUE-99; AIUE-101); `-m nightly`: the owner families' variant tests, about 2,880, about 37 min on
@@ -1094,6 +1121,17 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
   opens, including those Claude opens through `gh`, merges only through that bypass, which GitHub records. B first had
   0 required approvals and then demanded nothing on the owner's own PRs (test PR #86: `CLEAN`, `reviewDecision`
   null), hence 1 (owner, 2026-11-10).
+- **The coverage check in CI** (T358): `.github/workflows/coverage-check.yml` on `pull_request` (opened, synchronize,
+  reopened, edited) with a path filter on `**.m`, `**.F90`, `**.f` and itself (owner, 2026-12-03, T358 (a)); it
+  builds and runs the PR head (read-only token, the description through `env:` and a file only). Job `coverage
+  plan` runs `impact.py coverage-plan` on the merge base of the head with the PR base; one `coverage (<shard>)` leg
+  per shard (ubuntu-24.04, timeout 45 min) runs `impact.py coverage --families <shard's> --variants all --jobs
+  $(nproc)` (exit 3 there is left to the merge); `coverage merge` runs `coverage-merge`, puts `coverage.md` in the
+  step summary and fails on an untaken statement without an `Untaken` line (exit 3) or a leg that did not succeed.
+  Not a required check (a path-filtered required check stays pending, above); the guard's required `Coverage:` line
+  is the required half. A refactor's `Guard: none` with `Families: all` runs every family, one leg each (owner (c)).
+  Run time per leg on the runner: *assumed* (no run yet; T344 S8 measured 0.53 job-s per run on an M4 Pro, d_c's
+  1168 runs the largest leg), measured by the first run.
 - **The Actions policy the reference guard needs** (T360): since 2026-12-02 GitHub blocks `pull_request_target` in a
   public repository that has no Actions event policy of its own. From 2026-12-03 17:22 UTC every guard run ended in
   `startup_failure` until the owner added policy 21615 the same day: name "Reference guard runs on
