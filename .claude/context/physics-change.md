@@ -3,7 +3,8 @@
 Load this module for any change meant to move UEDGE's results: new physics, a change to existing physics, a numerics
 change that moves results, or a bug fix that moves defaults (epic T161; owner decisions D1-D7, 2026-11-29 and
 2026-12-02, in the tracker's `docs/T161-create-physics-change-workflow/epic.md`). A refactor never moves results
-(`CLAUDE.md` → Hard rules) and does not use this workflow.
+(`CLAUDE.md` → Hard rules) and does not use this workflow, except its coverage check, which every change to Fortran
+sources runs (Coverage and dispositions, below; T358).
 
 The rule it enforces: every moved residual block traces back to a declared guard and a declared route, written down
 **before** the change is run, and nothing moves that was not predicted. The tool is `tests/yldot/tools/impact.py`
@@ -133,9 +134,12 @@ file`). Before that (the spec stage), parse a copy with each guard replaced by a
    (`.claude/work/<KEY>/rca.md` or `plan.md`, a rehearsal's spec) is never committed: edit it in place and re-run
    with the same `--python` and no `--change`, since HEAD is still the build's commit (T267 rehearsal, run
    switch-all-2).
-8. **Coverage check** (the change touches `.m`, `.F90` or hand-written `.f` sources): `python
-   tests/yldot/tools/impact.py coverage --declaration docs/physics_specs/<feature>.md --variants all --jobs <N> --out
-   <abs dir>`. Exit 0, or 3: an untaken changed statement without a disposition (below).
+8. **Coverage check** (the change adds or modifies `.m`, `.F90` or hand-written `.f` sources outside `tests/`):
+   `python tests/yldot/tools/impact.py coverage --declaration docs/physics_specs/<feature>.md --variants all --jobs
+   <N> --out <abs dir>`. Exit 0, or 3: an untaken changed statement without a disposition (below). Not only for
+   result-moving changes: every PR that adds or modifies such a source, a refactor or a bug fix included, carries a
+   `Coverage:` line (The PR description lines, below) and runs the `coverage-check` workflow (Coverage and
+   dispositions, below; T358).
 9. **Review** (`uedge-reviewer`, implementation stage): the reports, the frozen and final text, every `Accepted`
    line, `Intermediate` exception and `Untaken` line.
 10. **PR 1** (the switches land, defaults unchanged): the new switches' variants by `make_references.py generate
@@ -159,6 +163,8 @@ file`). Before that (the spec stage), parse a copy with each guard replaced by a
 itself), `impact.py coverage` with the same declaration, review, then
 the one regeneration and `regen-check --guard diff` in the same PR. The freeze and the `Impact:` line's source need
 a ticket record, so a fix from a GitHub issue with no tracker key gets a ticket (the owner files it) before the freeze.
+The `Coverage:` line cannot name the record (CI cannot read the tracker): the PR description carries the `Guard:
+diff` block itself and the line names `description` (The PR description lines, below).
 
 Run every command from the worktree root, the declaration path relative to it (the tool prints it into its
 `Impact:` line), `--out` a new absolute directory, kept outside the worktree so the reviewer can re-check it:
@@ -259,6 +265,30 @@ T344's acceptance runs show the cycle (S8, c265f0d0): a statement added in a bra
 families sets gave exit 3 naming it, and exit 0 once an owner-attributed `deferred` line covered it; a continued
 statement whose count gcov puts on its last line was reported executed through it.
 
+**Every Fortran change, not only result-moving ones** (T358). A change that predicts no result (a refactor, a
+restructuring, a comment-only edit) declares one `Guard: none` block, the only block of its file, with only
+`Families`, `Description` and `Untaken` (`Families: all` = every family with references; owner, 2026-12-03, T358
+(c): a refactor is judged on all families). `parse` and `coverage` take it (`diff`, `switch` and `regen-check` refuse
+it); `coverage` runs it as a `Guard: diff` block, its `Families` in one pass. A declaration that is not physics (a
+bug fix's `Guard: diff`, a refactor's `Guard: none`) lives in the PR description's own ```` ```impact ```` blocks
+(owner, 2026-12-03, T358 (b)); a physics change's is its spec. Either is named by the PR's `Coverage:` line (below).
+
+**The coverage check in CI**: `.github/workflows/coverage-check.yml`, on `pull_request` with a path filter on
+`**.m`, `**.F90`, `**.f` and the workflow file itself (owner, 2026-12-03, T358 (a)). Job `coverage plan` runs
+`impact.py coverage-plan` on the PR description's `Coverage:` line: it writes the declaration it names (the spec
+in the PR head, or the description's ```` ```impact ```` blocks), checks it as `parse` does (exit 1) and lists the
+shards (one per full-store family of `Families`, the largest first, and one `owner` shard with the sketch-store
+families' defaults); no changed Fortran line, no shard. One `coverage (<shard>)` leg per shard builds the PR head
+with `--coverage` and runs `impact.py coverage --families <shard's> --variants all` (ubuntu-24.04, timeout 45 min;
+an exit 3 there is left to the merge). Job `coverage merge` runs `impact.py coverage-merge` (a statement is
+executed when any shard executed it, the `Untaken` lines applied after the merge), puts `coverage.md` in the step
+summary and fails on an untaken statement without an `Untaken` line (exit 3) or a leg that did not succeed; it
+prints `coverage: <source> exit <code> sha256 <digest>`, the `Coverage:` line's form. The jobs run Python 3.12
+(the scratch venv's numpy pin needs it) and install Forthon beside numpy and h5py. It is not a required check (a
+path-filtered required check stays pending); the guard's required `Coverage:` line is the required half. Neither the
+workflow nor the guard checks that a `deferred` line's owner acceptance exists: the reviewer checks the record's
+Owner entry. Details: `testing.md` → CI facts / quirks (the coverage check in CI).
+
 ## The PR description lines
 
 A PR that moves stored results (a flip PR, a bug fix's regeneration PR) carries the guard's lines (`CLAUDE.md` →
@@ -273,8 +303,23 @@ The source is the spec's path, or for a declaration in an RCA or plan the record
 `docs/<epic>/T<N>-<slug>/record.md` (it holds the frozen text, with `rca.md`/`plan.md` beside it), in place of the
 local path the tool printed. `diff` and `switch` lines may be added beside the `regen` line. The guard checks the
 form only; the reviewer checks the digest against the report. A regeneration with no result-moving code change (new
-rate files, tolerances) writes `Impact: not applicable <justification>` instead. The coverage line is not an
-`Impact:` line: it goes in the record and the PR body as text.
+rate files, tolerances) writes `Impact: not applicable <justification>` instead.
+
+The coverage line is not an `Impact:` line. A PR that adds or modifies a `.m`, `.F90` or `.f` outside `tests/`
+(any such PR, a refactor included; a deletion has no changed line) needs one line (T358; `testing.md` → Reference
+guard → Coverage line)
+
+```
+Coverage: <docs/physics_specs/….md | description> exit 0 sha256 <digest of coverage.md>
+```
+
+the line `impact.py coverage` or `coverage-merge` prints (`Coverage:` or `coverage:`). The source is the spec's
+path (a physics change) or the word `description`: the ```` ```impact ```` blocks of the PR description itself (a
+bug fix's `Guard: diff`, a refactor's `Guard: none`; owner, 2026-12-03, T358 (b)), in place of the local path the
+tool printed. A tracker record is not a source (CI cannot read it), and there is no not-applicable form: a
+comment-only change runs coverage too (no executable changed statement, exit 0). The guard
+(`check_reference_change.parse_coverage`) checks presence and form only; the `coverage-check` workflow runs the
+check itself.
 
 ## The release-free preview path
 
