@@ -36,7 +36,7 @@ batch-epic <command> T<N> …`). Local working copy: `.claude/work/T<E>/batching
 1. `gh issue view <E> -R <o>/<r> --json number,title,body,state,issueType,labels,comments`.
 2. The open sub-issues: `gh api repos/<o>/<r>/issues/<E>/sub_issues --paginate --jq '.[] | select(.state=="open") |
    [.number, .title] | @tsv'`, and their Status and Tier from `gh project item-list <P> --owner <o> --format json
-   --limit 1000`.
+   --limit 1000` (sub-issues labelled with `[tracker.uetools].label` are on that table's Project instead: list it the same way).
 3. In `<T>` (pulled as **Tracker writes** says, nothing written): `breakdown.md` (an existing `## Batches`), each
    ticket's `record.md` (Ticket section, Findings and decisions) and its `plan.md` or `rca.md`.
 4. The survey's base: `git rev-parse --short origin/v9-develop` after `git fetch origin`. Every `file:line` of the

@@ -260,7 +260,7 @@ in the report as "skipped (status <s>)": their work is largely recorded elsewher
 say so (owner decision, 2026-10-16). A record for an existing sub-issue is a **backfill**: it claims nothing about the
 ticket's past.
 
-1. **Statuses** come from the Project: `gh project item-list <P> --owner <o> --format json --limit 1000`, the items
+1. **Statuses** come from the Project (a labelled sub-issue's from `<P2>`, the others from `<P>`): `gh project item-list <P> --owner <o> --format json --limit 1000`, the items
    whose `content.repository` is `<o>/<r>` and whose `content.number` is a sub-issue, with their `status` and `tier`
    (`null` when empty).
 2. **Existing records:** after the pull, `docs/*/T<N>-*/record.md` in `<T>`. One → the ticket has a record (from an

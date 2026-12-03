@@ -222,9 +222,10 @@ class Tracker:
                       .stdout.strip())
         cfg = tomllib.loads((common.parent / ".claude" / "tracker.toml").read_text())["tracker"]
         self.owner, self.repo, self.project = cfg["owner"], cfg["repo"], int(cfg["project"])
-        # Second Project (UETOOLS tickets, T252): an issue with the label `label` is on `project` instead
+        # Second Project (UETOOLS tickets, T252): an issue with the label `label` is on the Project `project` of this table
+        # instead of the main one; project 0 (not created yet) = no second Project
         self.alt = cfg.get("uetools") or {}
-        self.alt_label, self.alt_project = self.alt.get("label", "uetools"), int(self.alt["project"]) if self.alt else 0
+        self.alt_label, self.alt_project = self.alt.get("label", "uetools"), int(self.alt.get("project", 0))
         self.slug = f"{self.owner}/{self.repo}"
         self.dir = Path(a.tracker_dir) if a.tracker_dir else common.parent.parent / self.repo
         if not self.dir.exists():
