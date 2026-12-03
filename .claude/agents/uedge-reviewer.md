@@ -214,19 +214,28 @@ decisions there (D1-D7, the narrow reading of `unreachable`) as binding.
 4. **Families** — every family where the code runs in a judged run is listed (the term's condition against the
    families' inputs, and the manifest class of any variant that switches the condition on); a missing one would fire
    as a negative control: MAJOR.
-5. **parse** — run `python tests/yldot/tools/impact.py parse <declaration>` yourself (a copy with the guards replaced
+5. **Equation-off variants** — for a source term in an evolved equation, the declaration covers the per-cell
+   equation-off timestep variants (`physics-change.md` → The declaration, equation-off variants): for each primary
+   block, look up the family's stored `bbb.fdt…xy` variant for that equation in its manifest; where a judged one
+   (SENSITIVE, EQSET, INERT) can move the block's flag difference, `Check` names `flag difference` and a `Variant
+   blocks` entry `<family> bbb.fdt…xy: <eq[sp]>` declares it. Missing: MAJOR, like a missing family (after the run it
+   can't be added, and until T359 lands there is no `Accepted` form for it). "Cell-local, so no flag difference" is
+   not a reason (T267 rehearsal).
+6. **parse** — run `python tests/yldot/tools/impact.py parse <declaration>` yourself (a copy with the guards replaced
    by existing switches while the `.v` lacks them, `physics-change.md` → The declaration); any refusal other than the
    missing guards is MAJOR.
-6. **Freeze** — if any `diff`, `switch` or `coverage` run exists already, the record's freeze entry precedes it.
+7. **Freeze** — if any `diff`, `switch` or `coverage` run exists already, the record's freeze entry precedes it.
 
 **After the run** (implementation stage):
 
 1. **Freeze and final text** — the freeze entry exists and precedes the first impact run (the record's entry order
    and dates; the run directories' times). Recompute the final file's digest (`physics-change.md` → The freeze) and
    compare the frozen text with the final blocks: they may differ only by `Accepted` lines, the move each records (a
-   block to coupled, a dropped primary) and `Untaken` lines. Any other change after a run is a BLOCKER.
-2. **Acceptances** — every `Accepted` line has an Owner entry in Findings and decisions with its source; one without
-   is a BLOCKER.
+   block to coupled, a dropped primary), the owner's per-family `Intermediate` exceptions that go with them, and
+   `Untaken` lines. Any other change after a run (a new `Check` part, family, block or `Variant blocks` entry: a
+   re-declaration) is a BLOCKER.
+2. **Acceptances** — every `Accepted` line, and every per-family `Intermediate` exception not in the frozen text,
+   has an Owner entry in Findings and decisions with its source; one without is a BLOCKER.
 3. **The impact report** — `shasum -a 256 <out>/impact.md` (or `regen.md`) equals the digest of the line the record or
    the PR's `Impact:` line gives, and the report says exit 0 with every problem resolved; the final run judged
    `--variants all` (and `--owner-variants` when the declaration names an owner family). Read the excluded runs and
