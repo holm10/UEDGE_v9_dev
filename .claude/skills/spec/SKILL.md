@@ -15,7 +15,7 @@ here; this skill does not re-draft it.
 
 | Setting | Value |
 |---|---|
-| Tracker | `.claude/tracker.toml` in the main checkout: `owner`, `repo`, `project`. Below, `<o>/<r>` is owner/repo and `<P>` the Project number; never write them out in this skill |
+| Tracker | `.claude/tracker.toml` in the main checkout: `owner`, `repo`, `project`, and the optional `[tracker.uetools]` table (`label`, `project`). Below, `<o>/<r>` is owner/repo and `<P>` the Project number; never write them out in this skill. **Which Project** (T252, D10): a ticket whose breakdown entry says `Project: uetools` (UETOOLS work) is filed with `--label <uetools label>` and goes on the `[tracker.uetools]` Project `<P2>` instead of `<P>`; every other ticket stays on `<P>`. Where the table is absent or its `project` is 0 (second Project not created), stop on such a ticket and say so, never fall back to `<P>`. Everywhere below, `<P>` means the ticket's own Project |
 | Tracker checkout `<T>` | `<parent of the main checkout>/<repo>`, as `ticket-page` uses it (the main checkout is the parent of `git rev-parse --path-format=absolute --git-common-dir`). `--tracker-dir <dir>` overrides it and is passed on to every helper call |
 | Epic directory | `docs/T<E>-<slug>/` in `<T>`: the existing `docs/T<E>-*/`, else `<slug>` from the epic title as `ticket-page` makes it (lower case, every run of other characters one `-`, at most 40 characters) |
 | Epic documents | `epic.md` (the source), `breakdown.md` and `progress.md` in the epic directory, in the shape of the tracker's templates (`templates` directory of `<T>`) |
@@ -31,7 +31,7 @@ push -q` (a failed push is reported; the next write pushes it). One commit per m
 runs in this checkout between the write and the commit is refused (exit 2, uncommitted changes) and is simply re-run;
 if these checks find a file another call is writing, wait a few seconds and check again.
 
-**Project fields.** Read once per run: the Project id (`gh project view <P> --owner <o> --format json --jq .id`) and
+**Project fields.** Read once per run, for each Project the run files to (`<P>`, and `<P2>` if a ticket is `Project: uetools`): the Project id (`gh project view <P> --owner <o> --format json --jq .id`) and
 the field and option ids of Status (To Do) and Tier (S, M, L) (`gh project field-list <P> --owner <o> --format
 json`). An issue goes on the Project with `gh project item-add <P> --owner <o> --url <issue URL> --format json --jq
 .id` (the item id; adding an issue already there returns its item), and a field is set with `gh project item-edit --id
@@ -145,7 +145,7 @@ the issues.
 PRD source; omit the section when the PRD sets none (T50)>
 
 ## TICKET-1: <title>                         (heading becomes `## T<N>: <title>` after Step 6)
-- **Issue:** #<N> (after Step 6) · **Type:** Feature | Task | Bug · **Tier:** S | M | L (why, in a few words)
+- **Issue:** #<N> (after Step 6) · **Type:** Feature | Task | Bug · **Tier:** S | M | L (why, in a few words) · **Project:** uetools (only for UETOOLS tickets; omit otherwise)
 - **Branch:** `feature/v9-T<E>-B<k>-<slug>` (its batch's branch) | `feature/v9-T<N>-<slug>` (a ticket alone;
   `bugfix/v9-T<N>-<slug>` for a bug; AI-layer: `feature/v9-ai-<slug>`, label `ai-layer`) · base: `v9-develop` |
   `<parent ticket branch>` (stacked)
@@ -206,8 +206,8 @@ real:
    (title, and scope where titles differ).
    - If a sub-issue already covers that slice, **skip it** and report it as already existing (with its number).
    - Only create the slices that are genuinely missing. Never create a near-duplicate of an existing sub-issue.
-2. Read the Project ids once (**Project fields**) and the Project's items (the listing of Step 6b.1, with each
-   item's Status and Tier).
+2. Read the Project ids once (**Project fields**) and the items of each Project in use (the listing of Step 6b.1, with each
+   item's Status and Tier; a labelled sub-issue is looked up on `<P2>`, every other on `<P>`).
 3. **Create the missing ones in dependency order** (a ticket after the tickets it depends on, so their numbers are
    known). Per ticket, a body file `<scratch>/T<E>-ticket-<i>.md` in the tracker's Ticket form shape: `## Scope`
    (the scope, the files likely touched, and `Source: breakdown of T<E> (docs/T<E>-<slug>/breakdown.md)`), `##
@@ -218,8 +218,10 @@ real:
 
    ```bash
    gh issue create -R <o>/<r> --type <Feature|Task|Bug> --title "<title>" --body-file <scratch>/T<E>-ticket-<i>.md \
-     --parent <E> [--label ai-layer]
+     --parent <E> [--label ai-layer] [--label <uetools label>]
    ```
+
+   The label `uetools` and the Project move together: it is what `ticket-page` and `close-epic` read to find the ticket's Project. A breakdown entry's `Project: uetools` line goes into the body too.
 
    The URL it prints gives `<N>`. Then put it on the Project and set Tier and Status To Do (**Project fields**: one
    item-add and two item-edits).

@@ -78,7 +78,7 @@ per step.
 
 | Setting | Value |
 |---|---|
-| Tracker | `.claude/tracker.toml` in the main checkout: `owner`, `repo`, `project`. Nothing else names it |
+| Tracker | `.claude/tracker.toml` in the main checkout: `owner`, `repo`, `project`, and the optional `[tracker.uetools]` table (`label`, `project`). Nothing else names it. An issue carrying that label (UETOOLS work, T252) is on the second Project: `create` reads its Tier and `status` sets its Status there, not on `project`; an issue with no label, or a config with `project = 0`, uses `project` |
 | Checkout | `<parent of the main checkout>/<repo>`, cloned on first use (`--tracker-dir` overrides) |
 | Layout | the tracker's `README.md`: `docs/T<E>-<slug>/{epic.md, breakdown.md, progress.md}`, `docs/T<E>-<slug>/T<N>-<slug>/{record.md, plan.md \| rca.md}`, `docs/no-epic/T<N>-<slug>/` |
 | Record | header table (Issue, Epic, Type / tier, Branch, PR, Status, Plan, Last update), the attribution line, `## Ticket`, `## Progress`, `## Validation`, `## Reviews`, `## Findings and decisions` |

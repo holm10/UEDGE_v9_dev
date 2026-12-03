@@ -6,3 +6,10 @@
 owner = "uedge-sandbox"
 repo = "uedge-tracker"
 project = 1
+
+# Second Project (T252, owner decision D10): UETOOLS tickets are issues of the same repository, labelled `label`, and
+# sit on this Project instead of `project` above (same Status and Tier fields). Absent table = one Project only.
+# `project = 0` means "not created yet": skills treat the table as absent until the owner creates the Project (T252).
+[tracker.uetools]
+label = "uetools"
+project = 0

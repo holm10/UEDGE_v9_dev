@@ -222,6 +222,9 @@ class Tracker:
                       .stdout.strip())
         cfg = tomllib.loads((common.parent / ".claude" / "tracker.toml").read_text())["tracker"]
         self.owner, self.repo, self.project = cfg["owner"], cfg["repo"], int(cfg["project"])
+        # Second Project (UETOOLS tickets, T252): an issue with the label `label` is on `project` instead
+        self.alt = cfg.get("uetools") or {}
+        self.alt_label, self.alt_project = self.alt.get("label", "uetools"), int(self.alt["project"]) if self.alt else 0
         self.slug = f"{self.owner}/{self.repo}"
         self.dir = Path(a.tracker_dir) if a.tracker_dir else common.parent.parent / self.repo
         if not self.dir.exists():
@@ -237,12 +240,14 @@ class Tracker:
 
     def issue(self, n):
         q = ("query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){title body "
-             "issueType{name} parent{number title} projectItems(first:10){nodes{id project{number} "
+             "issueType{name} labels(first:30){nodes{name}} parent{number title} projectItems(first:10){nodes{id project{number} "
              "tier:fieldValueByName(name:\"Tier\"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}")
         out = json.loads(gh("api", "graphql", "-f", f"query={q}", "-f", f"o={self.owner}", "-f", f"r={self.repo}",
                             "-F", f"n={n}"))
         issue = out["data"]["repository"]["issue"] or die(f"issue #{n} not found in {self.slug}")
-        items = [i for i in issue["projectItems"]["nodes"] if i["project"]["number"] == self.project]
+        names = [l["name"] for l in issue["labels"]["nodes"]]
+        issue["project"] = self.alt_project if self.alt_project and self.alt_label in names else self.project
+        items = [i for i in issue["projectItems"]["nodes"] if i["project"]["number"] == issue["project"]]
         issue["item"] = items[0] if items else None
         return issue
 
@@ -284,13 +289,15 @@ class Tracker:
 
     def set_status(self, issue, status):
         if not issue["item"]:
-            print(f"ticket_page: the issue is not on Project {self.project}; Project Status not set")
+            num = issue["project"]
+            print(f"ticket_page: the issue is not on Project {num} (issues labelled `{self.alt_label}` use the "
+                  "second Project); Project Status not set")
             return
-        fields = json.loads(gh("project", "field-list", str(self.project), "--owner", self.owner, "--format", "json"))
+        fields = json.loads(gh("project", "field-list", str(issue["project"]), "--owner", self.owner, "--format", "json"))
         f = next((f for f in fields["fields"] if f["name"] == "Status"), None) or die("the Project has no Status")
         opt = next((o["id"] for o in f["options"] if o["name"] == STATUSES[status]), None) \
             or die(f"the Project's Status has no option '{STATUSES[status]}'")
-        pid = json.loads(gh("project", "view", str(self.project), "--owner", self.owner, "--format", "json"))["id"]
+        pid = json.loads(gh("project", "view", str(issue["project"]), "--owner", self.owner, "--format", "json"))["id"]
         gh("project", "item-edit", "--id", issue["item"]["id"], "--project-id", pid, "--field-id", f["id"],
            "--single-select-option-id", opt)
 
