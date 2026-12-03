@@ -214,10 +214,17 @@ decisions there (D1-D7, the narrow reading of `unreachable`) as binding.
 4. **Families** — every family where the code runs in a judged run is listed (the term's condition against the
    families' inputs, and the manifest class of any variant that switches the condition on); a missing one would fire
    as a negative control: MAJOR.
-5. **parse** — run `python tests/yldot/tools/impact.py parse <declaration>` yourself (a copy with the guards replaced
+5. **Equation-off variants** — for a source term in an evolved equation, the declaration covers the per-cell
+   equation-off timestep variants (`physics-change.md` → The declaration, equation-off variants): for each primary
+   block, look up the family's stored `bbb.fdt…xy` variant for that equation in its manifest; where a judged one
+   (SENSITIVE, EQSET, INERT) can move the block's flag difference, `Check` names `flag difference` and a `Variant
+   blocks` entry `<family> bbb.fdt…xy: <eq[sp]>` declares it. Missing: MAJOR, like a missing family (after the run it
+   can't be added, and until T359 lands there is no `Accepted` form for it). "Cell-local, so no flag difference" is
+   not a reason (T267 rehearsal).
+6. **parse** — run `python tests/yldot/tools/impact.py parse <declaration>` yourself (a copy with the guards replaced
    by existing switches while the `.v` lacks them, `physics-change.md` → The declaration); any refusal other than the
    missing guards is MAJOR.
-6. **Freeze** — if any `diff`, `switch` or `coverage` run exists already, the record's freeze entry precedes it.
+7. **Freeze** — if any `diff`, `switch` or `coverage` run exists already, the record's freeze entry precedes it.
 
 **After the run** (implementation stage):
 
