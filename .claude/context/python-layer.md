@@ -18,6 +18,32 @@
 `hdf5_save(file, varlist=[...])` / `hdf5_restore(file)` (`src/uedge/hdf5.py:82,14`) handle three formats:
 flat old-style, UETOOLS-style, and `uedge.hdf5` groups. Restored values land in the `*s` arrays (`nis`, `tes`, …).
 
+**Provenance group** (T258, owner decision D11, `src/uedge/compat/provenance.py`): every `hdf5_save` writes a
+top-level `provenance` group next to `bbb` (`write_provenance(hf)` before `hf.close()`) that names the build and the
+change log, not the inputs (the full input set and a rebuild are UETOOLS's, #376). Attributes: `schema`, `uedge_ver`,
+`changes_version` (last change-log id) and `changes_sha256`, `entries` (the installed `dev.json`'s list); and only when
+`_build_info.json` exists next to the package, its `git_sha`, `git_branch`, `git_commit_date_iso`, `git_dirty` (each
+as written at build time, left out when the record holds null) and `build_options` (its `options`). Without the record
+(an editable install) none of these: no git lookup, no placeholder. `files/<role>`: each external input file the
+settings select, as the Fortran reader opens it: the grid (`gengrid = 0`, or `mhdgeo` outside -2..2 without
+`manualgrid`; an hdf5 gridue with `isgriduehdf5`), the EFIT files (`mhdgeo = 1`, `gengrid = 1`, `flx.mdsefit = 0`),
+the `aphread` file of `com.istabon` through `findFile` (`aphdir`, `data_directory`, the cwd; the bare name unless
+`aph.isaphdir = 1`), the `readmc` tables `apidir/<name>` (`com.hdfilename` for `istabon = 16`, `com.mcfilename` for
+`ismctab = 2` with `isimpon` 4..7 and impurity species), `api.inelrad` (`isimpon = 3`) or `api.inelmc` (`isimpon`
+4..7, `ismctab = 1`), `com.coronalimpfname` (`isimpon` 2 or 7), CRUMPET (`ishymol = 1`, `ismolcrm` not 0;
+`crmdir`, then `aphdir`). `newaph`/`newapi` are not read: they decide whether a run re-reads, not which file its
+tables came from. Each entry: `name` (base name, never a directory or path), `var`, `found`, and when found `size`,
+`sha256` (cached per process by resolved path, size and mtime) and `header`: one line as written, at most 120
+characters (the kept `aph.labelht` or `com.labelrt(i)`, else the reader's line: line 2 after one column for
+ADPAK/STRAHL/b2frates, the first line for the `ehr*`/`thin`/`thick*` files, CRUMPET, EFIT and Post files; the grid's
+runid, the last line of a text gridue unless it is numbers (a blank runid), or `grid/com/runid` of an hdf5 one); none
+for formats that start with numbers (`eh.dat`, `atmc.dat`, `nwfits`, `inelmc`) or the `inelrad`
+namelist. A file not found: `name` (its base name, `""` for a blank name), `var`, `found = False`. A failure never blocks the save: `hdf5_save` prints `provenance not written` and removes a partial
+group. `read_provenance(file)` returns `{attrs, files}` (`entries` and `build_options` decoded), or `None` for a save
+without the group. `hdf5_restore` reads only `bbb`/`restore/bbb`; `hdf5_restore_dump` skips the top-level
+`provenance` group. `uedge.cite()` (`src/uedge/_provenance.py`) follows the same rule: git and build fields only from
+the record.
+
 ## Solvers: time-dependent and continuation (`rundt.py`)
 
 Advance, relax or move a state with these, never with a hand-written loop of `bbb.exmain()` calls (owner, 2026-11-28,

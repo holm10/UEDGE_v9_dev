@@ -36,9 +36,10 @@ uedge.cite('version'|'apa'|'bibtex'|'csl')
 
 This reports (when available):
 - Version number
-- Build type (wheel / editable / source)
-- Git branch and commit
-- Whether local modifications were present
+- Build type (wheel), Git branch and commit, and whether tracked files had local modifications, all from the build
+  record `_build_info.json` that `pip install .` and wheels write at build time. An editable install has no record and
+  reports the version only: UEDGE does not ask git, since the checkout as it is now need not be the code that was
+  compiled.
 
 You can copy the output verbatim into manuscripts, reports, or supplementary material. 
 
@@ -58,7 +59,7 @@ You can copy the output verbatim into manuscripts, reports, or supplementary mat
   year         = {YEAR},
   version      = {X.Y.Z},
   url          = {https://github.com/LLNL/UEDGE},
-  note         = {Git commit: <SHA>; build type: wheel/editable/source}
+  note         = {Git commit: <SHA>; build type: wheel}
 }
 ```
 
@@ -78,14 +79,15 @@ You can copy the output verbatim into manuscripts, reports, or supplementary mat
   "version": "X.Y.Z",
   "URL": "https://github.com/LLNL/UEDGE",
   "issued": { "date-parts": [[YEAR]] },
-  "note": "Git commit: <SHA>; build type: wheel/editable/source"
+  "note": "Git commit: <SHA>; build type: wheel"
 }
 ```
 
 ## Prebuilt wheels vs custom builds
 
-- **Prebuilt wheels** usually report a version number but may not include Git metadata.
-- **Editable or source builds** from the repository can include branch and commit information and are preferred for reproducibility.
+- **Wheels and `pip install .` builds** report the version and the build record's Git metadata (a build from a
+  source tree without its own `.git`, such as a `git archive`, records no commit).
+- **Editable installs** report the version only; build with `pip install .` from the repository to cite a commit.
 
 ## Acknowledgements
 

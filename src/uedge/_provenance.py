@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-import subprocess
+import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -25,7 +25,7 @@ def _read_build_info(pkg_root: Path) -> dict | None:
 class UEDGEProvenance:
     name: str
     version: str
-    build_type: str                 # "wheel", "editable", "source"
+    build_type: str | None          # "wheel" (any build with _build_info.json); None without the record
     git_branch: str | None
     git_commit: str | None
     git_commit_date_iso: str | None  # e.g. "2026-01-14T03:21:10-08:00"
@@ -202,69 +202,21 @@ def _escape_bibtex(s: str) -> str:
     )
 
 
-def _run_git(cmd: list[str], cwd: Path) -> str | None:
-    try:
-        out = subprocess.check_output(
-            ["git"] + cmd,
-            cwd=cwd,
-            stderr=subprocess.DEVNULL,
-            text=True,
-        ).strip()
-        return out or None
-    except Exception:
-        return None
-
-
-def _find_checkout_root(pkg_root: Path) -> Path | None:
-    """
-    Returns the root of the source checkout that holds this package (the git
-    repository whose src/uedge is pkg_root), else None. A wheel installed into a
-    virtual environment that happens to sit inside some other repository is not
-    a checkout.
-    """
-    top = _run_git(["rev-parse", "--show-toplevel"], pkg_root)
-    if top is None:
-        return None
-    root = Path(top).resolve()
-    if (root / "src" / "uedge").resolve() != pkg_root.resolve():
-        return None
-    return root
-
-
-def _detect_git_info(pkg_root: Path) -> tuple[str | None, str | None, str | None, bool | None]:
-    """
-    Returns (branch, commit, commit_date_iso, dirty) for a source checkout; else (None, None, None, None).
-    """
-    root = _find_checkout_root(pkg_root)
-    if root is None:
-        return None, None, None, None
-
-    commit = _run_git(["rev-parse", "HEAD"], root)
-    branch = _run_git(["rev-parse", "--abbrev-ref", "HEAD"], root)
-
-    # ISO 8601 commit date of HEAD (committer date)
-    commit_date_iso = _run_git(["show", "-s", "--format=%cI", "HEAD"], root)
-
-    dirty_txt = _run_git(["status", "--porcelain"], root)
-    dirty = bool(dirty_txt) if dirty_txt is not None else None
-
-    return branch, commit, commit_date_iso, dirty
-
-
-def _detect_build_type(pkg_root: Path) -> str:
-    # A package inside a source checkout is an editable (or in-tree) use.
-    if _find_checkout_root(pkg_root) is not None:
-        return "editable"
-    return "wheel"
-
-
 def _read_version(pkg_root: Path) -> str:
+    """uedge.__version__ when uedge is imported, else the VERSION file it is read from (src/uedge/__init__.py), so
+    this module also works loaded on its own, without the Fortran packages."""
+    version = getattr(sys.modules.get("uedge"), "__version__", None)
+    if version:
+        return version
     try:
         return (pkg_root / "VERSION").read_text(encoding="utf-8").strip()
     except Exception:
         return "unknown"
 
 def get_uedge_provenance(*, repo_url: str | None = "https://github.com/LLNL/UEDGE") -> UEDGEProvenance:
+    """The installed UEDGE's identity. The git and build fields come only from the build record _build_info.json,
+    which setup.py writes at build time (wheels and pip install .); without it (an editable install) they are None,
+    with no git lookup: the checkout as it is now need not be the code that was compiled (owner, T159 D11)."""
     pkg_root = Path(__file__).resolve().parent
 
     version = _read_version(pkg_root)
@@ -274,12 +226,11 @@ def get_uedge_provenance(*, repo_url: str | None = "https://github.com/LLNL/UEDG
         branch = build_info.get("git_branch")
         commit = build_info.get("git_sha")
         commit_date_iso = build_info.get("git_commit_date_iso") or None
-        dirty = build_info.get("git_dirty")  # optional; usually omitted for wheels
+        dirty = build_info.get("git_dirty")  # None when the source tree had no .git of its own (setup.py)
         build_type = build_info.get("source") or "wheel"
         repo_url = build_info.get("repo_url") or repo_url
     else:
-        build_type = _detect_build_type(pkg_root)
-        branch, commit, commit_date_iso, dirty = _detect_git_info(pkg_root)
+        build_type = branch = commit = commit_date_iso = dirty = None
 
     return UEDGEProvenance(
         name="UEDGE",

@@ -162,5 +162,4 @@ def cite(
         except Exception:
             pass
 
-    return 
-
+    return out

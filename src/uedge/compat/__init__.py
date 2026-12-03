@@ -9,6 +9,8 @@
   snapshots of the 20 v8/v9 release tags (``tools/compat/build_history.py``, T255).
 - ``data/changes.json``: the change log and the snapshot graph it was seeded along (``tools/compat/seed_changes.py``,
   T256); each snapshot's ``entries`` lists the ids in its history.
+- ``provenance``: the ``provenance`` group that ``hdf5_save`` writes into every save (``write_provenance``) and its
+  reader ``read_provenance`` (T258).
 
 Importing this package imports nothing else: the restore engine comes later (T257).
 """
