@@ -223,7 +223,8 @@ refactor or a fix that moves no result included (T358).
    blocks, or, for a change that predicts no result, one `Guard: none` block with `Families: all` (judged on every
    family; `physics-change.md` → Coverage and dispositions) in the PR description draft or the plan; for every
    `<decl>` but a spec, the PR description carries the blocks themselves, since CI cannot read the tracker: for an RCA
-   or plan, the text frozen in the record plus only the `Accepted` and `Untaken` lines added since (T373). ✅ on exit 0; exit 3
+   or plan, the text frozen in the record plus only the `Accepted` and `Untaken` lines added since (T373). ✅ on
+   exit 0; exit 3
    names each untaken statement without an `Untaken` line: ⚠️ until the owner's `deferred` line or an `unreachable`
    line with its cited reason and a re-run at exit 0. The PR's `Coverage:` line names the spec or `description`
    (`physics-change.md` → The PR description lines); `coverage-check.yml` runs the check again on the PR.
@@ -260,7 +261,8 @@ ticket's record (below): the report block and every failure verbatim.
 The tracker key `T<N>` comes from `--ticket T<N>` (callers pass it: `execute`, `implement-fix` and
 `end-to-end-feature` always do, since a `bugfix/v9-issue-<N>-…` branch has none), else from the branch name
 (`feature/v9-T<N>-…`, `bugfix/v9-T<N>-…`), else from the `**Ticket**` line or the H1 of the plan or RCA in the
-worktree's working folder (`.claude/work/*/`). A batch branch (`feature/v9-T<E>-B<k>-…`, or `feature/v9-ai-T<E>-B<k>-…`) gives no key (its `T<E>` is
+worktree's working folder (`.claude/work/*/`). A batch branch (`feature/v9-T<E>-B<k>-…`, or
+`feature/v9-ai-T<E>-B<k>-…`) gives no key (its `T<E>` is
 the epic, which has no record): `--ticket T<a>,T<b>,…` names the batch's tickets, and each gets its own Validation
 entry, with the `<family>:<id>` entries its commit moved (`branching.md` → Batched PRs). No key: no record (the report block then belongs in the PR
 description). With a key, run `ticket-page T<N> log Validation "<entry>"` from the worktree (`uv run

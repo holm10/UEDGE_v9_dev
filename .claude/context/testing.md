@@ -891,7 +891,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
     blocks of the PR description itself, a bug fix's `Guard: diff`, a refactor's `Guard: none` or a numerics plan's
     switch blocks (owner, 2026-12-03, T358 (b): a declaration that is not physics lives in the description; one frozen
     in an RCA or plan is copied as the frozen text plus later `Accepted`/`Untaken` lines, a written rule the guard does
-    not check, owner 2026-12-04, T373); a tracker record is not readable in CI, so it is not a source. No not-applicable form: a comment-only change runs coverage too (no executable changed
+    not check, owner 2026-12-04, T373); a tracker record is not readable in CI, so it is not a source. No
+    not-applicable form: a comment-only change runs coverage too (no executable changed
     statement, exit 0). Form only (`parse_coverage`), like the Impact line; `coverage-check.yml` runs the check. The
     Fortran suffixes are one list, `FORTRAN_SUFFIXES`, shared with `impact.py`.
 - **Tests** (the whole suite, `-m "not nightly"`: about 5,840 tests, none skipped once the data release stores the

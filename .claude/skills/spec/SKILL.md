@@ -153,7 +153,8 @@ PRD source; omit the section when the PRD sets none (T50)>
 
 ## TICKET-1: <title>                         (heading becomes `## T<N>: <title>` after Step 6)
 - **Issue:** #<N> (after Step 6) · **Type:** Feature | Task | Bug · **Tier:** S | M | L (why, in a few words) · **Project:** uetools (only for UETOOLS tickets; omit otherwise)
-- **Branch:** `feature/v9-T<E>-B<k>-<slug>` or `feature/v9-ai-T<E>-B<k>-<slug>` (its batch's branch) | `feature/v9-T<N>-<slug>` (a ticket alone;
+- **Branch:** `feature/v9-T<E>-B<k>-<slug>` or `feature/v9-ai-T<E>-B<k>-<slug>` (its batch's branch) |
+  `feature/v9-T<N>-<slug>` (a ticket alone;
   `bugfix/v9-T<N>-<slug>` for a bug; AI-layer: `feature/v9-ai-<slug>`, label `ai-layer`) · base: `v9-develop` |
   `<parent ticket branch>` (stacked)
 - **Depends on:** none | TICKET-x (T<M> after Step 6)

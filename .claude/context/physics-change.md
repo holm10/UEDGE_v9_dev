@@ -330,7 +330,10 @@ check itself.
 **A change declared in its `rca.md` or `plan.md`** (a bug fix's `Guard: diff`, a numerics change's switch blocks;
 owner, 2026-12-04, T373: a written rule only, no guard change): the PR description carries its ```` ```impact ````
 blocks, the same text as frozen in the record plus only the `Accepted` and `Untaken` lines added since (The freeze),
-and its `Coverage:` line names `description`; its `Impact:` line still names the record. Nothing checks the copy
+and its `Coverage:` line names `description` in place of the local path the tool printed, with the printed digest
+unchanged (`coverage.md`'s first line names the path the run read, so the digest is the local report's, which the
+reviewer checks; `coverage-check.yml` prints its own line and compares no digest); its `Impact:` line still names
+the record. Nothing checks the copy
 mechanically: the reviewer recomputes both digests (`sed -n '/^```impact[[:space:]]*$/,/^```[[:space:]]*$/p' <file>
 | shasum -a 256`, on the working copy and on the description saved to a file) and treats a difference as a finding.
 
