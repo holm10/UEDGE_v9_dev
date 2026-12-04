@@ -37,7 +37,9 @@ of truth).
    moves results`, `### Decisions`), `progress.md`, and each batched ticket's `record.md`: Status, Branch and PR
    rows, the latest Progress entries, open owner decisions.
 2. GitHub: the batch PRs, `gh pr list --repo holm10/UEDGE_v9_dev --state all --limit 200 --json
-   number,headRefName,state,createdAt,mergedAt --jq '.[] | select(.headRefName|startswith("feature/v9-T<E>-B"))'`;
+   number,headRefName,state,createdAt,mergedAt --jq '.[] | select(.headRefName|test("^(feature|bugfix)/v9-(ai-)?T<E>-B"))'`
+   (either batch form, `branching.md` → Batched PRs; probed 2026-12-04 on T361: #189 and #193 AI-layer, #192
+   product);
    per open PR `gh pr checks <n> --repo holm10/UEDGE_v9_dev --json name,state,startedAt,completedAt`; the
    regeneration runs, `gh run list --repo holm10/UEDGE_v9_dev --workflow regenerate-references.yml --limit 20 --json
    databaseId,headBranch,status,conclusion,createdAt,updatedAt` (every branch: other tickets' runs share the queue),
@@ -80,9 +82,12 @@ two disagree, ask the owner. Among ready batches, in this order:
 
 ### Step 3: Start a batch
 
-1. From the main checkout: `git fetch origin`, then `git worktree add -b feature/v9-T<E>-B<k>-<slug>
-   ../uedge-wt/T<E>-B<k> origin/v9-develop` (the branch from the `### The batches` table's Branch column; a section
-   without one, like T107's, gets a slug from the batch's name, written into the table by hand). Never stacked.
+1. From the main checkout: `git fetch origin`, then `git worktree add -b <branch> ../uedge-wt/T<E>-B<k>
+   origin/v9-develop`, `<branch>` the `### The batches` table's Branch column as written: `feature/v9-T<E>-B<k>-<slug>`
+   (a product batch; `bugfix/…` when every ticket is a bug) or `feature/v9-ai-T<E>-B<k>-<slug>` (an AI-layer batch). A
+   section without the column, like T107's, gets the product form with a slug from the batch's name, written into the
+   table by hand. Never stacked. A product batch's worktree gets its own venv (`branching.md` → Worktrees); an
+   AI-layer batch needs none (nothing is built).
 2. Each ticket's record: the Branch row by hand (`ticket-page` → Process, one tracker commit for the batch), then the
    start logged as every event is (Step 5, last bullet).
 3. One fresh background agent per batch, in the batch worktree, runs `end-to-end-feature T<E>-B<k>`. Its prompt names

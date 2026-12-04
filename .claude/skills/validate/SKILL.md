@@ -260,7 +260,7 @@ ticket's record (below): the report block and every failure verbatim.
 The tracker key `T<N>` comes from `--ticket T<N>` (callers pass it: `execute`, `implement-fix` and
 `end-to-end-feature` always do, since a `bugfix/v9-issue-<N>-…` branch has none), else from the branch name
 (`feature/v9-T<N>-…`, `bugfix/v9-T<N>-…`), else from the `**Ticket**` line or the H1 of the plan or RCA in the
-worktree's working folder (`.claude/work/*/`). A batch branch (`feature/v9-T<E>-B<k>-…`) gives no key (its `T<E>` is
+worktree's working folder (`.claude/work/*/`). A batch branch (`feature/v9-T<E>-B<k>-…`, or `feature/v9-ai-T<E>-B<k>-…`) gives no key (its `T<E>` is
 the epic, which has no record): `--ticket T<a>,T<b>,…` names the batch's tickets, and each gets its own Validation
 entry, with the `<family>:<id>` entries its commit moved (`branching.md` → Batched PRs). No key: no record (the report block then belongs in the PR
 description). With a key, run `ticket-page T<N> log Validation "<entry>"` from the worktree (`uv run

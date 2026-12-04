@@ -110,6 +110,12 @@ If a slice would need a longer plan, split it. **Don't over-slice:** every ticke
 worktree, venv, plan, record, review, PR), so merge small investigation, characterisation and doc/tooling slices that
 touch the same area into one S ticket instead of filing several tiny ones.
 
+**One branch class per ticket.** A ticket is either product (code, tests, docs, physics specs: a ticket branch) or
+process (skills, agents, hooks, settings, `.claude/context/` beyond code facts: an AI-layer branch); `change_kind.py`
+refuses each class on the other's branch. A slice whose scope names both is filed as two tickets, the process one
+labelled `ai-layer` and blocked by the product one when it describes that code (`branching.md` → Batched PRs;
+`batch-epic` Step 3 rule 3).
+
 **Assign a tier to every ticket** (S, M or L, as defined in `.claude/context/process-tiers.md`) from what it touches,
 not from its estimated effort: anything in the `pandf` tree, Jacobian/preconditioner code, `ppp/`, a `.v` file, the
 build, or new physics is L.
@@ -121,7 +127,8 @@ Map dependencies between tickets. **Independent tickets** — ones that don't to
 **Batches.** Then group the tickets into batched PRs with `batch-epic`'s Group and Order steps (Steps 3-4 of
 `.claude/skills/batch-epic/SKILL.md`): one branch, one PR, one CI cycle and one reference regeneration per batch,
 by the files each ticket touches and the yldot families it is expected to move (its Files touched, and the families
-whose decks take the branch). The waves are then waves of batches, and each ticket's Branch line names its batch's
+whose decks take the branch), each batch of one branch class (product, or an AI-layer batch
+`feature/v9-ai-T<E>-B<k>-<slug>`). The waves are then waves of batches, and each ticket's Branch line names its batch's
 branch (`.claude/context/branching.md` → Batched PRs). Where a ticket's families can't be known before it is planned,
 mark its batch *provisional*; `batch-epic T<E>` then surveys and fixes the batches before the first wave starts. The
 owner approves the batches with the breakdown.
@@ -146,7 +153,7 @@ PRD source; omit the section when the PRD sets none (T50)>
 
 ## TICKET-1: <title>                         (heading becomes `## T<N>: <title>` after Step 6)
 - **Issue:** #<N> (after Step 6) · **Type:** Feature | Task | Bug · **Tier:** S | M | L (why, in a few words) · **Project:** uetools (only for UETOOLS tickets; omit otherwise)
-- **Branch:** `feature/v9-T<E>-B<k>-<slug>` (its batch's branch) | `feature/v9-T<N>-<slug>` (a ticket alone;
+- **Branch:** `feature/v9-T<E>-B<k>-<slug>` or `feature/v9-ai-T<E>-B<k>-<slug>` (its batch's branch) | `feature/v9-T<N>-<slug>` (a ticket alone;
   `bugfix/v9-T<N>-<slug>` for a bug; AI-layer: `feature/v9-ai-<slug>`, label `ai-layer`) · base: `v9-develop` |
   `<parent ticket branch>` (stacked)
 - **Depends on:** none | TICKET-x (T<M> after Step 6)
