@@ -1097,6 +1097,102 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
 (D_only 125, D+C 1, D_mols 27, slab_D_only 1, fulltests 3); AIUE-107 ran it once more, for the coverage comparison
 (`-O0 --coverage`, 0745776, 2026-11-10; Coverage, below), also 157 passed, and retired it.
 
+## Version-compatibility declarations and change-log entries (epic T159, T260)
+
+The version-compatibility data of `src/uedge/compat/` (`python-layer.md` → Version-compatibility data) moves with
+the code. A pull request that changes what a build exposes or defaults to adds the change-log entries for it, in the
+same pull request, and its description carries two declaration lines. Two CI checks read them (epic §7.4): the
+**data check** (T261: tools/compat/check_defaults.py, written without backticks until it exists, in a
+`pull_request_target` workflow, so `v9-develop`'s copy judges the pull request, as the reference guard does) and the
+**build check** (T262: builds the head and compares its values with the head's `dev.json`). They become required in ruleset A only after the AI layer knows the lines
+(Phase 4 order). Until they have merged, `code-review` §9 and `validate` step 3b check the same rules by hand.
+
+**The two lines.** Each sits on a line of its own, as the reference guard's declarations do.
+
+- `Models removed: none`, or `Models removed: C0251, C0252`, the ids of the pull request's new `model-removed`
+  entries. Needed when the pull request changes a `*.m`, `*.F90`, `*.f`, `*.v` or `src/uedge/*.py` file, and every
+  new `model-removed` entry is named on it. A model, selector value or routine deleted without any input changing
+  shows in no snapshot: this line and the review are the only check.
+- `Compat criteria: changed <justification>`. Needed when the pull request changes what the build check sees or how
+  the checks judge: `src/uedge/compat/snapshot.py`, `src/uedge/compat/data/exclusions.json`, the build check's test
+  (T262); T261's scope adds the data check itself (tools/compat/check_defaults.py and its workflow, review P3-m1),
+  which T261 settles. Otherwise write `Compat criteria: unchanged` or leave the line out. Like `Default results: unchanged`, the `unchanged` form is for
+  the reader; the checks look for `changed`.
+- Write a keyword only at the start of its own declaration line. The reference guard strips list markers, `>` quotes
+  and leading spaces before it matches a keyword (`declaration` in `tests/yldot/tools/check_reference_change.py`), so
+  a quoted, listed or commented line that starts with one counts as the declaration; the PR template's comments
+  avoid that.
+
+**Which change needs which entry** (`src/uedge/compat/data/changes.json`, kinds of epic §7.2, required fields from
+`CHANGE_KINDS` in `src/uedge/compat/schema.py`). Every entry has `id` (the last id plus one, never reused), `kind`,
+`reason` (one line: why), `source` (`T<N>, PR #<n>`, the number added once the pull request exists) and `commit`
+`null`: the squash commit does not exist before the merge, and a later change fills it. Write values as `dev.json`
+writes them, a scalar or `{"fill": …, "shape": […]}` for an array. Copy `old` from the base's `dev.json` and `new`
+from the regenerated one.
+
+| The pull request … | Kind | Fields besides the common ones |
+|---|---|---|
+| changes an input's default (what `dev.json` records: after import, or after the reference allocation for a dynamic array) | `default-changed` | `var`, `old`, `new` |
+| changes an input's type | `type-changed` | `var`, `old_type`, `old`, `new_type`, `new` |
+| adds a tracked input | `added` | `var`, `neutral` (its default), `neutral_status` `presumed`; when its default changes results, `non-neutral` with `neutral` the value that keeps the old results and `default` its default |
+| adds a Python-callable routine | `added` | `routine` alone (a routine has no neutral value) |
+| removes an input | `removed` | `var`, `last_tags`, `neutral_then` (`last_tags`: `python-layer.md` → the Change log bullet) |
+| deletes a model, a selector value or a routine | `model-removed` | `selected_by` (the settings that chose it, `[]` when none does), `routines`, `last_tags`, `archive` (a tag that still has it); named on `Models removed:` |
+| moves a variable into or out of the tracked set (`exclusions.json`) | `reclassified` | `var`, `old_class`, `new_class`, `value_at_change`; with `Compat criteria: changed` |
+| renames an input, same meaning | `renamed` | `old_name`, `new_name` |
+| changes results with no input that restores them (a fix or reformulation in place) | `behaviour-changed` | `summary`, optional `yldot` (the pull request's `Default results: changed` declaration) |
+| makes model B reproduce a removed model A | `equivalent` | `replaces`, `settings`, `tolerance`, `test` (the test's path) |
+
+A new variable of an excluded class (an output, a workspace array) is listed in `exclusions.json` in the same pull
+request; as the rules read (epic §7.4), that change too needs a `reclassified` entry and `Compat criteria: changed`.
+The `behaviour-changed` row follows the seed (owner, T256: one entry per `Default results: changed` declaration that
+covers a change to UEDGE); no snapshot shows such a change, so only review sees a missing one.
+
+**What the data check enforces** (epic §7.4, criteria (a)-(h) of §11): (a) every changed default in `dev.json` has
+a new entry of the right kind naming it, and (b) so does every added or removed tracked variable or routine; (c) no
+tombstoned name or selector value reappears (read from the latest entry per name); (d) a change to `*.m`, `*.F90`,
+`*.f`, `*.v` or `src/uedge/*.py` carries a `Models removed:` line, and every new `model-removed` entry is declared on
+it; (e) existing entries are unchanged, except that an `unknown` field may be filled, and ids stay unique and
+consecutive; (f) an `exclusions.json` change has a `reclassified` entry; (g) a change to `snapshot.py`, the build check's
+test or `exclusions.json` (epic §11 (g); the data check's own files as T261 settles) carries `Compat criteria: changed` with a justification; (h) every new entry's id is appended to `dev.json`'s
+`entries`. The build check fails when the built values differ from the head's `dev.json`: a `.v` default change
+needs `dev.json` regenerated.
+
+**Adding an entry**, from the worktree root with any Python 3 (`schema.py` is stdlib-only and loaded by path, so no
+`uedge` is imported; edit the entry before running):
+
+```bash
+python3 - <<'PY'
+import importlib.util
+spec = importlib.util.spec_from_file_location("compat_schema", "src/uedge/compat/schema.py")
+s = importlib.util.module_from_spec(spec); spec.loader.exec_module(s)
+ch_p, dev_p = "src/uedge/compat/data/changes.json", "src/uedge/compat/data/snapshots/dev.json"
+ch, dev = s.load(ch_p), s.load(dev_p)
+e = {"id": "C%04d" % (len(ch["entries"]) + 1), "kind": "default-changed", "var": "bbb.NAME",
+     "old": 0, "new": 1, "commit": None, "reason": "WHY", "source": "TN, PR #n"}
+ch["entries"].append(e); dev["entries"].append(e["id"])
+s.validate_changes(ch)
+open(ch_p, "w").write(s.dumps(ch)); open(dev_p, "w").write(s.dumps(dev))
+print(e["id"])
+PY
+```
+
+`schema.dumps` writes both files in their committed form (`dumps(load(f))` reproduces each byte for byte, probed at
+2f0c331a). Then regenerate `dev.json` with the worktree's serial build (`validate` step 1's venv; the command is in
+`python-layer.md` → the `dev.json` bullet; `--entries-from` keeps the list with the new id) and run `pytest
+tests/compat`. The build check compares only `variables` and `packages` (`schema.COMPARED_KEYS`); the other keys
+record the dumping build (the committed file came from the serial build in the `yldot-linux:24.04` image, whose
+values equal macOS's, T253 finding F4), so a dump elsewhere also changes `build`, `platform` and `versions`: say so
+in the pull request. Some tests pin the seeded log: `test_one_entry_per_change` and
+`test_the_two_defaults_yaml_settings_are_explained` in `tests/compat/test_changes.py` expect one `default-changed`
+entry for `bbb.isoldalbarea` with old 1, new 0 (probed: a new entry for it fails both), so a pull request that changes
+such a name updates those tests with it. `git diff` of `dev.json` shows the intended variables, `counts` when the tracked set changes,
+`entries`, and that metadata, nothing else.
+
+**Running the data check locally** (`validate` step 3b): `v9-develop`'s copy, as CI runs it, from a detached base
+worktree with the PR description in a file, as step 3 runs the reference guard; its arguments are those its
+`--help` prints (T261). Before T261 has merged there is no checker: check (a)-(h) by hand against this section.
+
 ## CI facts / quirks
 
 - **An AI-layer-only change runs no tests** (owner, 2026-10-28): `build-test-wheel.yml` and `build-test-omp.yml` have

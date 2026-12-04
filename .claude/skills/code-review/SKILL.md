@@ -14,7 +14,9 @@ Review recently changed files for **real bugs and rule violations**, not style p
   the module `CLAUDE.md` → On-demand context names for each changed file's source form; `.v` →
   `variables-forthon.md`; the `pandf` tree (`architecture.md` → RHS evaluation order) and `ppp/` →
   `openmp-jacobian.md`; `src/uedge/` → `python-layer.md`; physics → `physics-workflow.md`; code that runs cases or
-  reads states (`tests/`, `src/uedge/`, tools) → `uedge-gotchas.md`; `tests/` → `testing.md`.
+  reads states (`tests/`, `src/uedge/`, tools) → `uedge-gotchas.md`; `tests/` → `testing.md`; a change to
+  `*.m`, `*.F90`, `*.f`, `*.v`, `src/uedge/*.py`, `src/uedge/compat/` or `tools/compat/` → `testing.md` →
+  Version-compatibility declarations and change-log entries (§9 below).
 
 ## Gather the change
 
@@ -92,6 +94,25 @@ the defaults rule applies.
 ### 8. Hygiene
 - No unrelated reformatting, debug prints left in `pandf`, or commented-out blocks added.
 - No secrets or local paths committed.
+
+### 9. Version-compatibility data (epic T159; `testing.md` → Version-compatibility declarations and change-log entries)
+Until the data check (T261) and the build check (T262) are required, this is where their rules are checked. Compare
+the diff of the `.v` files, `src/uedge/compat/data/changes.json` and `src/uedge/compat/data/snapshots/dev.json`
+(`git diff origin/<base>...HEAD -- '*.v' src/uedge/compat/`):
+- A `.v` default, type, added, removed or renamed variable, or a new or deleted Python-callable routine, without a
+  new `changes.json` entry of the kind that section's table names: HIGH (a restore across versions misses it, and
+  the data check will fail the PR). Same for a deleted model or selector value without a `model-removed` entry.
+- A new entry whose id is not appended to `dev.json`'s `entries`, ids not consecutive, an existing entry edited
+  (other than filling an `unknown` field), or a `.v` default changed while `dev.json` still holds the old value:
+  HIGH. A new entry whose `commit` is not `null` (a branch sha the squash merge drops): MEDIUM.
+- An `exclusions.json` change without a `reclassified` entry: HIGH.
+- The PR description (or, locally, the draft or plan) lacks `Models removed:` while the diff touches `*.m`,
+  `*.F90`, `*.f`, `*.v` or `src/uedge/*.py`, or lacks a new `model-removed` id on it; or lacks `Compat criteria:
+  changed` with a justification while the diff touches `src/uedge/compat/snapshot.py`, `exclusions.json`, the build
+  check's test or the data check: MEDIUM (the check names it; list the missing line).
+- Results changed with no input that restores them (a `Default results: changed` fix or reformulation) and no
+  `behaviour-changed` entry: MEDIUM (no snapshot shows it, so nothing else will).
+With a shell, run `pytest tests/compat` and, once T261 has merged, the data check as `validate` step 3b does.
 
 ## Verify findings are real
 

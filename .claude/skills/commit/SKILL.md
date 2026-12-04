@@ -28,7 +28,23 @@ description: Creates a git commit for the current work with an explicit file lis
    Do not stage `logs/`, build output, generated sources, scratch scripts, large data files unless asked, or
    working documents (`.claude/work/` and the old working paths are gitignored; never `git add -f` them).
    New `.f`/`.c` sources need `git add -f` (gitignored patterns).
-4. Write the message in the repo's style:
+4. **Version-compatibility data** (epic T159; `.claude/context/testing.md` → Version-compatibility declarations and
+   change-log entries, the one description). When the staged diff changes what a build exposes or defaults to (a
+   `.v` default, type, added, removed or renamed variable, a new or deleted Python-callable routine), deletes a
+   model or selector value, changes results with no input that restores them (`behaviour-changed`), or changes `src/uedge/compat/data/exclusions.json`, the same change carries its entry in
+   `src/uedge/compat/data/changes.json` and the entry's id in `dev.json`'s `entries`; stage both. Write the entry
+   with that section's snippet: next id, the kind from its table, `commit` `null`, `source` `T<N>, PR #<n>`. Skeleton of the
+   commonest, a default change (values as `dev.json` writes them):
+
+   ```json
+   {"id": "C<NNNN>", "kind": "default-changed", "var": "bbb.<name>", "old": <base dev.json value>,
+    "new": <new value>, "commit": null, "reason": "<why, one line>", "source": "T<N>, PR #<n>"}
+   ```
+
+   Regenerate `dev.json` from the branch's serial build (`python-layer.md` → the `dev.json` bullet) when a default
+   or the tracked set changed; without that build, say so in the output (the build check will fail until it is
+   done). Note for the pull request description (below) which declaration lines the change needs.
+5. Write the message in the repo's style:
    - Subject: imperative, capitalised, no tag prefix, ≤ 72 chars — "Fixes …", "Adds …", "Updates …",
      "Simplifies …" (see `git log --oneline`).
    - Body (if needed): what changed and why, wrapped at ~72 chars. For physics changes, state whether default
@@ -48,7 +64,7 @@ Core-boundary cells next to the X-point cut were skipped when
 Nchunks > Nthreads.
 ```
 
-5. Commit with a heredoc, then show `git log -1 --stat`.
+6. Commit with a heredoc, then show `git log -1 --stat`.
 
 ## Output
 
@@ -72,6 +88,12 @@ can't keep:
   diff`, `Guard: none`, or a numerics plan's switch blocks), for a declaration frozen in an RCA or plan the frozen
   text plus only the `Accepted` and `Untaken` lines added since (T373; `.claude/context/physics-change.md` → The PR
   description lines);
+- the two version-compatibility lines (`testing.md` → Version-compatibility declarations and change-log entries;
+  the data check reads them): `Models removed: none` (or the ids of the new `model-removed` entries) for any change
+  to a `*.m`, `*.F90`, `*.f`, `*.v` or `src/uedge/*.py` file, and `Compat criteria: changed <justification>` for a
+  change to `src/uedge/compat/snapshot.py`, `src/uedge/compat/data/exclusions.json`, the build check's test or the
+  data check (`Compat criteria: unchanged` otherwise). List the new change-log entries (id, kind, subject) beside
+  them, and fill `PR #<n>` in their `source` once the number exists;
 - **on a batch** `T<E>-B<k>` (`branching.md` → Batched PRs): a table of its tickets (ticket, commit, the
   `<family>:<id>` entries it moves, record path), since the squash merge keeps only the PR; the guard reads the union
   of the moved entries under `Default results: changed`;
