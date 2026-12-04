@@ -1,0 +1,99 @@
+name: T374 trial - impact.py switch on Linux (DO NOT MERGE)
+
+# Throwaway trial of tracker T374 (never merged): runs tests/yldot/tools/impact.py switch on a real ubuntu-24.04
+# runner, with the synthetic T267 change of this branch (bbb.cfsyntgh, bbb.cfsyntil, both default 0) and the
+# declaration t374-trial/decl-1b.md (T267's frozen blocks plus coordinator stand-in Accepted lines and Intermediate
+# exceptions). The tool builds HEAD --serial itself in a scratch worktree and venv, as coverage-check.yml's legs do,
+# and its children set the guards through the impact:guard_pre / impact:guard_post hooks under the default
+# forkserver start method (the path never run on Linux before, T161 close-out A16). Setup as coverage-check.yml:
+# Python 3.12 (the scratch venv installs make_references.PINS, numpy 2.5.4), forthon beside numpy and h5py.
+# No ${{ }} inside run: blocks.
+
+on:
+  pull_request:
+    branches: [v9-develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t374-switch-trial-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  switch:
+    name: switch (variants ${{ matrix.variants }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variants: none
+            timeout: 30
+          - variants: all
+            timeout: 330
+    env:
+      VARIANTS: ${{ matrix.variants }}
+    steps:
+    - name: Record start time
+      run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.pull_request.head.sha }}
+        fetch-depth: 0
+
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install the tools' dependencies
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install "forthon>=0.10.7" numpy==1.26.4 h5py
+        gfortran --version | head -1
+        git branch -r | head
+        echo "nproc $(nproc)"; lscpu | grep -i 'model name' || true
+
+    - name: Restore the release assets
+      uses: actions/cache@v4
+      with:
+        path: tests/yldot/.data
+        key: yldot-data-${{ hashFiles('tests/yldot/references/*.manifest.json') }}
+
+    - name: Fetch and verify the release assets
+      run: |
+        python tests/yldot/tools/fetch_data.py
+
+    - name: impact.py switch
+      run: |
+        set +e
+        python tests/yldot/tools/impact.py switch --declaration t374-trial/decl-1b.md --change HEAD \
+            --variants "$VARIANTS" --jobs "$(nproc)" --out "$RUNNER_TEMP/switch" 2>&1 | tee "$RUNNER_TEMP/switch.log"
+        rc=${PIPESTATUS[0]}
+        set -e
+        grep '^Impact: ' "$RUNNER_TEMP/switch.log" >> "$GITHUB_STEP_SUMMARY" || true
+        echo "exit $rc" >> "$GITHUB_STEP_SUMMARY"
+        exit "$rc"
+
+    - name: Wall time
+      if: always()
+      run: |
+        line="switch variants $VARIANTS: job wall time $(( $(date +%s) - T0 )) s"
+        echo "$line"
+        echo "$line" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload the report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: switch-${{ matrix.variants }}
+        path: |
+          ${{ runner.temp }}/switch.log
+          ${{ runner.temp }}/switch/impact.md
+          ${{ runner.temp }}/switch/impact.json
+          ${{ runner.temp }}/switch/build.log
+        if-no-files-found: warn
+        retention-days: 14
