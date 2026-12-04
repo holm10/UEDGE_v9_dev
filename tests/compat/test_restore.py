@@ -95,6 +95,8 @@ def test_unknown_tag(r):
         r.restore_version("9.9.9", apply=False, quiet=True)
     msg = str(e.value)
     assert "unknown version '9.9.9'" in msg and "8.0.0rc1" in msg and "v9.0.0-beta.1" in msg
+    with pytest.raises(Exception, match="no such save file"):
+        r.restore_version(os.path.join("absent", "save.h5"), apply=False, quiet=True)
     assert r.resolve_tag("8.1.1-patch.0") == "v8.1.1-patch.0" and r.resolve_tag("v8.0.0") == "8.0.0"
     assert r.resolve_tag("v8.1.1-patch.0") == "v8.1.1-patch.0"
 

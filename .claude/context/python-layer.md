@@ -156,7 +156,7 @@ setup, the Jacobian and the preconditioner, every step restarted at the first `d
   `check_settings()` from any deck; each prints and returns a `Report` (`set`, `pending`, `deck`, `neutral`,
   `routines_added`, `warnings`, `info`, `unaccounted`, `unused`, `messages`; `apply=False` plans only). Every line
   starts `UEDGE-COMPAT`, then the explaining entry ids (header, count and unaccounted lines have none); model-removed
-  warnings print first, presumed-neutral additions as one count.
+  warnings come first after the report's header line, presumed-neutral additions as one count.
   - **T and R.** R is the installed `dev.json` (the build check keeps it equal to the build), T a tag's snapshot (the
     file stem, with or without a leading `v`; else an Exception listing the known tags) or a save (owner D11): the
     shipped snapshot whose `entries` equal the save's `provenance` list (several tags can share a list, and so equal

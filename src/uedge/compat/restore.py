@@ -950,6 +950,9 @@ def _resolve(target, changes):
         uver = prov["attrs"].get("uedge_ver")
         label, doc = snapshot_from_entries(entries, uedge_ver=uver, changes=changes)
         return "%s (save, uedge_ver %s, as %s)" % (os.path.basename(path), uver, label), doc
+    if os.sep in path or path.lower().endswith((".h5", ".hdf5")):
+        raise Exception("restore_version: no such save file %r (a tag name has no path separator or .h5 suffix); "
+                        "the known tags are %s" % (path, ", ".join(known_tags())))
     tag = resolve_tag(path)
     return tag, _load_snapshot(tag)
 
