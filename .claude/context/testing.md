@@ -1102,8 +1102,8 @@ agent names it since AIUE-108. Its last full run (serial build of `v9-develop` c
 The version-compatibility data of `src/uedge/compat/` (`python-layer.md` → Version-compatibility data) moves with
 the code. A pull request that changes what a build exposes or defaults to adds the change-log entries for it, in the
 same pull request, and its description carries two declaration lines. Two CI checks read them (epic §7.4): the
-**data check** (T261: tools/compat/check_defaults.py, written without backticks until it exists, in a
-`pull_request_target` workflow, so `v9-develop`'s copy judges the pull request, as the reference guard does) and the
+**data check** (T261: `tools/compat/check_defaults.py` in the `pull_request_target` workflow `compat-guard.yml`,
+CI facts below, so `v9-develop`'s copy judges the pull request, as the reference guard does) and the
 **build check** (T262: builds the head and compares its values with the head's `dev.json`). They become required in ruleset A only after the AI layer knows the lines
 (Phase 4 order). Until they have merged, `code-review` §9 and `validate` step 3b check the same rules by hand.
 
@@ -1114,9 +1114,9 @@ same pull request, and its description carries two declaration lines. Two CI che
   new `model-removed` entry is named on it. A model, selector value or routine deleted without any input changing
   shows in no snapshot: this line and the review are the only check.
 - `Compat criteria: changed <justification>`. Needed when the pull request changes what the build check sees or how
-  the checks judge: `src/uedge/compat/snapshot.py`, `src/uedge/compat/data/exclusions.json`, the build check's test
-  (T262); T261's scope adds the data check itself (tools/compat/check_defaults.py and its workflow, review P3-m1),
-  which T261 settles. Otherwise write `Compat criteria: unchanged` or leave the line out. Like `Default results: unchanged`, the `unchanged` form is for
+  the checks judge: `src/uedge/compat/snapshot.py`, `src/uedge/compat/schema.py`,
+  `src/uedge/compat/data/exclusions.json`, the build check's test and workflow (T262), and the data check itself
+  (`tools/compat/check_defaults.py`, `.github/workflows/compat-guard.yml`; review P3-m1; T261). Otherwise write `Compat criteria: unchanged` or leave the line out. Like `Default results: unchanged`, the `unchanged` form is for
   the reader; the checks look for `changed`.
 - Write a keyword only at the start of its own declaration line. The reference guard strips list markers, `>` quotes
   and leading spaces before it matches a keyword (`declaration` in `tests/yldot/tools/check_reference_change.py`), so
@@ -1126,7 +1126,9 @@ same pull request, and its description carries two declaration lines. Two CI che
 **Which change needs which entry** (`src/uedge/compat/data/changes.json`, kinds of epic §7.2, required fields from
 `CHANGE_KINDS` in `src/uedge/compat/schema.py`). Every entry has `id` (the last id plus one, never reused), `kind`,
 `reason` (one line: why), `source` (`T<N>, PR #<n>`, the number added once the pull request exists) and `commit`
-`null`: the squash commit does not exist before the merge, and a later change fills it. Write values as `dev.json`
+`null`: the squash commit does not exist before the merge, and a later change fills it. A backfill, an entry for a
+change an earlier pull request made without one, names that pull request's commit instead, which the data check reads
+(C0251-C0253: `api.avgz`, `api.avgz2`, `api.xno`, moved tracked → derived by B3, #194, 2f0c331a; T261). Write values as `dev.json`
 writes them, a scalar or `{"fill": …, "shape": […]}` for an array. Copy `old` from the base's `dev.json` and `new`
 from the regenerated one.
 
@@ -1137,24 +1139,26 @@ from the regenerated one.
 | adds a tracked input | `added` | `var`, `neutral` (its default), `neutral_status` `presumed`; when its default changes results, `non-neutral` with `neutral` the value that keeps the old results and `default` its default |
 | adds a Python-callable routine | `added` | `routine` alone (a routine has no neutral value) |
 | removes an input | `removed` | `var`, `last_tags`, `neutral_then` (`last_tags`: `python-layer.md` → the Change log bullet) |
-| deletes a model, a selector value or a routine | `model-removed` | `selected_by` (the settings that chose it, `[]` when none does), `routines`, `last_tags`, `archive` (a tag that still has it); named on `Models removed:` |
+| deletes a model, a selector value or a routine | `model-removed` | `selected_by` (the settings that chose it, `[]` when none does; each item `pkg.name OP literal` or `pkg.name[i] OP literal`, T257's grammar), `routines`, `last_tags`, `archive` (a tag that still has it); named on `Models removed:` |
 | moves a variable into or out of the tracked set (`exclusions.json`) | `reclassified` | `var`, `old_class`, `new_class`, `value_at_change`; with `Compat criteria: changed` |
 | renames an input, same meaning | `renamed` | `old_name`, `new_name` |
 | changes results with no input that restores them (a fix or reformulation in place) | `behaviour-changed` | `summary`, optional `yldot` (the pull request's `Default results: changed` declaration) |
 | makes model B reproduce a removed model A | `equivalent` | `replaces`, `settings`, `tolerance`, `test` (the test's path) |
 
 A new variable of an excluded class (an output, a workspace array) is listed in `exclusions.json` in the same pull
-request; as the rules read (epic §7.4), that change too needs a `reclassified` entry and `Compat criteria: changed`.
+request, with `Compat criteria: changed` and no entry: nothing enters or leaves the tracked set, and `reclassified`
+is for a name that had a class before (T261 settles it so).
 The `behaviour-changed` row follows the seed (owner, T256: one entry per `Default results: changed` declaration that
 covers a change to UEDGE); no snapshot shows such a change, so only review sees a missing one.
 
 **What the data check enforces** (epic §7.4, criteria (a)-(h) of §11): (a) every changed default in `dev.json` has
 a new entry of the right kind naming it, and (b) so does every added or removed tracked variable or routine; (c) no
-tombstoned name or selector value reappears (read from the latest entry per name); (d) a change to `*.m`, `*.F90`,
+tombstoned name or selector value reappears (read from the latest entry per name), and every new `selected_by`
+item follows T257's selector grammar; (d) a change to `*.m`, `*.F90`,
 `*.f`, `*.v` or `src/uedge/*.py` carries a `Models removed:` line, and every new `model-removed` entry is declared on
-it; (e) existing entries are unchanged, except that an `unknown` field may be filled, and ids stay unique and
-consecutive; (f) an `exclusions.json` change has a `reclassified` entry; (g) a change to `snapshot.py`, the build check's
-test or `exclusions.json` (epic §11 (g); the data check's own files as T261 settles) carries `Compat criteria: changed` with a justification; (h) every new entry's id is appended to `dev.json`'s
+it; (e) existing entries are unchanged, except that an `unknown` field or a null `commit` may be filled, and ids
+stay unique and consecutive; (f) a name that moves between `exclusions.json`'s classes and the tracked set has a
+`reclassified` entry; (g) a change to the files of the Compat criteria bullet above carries `Compat criteria: changed` with a justification; (h) every new entry's id is appended to `dev.json`'s
 `entries`. The build check fails when the built values differ from the head's `dev.json`: a `.v` default change
 needs `dev.json` regenerated.
 
@@ -1191,7 +1195,7 @@ such a name updates those tests with it. `git diff` of `dev.json` shows the inte
 
 **Running the data check locally** (`validate` step 3b): `v9-develop`'s copy, as CI runs it, from a detached base
 worktree with the PR description in a file, as step 3 runs the reference guard; its arguments are those its
-`--help` prints (T261). Before T261 has merged there is no checker: check (a)-(h) by hand against this section.
+`--help` prints. How it reads each rule: CI facts → The compat data check in CI.
 
 ## CI facts / quirks
 
@@ -1217,12 +1221,61 @@ worktree with the PR description in a file, as step 3 runs the reference guard; 
   passes the description as `PR_BODY` and `GH_TOKEN` through `env:` only, caps files at 200 MiB (`ulimit -f`), and
   runs `check --base <base sha> --head <head sha>`; its check run lands on the PR head commit. `[skip ci]` does not
   skip it (it skips `push`/`pull_request` only). `.github/CODEOWNERS` names the owner for `tests/yldot/`,
-  `.github/workflows/` and itself. Owner decision D1 (2026-10-28), applied 2026-11-10: two rulesets on `v9-develop`.
+  `.github/workflows/` and itself, and (T261) the compat record's `snapshot.py`, `schema.py`, `data/`, the data check
+  and its test. Owner decision D1 (2026-10-28), applied 2026-11-10: two rulesets on `v9-develop`.
   A (`v9-develop guard`) requires the `reference guard` check, with no bypass. B (`v9-develop code owners`) requires
   one approving review and code-owner review, and lets the admin role bypass it on a pull request. Every PR the owner
   opens, including those Claude opens through `gh`, merges only through that bypass, which GitHub records. B first had
   0 required approvals and then demanded nothing on the owner's own PRs (test PR #86: `CLEAN`, `reviewDecision`
   null), hence 1 (owner, 2026-11-10).
+- **The compat data check in CI** (T261): `.github/workflows/compat-guard.yml`, on `pull_request_target` (opened,
+  synchronize, reopened, edited; any base branch; no path filter), job `compat data check`. It mirrors the reference
+  guard: the default branch's workflow and checkout judge, the PR head is fetched as data only, the description
+  arrives as `PR_BODY` through `env:`, and `python -I tools/compat/check_defaults.py check --base <base sha> --head
+  <head sha> --summary "$GITHUB_STEP_SUMMARY"` reads `dev.json`, `changes.json`, `exclusions.json` and the added tag
+  snapshots at the merge base and the head with `git cat-file` (stdlib only; it loads its own tree's `schema.py`, so
+  the head's documents validate with the base's schema, and a PR that needs a schema change ships it first, as the
+  guard's manifests do). Its module docstring is the contract; rules (a)-(h) as in Version-compatibility
+  declarations and change-log entries (above), read as follows: (a)(b) a `dev.json` difference is the one
+  `seed_changes.diffs` computes (Python `==` on the loaded JSON, so a default moving `1` → `1.0` or `0.0` → `-0.0` is
+  none) and is explained only by an entry the PR adds, with the base's value as `old` and the head's as `new`, matched
+  by canonical JSON text (`0` is not `0.0`); `renamed` explains both names and `reclassified` a variable
+  entering or leaving `dev.json`; a new tombstone of a name the head still holds fails; (c) "latest entry per name"
+  counts only entries in the merge base's `dev.json` `entries` (the tip's history; a v8-only removal tombstones
+  nothing on the tip), and a name is new when the merge base has it neither as a variable, a routine nor an excluded
+  name; a tombstoned selector value is a `selected_by` item `pkg.name == literal` (or `=`; `pkg.name[i] == literal` for the
+  element at Python index i of the C-order elements) of a `model-removed` entry, caught when the head's default
+  satisfies the item as T257's `restore` reads it (any element without an index) where the merge base's did not;
+  items with `!=`, `<`, `<=`, `>` or `>=` are listed as not checkable, and a selector value reused as a non-default
+  option is not visible in data (review); every `selected_by` item of a new entry, or of an old one whose
+  `selected_by` the PR changes (filling `unknown`), follows T257's grammar (`restore.parse_selector`: `pkg.name OP
+  literal` or `pkg.name[i] OP literal`, OP one of `==` `!=` `<` `<=` `>` `>=` with a single `=` read as `==`, literal a
+  number or a quoted string), else the check fails, since an item `restore` cannot read would count as selecting (T257
+  review I1-m2; coordinator, 2026-12-04); a removed name re-added with its old meaning fails too (use a new name);
+  (e) besides an `unknown` field, a null or absent `commit` may be filled, and filling `neutral_status` lets
+  `neutral` and `default` change; (f) only a class move (`tracked` = a `dev.json` variable, or an excluded class)
+  needs `reclassified`, with `old_class`, `new_class` and the tracked side's `value_at_change`; a backfill (the name
+  already in `new_class` at the merge base, moved by an earlier pull request) names that move's commit in `commit`,
+  and the check reads `dev.json` and `exclusions.json` at it and its first parent: it must be an ancestor of the merge
+  base that moves the name `old_class` → `new_class`, with `value_at_change` the tracked side's value there, and no
+  other entry may record the same move; a variable new to the
+  build that goes straight into an excluded class needs no entry (nothing leaves or enters the tracked set), and
+  basis, group, tags and rule-map edits and names dropped from the list need only `Compat criteria: changed` (notes
+  list them); when the merge base's `dev.json` carried the SHA-256 of its `exclusions.json`, the head's must carry
+  the head's (regenerated); (g) the triggers are `src/uedge/compat/snapshot.py`,
+  `src/uedge/compat/schema.py`, `exclusions.json`, `tools/compat/check_defaults.py`, `compat-guard.yml` and
+  `compat-build-check.yml` (T262 adds its test), and `Compat criteria: unchanged` is no declaration; (h) a new id
+  listed by a tag snapshot the PR adds (a v8-line release; it must validate against this tree's schema and be `snapshots/<tag>.json`, directly in that directory, else it is an error) need not be in `dev.json`. Each missing entry prints its
+  JSON skeleton with the next id. Exit 0 pass, 1 fail, 2 usage. Locally: `PR_BODY= python -I
+  tools/compat/check_defaults.py check --base origin/v9-develop --head HEAD` (or `--body-file <file>`), from a
+  `v9-develop` checkout as `validate` step 3b says. Replayed on B3's PR (#194, 36ee3057..2f0c331a, before the rule
+  existed) it names the reclassification of `api.avgz`, `api.avgz2` and `api.xno` (tracked → derived) without
+  `reclassified` entries and the missing declarations. T261 backfills the three as C0251-C0253 (commit 2f0c331a;
+  owner, 2026-12-04): the replay still names them, as it reads B3's own head, and the check on T261's pull request
+  notes the three backfills. Not required yet: T262 adds the job to ruleset A. It cannot
+  run until the Actions policy below names `compat-guard.yml` (owner). Tests: `tests/compat/test_check_defaults.py`
+  (synthetic git repositories, a failing and a passing case per criterion, the head-code and stdlib-import checks,
+  parity with `seed_changes` on the committed history).
 - **The coverage check in CI** (T358): `.github/workflows/coverage-check.yml` on `pull_request` (opened, synchronize,
   reopened, edited) with a path filter on `**.m`, `**.F90`, `**.f` and itself (owner, 2026-12-03, T358 (a)); it
   builds and runs the PR head (read-only token, the description through `env:` and a file only). Job `coverage

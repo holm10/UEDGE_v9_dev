@@ -1,0 +1,75 @@
+name: compat data check
+
+# The data check of the version-compatibility record (epic T159 7.4, ticket T261). It runs
+# tools/compat/check_defaults.py on every pull request: each difference of src/uedge/compat/data/snapshots/dev.json
+# needs a new change-log entry, no tombstoned name or selector value comes back, existing entries stay as they are,
+# exclusions.json class moves have reclassified entries, new ids are appended to dev.json's entries, and the
+# description carries Models removed: (Fortran, .v, src/uedge/*.py) and Compat criteria: changed (what the build
+# check sees, and this check itself); .claude/context/testing.md -> CI facts. No path filter: a required check that a
+# filter skips stays pending (the job becomes required in ruleset A with T262).
+#
+# pull_request_target, so the PR cannot change the judge: GitHub takes this workflow file and the checkout from the
+# default branch, so it is v9-develop's copy of the checker (and of the schema it loads) that runs, also for a
+# stacked PR. The PR head is fetched as data only, never checked out, imported or run; the checker reads it with git
+# cat-file and needs no package beyond the standard library. The PR description reaches it through an environment
+# variable only. No ${{ }} inside run: blocks. "[skip ci]" does not skip pull_request_target.
+#
+# Actions policy (T360): GitHub blocks pull_request_target in this public repository unless an Actions event policy
+# names the workflow; policy 21615 names reference-guard.yml only. Until the owner adds this file to it (or adds a
+# policy of its own), every run of this workflow ends in startup_failure. .claude/context/testing.md -> CI facts.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: compat-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: compat data check   # the required-check context once ruleset A names it (T262): never rename it alone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+    - name: Check out the default branch (the checker that judges)
+      uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955   # v4.3.0
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+
+    - name: Set up Python 3.11
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0
+      with:
+        python-version: "3.11"
+
+    - name: Fetch the PR as data
+      env:
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        BASE_REF: ${{ github.event.pull_request.base.ref }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        git fetch --no-tags origin "+refs/pull/$PR_NUMBER/head:refs/remotes/pr/head" \
+            "+refs/heads/$BASE_REF:refs/remotes/pr/base"
+        if [ "$(git rev-parse refs/remotes/pr/head)" != "$HEAD_SHA" ]; then
+            echo "::error::the PR head moved past $HEAD_SHA; the run for the newer push decides"
+            exit 1
+        fi
+        if ! git cat-file -e "$BASE_SHA^{commit}"; then
+            echo "::error::the PR base $BASE_SHA is not in the repository (base branch rewritten); push to the PR to re-run"
+            exit 1
+        fi
+
+    - name: Run the data check
+      env:
+        PR_BODY: ${{ github.event.pull_request.body }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        python -I tools/compat/check_defaults.py check --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --summary "$GITHUB_STEP_SUMMARY"
