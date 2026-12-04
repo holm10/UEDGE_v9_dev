@@ -1,6 +1,6 @@
 ---
 name: validate
-description: Run UEDGE's quality gate — serial build (as CI), import smoke test, the yldot suite (`tests/yldot`), the AIUE-8 OpenMP test flow when RHS/Jacobian code changed, the serial old-vs-new bitwise check when Fortran, `.v` or `ppp/` changed, the impact check of a change that moves results on purpose, and the changed-line coverage check of every change to a `.m`, `.F90` or `.f` source — and report health with ✅/❌. Use before opening a PR and at the end of execute/implement-fix.
+description: Run UEDGE's quality gate — serial build (as CI), import smoke test, the yldot suite (`tests/yldot`), the version-compatibility data check (`tests/compat`, change log and declarations), the AIUE-8 OpenMP test flow when RHS/Jacobian code changed, the serial old-vs-new bitwise check when Fortran, `.v` or `ppp/` changed, the impact check of a change that moves results on purpose, and the changed-line coverage check of every change to a `.m`, `.F90` or `.f` source — and report health with ✅/❌. Use before opening a PR and at the end of execute/implement-fix.
 argument-hint: [nightly] [--omp] [--ticket T<N>[,T<M>...]] [--no-tracker] [--tracker-dry-run]
 ---
 
@@ -19,8 +19,8 @@ Fast iteration).
 
 **Scope of a process-only diff** (T167). When every file line of `change_kind.py --range origin/v9-develop...HEAD`
 (step 0) is `process` and none is a script (`*.py`, `*.sh`), a hook, a test or a workflow, i.e. Markdown and config
-only, steps 1-3 report `n/a (process-only diff)` and steps 4-6 are skipped as usual: no build or yldot run can see the
-change. Step 0 still runs. A diff that changes a hook or helper script runs that script's tests instead of steps 1-3
+only, steps 1-3 and 3b report `n/a (process-only diff)` and steps 4-6 are skipped as usual: no build or yldot run can
+see the change. Step 0 still runs. A diff that changes a hook or helper script runs that script's tests instead of steps 1-3
 (`.claude/hooks/README.md` names each hook's test; the `ticket-page` skill has `selftest.sh`), and a workflow change is
 judged by its CI run on the PR.
 
@@ -155,6 +155,23 @@ Running the branch's own copy (`--head HEAD` from the ticket worktree) is a prev
 
 Report its `required:` line. Exit 1 means the description lacks a declaration it names (`CLAUDE.md` → Hard rules).
 
+## 3b. Version-compatibility data (when the diff touches `*.m`, `*.F90`, `*.f`, `*.v`, `src/uedge/` or `tools/compat/`)
+
+The rules, the two declaration lines and how an entry is added: `.claude/context/testing.md` → Version-compatibility
+declarations and change-log entries (epic T159).
+
+1. In step 1's serial venv, from the worktree root: `pytest tests/compat` (seconds). ❌ on any failure: it validates
+   `changes.json` and `dev.json` against the schema, and `test_committed_dev_json_is_this_build` compares a fresh
+   dump of this build with the committed `dev.json` (the local form of the build check, T262): a `.v` default
+   changed without regenerating `dev.json` fails there.
+2. The data check (T261), when `git cat-file -e origin/v9-develop:tools/compat/check_defaults.py` succeeds:
+   `v9-develop`'s copy, as CI runs it, from the same detached base worktree and PR description file as step 3's
+   reference guard (one script file for both), with the arguments its `--help` prints; ✅ on exit 0, ❌ otherwise
+   (quote what it names). Before T261 has merged: check rules (a)-(h) of that section by hand against `git diff
+   origin/v9-develop...HEAD -- '*.v' src/uedge/compat/` and the description draft; ⚠️ `checked by hand (no
+   checker on the base)`.
+3. Report the `Models removed:` and `Compat criteria:` lines the description needs, as step 3 reports `required:`.
+
 ## 4. OpenMP check (when the `pandf` tree or what it calls to unpack `yl` (`architecture.md` → RHS evaluation order), `ppp/`, or any `+threadprivate` var changed, or `--omp`)
 
 The AIUE-8 test flow (`tests/deterministic_omp/README.md` → Test flow). It needs a default (OpenMP) build of this
@@ -239,6 +256,7 @@ UEDGE validation — <branch> @ <short sha>
   Build (serial) ........ ✅/❌  <first error or "n warnings in touched files">
   Smoke import .......... ✅/❌  uedge_ver=<…>
   yldot suite ........... ✅/⚠️/❌  <passed/failed, moved <family>:<id>; guard: required declarations or "not run">
+  Compat data ........... ✅/⚠️/❌/skipped  <tests/compat result; data check exit or "by hand"; Models removed / Compat criteria lines needed>
   OpenMP flow ........... ✅/❌/skipped  <arm verdicts, new vs base on macOS; build-test-omp.yml run; or why skipped>
   Serial bitwise ........ ✅/⚠️/❌/skipped  <RESULT line, moved cases, or why skipped>
   Impact ................ ✅/⚠️/❌/skipped  <the printed Impact: line and <out>, or "no declaration">
@@ -247,7 +265,7 @@ UEDGE validation — <branch> @ <short sha>
 Overall: ✅ READY / ❌ NOT READY
 ```
 
-For a process-only diff (Scope, above) the Build, Smoke and yldot lines read `n/a (process-only diff)`, and a changed
+For a process-only diff (Scope, above) the Build, Smoke, yldot and Compat data lines read `n/a (process-only diff)`, and a changed
 hook or helper adds a line with its tests' result.
 
 Quote failing output verbatim. Never loosen tolerances or skip a suite to get green.
