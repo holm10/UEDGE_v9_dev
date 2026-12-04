@@ -188,7 +188,9 @@ setup, the Jacobian and the preconditioner, every step restarted at the first `d
   - Tests: `tests/compat/test_restore.py` (planning and rules, no build; a save round trip in a child) and
     `test_restore_deck.py`: epic 11's real-deck criterion for each tag on d_only (children through
     `tests/compat/restore_child.py`: engine, the engine-free oracle S_T, S_R; every readable variable compared), and a
-    synthetic slab case for phase 2.
+    synthetic slab case for phase 2. `tests/compat/measure_cross_version.py` (T259, measurement only: owner D11) is
+    not a test: it evaluates one family's yldot at its reference state in an old tag's own build, the tip, and the
+    tip after `restore_version(<tag>)`, and prints the per-block differences with the behaviour-changed entries.
 - `import uedge.compat` (and `python -m uedge.compat.snapshot`) runs `src/uedge/__init__.py` first: the Fortran packages,
   `.uedgerc.py`, the PyPI check. Code that must not, such as a base-run data check or a test without a build, loads
   `schema.py` (stdlib only), `snapshot.py` and `restore.py` by path, as `tests/compat/conftest.py` and
