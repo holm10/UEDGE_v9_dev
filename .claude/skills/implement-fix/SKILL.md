@@ -75,8 +75,11 @@ review, but is at least M: its implementation review runs on Opus (`FORTRAN: yes
 2. Re-run the reproduction — the failure must be gone.
 3. If the fix touches the `pandf` tree, threadprivate variables, or `ppp/`: run the AIUE-8 OpenMP test flow
    (`validate --omp`, step 4).
-4. Run the `validate` skill (the yldot suite, its step 3; `nightly` for an L-tier fix). For a fix that moves
-   defaults, its step 6 runs the final impact and coverage checks; while iterating, `python
+4. Run the `validate` skill (the yldot suite, its step 3; `nightly` for an L-tier fix). Every fix that adds or
+   modifies a `.m`, `.F90` or `.f` outside `tests/` runs its step 6 coverage check (T358): on the RCA's `Guard: diff`
+   block, or for a fix that predicts no stored result on one `Guard: none` block with `Families: all`, carried in the
+   PR description (`physics-change.md` → Coverage and dispositions). For a fix that moves defaults, step 6 also runs
+   the final impact check; while iterating, `python
    tests/yldot/tools/impact.py diff --declaration .claude/work/issue-$ARGUMENTS/rca.md --variants none --jobs <N>
    --out <abs dir>`. Exit 3 is the owner's (`physics-change.md` → Exit 3 and owner acceptance): report it and
    escalate; never edit the declaration to pass.
@@ -124,7 +127,7 @@ Changes:
 Reproduction: before <observed>, after <observed>
 Default results: unchanged | changed — <cases moved (the yldot <family>:<id>s the guard prints), why this is correct>
 Impact: <the diff run's printed Impact: line and --out directory, or "n/a (defaults unchanged)">
-Coverage: <the printed coverage: line, each Untaken line, or "n/a">
+Coverage: <the printed coverage: line with its declaration (Guard: diff or Guard: none) and each Untaken line, or "n/a (no changed .m/.F90/.f)">
 Validate: <validate report block>
 Regression case: <case + settings; the yldot family, configuration and variant id that show it, or "none">
 ```

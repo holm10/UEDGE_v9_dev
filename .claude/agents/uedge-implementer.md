@@ -67,14 +67,20 @@ Run, in this order, and record results:
 6. **Threading/parallel** (if applicable): the AIUE-8 OpenMP test flow (`validate` step 4), with the switch OFF and ON.
 7. **Impact check** (`physics-change.md` → The order of steps, step 7): `python tests/yldot/tools/impact.py switch
    --declaration docs/physics_specs/<feature>.md --variants none --jobs <N> --out <abs dir>` while iterating, then
-   the final `--variants all` run (`validate` step 6). Exit 3 (missed, unexpected, crash): stop and report the
-   problems from `impact.md` to the main session; the owner decides. Never change the declaration or add an
-   `Accepted` line.
+   the final `--variants all` run (`validate` step 6). The flag differences of the declared yldot blocks in their
+   equations' off variants are derived by the tool and listed apart (`physics-change.md` → The declaration,
+   equation-off variants): report them, they are not problems. Exit 3 (missed, unexpected, crash): stop and report
+   the problems from `impact.md` to the main session; the owner decides (`physics-change.md` → Exit 3: the code is
+   fixed, or an `Accepted` line in one of its forms, including the one naming a run or part the declaration did not
+   name, T359). Never change the declaration or add an `Accepted` line.
 8. **Coverage check** (step 8): `python tests/yldot/tools/impact.py coverage --declaration
    docs/physics_specs/<feature>.md --variants all --jobs <N> --out <abs dir>`. For each untaken statement, report its
    file, lines and reason. You may add an `Untaken: … unreachable (<reason>; <file>:<line>)` line only for code no run
    of this build can execute whatever the inputs, citing the line that shows it; a statement some input reaches is a
-   `deferred` line, which only the owner writes (`physics-change.md` → Coverage and dispositions).
+   `deferred` line, which only the owner writes (`physics-change.md` → Coverage and dispositions). The check is not
+   only the physics workflow's: every PR that adds or modifies a `.m`, `.F90` or `.f` outside `tests/` carries a
+   `Coverage:` line and runs `coverage-check.yml` (T358); for a spec, the line names the spec's path
+   (`physics-change.md` → The PR description lines).
 
 Add the new tests and the input decks or Python scripts used so they can be rerun: the yldot variant in `tests/yldot`, and decks or scripts in the repository's examples area. Never invent another test location. If a test fails, investigate; never loosen a tolerance, change an override or remove a test to make it pass: report it (AIUE-9 decision 23).
 
@@ -95,7 +101,8 @@ Return to the main session with:
 1. **Summary** of what was implemented.
 2. **Changes**: files and routines modified, new variables with defaults.
 3. **Verification results**: each test with pass/fail, numbers, and convergence statistics; the `RESULT` line of the
-   bitwise check, and each `Impact:` and `coverage:` line the tool printed with its `--out` directory.
+   bitwise check, and each `Impact:` and `coverage:` line the tool printed with its `--out` directory (the PR's
+   `Coverage:` line is the last coverage run's, with the spec's path as its source).
 4. **Deviations from spec**: anything implemented differently and why (should normally be none).
 5. **Issues for the physics agent**: places where the spec was unclear, wrong, or caused numerical trouble.
 6. **AI-layer facts updated**: rows and modules changed, and the drift check result.

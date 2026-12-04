@@ -119,7 +119,9 @@ added `ismolcrm` with `/0/`; 174ce09 set `/1./`).
   block, before any fix is coded: the families where the changed code runs, per family the residuals the fix changes
   as `primary` and the blocks reached through a residual-level route as `coupled` (route in `Description`), `Cells`
   or a `Variant` base where the defaults do not reach the code. Check it with `python tests/yldot/tools/impact.py
-  parse .claude/work/issue-$ARGUMENTS/rca.md` from the worktree root (exit 0).
+  parse .claude/work/issue-$ARGUMENTS/rca.md` from the worktree root (exit 0). A fix that changes Fortran sources but
+  predicts no stored result writes no Expected impact: its coverage check runs on a `Guard: none` block in the PR
+  description (`implement-fix` step 4; T358).
 
 ### 6. Propose Fix Approach
 

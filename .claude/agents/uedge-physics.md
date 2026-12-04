@@ -74,12 +74,19 @@ Write the spec to `docs/physics_specs/<short-feature-name>.md` (create the folde
    the changed quantity; none for a term in one energy residual alone). Use the block labels the stored references
    have (the listing command in `physics-change.md`), Fortran's 1-based species. For a source term in an evolved
    equation, check the per-cell equation-off timestep variants too (`physics-change.md` → The declaration,
-   equation-off variants): the family's stored `bbb.fdt…xy` variant for each primary block's equation can move that
-   block's flag difference, also for a cell-local term (the T267 rehearsal's spec argued "no flag difference" and
-   missed it). Declare `Check: yldot, flag difference` and a `Variant blocks` entry `<family> bbb.fdt…xy: <eq[sp]>`
-   where it moves it. Check the blocks with `impact.py parse` on a copy whose guards are replaced by existing
-   switches, as `physics-change.md` says, and report its output. Never add `Accepted` or `Untaken` lines or an
-   owner's `Intermediate` exception: they are written after a run, by the owner's decision or the coverage step.
+   equation-off variants): the family's stored `bbb.fdt…xy` variant for a block's equation can move that block's
+   flag difference, also for a cell-local term (the T267 rehearsal's spec argued "no flag difference" and missed
+   it). `impact.py` derives that expectation itself for every declared yldot block (primary and coupled) of `ni`,
+   `up`, `te`, `ti`, `ng` or `tg` in its own equation's off variant, when `Check` names yldot and `Configs`
+   timestep (T359): declare nothing for it. Declare by hand only the cases the derivation does not cover (owner,
+   2026-12-03, T353), the ones that section lists: a flag difference in another equation's block or in a block
+   outside the yldot part, in phi, in the family's base run, or under a declaration without yldot or timestep; there
+   `Check` names `flag difference` and a `Variant blocks` entry `<family> bbb.fdt…xy: <eq[sp]>` declares it in a
+   variant run, a `Flag blocks` entry in the family's base run. Check
+   the blocks with `impact.py parse` on a copy whose guards are replaced by existing switches, as `physics-change.md`
+   says, and report its output. Never add `Accepted` (any form, including the one naming a run or part) or
+   `Untaken` lines or an owner's `Intermediate` exception: they are written after a run, by the owner's decision or
+   the coverage step.
 7. **Numerical notes** — smoothing, limiters, stiffness, expected impact on convergence.
 8. **Validation plan** — tests and acceptance criteria from step 4.
 9. **Open questions and risks** — anything uncertain or needing a decision from the user.

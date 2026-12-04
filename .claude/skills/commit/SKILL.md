@@ -65,6 +65,11 @@ This skill doesn't open PRs, but the description that goes with this branch's PR
 can't keep:
 - with a ticket record: a link to the ticket's record (`docs/<epic>/T<N>-<slug>/record.md` in the tracker), the
   criteria not independently verified, and which default results changed (`CLAUDE.md` → Hard rules);
+- the reference guard's declaration lines the change needs (`CLAUDE.md` → Hard rules; `validate` step 3 prints its
+  `required:` line), among them, for any change that adds or modifies a `.m`, `.F90` or `.f` outside `tests/` (a
+  refactor included, T358), the `Coverage:` line of the last `impact.py coverage` run, its source the spec's path or
+  `description`; with `description`, the PR description carries the ```` ```impact ```` block itself (`Guard: diff`
+  or `Guard: none`; `.claude/context/physics-change.md` → The PR description lines);
 - **on a batch** `T<E>-B<k>` (`branching.md` → Batched PRs): a table of its tickets (ticket, commit, the
   `<family>:<id>` entries it moves, record path), since the squash merge keeps only the PR; the guard reads the union
   of the moved entries under `Default results: changed`;
