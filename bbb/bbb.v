@@ -287,6 +287,8 @@ cfupcx    real      /1./    +input #Coef for nucx*(up_ion - up_gas) momentum cou
 cfticx    real      /1./    +input #Coef for nucx*(up_ion-up_gas)**2 heating in Ti Eq
 cfupimpg  real      /0./    +input #Coef for impur up Cx/elast drag on up=0 imp gas
 cftiimpg  real      /0./    +input #Coef for Ti cooling CX/elast loss to cold imp gas
+cfsyntgh  real [ ]  /0./    +input #Coef, synthetic T267 term: atom (igsp=1) heating 1.5*ng*nucx*(ti-tg) in segc; only istgon(1)=1, cftiexclg=0
+cfsyntil  real [ ]  /0./    +input #Coef, synthetic T267 term: ion cooling -1.5*ng*nucx*(ti-tg) in seic; only istgon(1)=1, cftiexclg=0
 cfcrmi    real      /1/     +input #Coef for ion source due to molecular crm diss.
 cfcrma    real      /1/     +input #Coef for atom source due to molecular crm diss.
 cmneut    real      /0./    +input #Coef for Monte Carlo neutrals contrib's to resid's

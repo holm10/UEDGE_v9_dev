@@ -305,6 +305,26 @@ c...  Flux limit with flalftxt even though hcys have parallel FL built in
         enddo
       endif
 
+*  -- Synthetic ion-atom thermal exchange at the CX frequency (T267 rehearsal;
+*  -- spec .claude/work/T267/spec-synthetic-atom-ion-exchange.md, section 3.5)
+      if (ngsp >= 1 .and. istgon(1) == 1 .and. cftiexclg == 0.) then
+        do iy = j2omp, j5omp
+          do ix = i2omp, i5omp
+            t0 = 1.5*ng(ix,iy,1)*nucx(ix,iy,1)*
+     .           (ti(ix,iy) - tg(ix,iy,1))*vol(ix,iy)
+            if (cfsyntgh .ne. 0.) then
+              segc(ix,iy,1) = segc(ix,iy,1) + cfsyntgh*t0
+              seic(ix,iy) = seic(ix,iy) - cfsyntgh*t0
+              if (ngsp >= 3) then
+                segc(ix,iy,3) = segc(ix,iy,3) + cfsyntgh*1.5*ng(ix,iy,3)*
+     .                 nucx(ix,iy,3)*(ti(ix,iy) - tg(ix,iy,3))*vol(ix,iy)
+              endif
+            endif
+            if (cfsyntil .ne. 0.) seic(ix,iy) = seic(ix,iy) - cfsyntil*t0
+          enddo
+        enddo
+      endif
+
       return
       end
 c-----------------------------------------------------------------------
