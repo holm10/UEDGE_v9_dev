@@ -3,7 +3,8 @@
 # requires-python = ">=3.8"
 # ///
 """Test of check_context_refs.py --fix: a block of a cited file shifts, --fix must rewrite the docs and leave the lock
-exactly as --update would write it (AIUE-115), moving range ends and list members with their reference (AIUE-112).
+exactly as --update would write it (AIUE-115), moving range ends and list members with their reference (AIUE-112);
+and, in a git repository, a cited file that git ignores or does not track fails as in CI's clean checkout (T375).
 Each case runs the script as a subprocess in a throwaway repo (the script finds its root from its own path).
 Usage: uv run .claude/hooks/test_check_context_refs.py [script]   (exit 0 = all passed; default: the sibling script)."""
 import json
@@ -180,6 +181,40 @@ with tempfile.TemporaryDirectory() as tmp:
     rc, out = r.run("--fix")
     ok(rc == 1 and "held back 2" in out, "T9 end held: both ends of the range held back, exit 1")
     ok(r.doc() == "See `src/a.py:10-20`.\nAnd `src/a.py:25`.\n", "T9 end held: the range is not half-moved")
+
+    # T10 in a git repository a cited path must be in the index, as in CI's clean checkout (T375): a generated file
+    # that git ignores, or a file never added, fails; a tracked file, a staged new one and a tracked directory pass
+    good = "See `src/a.py:2`, `src/a.py`, `src/staged.py`, `src/pkg.txt` and `a.py:3`.\n"
+    r = Repo(tmp / "t10", good, lines(5))
+    (r.root / ".gitignore").write_text("*.F\n")
+    (r.root / "src/pkg.txt").mkdir()
+    (r.root / "src/pkg.txt/m.md").write_text("x\n")
+    for name in ("src/staged.py", "src/gen.F", "src/new.py"):
+        (r.root / name).write_text("v1 = 1\n")
+    git = ["git", "-c", "init.defaultBranch=main", "-C", str(r.root)]
+    subprocess.run(git + ["init", "-q"], check=True)
+    subprocess.run(git + ["add", ".gitignore", ".claude", "CLAUDE.md", "src/a.py", "src/pkg.txt", "src/staged.py"],
+                   check=True)
+    rc, out = r.run()
+    ok((rc, out) == (0, "OK\n"), "T10 git: tracked file, staged new file, tracked directory and bare name pass")
+    (r.root / "CLAUDE.md").write_text(good + "Gen `src/gen.F` and `src/gen.F:1`; new `src/new.py`.\n")
+    rc, out = r.run("--update")
+    ok("src/gen.F:1" not in r.lock(), "T10 git: --update does not lock an ignored file")
+    rc, out = r.run()
+    ok(rc == 1 and "MISSING  CLAUDE.md:2  src/gen.F  (ignored by git" in out,
+       "T10 git: a backticked ignored file is MISSING")
+    ok("BROKEN   CLAUDE.md:2  src/gen.F:1  (ignored by git" in out, "T10 git: an ignored file:line is BROKEN")
+    ok("MISSING  CLAUDE.md:2  src/new.py  (not tracked by git" in out, "T10 git: an untracked file is MISSING")
+    ok(out.strip().endswith("3 problem(s)"), "T10 git: nothing else reported")
+
+    # T11 without git (not a repository) the file system decides, as before; the note goes to stderr only
+    r = Repo(tmp / "t11", "Gen `src/gen.F` and `src/gen.F:1`.\n", lines(5))
+    (r.root / "src/gen.F").write_text("v1 = 1\n")
+    r.run("--update")
+    p = subprocess.run([sys.executable, str(r.root / ".claude/hooks/check_context_refs.py")], capture_output=True,
+                       text=True, cwd=r.root)
+    ok((p.returncode, p.stdout) == (0, "OK\n"), "T11 no git: an existing file passes, stdout unchanged")
+    ok("git unavailable" in p.stderr, "T11 no git: the fallback is noted on stderr")
 
 print(f"{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

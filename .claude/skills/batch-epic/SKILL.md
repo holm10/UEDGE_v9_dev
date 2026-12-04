@@ -89,7 +89,13 @@ working copy:
 2. **Undecided tickets** are placed by their recommended option (from the record, else the survey's recommendation,
    marked as the agent's), never by the union of the options. Note where each other option would put the ticket; the
    owner sees both at Step 5, and a decision that picks another option moves the ticket (`--tickets` re-run).
-3. **Units.** Tickets that edit the same region (the same lines, `if`-chain or loop) form one unit, which moves as
+3. **Units, per class.** First split the tickets by `change_kind.py` class: **product** (a ticket branch) and
+   **process** (skills, agents, hooks, settings, context: an AI-layer branch, `feature/v9-ai-*`). Each branch refuses
+   the other class's files, so a batch holds one class, and the rules below group each class on its own (a process
+   batch moves no family). A ticket whose scope names both is split into two tickets, one per class (`spec` Step 2);
+   a product ticket whose scope leaves process text stale (a skill, agent or hook its branch may not edit; T361:
+   T358 and T359 needed T366) gets an `ai-layer` follow-up ticket, batched by rule 9 (owner, 2026-12-03, T361 Q1
+   (a)). Then: tickets that edit the same region (the same lines, `if`-chain or loop) form one unit, which moves as
    one: its families are the union of its tickets'. List each unit and its reason. A decided ticket whose partner is
    undecided waits with it, unless the owner splits them at Step 5.
 4. **Every family, last.** Units that move every family or nearly (every owner family and at least half the small
@@ -108,8 +114,9 @@ working copy:
    families (the cheaper, earlier one). The units left group by their small families (union-find on shared
    families, as in Step 5). A unit that names no family at all goes in its own *provisional* batch, placed when its
    plan names them.
-7. **Nothing moves.** Units that move no stored result form one batch, `B0` (its evidence is the serial bitwise
-   check, `validate` step 5).
+7. **Nothing moves.** Units that move no stored result form one batch per class: `B0` for product units (its
+   evidence is the serial bitwise check, `validate` step 5), and one AI-layer batch for process units (its evidence
+   is the hook tests and the drift check; branch `feature/v9-ai-T<E>-B<k>-<slug>`, owner, 2026-12-03, T361 Q5 (a)).
 8. **Size.** A batch takes its highest ticket's tier (`process-tiers.md`), and its plan must fit that tier's budget
    (L: up to 500 lines with a reason); as a guide, about 12 tickets. A batch over it splits along regions, choosing
    the cut that adds the fewest owner-family regenerations: peel off the units that share the fewest owner families
@@ -121,7 +128,9 @@ working copy:
    manifest). Same file, different regions is not an overlap: the conflict is mechanical (line numbers, the line
    locks of `boundary-conditions.md` and `refs.lock.json`) and is resolved at rebase. Batches that share a region or a
    family are ordered: the later one rebases onto the earlier one's merge and regenerates on top of it. B0 runs beside
-   any batch it shares no region with.
+   any batch it shares no region with. An AI-layer batch that holds a product ticket's process follow-up is ordered
+   after that ticket's batch (it describes the merged code); one that shares no paragraph with a running batch runs
+   beside it.
 
 Name the batches `B0`, `B1`, … with a short slug each.
 
@@ -145,7 +154,8 @@ Write the batches and the order to the working copy in the shape of `## Batches`
 1. One `uedge-reviewer` round (`model: sonnet`, `stage: plan`: the batching is the epic's plan) on the working copy,
    with the sha and this checklist: each "default moves", "regenerates" and "unreachable" claim against its code and
    deck lines; each step of Step 3 (the close list, units kept whole, undecided tickets by their recommended option,
-   only every-family units in the last batch, B0 holding only no-move units, no ticket in two batches, each batch's
+   only every-family units in the last batch, B0 holding only no-move units, each batch one `change_kind.py` class
+   with its branch form, no ticket in two batches, each batch's
    tier, concurrent batches disjoint in regions and families, every split or merge named as an owner question); the
    order against Step 4. Round 2
    only for an open BLOCKER or MAJOR, as a verification round (`process-tiers.md`); minors are fixed or declined in a
@@ -161,7 +171,7 @@ Write the batches and the order to the working copy in the shape of `## Batches`
    - `breakdown.md`: the `## Batches` section after the tickets (a re-run replaces it), with a dated line saying who
      asked and when, then: **Survey** (sha, agents, spot checks), **Principle** (Step 3's first paragraph),
      `### Survey per ticket` (the table of Step 2), `### The batches` (Batch, Tickets, Regenerates, Runs beside,
-     Wave, Branch `feature/v9-T<E>-B<k>-<slug>`), the units of Step 3 rule 3 (T107: "Pairs kept together"), `### Order (staggered)`, `### Rules for a batch that
+     Wave, Branch `feature/v9-T<E>-B<k>-<slug>`, or `feature/v9-ai-T<E>-B<k>-<slug>` for an AI-layer batch), the units of Step 3 rule 3 (T107: "Pairs kept together"), `### Order (staggered)`, `### Rules for a batch that
      moves results` (as T107's: the plan names the entries each ticket moves; local attribution per commit; the
      regeneration runs on the batch's final code, and a decision that arrives after its batch has dispatched moves
      the ticket to the next batch on the same families), `### Findings from the survey`, `### Decisions` (owner,
@@ -170,7 +180,7 @@ Write the batches and the order to the working copy in the shape of `## Batches`
      Batches)`.
 2. `gh issue comment <E> -R <o>/<r> --body-file <file>`: the batch table and the path of the section.
 3. Per batched ticket: `uv run .claude/skills/ticket-page/ticket_page.py --caller batch-epic log T<N> "Findings and
-   decisions" "Owner: batch B<k> of T<E> (branch feature/v9-T<E>-B<k>-<slug>), approved <date>; see breakdown.md,
+   decisions" "Owner: batch B<k> of T<E> (branch <the batch's Branch column>), approved <date>; see breakdown.md,
    Batches"`. A ticket without a record gets `ticket-page create T<N>` first. A failed call never stops the run: report
    it verbatim (a re-run writes only what is missing).
 

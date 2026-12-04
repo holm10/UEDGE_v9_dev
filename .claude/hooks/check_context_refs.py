@@ -27,6 +27,11 @@ when someone last checked the reference by hand. A reference is
   NEW      the reference isn't in the lock yet. Check it, then `--update`;
   MISSING  a backticked repo path (no line number) that doesn't exist.
 
+A cited path exists only if git tracks it (it is in the index: committed or `git add`ed), as in CI's clean checkout:
+a generated `.F` or another build product that git ignores, or a file never added, is BROKEN or MISSING with the
+reason (T375). A directory counts when git tracks a file under it. Without git (not installed, not a repository, or
+the script's root is not the repository's top level) the check falls back to the file system and says so on stderr.
+
 Usage
   uv run .claude/hooks/check_context_refs.py                    # check everything (exit 1 on any problem)
   uv run .claude/hooks/check_context_refs.py --fix              # rewrite MOVED line numbers in the docs
@@ -71,14 +76,62 @@ def docs():
     return [Path(p) for p in out]
 
 
+_tracked = []  # [(files, directories)] in git's index, or [None] when git can't tell (filled on first use)
+
+
+def tracked():
+    """git's index as (files, directories), or None without git (not installed, not a repository, or ROOT is not
+    the repository's top level). The index, not HEAD: a new file that is `git add`ed counts before its commit."""
+    if not _tracked:
+        try:
+            top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=ROOT, capture_output=True, text=True,
+                                 check=True).stdout.strip()
+            if Path(top).resolve() != ROOT:
+                raise ValueError(top)
+            out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True,
+                                 check=True).stdout
+        except (OSError, subprocess.CalledProcessError, ValueError):
+            print("note: git unavailable: ignored and untracked files are not detected", file=sys.stderr)
+            _tracked.append(None)
+        else:
+            files = set(filter(None, out.split("\0")))
+            dirs = {str(d) for f in files for d in Path(f).parents if str(d) != "."}
+            _tracked.append((files, dirs))
+    return _tracked[0]
+
+
+def present(path: str, file_only=False):
+    """A cited path is present when it exists here and, with git, is in the index: CI's clean checkout has only
+    those (T375: the generated, gitignored `bbb/oderhs.F` passed in a built worktree and failed in CI)."""
+    p = ROOT / path
+    if not (p.is_file() if file_only else p.exists()):
+        return False
+    t = tracked()
+    return t is None or path in t[0] or (not file_only and path in t[1])
+
+
+def why_absent(path: str, default: str) -> str:
+    """The reason for a problem line: an existing path that git ignores or does not track, else `default`."""
+    if tracked() is None or not (ROOT / path).exists():
+        return default
+    ignored = subprocess.run(["git", "check-ignore", "-q", path], cwd=ROOT, capture_output=True).returncode == 0
+    return ("ignored by git (a build product? CI's clean checkout has no such file)" if ignored
+            else "not tracked by git (git add it, or cite another file)")
+
+
 def resolve(path: str):
     """Return a repo-relative path for a cited path, or None if it cannot be found."""
-    if (ROOT / path).is_file():
+    if present(path, file_only=True):
         return path
     if "/" not in path:  # bare file name: accept a unique match
-        hits = [p for p in ROOT.glob(f"**/{path}") if ".git" not in p.parts and "build" not in p.parts]
+        t = tracked()
+        if t is None:
+            hits = [str(p.relative_to(ROOT)) for p in ROOT.glob(f"**/{path}")
+                    if ".git" not in p.parts and "build" not in p.parts]
+        else:
+            hits = [f for f in t[0] if f.rsplit("/", 1)[-1] == path and (ROOT / f).is_file()]
         if len(hits) == 1:
-            return str(hits[0].relative_to(ROOT))
+            return hits[0]
     return None
 
 
@@ -120,7 +173,7 @@ def check(lock, changed=None):
         cited = m.group(0)
         if path is None:
             if not m.group("path").startswith(EXTERNAL):
-                problems.append(("BROKEN", where, cited, "file not found"))
+                problems.append(("BROKEN", where, cited, why_absent(m.group("path"), "file not found")))
             continue
         lines = lines_of(path)
         found = []  # (n, locked text, lines now holding it) for every number of this reference
@@ -182,8 +235,8 @@ def check(lock, changed=None):
             for m in TICKPATH.finditer(line):
                 p = m.group("path")
                 if "/" in p and not p.startswith(EXTERNAL) and "<" not in p and "*" not in p \
-                        and not (ROOT / p).exists():
-                    problems.append(("MISSING", f"{rel}:{i}", p, "path does not exist"))
+                        and not present(p):
+                    problems.append(("MISSING", f"{rel}:{i}", p, why_absent(p, "path does not exist")))
     return problems, moved, seen, unsettled
 
 

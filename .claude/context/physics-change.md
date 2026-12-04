@@ -136,7 +136,9 @@ file`). Before that (the spec stage), parse a copy with each guard replaced by a
    switch-all-2).
 8. **Coverage check** (the change adds or modifies `.m`, `.F90` or hand-written `.f` sources outside `tests/`):
    `python tests/yldot/tools/impact.py coverage --declaration docs/physics_specs/<feature>.md --variants all --jobs
-   <N> --out <abs dir>`. Exit 0, or 3: an untaken changed statement without a disposition (below). Not only for
+   <N> --out <abs dir>` (a numerics change declared in its plan: `--declaration .claude/work/<KEY>/plan.md`, and its
+   PR carries the blocks, The PR description lines). Exit 0, or 3: an untaken changed statement without a
+   disposition (below). Not only for
    result-moving changes: every PR that adds or modifies such a source, a refactor or a bug fix included, carries a
    `Coverage:` line (The PR description lines, below) and runs the `coverage-check` workflow (Coverage and
    dispositions, below; T358).
@@ -164,7 +166,8 @@ itself), `impact.py coverage` with the same declaration, review, then
 the one regeneration and `regen-check --guard diff` in the same PR. The freeze and the `Impact:` line's source need
 a ticket record, so a fix from a GitHub issue with no tracker key gets a ticket (the owner files it) before the freeze.
 The `Coverage:` line cannot name the record (CI cannot read the tracker): the PR description carries the `Guard:
-diff` block itself and the line names `description` (The PR description lines, below).
+diff` block itself, the text frozen in the record, and the line names `description` (The PR description lines,
+below). A numerics change declared in its plan does the same with its switch blocks (T373).
 
 Run every command from the worktree root, the declaration path relative to it (the tool prints it into its
 `Impact:` line), `--out` a new absolute directory, kept outside the worktree so the reviewer can re-check it:
@@ -269,9 +272,12 @@ statement whose count gcov puts on its last line was reported executed through i
 restructuring, a comment-only edit) declares one `Guard: none` block, the only block of its file, with only
 `Families`, `Description` and `Untaken` (`Families: all` = every family with references; owner, 2026-12-03, T358
 (c): a refactor is judged on all families). `parse` and `coverage` take it (`diff`, `switch` and `regen-check` refuse
-it); `coverage` runs it as a `Guard: diff` block, its `Families` in one pass. A declaration that is not physics (a
-bug fix's `Guard: diff`, a refactor's `Guard: none`) lives in the PR description's own ```` ```impact ```` blocks
-(owner, 2026-12-03, T358 (b)); a physics change's is its spec. Either is named by the PR's `Coverage:` line (below).
+it); `coverage` runs it as a `Guard: diff` block, its `Families` in one pass. A declaration that is not a spec (a
+bug fix's `Guard: diff`, a refactor's `Guard: none`, a numerics change's switch blocks in its plan) lives in the PR
+description's own ```` ```impact ```` blocks (owner, 2026-12-03, T358 (b)); a physics change's is its spec. Either is
+named by the PR's `Coverage:` line (below). A declaration frozen in an RCA or plan goes into the description as the
+same text (owner, 2026-12-04, T373: a written rule, no guard change): the frozen blocks with only the `Accepted` and
+`Untaken` lines added since (The freeze), i.e. the final text the last coverage run read.
 
 **The coverage check in CI**: `.github/workflows/coverage-check.yml`, on `pull_request` with a path filter on
 `**.m`, `**.F90`, `**.f` and the workflow file itself (owner, 2026-12-03, T358 (a)). Job `coverage plan` runs
@@ -320,6 +326,16 @@ tool printed. A tracker record is not a source (CI cannot read it), and there is
 comment-only change runs coverage too (no executable changed statement, exit 0). The guard
 (`check_reference_change.parse_coverage`) checks presence and form only; the `coverage-check` workflow runs the
 check itself.
+
+**A change declared in its `rca.md` or `plan.md`** (a bug fix's `Guard: diff`, a numerics change's switch blocks;
+owner, 2026-12-04, T373: a written rule only, no guard change): the PR description carries its ```` ```impact ````
+blocks, the same text as frozen in the record plus only the `Accepted` and `Untaken` lines added since (The freeze),
+and its `Coverage:` line names `description` in place of the local path the tool printed, with the printed digest
+unchanged (`coverage.md`'s first line names the path the run read, so the digest is the local report's, which the
+reviewer checks; `coverage-check.yml` prints its own line and compares no digest); its `Impact:` line still names
+the record. Nothing checks the copy
+mechanically: the reviewer recomputes both digests (`sed -n '/^```impact[[:space:]]*$/,/^```[[:space:]]*$/p' <file>
+| shasum -a 256`, on the working copy and on the description saved to a file) and treats a difference as a finding.
 
 ## The release-free preview path
 

@@ -125,6 +125,7 @@ branch.
 | Jira ticket (legacy: In Progress at the switch) | `feature/v9-<KEY>-<slug>`, e.g. `feature/v9-AIUE-12-freeze-bbb` (or `bugfix/v9-<KEY>-<slug>`) | as a tracker ticket | product, as a tracker ticket |
 | GitHub issue | `bugfix/v9-issue-<N>-<slug>` | `v9-develop` | product |
 | Batch of an epic's tickets | `feature/v9-T<E>-B<k>-<slug>`, e.g. `feature/v9-T107-B1-gas-walls` (or `bugfix/v9-T<E>-B<k>-<slug>` when every ticket is a bug), `<E>` the epic, `B<k>` the batch in its `## Batches` | `v9-develop` (never stacked) | product, one commit per ticket (Batched PRs, below) |
+| AI-layer batch of an epic's tickets | `feature/v9-ai-T<E>-B<k>-<slug>`, e.g. `feature/v9-ai-T361-B1-guard-text` | `v9-develop` (never stacked) | process, one commit per ticket (Batched PRs, below) |
 
 An epic has no branch of its own (no planning branch; see above).
 
@@ -143,6 +144,16 @@ move the same reference families share one CI cycle and one regeneration.
   folder `.claude/work/T<E>-B<k>/`. The epic key and batch number stay fixed when the batch's tickets change at a
   re-plan (`change_kind.py` treats it as a ticket branch: probed 2026-12-01 with `--branch
   feature/v9-T107-B1-gas-walls`, `(ticket)`, `OK`).
+- **A batch holds one `change_kind.py` class.** A batch of process tickets (skills, agents, hooks, context) is an
+  AI-layer batch: branch `feature/v9-ai-T<E>-B<k>-<slug>` (class `ai`: probed 2026-12-04 with `--branch
+  feature/v9-ai-T361-B1-x`, `(ai)`), the same worktree and working-folder names, no venv (nothing is built). Each
+  branch refuses the other class's files, so product and process tickets never share a batch; a product ticket whose
+  scope leaves process text stale gets an `ai-layer` follow-up ticket in an AI-layer batch ordered after it (owner,
+  2026-12-03, T361 Q1 (a) and Q5 (a); `batch-epic` Step 3).
+- **Tickets with no parent epic** (or from several) can share a batch too: it has no `## Batches` section and no
+  `run-batches`; it runs by hand with `end-to-end-feature`, one commit per ticket and the ticket table in the PR
+  description, the working folder named by a key the branch carries (2026-12-04: T375, T373 and T367 as `T361-FU`
+  on `feature/v9-ai-T361-FU-follow-ups`).
 - One commit per ticket, its subject ending `(tracker T<N>)`. The PR description lists each ticket with its commit and
   the `<family>:<id>` entries it moves (attributed by a local yldot run after each commit); the guard needs only their
   union under `Default results: changed`. Squash-merge keeps only the PR, so this mapping, and each ticket's record,

@@ -265,8 +265,10 @@ item 10).
    `missing:` entries for the new switches.
 5. **Coverage** (any change that adds or modifies a `.m`, `.F90` or `.f` outside `tests/`, refactors and fixes that
    move no result included, T358) — the run used the declaration the PR's `Coverage:` line names (the spec's path,
-   or `description`: the PR description's own `Guard: diff` or `Guard: none` block, never a tracker record;
-   `physics-change.md` → The PR description lines); `<out>/coverage.md`'s digest equals the recorded `coverage:`
+   or `description`: the PR description's own `Guard: diff`, `Guard: none` or switch blocks, never a tracker record;
+   for a declaration in an RCA or plan, the description's blocks digest as the working copy's final blocks, the
+   frozen text plus only `Accepted` and `Untaken` lines, T373; `physics-change.md` → The PR description lines);
+   `<out>/coverage.md`'s digest equals the recorded `coverage:`
    line's, and every untaken changed statement it lists has an `Untaken` line: `deferred T<N>` with an Owner entry
    and a filed ticket (`gh issue view <N> -R <owner>/<repo>`, from `.claude/tracker.toml`); `unreachable` only for
    code no run of the build can execute whatever the inputs, the cited line showing it (open it). An untaken
