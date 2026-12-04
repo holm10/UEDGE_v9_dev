@@ -38,8 +38,38 @@ setup, the Jacobian and the preconditioner, every step restarted at the first `d
 - Both write save files (`savedir`, `savefname`; `converge` defaults to `../solutions` and falls back to `.` when that
   directory does not exist, `src/uedge/rundt.py:493-496`); pass a path inside the run's working folder.
 
+## Version-compatibility data (`compat/`, epic T159)
+
+- **Tracked set** = every variable the ten packages expose (`com`, `aph`, `api`, `flx`, `grd`, `bbb`, `svr`, `ppp`,
+  `wdf`, `ncl`; `schema.PACKAGES`) minus the excluded classes of `src/uedge/compat/data/exclusions.json`:
+  `derived`, `import-set`, `output`, `run-state`, `state`, `workspace`. A name it does not list is tracked, so a new
+  `.v` variable shows in `dev.json` by itself. Tracked variables may carry rules: `derived_when` (a part derived in
+  setup under a condition, from the roots `allocate`/`ueinit`) and `run_state_when` (rewritten during a run, conditions
+  relative to `pandf`). An excluded name that only old builds expose carries `tags`: the UEDGE version strings
+  (`bbb.uedge_ver`, such as `8.1.0-beta.0`) it was found in, not git tag names. The classification is the owner-reviewed one of T253 (its record, Q1-Q9), written by T254
+  from the spike's draft (`../uedge-wt/data/T159/probes/make_exclusions.py`); a change to it needs a `reclassified`
+  change-log entry (epic §7.4, from T261).
+- **Snapshot** (`snapshot.py`): static variables read right after `import uedge`, dynamic arrays after the reference
+  allocation (`snapshot.REF`: slab, `gengrid = 1`, nx 6, ny 2, one ion, one gas, then `bbb.allocate()`), plus each
+  package's routines (`getfunctions()` minus the Forthon methods common to all packages). The dump always runs in a
+  fresh child (`-I`, `HOME` and cwd in a new temp dir, so no `.uedgerc.py`; `urlopen` stubbed so the PyPI check at
+  import fails at once). `take(out, python=..., tag=..., commit=..., entries=..., build=...)` dumps another build's
+  interpreter too: the child needs only that build's `uedge` and numpy and runs `snapshot.py` by path (B3's history
+  tool). Two dumps of one build are byte-identical (`schema.dumps`, sorted keys, one variable per line).
+- **`dev.json`** (`data/snapshots/`) is the tip's snapshot: no tag, commit or version (epic §6), `entries` the
+  change-log ids of the tip's history. Regenerate from the repository root with the tree's own code and data (run by
+  path, the parent imports no `uedge`): `python src/uedge/compat/snapshot.py --out
+  src/uedge/compat/data/snapshots/dev.json --entries-from src/uedge/compat/data/snapshots/dev.json`. The committed one
+  came from the serial Linux build in the local `yldot-linux:24.04` image (T254); a build check compares only
+  `variables` and `packages` (`schema.COMPARED_KEYS`), the rest is metadata of the dumping build.
+- `import uedge.compat` (and `python -m uedge.compat.snapshot`) runs `src/uedge/__init__.py` first: the Fortran packages,
+  `.uedgerc.py`, the PyPI check. Code that must not, such as a base-run data check or a test without a build, loads
+  `schema.py` (stdlib only) and `snapshot.py` by path, as `tests/compat/conftest.py` does.
+
 ## Packaging
 
-`pyproject.toml` maps `uedge` → `src/uedge`, `uedge.rates` → `rates/`, `uedge.rates.aph` → `rates/aph/`; package data
-`*.dat`, which installs the CRUMPET files (`aph.crmdir` points at them, `_set_crmdir` in `__init__.py`). CLI scripts:
-`pyscripts/pdb2hdf5`, `bas2py`, `hdf52pdb`.
+`pyproject.toml` maps `uedge` → `src/uedge` (with the subpackage `uedge.compat`), `uedge.rates` → `rates/`,
+`uedge.rates.aph` → `rates/aph/`; package data `*.dat`, which installs the CRUMPET files (`aph.crmdir` points at them,
+`_set_crmdir` in `__init__.py`), and `*.json` of `uedge.compat.data` and `uedge.compat.data.snapshots`. A data
+directory is listed in `packages` like a package (as `rates/aph` is), else setuptools warns "Package would be ignored"
+(T254, build log). `tests/compat/test_snapshot.py` checks the installed RECORD. CLI scripts: `pyscripts/pdb2hdf5`, `bas2py`, `hdf52pdb`.
