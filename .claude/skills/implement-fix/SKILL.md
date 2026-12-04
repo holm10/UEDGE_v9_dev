@@ -78,7 +78,9 @@ review, but is at least M: its implementation review runs on Opus (`FORTRAN: yes
 4. Run the `validate` skill (the yldot suite, its step 3; `nightly` for an L-tier fix). Every fix that adds or
    modifies a `.m`, `.F90` or `.f` outside `tests/` runs its step 6 coverage check (T358): on the RCA's `Guard: diff`
    block, or for a fix that predicts no stored result on one `Guard: none` block with `Families: all`, carried in the
-   PR description (`physics-change.md` → Coverage and dispositions). For a fix that moves defaults, step 6 also runs
+   PR description (the RCA's block as the text frozen in the record plus only the `Accepted` and `Untaken` lines
+   added since; the `Coverage:` line names `description`; `physics-change.md` → Coverage and dispositions, T373).
+   For a fix that moves defaults, step 6 also runs
    the final impact check; while iterating, `python
    tests/yldot/tools/impact.py diff --declaration .claude/work/issue-$ARGUMENTS/rca.md --variants none --jobs <N>
    --out <abs dir>`. Exit 3 is the owner's (`physics-change.md` → Exit 3 and owner acceptance): report it and

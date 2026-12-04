@@ -270,9 +270,11 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
      disposition, and the owner confirmed them after execute; T322).
    - **Any change that adds or modifies a `.m`, `.F90` or `.f` outside `tests/`**, a refactor included, runs the
      changed-line coverage check (`validate` step 6, item 3) and its PR carries a `Coverage:` line (T358). The plan
-     names the declaration it runs on: the spec, the plan's or RCA's `Guard: diff`, or for a change that predicts no
-     result one `Guard: none` block with `Families: all` (owner, 2026-12-03, T358 (c): judged on every family), which
-     the PR description carries (`physics-change.md` → Coverage and dispositions). A changed branch no judged run
+     names the declaration it runs on: the spec, the plan's or RCA's `Guard: diff`, a numerics plan's switch blocks,
+     or for a change that predicts no result one `Guard: none` block with `Families: all` (owner, 2026-12-03, T358
+     (c): judged on every family). Every declaration but a spec goes into the PR description, a frozen one as the
+     frozen text plus only the `Accepted` and `Untaken` lines added since, and the `Coverage:` line names
+     `description` (`physics-change.md` → Coverage and dispositions; T373). A changed branch no judged run
      takes needs a judged run (a yldot variant of a declared family) that takes it or an owner's `deferred` line
      with a coverage-gap ticket: name the likely ones at planning, from the base's coverage (`testing.md` →
      Coverage), as owner questions.

@@ -219,10 +219,11 @@ refactor or a fix that moves no result included (T358).
    `impact.md` and never exit 3 (`physics-change.md` → The declaration, equation-off variants).
 3. When the change adds or modifies `.m`, `.F90` or hand-written `.f` files outside `tests/`: `python
    tests/yldot/tools/impact.py coverage --declaration <decl> --variants all --jobs <N> --out <out2>` (same
-   `--owner-variants` rule). `<decl>` is the spec, the RCA's or plan's `Guard: diff`, or, for a change that predicts
-   no result, one `Guard: none` block with `Families: all` (judged on every family; `physics-change.md` → Coverage and
-   dispositions) in the PR description draft or the plan; the PR description carries a `Guard: diff` or `Guard:
-   none` block itself, since CI cannot read the tracker. ✅ on exit 0; exit 3
+   `--owner-variants` rule). `<decl>` is the spec, the RCA's or plan's `Guard: diff`, a numerics plan's switch
+   blocks, or, for a change that predicts no result, one `Guard: none` block with `Families: all` (judged on every
+   family; `physics-change.md` → Coverage and dispositions) in the PR description draft or the plan; for every
+   `<decl>` but a spec, the PR description carries the blocks themselves, since CI cannot read the tracker: for an RCA
+   or plan, the text frozen in the record plus only the `Accepted` and `Untaken` lines added since (T373). ✅ on exit 0; exit 3
    names each untaken statement without an `Untaken` line: ⚠️ until the owner's `deferred` line or an `unreachable`
    line with its cited reason and a re-run at exit 0. The PR's `Coverage:` line names the spec or `description`
    (`physics-change.md` → The PR description lines); `coverage-check.yml` runs the check again on the PR.

@@ -68,8 +68,10 @@ can't keep:
 - the reference guard's declaration lines the change needs (`CLAUDE.md` → Hard rules; `validate` step 3 prints its
   `required:` line), among them, for any change that adds or modifies a `.m`, `.F90` or `.f` outside `tests/` (a
   refactor included, T358), the `Coverage:` line of the last `impact.py coverage` run, its source the spec's path or
-  `description`; with `description`, the PR description carries the ```` ```impact ```` block itself (`Guard: diff`
-  or `Guard: none`; `.claude/context/physics-change.md` → The PR description lines);
+  `description`; with `description`, the PR description carries the ```` ```impact ```` blocks themselves (`Guard:
+  diff`, `Guard: none`, or a numerics plan's switch blocks), for a declaration frozen in an RCA or plan the frozen
+  text plus only the `Accepted` and `Untaken` lines added since (T373; `.claude/context/physics-change.md` → The PR
+  description lines);
 - **on a batch** `T<E>-B<k>` (`branching.md` → Batched PRs): a table of its tickets (ticket, commit, the
   `<family>:<id>` entries it moves, record path), since the squash merge keeps only the PR; the guard reads the union
   of the moved entries under `Default results: changed`;
