@@ -351,13 +351,13 @@ reason = "core ni BC: 1 ncore, 0 curcore flux, 2 flux + ncore on ixfixnc..+incix
 values = [0, 1, 2, 3, 4, 5]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
 others = "not a coded option: stops with xerrab 'Illegal setting of isupcore' (1620-1621)"
-reason = "core up BC: 0 upcore, 1 dup/dy = 0, 2 d2up/dy2 = 0, 3 fmiy = 0, 4 lzflux, 5 utorave (1575; 4/5 relax with nurlxe, AIUE-278); AIUE-257 D2"
+reason = "core up BC: 0 upcore, 1 dup/dy = 0, 2 d2up/dy2 = 0, 3 fmiy = 0, 4 lzflux, 5 utorave (1575; 4/5 relax with nurlxu since T127, AIUE-278); AIUE-257 D2"
 
 ["bbb.iflcore"]
 values = [-1, 0, 1]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
 others = "same as 0: every value other than 1 and -1 fixes tcoree/tcorei (1787-1804, 1834-1852)"
-reason = "core Te/Ti BC: 0 tcoree/tcorei, 1 pcoree/pcorei, -1 zero gradient (1787, 1834; Ti -1 relaxes with nurlxe, AIUE-278); AIUE-257 D2"
+reason = "core Te/Ti BC: 0 tcoree/tcorei, 1 pcoree/pcorei, -1 zero gradient (1787, 1834; Ti -1 relaxes with nurlxi since T127, AIUE-278); AIUE-257 D2"
 
 ["bbb.iphibcc"]
 values = [1, 2, 3]

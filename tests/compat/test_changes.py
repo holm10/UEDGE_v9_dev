@@ -96,10 +96,12 @@ def test_the_behaviour_changed_entries(data):
     the albedo coupling of 174ce097 and #6, #12, #30 by name (the search and the ones left out are in T256's record)."""
     changes, snaps = data
     allbc = [e for e in changes["entries"] if e["kind"] == "behaviour-changed"]
-    later = [e for e in allbc if e["id"] > "C0250"]  # added by later pull requests (T107-B4's T301 the first)
-    assert all(e["summary"] and e["reason"] != "unknown" and "Default results: changed" in e["yldot"] for e in later)
+    # later entries (C0254 on, T107-B0 the first) carry their own pull request's source
+    later = [e for e in allbc if int(e["id"][1:]) > 250]
+    assert all(e["summary"] and e["reason"] != "unknown" for e in later)
+    assert all(e.get("yldot") is None or "Default results: changed" in e["yldot"] for e in later)
     assert set(e["id"] for e in later) <= set(snaps["dev"]["entries"])
-    bc = [e for e in allbc if e["id"] <= "C0250"]  # the seed (T256)
+    bc = [e for e in allbc if int(e["id"][1:]) <= 250]  # the seed, C0241-C0250 (T256)
     assert [e["commit"][:8] for e in bc] == ["174ce097", "e7f5e9f4", "00acc431", "c860c805", "806e7316", "45ee6078",
                                              "c8431d5d", "d6e7f04d", "ee8ff04f", "d5420dda"]
     assert [e["id"] for e in bc] == ["C%04d" % i for i in range(241, 251)]  # by commit date, after the seeded ones

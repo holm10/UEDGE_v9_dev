@@ -573,7 +573,7 @@ reason = "ncoremin(1), read only under isnicore = 5 (1512), varied with that bra
 ["set:core-upcore4"]
 assign = { "bbb.isupcore" = { value = 4, at = [0] } }
 issues = ["AIUE-278"]
-reason = "core D+ up: n*uz/R constant with the total flux lzflux (isupcore = 4, 1586), relaxed with nurlxe (AIUE-278)"
+reason = "core D+ up: n*uz/R constant with the total flux lzflux (isupcore = 4, 1586), relaxed with nurlxu since T127 (AIUE-278)"
 
 ["set:core-upcore4-lzflux"]
 assign = { "bbb.isupcore" = { value = 4, at = [0] }, "bbb.lzflux" = { value = 1.0e-3, at = [0] } }
