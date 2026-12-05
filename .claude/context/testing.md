@@ -1507,3 +1507,5 @@ worktree with the PR description in a file, as step 3 runs the reference guard; 
   built LLNL/UEDGE's branch of the same name, never the fork (LLNL `master` for a branch upstream lacks; on
   `v9-develop`, LLNL's `v9-develop`, which fails in BASIS make on `bbb.pack`). A `#@nobasis` tag has no effect.
 - `claude-review.yml` runs `/code-review` only on a trusted contributor's `@claude-review` comment on a PR (owner, 2026-11-24).
+
+<!-- demo for T262: an AI-layer-only change (do not merge) -->
