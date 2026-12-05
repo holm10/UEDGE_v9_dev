@@ -1,0 +1,99 @@
+name: compat build check
+
+# The build check of the version-compatibility record (epic T159 7.4, ticket T262). On every pull request it decides
+# from the changed paths whether the build is needed (tests/compat/build_check.py changed: any path outside the AI
+# layer's PROCESS list of build-test-wheel.yml and change_kind.py), and then builds the PR head's serial wheel, dumps
+# its tracked variables and routines with the tree's src/uedge/compat/snapshot.py and compares them with the head's
+# src/uedge/compat/data/snapshots/dev.json (tests/compat/build_check.py compare): any difference fails, naming the
+# variable, the field and both values. An AI-layer-only pull request reports success without building.
+# .claude/context/testing.md -> CI facts.
+#
+# No path filter: a required check that a filter skips stays pending (the job becomes required in ruleset A when the
+# owner adds it, T262). A head commit whose message holds "[skip ci]" skips pull_request runs, so the check would stay
+# pending: never use it on a pull request into v9-develop. No "edited" trigger: a description edit cannot change the
+# build, and a stacked PR retargeted to v9-develop without a push keeps the decision taken against its old base (the
+# rebase after the parent's merge pushes a new head, which runs the check again). A PR whose head predates T262 has
+# no tests/compat/build_check.py, so the check fails until the branch is rebased onto v9-develop.
+#
+# pull_request, not pull_request_target: it builds and runs the PR's own code (read-only token, no secrets), as
+# build-test-wheel.yml and coverage-check.yml do, and judges only the head's own consistency. A PR can therefore change
+# this workflow or tests/compat/build_check.py; the data check (compat-guard.yml, v9-develop's copy) requires
+# "Compat criteria: changed" for both and for tests/compat/test_build_check.py. No Actions policy is needed: policy
+# 21615 restricts only the workflows it names to pull_request_target, and naming this file there would stop it.
+#
+# The toolchain of dev.json's dump: Python 3.12 and the image's pins (tests/yldot/tools/make_references.py PINS; the
+# runner's gfortran is the image's GCC 13.3), the build command of build-test-wheel.yml. No ${{ }} inside run: blocks.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compat-build-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: compat build check   # the required-check context once ruleset A names it (T262): never rename it alone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+    - name: Check out the PR head
+      uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955   # v4.3.0
+      with:
+        ref: ${{ github.event.pull_request.head.sha }}
+        fetch-depth: 0
+        persist-credentials: false
+
+    - name: Set up Python 3.12
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0
+      with:
+        python-version: "3.12"
+
+    - name: Decide whether the build is needed
+      id: changed
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        python -I tests/compat/build_check.py changed --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --github-output "$GITHUB_OUTPUT"
+
+    - name: Refuse a missing decision
+      if: steps.changed.outputs.build != 'true' && steps.changed.outputs.build != 'false'
+      run: |
+        echo "::error::build_check.py changed wrote no build=true|false output"
+        exit 1
+
+    - name: Report success without building
+      if: steps.changed.outputs.build == 'false'
+      run: |
+        line="No path outside the AI layer changed: success without building"
+        echo "$line"
+        echo "### compat build check" >> "$GITHUB_STEP_SUMMARY"
+        echo "$line" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Install the build dependencies (the image's pins)
+      if: steps.changed.outputs.build == 'true'
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install setuptools==84.2.1 forthon==0.10.10 numpy==2.5.4 h5py==3.16.0 wheel
+
+    - name: Build and install the serial wheel
+      if: steps.changed.outputs.build == 'true'
+      run: |
+        gfortran --version | head -1
+        t0=$(date +%s)
+        python -m pip wheel -v --no-build-isolation --no-deps -w dist . -C "--build-option=--serial"
+        python -m pip install --no-deps dist/*.whl
+        line="Serial wheel $(ls dist) built in $(( $(date +%s) - t0 )) s"
+        echo "$line"
+        echo "$line" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Compare the built values with dev.json
+      if: steps.changed.outputs.build == 'true'
+      run: |
+        python -I tests/compat/build_check.py compare --summary "$GITHUB_STEP_SUMMARY"
