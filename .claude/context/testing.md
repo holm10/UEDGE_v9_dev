@@ -794,7 +794,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   1 failed: slab_fixlb1's `bbb.icnucx`, the -O0 build against the -O3 macOS preview, that variant's FMA difference)
   take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup for isfixlb = 2 (since T301 one loop over
   both sides' closed cuts, `bbb/pandf_boundary.m:261`),
-  the ix = 0 block (`bbb/pandf_boundary.m:3068`, to its `endif` at 3125) for ni, up, te, ti and phi under isfixlb 1 and
+  the ix = 0 block (`bbb/pandf_boundary.m:3068`, to its `endif` at 3174) for ni, up, te, ti and phi under isfixlb 1 and
   2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
   through slab_fixlb2's three `set:isfixlb2-*` sets (owner, 2026-11-29, T16 Q5; at 2cff32ea, without them, those three
   branches were untaken). Untaken: the `ishymol` row (ngsp = 1 in these families).
@@ -804,7 +804,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   and the ix = nx+1 block (`bbb/pandf_boundary.m:3769`), except its `ishymol` row (ngsp = 1; line numbers of
   that build). T301 (batch T107-B4) rewrote both blocks as mirrors and moved the closed cut's up rows to `bouncon`;
   its coverage run (`impact.py coverage` on the batch declaration) leaves the `ishymol` rows of both sides untaken,
-  deferred to T390 with T230's reworded backstop message in `set_indirect_address`. The `isfixrb` lines of `bbb/geometry.m` (1473-1475, 1531-1533, 2084-2086) run only
+  deferred to T390 with T230's reworded backstop message in `set_indirect_address`. The `isfixrb` lines of `bbb/geometry.m` (1482-1488, 1547-1556, 2110-2117) run only
   under `isnonog = 1`: the variant `com.isnonog=1` of slab_fixrb2 takes them, and slab_fixlb2's the `isfixlb` twins
   (gcov of the same build after one evaluation each, T236's `probes/nonog_cov.sh`; UEDGE remarks that `methg` is
   not 66, not fatal).
@@ -997,8 +997,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   the second with `com.nxomit = 24` and `isphion = 0`) x `isfix` 0, 1, 2 x `isnonog` 0, 1 run: neighbours in
   `0:nx+1`, the expected `isixcore`, finite `yldot`, the cut closed (`sx` scaled, up = 0 rows equal in the full and
   the local evaluation, `uug = 0`, the cut face's geometry reset as for `isfix = 2`, the slab face of an `isfix`
-  0/1 run not reset), plus the no-core controls; 32 tests, each case a fresh process under a hard timeout (T226,
-  T230),
+  0/1 run not reset), plus the no-core controls and the left shapes with `isfixlb` 1, 2 and `isfixrb = 2`
+  (`ixpt1 = -1`: the guarded cut `uug` lines, out of bounds only on a `--checkbounds` build; T301 review); 36 tests,
+  each case a fresh process under a hard timeout (T226, T230),
   `tests/yldot/test_limiter_family_unit.py` `make_limiter_family.py`'s deck rules (T15),
   `tests/yldot/test_limiter_setup.py` the limiter (`islimon = 1`) setup on a generated toroidal annulus: it passes
   `sfsetnk` (the `iy = ny` closure), stops in `ueinit` with `tg` evolved at the limiter, and passes `ueinit` with `tg`

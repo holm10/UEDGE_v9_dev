@@ -95,7 +95,7 @@ perturbed cell.
    design** by the default 1 (`bbb/pandf.m:53-66`); the variant documents why the default matters (AIUE-101 variant
    patterns, Linux-image preview of f6122cb).
 4. **`difgx4order ≠ 0`: 4th-order poloidal gas diffusion.** `ng` rows at dix −2 (diy −2..0) respond to `ni`/`up`.
-   Where: `bbb/pandf_gas_continuity.m:943-957` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux). Active with
+   Where: `bbb/pandf_gas_continuity.m:947-961` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux). Active with
    `difgx4order(igsp) ≠ 0` and `isngon(igsp) = 1` (default 0). d_mols with `difgx4order = 1`: 2008 new entries, 1584
    above M_loc (AIUE-101 preview). **Not investigated**; open: widen the window when it is on, as `isjaccorall` does?
 5. **`ispsorave > 0`: 5-point average of the particle sources.** `ni` rows at diy −1, dix −1..+1 respond to
