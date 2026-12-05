@@ -446,8 +446,9 @@ iphibcc 	integer /3/	+input #core BC at iy=1 when isnewpot=1;iy=0
                                 #=1, d^2(ey)/dy^2=0
                                 #=2, te=constant & ey(ixmp,0)=eycore
                                 #=3, phi=constant & ey(ixmp,0)=eycore
-                                #>3 or < 1 now unavailable, previously
-				#dphi(ix,1)=dphi_iy1,isutcore ctrls ix=ixmp
+                                #>3 or <1 refused: the >3 branch set
+				#dphi(ix,1)=dphi_iy1 (isutcore at ix=ixmp), but
+				#those core rows do not depend on phi (T120, T332)
 iphibcwi        integer /0/   +input #=0, d(ey)/dy=0
 				#=1, phi(ix,0) = phintewi*te(ix,0)/ev
 				#=3, d(phi)/dy/phi = 1/lyphi(1)
@@ -721,7 +722,7 @@ epsbs     real [ ]     /1.e-5/  +input #small fac added (substracted) from Rbs (
 isguardc  integer      /1/      +input #using guard cells? (=1 yes, =0 no)
 rlimiter  real [m]     /1.e20/  +input #position of limiter at ix=0 for isfixlb=2
 islimsor  integer      /0/      +input #=1 extends sources into limiter region
-isutcore  integer      /0/      +input #Used for ix=ixcore phi BC ONLY IF iphibcc > 3
+isutcore  integer      /0/      +input #ix=ixmp core phi BC, read only if iphibcc>3 (refused; T120)
 				#=0, tor mom=lzcore on core;
                 #=1, d<uz>/dy=0;
 				#>1, d^2(Ey)/dy^2=0 at outer midplane
