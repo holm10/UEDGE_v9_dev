@@ -1222,7 +1222,8 @@ c----------------------------------------------------------------------c
       real wsmo, vyn, fng_chem, flx_incid, nharmave, fng_alb, 
      .  albe, fniy_recy, nbound, tbound, fngyw, eng_sput, yld96, 
      .  yld_chm, cfalbe, vxn, flux_inc, ta0, vxa, feeytotc,
-     .  feiytotc, fmiytotc, fngytotc, fniytotc, fqytotc, sytotc, 
+     .  feiytotc, fmiytotc, fngytotc, fngmtotc, fniytotc, fqytotc,
+     .  sytotc, 
      .  sfeeytotc, sfeiytotc, lengg, uztotc, uztotc1, uztotc2,
      .  upbdry1, upbdry2, upbdry, r_major, xtotc, zflux, ut0
       real ave, t0,t1
@@ -1371,24 +1372,35 @@ c
                         yldot(iv1) = nurlxn*(ncore(ifld)-ni(ix,0,ifld))/
      .                                                           n0(ifld)
                      endif                       
-		  elseif (isnicore(ifld) .eq. 3) then # const ni; flux set to
-                                                      # curcore-recycc*fngy
+		  elseif (isnicore(ifld) .eq. 3) then # const ni; ion outflux =
+                                    # curcore/qe + recycc*neutral influx
                      yldot(iv1) = -nurlxn*( ni(ix,0,ifld) -
      .                                ni(ixp1(ix,0),0,ifld) ) / n0(ifld)
                      if (ix.eq.ix_fl_bc) then
                         ii=ixc1
                         fniytotc=fniy(ii,0,ifld)-fniycbo(ii,ifld)
-                        fngytotc = fngy(ii,0,1)  # needs generalization
+                        fngytotc = fngy(ii,0,1)  # atoms (gas 1)
+                        fngmtotc = 0.            # molecules (gas 2)
+                        if (ishymol == 1) fngmtotc = fngy(ii,0,2)
                         do
                           ii=ixp1(ii,0)
                           fniytotc = fniytotc + fniy(ii,0,ifld) -
      .                                          fniycbo(ii,ifld)
-                          fngytotc = fngytotc + fngy(ii,0,1) #generalize
+                          fngytotc = fngytotc + fngy(ii,0,1)
+                          if (ishymol == 1) fngmtotc = fngmtotc +
+     .                                                 fngy(ii,0,2)
                           if (ii==ix_fl_bc) break
                         enddo
-			if (ifld > 1) fngytotc = 0.  # crude fix for imp.
+c...  Every hydrogen nucleus entering the core as a neutral returns as
+c...  an ion, times recycc: atoms, and two per molecule (ishymol = 1;
+c...  T331). A second hydrogenic ion (ifld > 1) has no neutral term.
+			if (ifld > 1) then
+                           fngytotc = 0.
+                           fngmtotc = 0.
+                        endif
                         yldot(iv1)= -nurlxn*(qe*fniytotc +
-     .                                       qe*recycc(1)*fngytotc -
+     .                                       qe*recycc(1)*fngytotc +
+     .                                       qe*2.*recycc(2)*fngmtotc -
      .                               curcore(ifld))/(qe*vpnorm*n0(ifld))
                      endif
                   elseif (isnicore(ifld)==5) then # set dni/dy=-ni/lynicore
