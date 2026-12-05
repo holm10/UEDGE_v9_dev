@@ -44,6 +44,7 @@ if job["shape"].startswith("left"):
     com.nxleg[0, 1] = 0 if job["shape"] == "left2" else 24
     com.nycore[0] = job["nycore"]; com.nysol[0] = 16; com.isgrdsym = 0
     bbb.isfixlb[0] = job["isfix"]
+    bbb.isfixrb[0] = job["isfixrb"]
     bbb.ncore = 2e19; bbb.isnicore = 1; bbb.iflcore = 1; bbb.pcoree = 1e5; bbb.pcorei = 1e5
     bbb.recycp = 0.99
 else:
@@ -125,10 +126,11 @@ print("RESULT " + json.dumps(out), flush=True)
 '''
 
 
-def run_deck(shape, isfix, isnonog, tmp_path, nycore=1):
+def run_deck(shape, isfix, isnonog, tmp_path, nycore=1, isfixrb=0):
+    """isfixrb: of a left shape (a mirror takes isfix as isfixrb)."""
     job = {"shape": shape, "isfix": isfix, "isnonog": isnonog, "nycore": nycore, "data": str(DATA),
-           "family": str(MIRROR_FAMILY)}
-    cwd = tmp_path / "{}-{}-{}-{}".format(shape, isfix, isnonog, nycore)
+           "family": str(MIRROR_FAMILY), "isfixrb": isfixrb}
+    cwd = tmp_path / "{}-{}-{}-{}-{}".format(shape, isfix, isnonog, nycore, isfixrb)
     cwd.mkdir()
     try:
         p = subprocess.run([sys.executable, "-I", "-c", DECK, json.dumps(job)], cwd=cwd, capture_output=True,
@@ -200,3 +202,17 @@ def test_no_core_runs(isfixlb, tmp_path):
     """Controls: nycore = 0, no cut."""
     r = run_deck("left1", isfixlb, 0, tmp_path, nycore=0)
     assert np.array(r["ixm1"]).min() >= 0 and np.array(r["ixp1"]).max() <= r["nx"] + 1
+
+
+@pytest.mark.parametrize("shape", ["left1", "left2"])
+@pytest.mark.parametrize("isfixlb", [1, 2])
+def test_left_half_slab_isfixrb2(shape, isfixlb, tmp_path):
+    """isfixrb = 2 on a left half slab: its right cut ixpt1 = -1 has no face in the mesh, so nothing is written there
+    (T301's uug = 0 lines at ixpt1 are guarded by ixpt1 >= 0, as every other right-side cut site; unguarded they
+    wrote uug(-1, ...), out of bounds and silent without -fcheck: review I1-B1). Runs, finite yldot, left cut closed.
+    Run on a --checkbounds build it catches the write."""
+    r = run_deck(shape, isfixlb, 0, tmp_path, isfixrb=2)
+    assert (r["ixpt1"], r["iysptrx1"]) == (-1, 1)
+    assert r["finite"]
+    assert r["nrows"] == 4 and r["algebraic"] and r["follows"]
+    assert not np.any(np.array(r["uug"]))
