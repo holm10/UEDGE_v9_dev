@@ -631,38 +631,38 @@ reason = "core diffusive-gas zero gradient (isngcore(2) = 4, 1910)"
 assign = { "bbb.isnicore" = { value = 0, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-292"]
-reason = "impurity core flux curcore on the top C charge state (isnicore = 0; the nisp loop 1469 and the impurity loop 1656 both write the row, AIUE-292)"
+reason = "impurity core flux curcore on the top C charge state (isnicore = 0; written by the impurity loop of iwall_boundary alone since T133, AIUE-292)"
 
 ["set:core-imp-nicore1"]
 assign = { "bbb.isnicore" = { value = 1, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-292"]
-reason = "impurity core density fixed at ncore on the top C charge state (isnicore = 1; 1466 and 1653, AIUE-292)"
+reason = "impurity core density fixed at ncore on the top C charge state (isnicore = 1; the impurity loop of iwall_boundary, AIUE-292, T133)"
 
 ["set:core-imp-nicore2"]
 assign = { "bbb.isnicore" = { value = 2, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-292"]
-reason = "impurity core flux plus ncore over a range on the top C charge state (isnicore = 2; 1474 and 1661, AIUE-292)"
+reason = "impurity core flux plus ncore over a range on the top C charge state (isnicore = 2; the impurity loop of iwall_boundary, AIUE-292, T133)"
 
 ["set:core-imp-nicore2-range"]
 assign = { "bbb.isnicore" = { value = 2, at = [7] }, "bbb.ixfixnc" = 6, "bbb.incixc" = 1 }
 base = "set:core-imp-nicore2"
 families = ["d_c"]
 issues = ["AIUE-292"]
-reason = "the fixed-density range ixfixnc/incixc of the impurity core condition (isnicore = 2 on the top C charge state, 1667-1669) inside d_c's core cells 5-12: ix 6-7"
+reason = "the fixed-density range ixfixnc/incixc of the impurity core condition (isnicore = 2 on the top C charge state, the impurity loop of iwall_boundary) inside d_c's core cells 5-12: ix 6-7"
 
 ["set:core-imp-nicore4"]
 assign = { "bbb.isnicore" = { value = 4, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-292"]
-reason = "impurity core ni flux fnzysi (isnicore = 4 on the top C charge state, slot 8; impurity-only option, 1684); covers AIUE-292 as the code behaves today: the first core loop over all nisp ions (1369) refuses 4 (1515)"
+reason = "impurity core ni flux fnzysi (isnicore = 4 on the top C charge state, slot 8; impurity-only option, the impurity loop of iwall_boundary); reachable since T133: the hydrogen loop skips the impurity slots (AIUE-292)"
 
 ["set:core-imp-nicore5"]
 assign = { "bbb.isnicore" = { value = 5, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-262", "AIUE-292"]
-reason = "impurity core ni constant poloidally with d(ni)/dy = -ni/lynicore at ixmp (isnicore = 5, the lynicore/ncoremin rows) on the top C charge state, written by the impurity loop into its own row (1691-1701, AIUE-262, T111); d_c's own isnicore = 3 there covers AIUE-261"
+reason = "impurity core ni constant poloidally with d(ni)/dy = -ni/lynicore at ixmp (isnicore = 5, the lynicore/ncoremin rows) on the top C charge state, written by the impurity loop of iwall_boundary into its own row (AIUE-262, T111); d_c's own isnicore = 3 there covers AIUE-261"
 
 # ================================================================ gas temperature (T22; families d_mols_tg, d_only_tg)
 

@@ -1254,6 +1254,9 @@ c  Note: j3 is local range index for iy passed from pandf in oderhs.m
               # this is a very large if-loop; check for 'j3 index' to find end
 
       do ifld = 1, nisp
+c...  Impurity ion species (slots nhsp+1..nisp) get their iy = 0 rows,
+c...  corners included, from the impurity loop below (T133)
+         if (ifld > nhsp .and. isimpon >= 3 .and. isimpon <= 7) cycle
          do ix = i4+1-ixmnbcl, i8-1+ixmxbcl # ix-loop over ion dens
            if (isnionxy(ix,0,ifld)==1) then
              iv1 = idxn(ix,0,ifld)
@@ -1585,6 +1588,8 @@ c     the adjacent cells.
      .                                 (2*gyf(ixmp,0)*lynicore(iimp)-1)- 
      .                                     ncoremin(iimp) ) / n0(iimp)
                      endif
+                  else
+                     call xerrab ('** isnicore value not valid option **')
                   endif
                else   # ix is not part of the core boundary:
                   if (isnwconiix(ix,iimp) .eq. 0) then
