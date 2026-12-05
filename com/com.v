@@ -422,7 +422,7 @@ volv(0:nx+1,0:ny+1) _real
 hxv(0:nx+1,0:ny+1)  _real   [1/m]   #harmonic average of neighboring gx's
                                      # grid (not vel. points); not used
 syv(0:nx+1,0:ny+1)  _real
-sygytotc             real  [1/m**3] #total volume for iy=1 cell of core region
+sygytotc             real  [m] #sum of sy*gyf over the iy=0 core cells (isixcore=1); normalises curcore
 area_core            real  [1/m**3] #area of core boundary at iy=0
 ghxpt                real   [m^-1]  #1/(horiz dist.) between x-pt velocity centers
 gvxpt                real   [m^-1]  #1/(vert. dist.) between x-pt velocity centers

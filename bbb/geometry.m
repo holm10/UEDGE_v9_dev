@@ -640,7 +640,7 @@ c-----------------------------------------------------------------------
       Use(Flags)          # iprint
 
 *  -- local scalars --
-      integer nj, iu, ik, ij, jx, iysi, iyso, iyp1, ix_last_core_cell,
+      integer nj, iu, ik, ij, jx, iysi, iyso, iyp1,
      .        ixpt2_1temp, nxpt_temp
       #Former Aux module variables
       integer ix,iy,ix1,ix3,ix2
@@ -1114,24 +1114,6 @@ c...  Set dxnog for orthog mesh; if isnonog=1, call to nonorthg above sets
         enddo
       endif
 
-c...  Calculate a normalization constant for the iy=0 cells
-c...  of the core boundary region
-      if ((geometry(1:9)=="snowflake" .and. ((geometry(10:11).ne."15") .and. (geometry(10:12).ne."165")))
-     &       .or. geometry=="dnXtarget") then
-        ix_last_core_cell = ixpt2(1)
-      else
-        ix_last_core_cell = ixpt2(nxpt)
-      endif
-      ix = max(1, ixpt1(1)+1)
-      ix = min(ix, nx+ixmxbcl)
-      sygytotc = sy(ix,0)*gyf(ix,0)
-      do ix = ixpt1(1)+1, ix_last_core_cell
-         !TODO: Should this block move below definition of isixcore below, and then this loop should only be over cells where isixcore(ix) == 1?
-         if ( .not. (isudsym==1 .and. ((ix==nxc) .or. (ix==nxc+1))) ) then
-         sygytotc = sygytotc + sy(ix,0)*gyf(ix,0)
-         endif
-      enddo
-
 c...  Setup the isixcore(ix) array: =1 if ix on iy=0 core bdry; =0 if not
       do ix = 0, nx+1
         if (geometry(1:9)=="snowflake" .and. (geometry(10:12)=="135" .or. geometry(10:12)=="105")) then 
@@ -1157,6 +1139,20 @@ c...  Setup the isixcore(ix) array: =1 if ix on iy=0 core bdry; =0 if not
      .        (ix > ixpt1(2) .and. ix <= ixpt2(2)) ) isixcore(ix) = 1
           endif
         endif
+      enddo
+c...  Normalization of the core current curcore: the sum of sy*gyf over the
+c...  iy=0 core-boundary cells (isixcore=1) whose rows set the core flux.
+c...  dnull_patch overwrites the rows at nxc and nxc+1 (pandf_boundary.m,
+c...  same condition as its call), so those cells are left out (T241).
+      sygytotc = 0.
+      do ix = 0, nx+1
+         if (isixcore(ix) == 1) then
+            if ( .not. ( (isudsym==1 .or. geometry=="dnXtarget") .and.
+     .                   isfixlb(1)==0 .and.
+     .                   (ix==nxc .or. ix==nxc+1) ) ) then
+               sygytotc = sygytotc + sy(ix,0)*gyf(ix,0)
+            endif
+         endif
       enddo
 *----------------------------------------------------------------------
 *  -- Calculate geometrical factors needed for curvature and grad_B drifts
