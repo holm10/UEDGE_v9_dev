@@ -585,7 +585,7 @@ c  -- it is included in frici from mombal or mombalni
       Use(Jacobian_restore)
       Use(Conduc)
       integer xc, yc
-      integer iy, ix, ix2, ix1, jx, ifld, ixt0, ixt, ixt1
+      integer iy, ix, ix2, ix1, jx, ifld, ixt0, ixt, ixt1, k, is
       real nbarx, ltmax, lmfpe, flxlimf, nexface, 
      .cutlo3, tsimp, argx, ueb
       real tick
@@ -730,6 +730,21 @@ c...  TODO: remove xc dependency from here
          enddo
       enddo
 
+c ... In a local (Jacobian) evaluation, also the plate faces inside the
+c ... window, rows yc-1 .. yc+1, stored by jacobian_store_momentum: their
+c ... frice holds the fqp term, and fqp at a plate face is recomputed over
+c ... the window (T291). jacobian_reset restores them.
+      if (xc .ge. 0 .and. (isimpon .eq. 6 .or. isimpon .eq. 7)) then
+         do jx = 1, nxptmx
+            do is = 1, 2
+               do k = 1, 3
+                  if (isplfo(k,is,jx) .eq. 1) call friction_plate_face(
+     .                         ixplfo(k,is,jx), iyplfo(k,is,jx), cutlo3)
+               enddo
+            enddo
+         enddo
+      endif
+
 c ... Add contributions to poloidal velocity from cross-field drifts
 c     to those from parallel flow.
 
@@ -807,6 +822,48 @@ c ..          switch to right plate(s)
 
 
       END SUBROUTINE calc_friction
+
+
+      SUBROUTINE friction_plate_face(ix, iy, cutlo3)
+c ... The force-balance friction (mombalni) and the ion velocities upi, uup
+c ... at one plate face, as calc_friction's loop computes them; used only for
+c ... the extra plate faces of a local evaluation (T291).
+      IMPLICIT NONE
+      Use(Selec)                # ixp1
+      Use(Compla)               # up, upi, uup, zi
+      Use(Comgeo)               # rrv
+      Use(Dim)                  # nxpt, nusp, nfsp
+      Use(Xpoint_indices)       # ixlb, ixrb
+      Use(Indices_domain_dcl)   # ixmnbcl, ixmxbcl
+      integer ix, iy
+      real cutlo3
+      integer ix2, ifld, jx
+      real argx
+
+      ix2 = ixp1(ix,iy)
+      call mombalni (ix,ix2,iy)
+      do ifld = 1, nfsp
+         if (ifld .le. nusp) then
+           upi(ix,iy,ifld) = up(ix,iy,ifld)
+         else
+           do jx = 1, nxpt
+              if ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
+     .             (ix==ixrb(jx).and.ixmxbcl==1) ) then
+                 # constrain boundary velocity
+                 if (zi(ifld) .gt. 1.e-10) then
+                    argx = abs((2-2*upi(ix,iy,ifld)/
+     .                               (upi(ix,iy,1)+cutlo3))**3)
+                    argx = min(20., argx)
+                    upi(ix,iy,ifld) = upi(ix,iy,1) +
+     .                   (upi(ix,iy,ifld)-upi(ix,iy,1))*exp(-argx)
+                 endif  # end if-test on zi
+              endif  # end if-test on ix
+           enddo  # end do-loop over nxpt mesh regions
+         endif
+         uup(ix,iy,ifld) = rrv(ix,iy)*upi(ix,iy,ifld)
+      enddo
+
+      END SUBROUTINE friction_plate_face
 
 
 c-----------------------------------------------------------------------

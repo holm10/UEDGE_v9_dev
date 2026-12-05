@@ -3034,6 +3034,15 @@ uupom(100) _real    /100*0/  +threadprivate # Temp storage for
 fricio(100) _real    /100*0/  +threadprivate # Temp storage for
 upio(100) _real    /100*0/  +threadprivate # Temp storage for
 uupo(100) _real    /100*0/  +threadprivate # Temp storage for
+isplfo(3,2,nxptmx) _integer +threadprivate # =1: plate face (row yc-2+k, left/right, region jx) stored (T291)
+ixplfo(3,2,nxptmx) _integer +threadprivate # ix of that stored plate face (T291)
+iyplfo(3,2,nxptmx) _integer +threadprivate # iy of that stored plate face (T291)
+fqpplfo(3,2,nxptmx) _real [Amp] +threadprivate # unperturbed fqp at the stored plate faces (T291)
+friceplfo(3,2,nxptmx) _real [J/m**4] +threadprivate # unperturbed frice at the stored plate faces (T291)
+upeplfo(3,2,nxptmx) _real [m/s] +threadprivate # unperturbed upe at the stored plate faces (T291)
+friciplfo(3,2,nxptmx,100) _real [J/m**4] +threadprivate # unperturbed frici there, per ion species (T291)
+upiplfo(3,2,nxptmx,100) _real [m/s] +threadprivate # unperturbed upi there, per ion species (T291)
+uupplfo(3,2,nxptmx,100) _real [m/s] +threadprivate # unperturbed uup there, per ion species (T291)
 psorold(1:nisp)		_real	[part/s]   +threadprivate # unpert. ioniz. sources
 psorxrold(1:nisp)	_real	[part/s]   +threadprivate # unpert. recom. & cx sources
 msorold(1:nisp)		_real	[kg-m/s**2]   +threadprivate # unpert. ioniz. mom. sources
