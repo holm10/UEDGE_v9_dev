@@ -3491,7 +3491,7 @@ c ... Neutral temperature - test if tg eqn is on, then set BC
               yldot(iv) = nurlxg*(tgwall(igsp)*ev -
      .                                    tg(ixt,iy,igsp))/(temp0*ev)
             elseif (istglb(igsp) == 1)  #extrap. tg from interior cells
-              tbound = tg(ixt1,iy,igsp) - gyf(ixt1,iy)*
+              tbound = tg(ixt1,iy,igsp) - gxf(ixt1,iy)*
      .                   (tg(ixt2,iy,igsp)-tg(ixt1,iy,igsp))/gxf(ixt,iy)
               tbound = max(tbound,0.5*temin*ev)
               yldot(iv) = nurlxg*(tbound - tg(ixt,iy,igsp))/(temp0*ev)
