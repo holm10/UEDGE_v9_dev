@@ -1586,7 +1586,7 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
 		  elseif (isupcore(ifld)==4 .or. isupcore(ifld)==5) then 
                       # n*uz/rm=const & for =4- radial flux=lzflux; 
                       # or, for =5- ave uz=utorave 
-                    yldot(iv2)=-nurlxe*( uz(ix,0,ifld)-uz(ixp1(ix,0),0,ifld)*
+                    yldot(iv2)=-nurlxu*( uz(ix,0,ifld)-uz(ixp1(ix,0),0,ifld)*
      .                           rm(ix,0,2)*ni(ixp1(ix,0),0,ifld)/
      .                          (rm(ixp1(ix,0),0,2)*ni(ix,0,ifld)) )/vpnorm
                     if (ix.eq.ix_fl_bc) then # not all Jac elems included
@@ -1610,11 +1610,11 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
                       enddo
                       uztotc = uztotc/xtotc   # divide by total core distance
                       if (isupcore(ifld)==4) then
-                         yldot(iv2)= -nurlxe*( fmiytotc/sytotc -
+                         yldot(iv2)= -nurlxu*( fmiytotc/sytotc -
      .                                                 lzflux(ifld) )/
      .                                (vpnorm*fnorm(ifld)*rm(ixmp,0,0))
                       elseif (isupcore(ifld)==5) then
-                         yldot(iv2)= -nurlxe*(uztotc - utorave(ifld))/vpnorm
+                         yldot(iv2)= -nurlxu*(uztotc - utorave(ifld))/vpnorm
                       endif
                     endif
                   else   # isupcore does not correspond to cases above
@@ -1850,7 +1850,7 @@ c ... Set Te and Ti BCs
                     yldot(iv2)= -nurlxi*(feiytotc-pcorei)/(vpnorm*ennorm)
                  endif
               elseif (iflcore .eq. -1) then
-                 yldot(iv2) = -nurlxe*(ti(ix,0)-ti(ix,1))*n0(1)/ennorm
+                 yldot(iv2) = -nurlxi*(ti(ix,0)-ti(ix,1))*n0(1)/ennorm
               endif
 ccc            elseif (matwalli(ix) .gt. 0) then
 ccc               bcen = matwalli(ix)
@@ -1930,9 +1930,9 @@ c ... Set core BC
      .                        (ng(ix,2,igsp)-ng(ix,1,igsp))/gyf(ix,0)
                  nbound = 1.2*nbound/( 1+0.5*exp( -2*(nbound/
      .                         ng(ix,1,igsp)-1) ) ) + 0.2*ng(ix,1,igsp)
-                 yldot(iv) = nurlxn *(nbound - ng(ix,0,igsp))/n0g(igsp)
+                 yldot(iv) = nurlxg *(nbound - ng(ix,0,igsp))/n0g(igsp)
                elseif (isngcore(igsp) .eq. 4) then
-                 yldot(iv) = nurlxn *(ng(ix,1,igsp) - ng(ix,0,igsp))/
+                 yldot(iv) = nurlxg *(ng(ix,1,igsp) - ng(ix,0,igsp))/
      .                                                       n0g(igsp)
                endif
 
@@ -2065,9 +2065,9 @@ c... BC for neutral gas temperature/energy at iy=0
                 tbound = tg(ix,1,igsp) - gyf(ix,1)*
      .                      (tg(ix,2,igsp)-tg(ix,1,igsp))/gyf(ix,0)
                 tbound = max(tbound, 0.25*tbmin*ev)  #tbmin=.1 eV
-                yldot(iv) = nurlxi *(tbound - tg(ix,0,igsp))/(temp0*ev)
+                yldot(iv) = nurlxg *(tbound - tg(ix,0,igsp))/(temp0*ev)
               elseif (istgpfcix(ix,igsp) == 2)    # specified gradient
-                yldot(iv) = nurlxi*( (tg(ix,1,igsp) - tg(ix,0,igsp)) -
+                yldot(iv) = nurlxg*( (tg(ix,1,igsp) - tg(ix,0,igsp)) -
      .                           0.5*(tg(ix,1,igsp) + tg(ix,0,igsp))/
      .                           (gyf(ix,0)*lytg(1,igsp)) )/(temp0*ev)
               elseif (istgpfcix(ix,igsp) == 3)  #Maxwell thermal flux to wall
@@ -2790,9 +2790,9 @@ c... BC for neutral gas temperature/energy at iy=ny+1
               tbound = tg(ix,ny,igsp) + gyf(ix,ny)*
      .                     (tg(ix,ny,igsp)-tg(ix,ny-1,igsp))/gyf(ix,ny)
               tbound = max(tbound, 0.25*tbmin*ev)  #tbmin=.1 eV
-              yldot(iv) = nurlxi *(tbound - tg(ix,ny+1,igsp))/(temp0*ev)
+              yldot(iv) = nurlxg *(tbound - tg(ix,ny+1,igsp))/(temp0*ev)
             elseif (istgwcix(ix,igsp) == 2)    # specified gradient
-              yldot(iv) = nurlxi*( (tg(ix,ny,igsp) - tg(ix,ny+1,igsp)) -
+              yldot(iv) = nurlxg*( (tg(ix,ny,igsp) - tg(ix,ny+1,igsp)) -
      .                         0.5*(tg(ix,ny,igsp) + tg(ix,ny+1,igsp))/
      .                         (gyf(ix,ny)*lytg(2,igsp)) )/(temp0*ev)
             elseif (istgwcix(ix,igsp) == 3)  #Maxwell thermal flux to wall
@@ -4530,9 +4530,9 @@ c...  Do boundary condition for potential along ix=nxc and ix=nxc+1
                      # these connect inboard and outboard phi values
                      iv = idxphi(nxc,iy)
                      iv2 = idxphi(nxc+1,iy)
-                     yldot(iv) = nurlxi*(phi(nxc-1,iy) - phi(nxc,iy))
+                     yldot(iv) = nurlxp*(phi(nxc-1,iy) - phi(nxc,iy))
      .                            *1.5*ne(nxc,iy)/ennorm
-                     yldot(iv2) = nurlxi*(phi(nxc+2,iy) - phi(nxc+1,iy))
+                     yldot(iv2) = nurlxp*(phi(nxc+2,iy) - phi(nxc+1,iy))
      .                            *1.5*ne(nxc+1,iy)/ennorm
                   endif
                endif

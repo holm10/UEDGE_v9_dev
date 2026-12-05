@@ -95,7 +95,8 @@ def test_the_behaviour_changed_entries(data):
     """Owner, T256: every commit with a Default results: changed declaration that changed UEDGE, AIUE-254's ee8ff04f,
     the albedo coupling of 174ce097 and #6, #12, #30 by name (the search and the ones left out are in T256's record)."""
     changes, snaps = data
-    bc = [e for e in changes["entries"] if e["kind"] == "behaviour-changed"]
+    # the seed, C0241-C0250; later entries (C0254 on, T107-B0) carry their own pull request's source
+    bc = [e for e in changes["entries"] if e["kind"] == "behaviour-changed" and int(e["id"][1:]) <= 250]
     assert [e["commit"][:8] for e in bc] == ["174ce097", "e7f5e9f4", "00acc431", "c860c805", "806e7316", "45ee6078",
                                              "c8431d5d", "d6e7f04d", "ee8ff04f", "d5420dda"]
     assert [e["id"] for e in bc] == ["C%04d" % i for i in range(241, 251)]  # by commit date, after the seeded ones

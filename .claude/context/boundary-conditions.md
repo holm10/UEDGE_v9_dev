@@ -156,8 +156,13 @@ Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. 
 17. AIUE-276: Asymmetry: Ti option 4 uses the ion flux on the PF wall (`bbb/pandf_boundary.m:1878`) and the electron flux on the outer wall
     (`bbb/pandf_boundary.m:2670`).
 18. AIUE-277: Asymmetry: the outer-wall atom albedo (`bbb/pandf_boundary.m:2485`) does not use the harmonic mean.
-19. AIUE-278: Relaxation factors: `isupcore=4/5` and Ti `iflcore=−1` use `nurlxe` (`bbb/pandf_boundary.m:1589`, `bbb/pandf_boundary.m:1853`); diffusive
-    `isngcore=2` uses `nurlxn` (`bbb/pandf_boundary.m:1924`); PF Tg extrapolation uses `nurlxi` (`bbb/pandf_boundary.m:2068`).
+19. AIUE-278: Relaxation factors. **Fixed by T127** (batch T107-B0): every row below now uses its own equation's
+    factor, bit-identical at `cnur* = 1`. `isupcore=4/5` uses `nurlxu` (`bbb/pandf_boundary.m:1589`); Ti `iflcore=−1`
+    uses `nurlxi` (`bbb/pandf_boundary.m:1853`); the diffusive gas `isngcore=3/4` uses `nurlxg`
+    (`bbb/pandf_boundary.m:1933`); PF and outer-wall Tg options 1-2 use `nurlxg` (`bbb/pandf_boundary.m:2068`,
+    `bbb/pandf_boundary.m:2793`); the `dnull_patch` phi rows use `nurlxp` (`bbb/pandf_boundary.m:4533`). Left as
+    they are: the dead `isngcore=2` row (`bbb/pandf_boundary.m:1924`, T333), and the inertial-atom density rows,
+    which mix `nurlxg` and `nurlxn` under one selector (T387: a fix moves stored entries).
 20. AIUE-279: `bbb/pandf_boundary.m:2231`, `bbb/pandf_boundary.m:2239` the PF corner checks `ixrb` but writes `ixrb+1`.
 21. AIUE-280: Question: a wall puff without a material wall replaces the whole equation (`bbb/pandf_boundary.m:2021`, `bbb/pandf_boundary.m:2776`).
 22. AIUE-282: Question: `bcel` weights by `isphion+isphiofft`, which can be 2 (`bbb/pandf_boundary.m:3342`).
