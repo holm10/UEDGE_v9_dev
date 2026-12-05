@@ -146,7 +146,7 @@ Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. 
 12. AIUE-271: `bbb/pandf_boundary.m:2277` `iphibcc` outside 1-3 stops with `xerrab`, so `dphi_iy1` and `isutcore` (`bbb/pandf_boundary.m:2342-2353`) are unreachable.
 13. AIUE-272: `bbb/pandf_boundary.m:1392` inertial `isngcore=2` stops with `xerrab`. The diffusive-gas code for 2
     (`bbb/pandf_boundary.m:1910`) is unreachable too: `allocate` refuses `isngcore=2` for every gas (`bbb/odesetup.m:195`;
-    corrected 2026-11-12, AIUE-272 comment 10361), so `.v`'s "not available" holds for both.
+    corrected 2026-11-12, AIUE-272 comment 10361), so `.v`'s "refused by allocate (every gas)" (T131) holds for both.
 14. AIUE-273: No input check: the selectors with no `else` are `isnwconi`/`o`, impurity `isnicore`, `istepfc`/`istipfc`/
     `istewc`/`istiwc`, `iphibcwo`, `ibctep*`/`ibctip*`, diffusive `isngcore`, `istgpfc`/`istgwc` < 0, `istglb=4`
     without `isupgon`, and `ikapmod`.
@@ -168,8 +168,9 @@ Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. 
     `bbb/pandf_boundary.m:2233`, `bbb/pandf_boundary.m:2241`); results differ only where the per-cell switches of the two cells differ.
 21. AIUE-280: Question: a wall puff without a material wall replaces the whole equation (`bbb/pandf_boundary.m:2021`, `bbb/pandf_boundary.m:2778`).
 22. AIUE-282: Question: `bcel` weights by `isphion+isphiofft`, which can be 2 (`bbb/pandf_boundary.m:3344`).
-23. AIUE-285: `.v` documentation errors: `istgcore` label, `isngcore` "anything else", `isupss` values, `tepltr`/`tipltr`
-    names, `iphibcwi` needing `isnewpot`, `isphicore0`.
+23. AIUE-285: `.v` documentation errors. **Fixed by T131** (batch T107-B0): the `istgcore` label and its "any other
+    value", `isngcore` (2 refused, 4 zero gradient, "any other value"), the `tepltr`/`tipltr` selector names and
+    `isphicore0`. Still open: `isupss` values (T123), `iphibcwi` needing `isnewpot` (T124), and T120's text.
 24. AIUE-286: Dead code: `fluxsurfav2`/`fluxsurfav1` (`bbb/pandf_boundary.m:1038`, `bbb/pandf_boundary.m:1096`); the `isnewpot*isphion=1000` block (`bbb/pandf_boundary.m:2957`);
     the duplicate `isupwiix` loop in `setwallbcarrays`.
 25. AIUE-292: Impurity core `isnicore=4` is refused when the impurities are ion species (`isimpon` 6, 7): the first

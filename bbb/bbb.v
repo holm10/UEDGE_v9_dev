@@ -261,7 +261,10 @@ isugfm1side               integer /0/   +input
 isnupdot1sd               integer /0/   +input 
                                         #=0, use 2-pt ndot for (n*up)_dot;
                                         #=1, use 1-sided n_dot for (n*up)_dot
-isphicore0		  integer /0/  +input #=1 sets phi=phi_mp in core if isphion=1
+isphicore0		  integer /0/  +input #=1: ey=0 in the core region (ixpt1+1..ixpt2, iy<=iysptrx); with isphion=1
+                                        #phi there (iy>=1) is held at phi(ixmp,iysptrx+1), and with isnewpot=1 the
+                                        #core cells at iy=0 take the PF-wall phi BC (iphibcwiix) instead of the core
+                                        #phi BCs (uniform phi, icoreelec); the iy=1 row stays held
 is_z0_imp_const           integer /0/  +input #=0 use hydr Keilhacker;=1 z0_imp_const
 z0_imp_const              real    /1./ +input #z0 in therm force if is_z0_imp_const=1
 					
@@ -490,16 +493,16 @@ isupcore(nispmx) integer /nispmx*0/ +input #=0 sets up=upcore on core bdry
 isngcore(ngspmx) integer /ngspmx*0/ +input #switch for neutral-density core B.C.
 				    #=0, set loc flux= -(1-albedoc)*ng*vtg/4
 				    #=1, set uniform, fixed density, ngcore
-				    #=2, not available
+				    #=2, refused by allocate (every gas)
 				    #=3, extrapolation, but limited
-				    #=anything else, set zero deriv which was
-				    #prev default inert hy
-				    # anything else same as =0
-istgcore(ngspmx) integer /ngspmx*1/ +input #switch for neutral-density core B.C.
+				    #=4, zero gradient
+				    #any other value: zero gradient for the
+				    #inertial atoms, no equation for the diffusive gas
+istgcore(ngspmx) integer /ngspmx*1/ +input #switch for gas-temperature core B.C.
                     #=0, set tg(ixcore,0,igsp)=ti(ixcore,0)*cftgticore
 				    #=1, set fixed temp tgcore(igsp)
                     #=2, set energy flux = cfalbedo(=2.0)*fng_alb*tg
-                    #if > 2, set zero grad; tg(,0,)=tg(,1,)
+                    #any other value: zero gradient; tg(,0,)=tg(,1,)
 cftgticore(ngspmx) real /ngspmx*1./ +input #set tg(ixcore,0,igsp)=ti(ixcore,0)*cftgticore(igsp) when istgcore(igsp) = 0.
 curcore(1:nispmx) real [A] /0.,30*0./ +input #value of current from core if isnicore=0
 lzcore(1:nispmx)  real [kg/ms] /nispmx*0./ +input #tor. ang. mom dens core bdry; phi eqn
@@ -526,8 +529,8 @@ tedge     real [eV] /2./     +input #edge ion and elec. temp; used for te,iwalli
                              #arrays if last element zero (as in interpolation)
 tepltl    real [eV]  /2./    +input #left plate Te B.C. if ibctepl=0
 tipltl    real [eV]  /2./    +input #left plate Ti B.C. if ibctipl=0
-tepltr    real [eV]  /2./    +input #right plate Te B.C. if ibcteplr=0
-tipltr    real [eV]  /2./    +input #right plate Ti B.C. if ibctiplr=0
+tepltr    real [eV]  /2./    +input #right plate Te B.C. if ibctepr=0
+tipltr    real [eV]  /2./    +input #right plate Ti B.C. if ibctipr=0
 tbmin     real [eV] /.1/     +input #min. wall & pf temp for extrap. b.c.(isextrt..)
 nbmin     real [m**-3] /1.e17/ +input #min. wall & pf den for extrap. b.c.(isextrn..)
 ngbmin    real [m**-3] /1.e10/ +input #min. core gas den for extrap. b.c.(isextrngc)
