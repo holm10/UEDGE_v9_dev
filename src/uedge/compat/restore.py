@@ -584,13 +584,16 @@ class Report(object):
     names added since T at their presumed-neutral default (reported as one count); ``routines_added``: routines R
     has and T lacks (one count); ``warnings`` and ``info``:
     Messages (model-removed warnings first); ``unaccounted``: differences no change-log entry explains; ``unused``:
-    entries of the symmetric difference that explain no difference (cancelling pairs).
+    entries of the symmetric difference that explain no difference (cancelling pairs);
+    ``untracked_reclassified``: ``reclassified`` entries whose variable neither snapshot tracks (a tracked -> derived
+    change backfilled after the tag snapshots were taken), listed apart from ``unused`` and not counted in it.
     """
 
     def __init__(self, target, phase, applied):
         self.target, self.phase, self.applied = target, phase, applied
         self.set, self.pending, self.deck = {}, {}, {}
         self.neutral, self.warnings, self.info, self.unaccounted, self.unused = [], [], [], [], []
+        self.untracked_reclassified = []
         self.routines_added = []
         self.header = None
 
@@ -625,6 +628,9 @@ class Report(object):
         if self.unused:
             lines.append("%s %d change-log entries between the versions cancel out or change nothing tracked "
                          "(Report.unused)" % (PREFIX, len(self.unused)))
+        if self.untracked_reclassified:
+            lines.append("%s %d reclassified entries concern names neither version tracks (Report.untracked_reclassified)"
+                         % (PREFIX, len(self.untracked_reclassified)))
         return "\n".join(lines)
 
     def __repr__(self):
@@ -803,7 +809,9 @@ def plan(t_doc, r_doc, changes, exclusions, label, case=None, report=None):
             used.add(i)
         elif e["kind"] == "model-removed":
             used.add(i)
-    rep.unused = [i for i in sym if i not in used]
+    rep.untracked_reclassified = [i for i in sym if i not in used and byid[i]["kind"] == "reclassified"
+                                  and byid[i]["var"] not in tv and byid[i]["var"] not in rv]
+    rep.unused = [i for i in sym if i not in used and i not in rep.untracked_reclassified]
     for n in rep.unaccounted:
         rep.warn([], "unaccounted", "%s differs between %s and R and no change-log entry explains it" % (n, label))
     return rep

@@ -154,7 +154,7 @@ setup, the Jacobian and the preconditioner, every step restarted at the first `d
   apply=True, quiet=False)` before the deck, `finish_restore(quiet=False)` after the deck's `bbb.allocate()` (it calls
   `allocate` itself first, so a deck without one works too; call it before reading a saved state), and
   `check_settings()` from any deck; each prints and returns a `Report` (`set`, `pending`, `deck`, `neutral`,
-  `routines_added`, `warnings`, `info`, `unaccounted`, `unused`, `messages`; `apply=False` plans only). Every line
+  `routines_added`, `warnings`, `info`, `unaccounted`, `unused`, `untracked_reclassified` (`reclassified` entries, such as C0251-C0253, whose variable neither snapshot tracks: not in `unused`, not in its count; T379), `messages`; `apply=False` plans only). Every line
   starts `UEDGE-COMPAT`, then the explaining entry ids (header, count and unaccounted lines have none); model-removed
   warnings come first after the report's header line, presumed-neutral additions as one count.
   - **T and R.** R is the installed `dev.json` (the build check keeps it equal to the build), T a tag's snapshot (the

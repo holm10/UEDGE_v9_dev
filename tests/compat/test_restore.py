@@ -90,6 +90,21 @@ def test_known_values(r, data):
     assert {"C0180", "C0182", "C0240"} <= set(rep.unused)  # cancelling pairs between the versions
 
 
+@pytest.mark.parametrize("tag", sorted(
+    f[:-5] for f in os.listdir(os.path.join(os.path.dirname(__file__), "..", "..", "src", "uedge", "compat", "data",
+                                            "snapshots")) if f.endswith(".json") and f != "dev.json"))
+def test_untracked_reclassified(r, data, tag):
+    """T379: C0251-C0253 (api.avgz, api.avgz2, api.xno: tracked -> derived, backfilled) are in no snapshot, so a
+    restore to any tag lists them in Report.untracked_reclassified, not in Report.unused."""
+    changes, exclusions, dev = data
+    rep = r.plan(r._load_snapshot(tag), dev, changes, exclusions, tag)
+    assert {"C0251", "C0252", "C0253"} <= set(rep.untracked_reclassified)
+    assert not set(rep.untracked_reclassified) & set(rep.unused)
+    byid = {e["id"]: e for e in changes["entries"]}
+    assert all(byid[i]["kind"] == "reclassified" for i in rep.untracked_reclassified)
+    assert "Report.untracked_reclassified" in str(rep)
+
+
 def test_unknown_tag(r):
     with pytest.raises(Exception) as e:
         r.restore_version("9.9.9", apply=False, quiet=True)
