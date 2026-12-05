@@ -2672,8 +2672,8 @@ ccc  - - - - - - - - - - - - - -
            elseif (istiwcix(ix) .eq. 4) then   #heat flux ~bcei*ti*elec_flux
              t0 = max(tg(ix,ny+1,1), temin*ev)
              fngyw=0.25*sqrt(8*t0/(pi*mg(1)))*ng(ix,ny,1)*sy(ix,ny)
-             yldot(iv2) = nurlxi*( feiy(ix,ny) - bceiw*ne(ix,ny)*
-     .                             vey(ix,ny)*sy(ix,ny)*ti(ix,ny+1) -
+             yldot(iv2) = nurlxi*( feiy(ix,ny) - bceiw*fniy(ix,ny,1)*
+     .                                                     ti(ix,ny+1) -
      .              cftiexclg*( bcenw*fniy(ix,ny,iigsp)*tg(ix,ny+1,1) +
      .                              cgengw*2.*tg(ix,ny+1,1)*fngyw ) ) /
      .                                       (vpnorm*ennorm*sy(ix,ny))
