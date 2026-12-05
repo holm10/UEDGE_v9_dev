@@ -1458,7 +1458,8 @@ c...   Caution: the wall source models assume gas species 1 only is inertial
                   if(fngysi(ix,1)+fngyi_use(ix,1) .ne. 0. 
      .                                           .and. matwalli(ix)==0.)
      .               yldot(iv1)= -nurlxg*(fniy(ix,0,ifld) - fngysi(ix,1) -
-     .                            fngyi_use(ix,1) ) / (vyn*sy(ix,0)* n0(ifld))
+     .                            fngyi_use(ix,1) + fng_alb - fng_chem ) /
+     .                                        (vyn*sy(ix,0)* n0(ifld))
                endif   # end if-test for core and p.f. boundaries
              else  # ifld is NOT inertial neutrals but still hydrogen ion
 c
@@ -2021,7 +2022,9 @@ c ... Include gas BC from sputtering by ions
                if(fngysi(ix,igsp)+fngyi_use(ix,igsp) .ne.0. 
      .                                            .and. matwalli(ix).eq.0.) 
      .                                            yldot(iv) = -nurlxg*
-     .                             ( fngy(ix,0,igsp) - fngysi(ix,igsp) )
+     .                             ( fngy(ix,0,igsp) - fngysi(ix,igsp) -
+     .                               fngyi_use(ix,igsp) + fng_alb - fng_chem +
+     .                               sputflxpf(ix,igsp) )
      .                                         / (vyn*sy(ix,0)*n0g(igsp))
             endif   # end if-test for core and p.f. boundaries
            endif    # End for if(isngon(igsp).eq.1) after do 275
@@ -2488,7 +2491,8 @@ c...   Caution: the wall source models assume gas species 1 only is inertial
                 endif
                 if(fngyso(ix,1)+fngyo_use(ix,1).ne.0. .and. matwallo(ix)==0.)
      .                        yldot(iv1) = nurlxg*( fniy(ix,ny,ifld) + 
-     .                                    fngyo_use(ix,1) + fngyso(ix,1) ) 
+     .                                    fngyo_use(ix,1) + fngyso(ix,1) -
+     .                                    fng_alb + fng_chem )
      .                                        / (vyn*sy(ix,ny)* n0(ifld))
             else
 
@@ -2776,7 +2780,8 @@ ccc
             if(fngyso(ix,igsp)+fngyo_use(ix,igsp).ne.0. 
      .                                          .and. matwallo(ix).eq.0) 
      .                   yldot(iv) = nurlxg*(fngy(ix,ny,igsp) +
-     .                         fngyo_use(ix,igsp) + fngyso(ix,igsp) ) 
+     .                         fngyo_use(ix,igsp) + fngyso(ix,igsp) -
+     .                         fng_alb + fng_chem + sputflxw(ix,igsp) )
      .                                      /(vyn*sy(ix,ny)* n0g(igsp))
           endif     # end if-test on isngonxy
  
