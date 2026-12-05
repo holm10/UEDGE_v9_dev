@@ -210,7 +210,9 @@ and `Variant blocks` after its `--variants all` run on a stand-in ruling (record
 
 `impact.py` never widens a declaration. Exit 3 (missed, unexpected, crash, an intermediate flag) goes to the owner,
 with the report's table (`impact.md`: family, configuration, defaults or variant, block, largest |diff|/tol, first
-differing intermediate, cells). It has two outcomes, and only two:
+differing intermediate, cells) and its Problems, one line per family, kind and problem across runs (the run count,
+the worst run and example variant ids; every run's problems in `impact.json`, T377). It has two outcomes, and only
+two:
 
 1. **The code is fixed** (the term was wrong, or reached a residual it should not), and the run repeated: the
    declaration is unchanged.

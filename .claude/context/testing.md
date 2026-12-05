@@ -635,11 +635,16 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   (each package's `*py*.so` and `uedgeC`) and the build record's `git_sha` and `git_dirty` (every extension's SHA-256
   changes at each build, even of a `bbb/`-only change, T263 probe). Refused (exit 1) when tests/yldot differs from
   REV's or the references at BASE, REV and in the working tree differ. Writes `impact.md` (the owner's table, the
-  variant counts per family, every problem with family, run, block, largest |diff|/tol, first intermediate and cells)
-  and `impact.json` (working documents, never committed), and prints `Impact: <declaration> diff diff exit <code>
-  sha256 <digest of impact.md>`. Exit 3 = owner; also a declared configuration that no base run of a family with a
-  primary block judged, and an empty `Description`. One run with the full-store variants (7,772 runs per build, measured
-  before sf105_imp6 was added, at 70495819, ten families) took 7 min
+  variant counts per family, and the problems grouped: one line per family, kind and problem text across runs and
+  configurations, with the run count, the configurations, the largest |diff|/tol and the run that has it, the
+  defaults' first intermediate, that run's cells and up to three example variant ids; flags and base-run exclusions
+  one line each; T377, `impact.grouped_problems`) and `impact.json` (every run's problems; owner, 2026-12-04: the
+  per-run list is there only) (working documents, never committed), and prints `Impact: <declaration> diff diff exit
+  <code> sha256 <digest of impact.md>`. The digest covers the grouped form: a report written before T377 has another
+  digest for the same verdicts (T374 run 1a: 2,038 per-run problem lines in one guard set became 8). Exit 3 = owner;
+  also a declared configuration that no base run of a family with a primary block judged, and an empty
+  `Description`. One run with the full-store variants (7,772 runs per build, measured before sf105_imp6 was added,
+  at 70495819, ten families) took 7 min
   17 s at `--jobs 8` on macOS arm64, two builds of about 87 s each (T263 smoke run, 2026-11-29); after the rebase (eleven
   families) an api change with `--variants none` took 196 s at `--jobs 6`; 16 runs at `--jobs 6`
   took 463-631 s each (T263 S2/S3). Declarations translated from a mutation header describe the defaults only:

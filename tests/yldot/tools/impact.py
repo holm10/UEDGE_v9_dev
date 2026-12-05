@@ -916,8 +916,67 @@ def fmt_ratio(x):
     return "-" if x is None else "{:.3g}".format(x)
 
 
+def without_config(p):
+    """A problem's text without its leading configuration (judge_run starts each text with it: "{config} {part}:
+    ...", "{config}: {status}: ..."), so the same block, part and reason read the same in every configuration."""
+    text, config = p["text"], p.get("config", "")
+    if config and text.startswith(config) and text[len(config):len(config) + 1] in (" ", ":"):
+        return text[len(config):].lstrip(": ")
+    return text
+
+
+def plural(n, word):
+    return "{} {}{}".format(n, word, "" if n == 1 else "s")
+
+
+def grouped_problems(family, runs):
+    """The Problems lines of one family's runs ({"defaults" | variant id: judge_run}, in judge's order), one per (kind,
+    problem text without its configuration): the run count, the configurations, the largest |diff|/tol and the run
+    that has it, the defaults' first intermediate, the cells of that run and up to three example variant ids (T377;
+    owner, 2026-12-04: every run's problems are in impact.json only)."""
+    groups = {}
+    for name, run in runs.items():
+        for p in run["problems"]:
+            g = groups.setdefault((p["kind"], without_config(p)), {"runs": [], "configs": set(), "worst": (p, name),
+                                                                    "inter": {}})
+            if name not in g["runs"]:
+                g["runs"].append(name)
+            if p.get("config"):
+                g["configs"].add(p["config"])
+            worst = g["worst"][0].get("ratio")
+            if p.get("ratio") is not None and (worst is None or p["ratio"] > worst):
+                g["worst"] = (p, name)
+            if name == "defaults" and p["kind"] == "unexpected" and p.get("block") and p.get("intermediate"):
+                g["inter"][p.get("config", "")] = p["intermediate"]
+    lines = []
+    for (kind, text), g in groups.items():
+        variants = [n for n in g["runs"] if n != "defaults"]
+        who = " and ".join((["defaults"] if "defaults" in g["runs"] else []) +
+                           ([plural(len(variants), "variant")] if variants else []))
+        out = "- {} {}: {}: {} ({})".format(family, kind, text, plural(len(g["runs"]), "run"), who)
+        if g["configs"]:
+            out += ", {} {}".format("config" if len(g["configs"]) == 1 else "configs", ", ".join(sorted(g["configs"])))
+        p, name = g["worst"]
+        if kind == "unexpected" and p.get("block"):
+            out += "; largest |diff|/tol {} in {} ({})".format(fmt_ratio(p.get("ratio")), name, p.get("config", ""))
+            values = sorted(set(g["inter"].values()))
+            if len(values) == 1:
+                out += "; first intermediate {} (defaults)".format(values[0])
+            elif values:
+                out += "; first intermediate (defaults) {}".format(", ".join(
+                    "{} {}".format(c, x) for c, x in sorted(g["inter"].items())))
+            if p.get("cells"):
+                out += "; cells {}".format(p["cells"][:12])
+        if variants:
+            out += "; e.g. {}{}".format(", ".join(variants[:3]), " and {} more".format(len(variants) - 3)
+                                        if len(variants) > 3 else "")
+        lines.append(out)
+    return lines
+
+
 def markdown(d, results, meta):
-    """The owner's table (one per change), the variant summary per family and every problem."""
+    """The owner's table (one per change), the variant summary per family and every problem, grouped per family, kind
+    and problem across runs and configurations (grouped_problems); every run's problems are in impact.json."""
     fams = list(results)
     lines = ["# Impact: {} ({})".format(d.guard, d.source), "",
              "Change {} against base {}; declared families {}; check {}; configs {}.".format(
@@ -960,17 +1019,9 @@ def markdown(d, results, meta):
             count["excluded"], nj))
     probs = []
     for f in fams:
+        probs += grouped_problems(f, results[f]["runs"])
         for name, run in results[f]["runs"].items():
             what = "defaults" if name == "defaults" else "variant {}".format(name)
-            for p in run["problems"]:
-                extra = ""
-                if p["kind"] == "unexpected" and p.get("block"):
-                    extra = " (largest |diff|/tol {}{}{})".format(
-                        fmt_ratio(p.get("ratio")), "; first intermediate {}".format(p["intermediate"])
-                        if name == "defaults" and p.get("intermediate") else "",
-                        "; cells {}".format(p["cells"][:12]) if p.get("cells") else "")
-                probs.append("- {} {} ({}): {}: {}{}".format(f, what, p.get("config", ""), p["kind"], p["text"],
-                                                             extra))
             for flag in run["flags"]:
                 probs.append("- {} {}: flag: {}".format(f, what, flag))
             if run["base"] and run["excluded"]:
@@ -979,7 +1030,8 @@ def markdown(d, results, meta):
         probs.append("- declaration: missed: {}".format(p))
     excluded = ["- {} {}: {}".format(f, n, "; ".join(x["excluded"])) for f in fams
                 for n, x in results[f]["runs"].items() if x["excluded"] and not x["base"]]
-    lines += ["", "## Problems", ""] + (probs or ["none"])
+    lines += ["", "## Problems", ""] + (["One line per family, kind and problem across runs and configurations; every "
+                                         "run's problems are in impact.json.", ""] + probs if probs else ["none"])
     if excluded:
         lines += ["", "## Excluded by the baseline (not attributed to the change)", ""] + excluded
     derived = ["- {} {}: {}".format(f, n, "; ".join(x["derived"])) for f in fams

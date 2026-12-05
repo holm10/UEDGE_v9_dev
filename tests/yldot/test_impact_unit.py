@@ -857,11 +857,102 @@ def test_markdown_names_every_unexpected_block():
                "fb": impact.judge(d, "fb", {"defaults": run(yldot={"te[1]": [[1, 1]], "ni[2]": [[4, 4]]},
                                                             intermediate="resco")}, {"defaults": run()})}
     md = impact.markdown(d, results, {"base": "b" * 40, "change": "c" * 40})
-    assert "fa variant set:a-b (steady): unexpected: steady yldot: ti[1] fired outside primary and coupled" in md
-    assert "fb defaults (steady): unexpected: steady yldot: ni[2] fired outside" in md
-    assert "first intermediate resco" in md and "cells [[4, 4]]" in md
+    assert ("- fa unexpected: yldot: ti[1] fired outside primary and coupled: 1 run (1 variant), config steady; "
+            "largest |diff|/tol 5 in set:a-b (steady); cells [[1, 1]]; e.g. set:a-b\n") in md
+    assert ("- fb unexpected: yldot: ni[2] fired outside primary and coupled: 1 run (defaults), configs steady, "
+            "timestep; largest |diff|/tol 5 in defaults (steady); first intermediate resco (defaults); "
+            "cells [[4, 4]]\n") in md
     assert "| fa | 3 | 1 | 1 | 1 | 0 | 0 | 0 | MARGINAL 2 |" in md
     json.dumps(results)  # the result is JSON as written to impact.json
+
+
+# T377: impact.md groups a family's problems per kind and problem text across runs and configurations
+
+
+def rated(configs, yldot=None, ratio=5.0, intermediate=None, flag=None):
+    """run() with the parts' |diff|/tol set to ratio."""
+    return {c: {"status": "ok", "parts": {"yldot": part(yldot, ratio), "flag difference": part(flag, ratio)},
+                "intermediate": intermediate} for c in configs}
+
+
+def problems_section(md):
+    section = md[md.index("## Problems"):].split("\n## ")[0]
+    return [line for line in section.splitlines() if line.startswith("- ")]
+
+
+def test_markdown_groups_runs_per_block():
+    """T374 run 1a's shape: one planted block fires in the defaults and every variant; one line, not one per run."""
+    both = {"te[1]": [[1, 1]], "ti[1]": [[1, 1], [2, 1]]}
+    runs = {"defaults": rated(("steady", "timestep"), both, 2.0, intermediate="seic")}
+    runs.update({"set:v{:02d}".format(i): rated(("steady",), both, 10.0 + i, "segc") for i in range(40)})
+    r = judged(block(), "fa", runs)
+    assert sum(len(x["problems"]) for x in r["runs"].values()) == 42  # impact.json keeps every run's problems
+    md = impact.markdown(decls(block())[0], {"fa": r}, {"base": "b" * 40, "change": "c" * 40})
+    assert problems_section(md) == [
+        "- fa unexpected: yldot: ti[1] fired outside primary and coupled: 41 runs (defaults and 40 variants), configs "
+        "steady, timestep; largest |diff|/tol 49 in set:v39 (steady); first intermediate seic (defaults); cells "
+        "[[1, 1], [2, 1]]; e.g. set:v00, set:v01, set:v02 and 37 more"]
+    assert "every run's problems are in impact.json" in md and "variant set:v" not in md
+    json.dumps(r)
+
+
+TI = {"ti[1]": [[1, 1]]}
+
+
+def test_markdown_keeps_flag_excluded_and_declaration_lines():
+    """Flags, the base run's excluded configurations and declaration problems stay one line each, after the groups."""
+    text = block(Intermediate="segc", Configs="steady")
+    runs = {"defaults": rated(("steady", "timestep"), dict(TE, **TI), intermediate="seic")}
+    baseline = {"defaults": dict(rated(("steady",)), timestep={"status": "crash", "message": "boom"})}
+    r = judged(text, "fa", runs, baseline)
+    md = impact.markdown(decls(text)[0], {"fa": r}, {"base": "b", "change": "c", "declaration_problems": ["x"]})
+    got = problems_section(md)
+    assert got[0].startswith("- fa unexpected: yldot: ti[1] fired outside primary and coupled: 1 run (defaults)")
+    assert got[1:] == ["- fa defaults: flag: steady: first differing intermediate seic, expected segc",
+                       "- fa defaults (base): excluded: timestep: baseline crash: boom", "- declaration: missed: x"]
+
+
+@pytest.mark.parametrize("over, runs, want", [
+    ({}, {"defaults": rated(("steady",), dict(TE, **TI)), "set:a": rated(("steady",), dict(TE, **{"ni[2]": [[3, 3]]}))},
+     ["- fa unexpected: yldot: ti[1] fired outside primary and coupled: 1 run (defaults)",
+      "- fa unexpected: yldot: ni[2] fired outside primary and coupled: 1 run (1 variant)"]),  # another block
+    ({"Check": "yldot, flag difference"},
+     {"defaults": rated(("steady",), dict(TE, **TI)), "set:a": rated(("steady",), TE, flag=TI)},
+     ["- fa unexpected: yldot: ti[1] fired outside primary and coupled: 1 run (defaults)",
+      "- fa unexpected: flag difference: ti[1] fired outside primary and coupled: 1 run (1 variant)"]),  # another part
+    ({"Configs": "steady"}, {"defaults": rated(("steady", "timestep"), dict(TE, **TI))},
+     ["- fa unexpected: yldot: ti[1] fired outside primary and coupled: 1 run (defaults), config steady",
+      "- fa unexpected: yldot: te[1] fired in a configuration Configs does not name: 1 run (defaults), config "
+      "timestep",
+      "- fa unexpected: yldot: ti[1] fired in a configuration Configs does not name: 1 run (defaults), config "
+      "timestep"]),  # another reason for the same block
+    ({}, {"defaults": rated(("steady",), TE), "set:a": {"steady": {"status": "crash", "message": "A"}},
+          "set:b": {"steady": {"status": "crash", "message": "A"}},
+          "set:c": {"steady": {"status": "crash", "message": "B"}}},
+     ["- fa crash: crash: A: 2 runs (2 variants), config steady; e.g. set:a, set:b",
+      "- fa crash: crash: B: 1 run (1 variant), config steady; e.g. set:c"]),  # crash messages
+    ({}, {"defaults": rated(("steady", "timestep"))},
+     ["- fa missed: yldot: primary ['te[1]'] did not fire: 1 run (defaults), configs steady, timestep"]),  # missed
+])
+def test_markdown_groups_apart(over, runs, want):
+    """Problems of another block, part, reason or message, and a missed primary, keep lines of their own."""
+    text = block(**over)
+    baseline = {n: rated(tuple(r)) for n, r in runs.items()}  # quiet in the configurations each run has
+    md = impact.markdown(decls(text)[0], {"fa": judged(text, "fa", runs, baseline)}, {"base": "b", "change": "c"})
+    got = problems_section(md)
+    assert len(got) == len(want) and all(g.startswith(w) for g, w in zip(got, want)), got
+
+
+@pytest.mark.parametrize("text, config, want", [
+    ("steady yldot: ti[1] fired outside primary and coupled", "steady",
+     "yldot: ti[1] fired outside primary and coupled"),
+    ("timestep: crash: boom", "timestep", "crash: boom"),
+    ("steady: the equation layout changed: x", "steady", "the equation layout changed: x"),
+    ("steadyx yldot: ti[1]", "steady", "steadyx yldot: ti[1]"),  # a longer word is not the configuration
+    ("yldot: ti[1]", "", "yldot: ti[1]"),
+])
+def test_without_config(text, config, want):
+    assert impact.without_config({"text": text, "config": config}) == want
 
 
 def test_references_problem(tmp_path):
