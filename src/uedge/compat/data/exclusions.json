@@ -3,6 +3,7 @@
   "derived": {
    "aph.cdeldkpt": {"basis": "static, no attribute, written in setup: aph/aphread.m:845", "group": "Rtcrumpet"},
    "aph.cdelekpt": {"basis": "static, no attribute, written in setup: aph/aphread.m:858", "group": "Rtcrumpet"},
+   "aph.cdkpt": {"basis": "dynamic, no attribute, written by the code (run 2,setup 2) stages ueinit; group role", "group": "Rtcrumpet"},
    "aph.cdrefmax": {"basis": "static, no attribute, written in setup: aph/aphread.m:844", "group": "Rtcrumpet"},
    "aph.cdrefmin": {"basis": "static, no attribute, written in setup: aph/aphread.m:843", "group": "Rtcrumpet"},
    "aph.cerefmax": {"basis": "static, no attribute, written in setup: aph/aphread.m:857", "group": "Rtcrumpet"},
@@ -228,7 +229,6 @@
    "bbb.uedge_ver": {"basis": "set at import from src/uedge/VERSION (src/uedge/__init__.py:55-56,70,105)", "group": "Ident_vars"}
   },
   "output": {
-   "aph.cdkpt": {"basis": "dynamic, no attribute, written by the code (run 2,setup 2) stages ueinit; group role", "group": "Rtcrumpet"},
    "aph.cekpt": {"basis": "dynamic, no attribute, written by the code (run 2,setup 2) stages ueinit; group role", "group": "Rtcrumpet"},
    "aph.crmarate": {"basis": "dynamic, no attribute, written by the code (run 2,setup 2); group role", "group": "Rtcrumpet"},
    "aph.crmdiss": {"basis": "dynamic, no attribute, written by the code (run 2,setup 2); group role", "group": "Rtcrumpet"},
