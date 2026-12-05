@@ -32,7 +32,7 @@ AIUE-216).
   `continuation_solve` (`.claude/context/python-layer.md` → Solvers). A hand-written `exmain` loop recomputes setup,
   Jacobian and preconditioner on every call and cost T21 about 45 min for four steps of about 1e-8 s.
 - **Several cases in one Python process** behave differently from a fresh process, by design (owner, 2026-10-21). Check a multi-case run against a fresh process:
-  - A second deck's grid is read only if `bbb.newgeo = 1` is set before its `exmain`. `ueinit` sets `newgeo = 0` after reading a grid (`bbb/odesetup.m:1199-1201`) and the decks never set it, so without it the new state runs on the old mesh.
+  - A second deck's grid is read only if `bbb.newgeo = 1` is set before its `exmain`. `ueinit` sets `newgeo = 0` after reading a grid (`bbb/odesetup.m:1197-1199`) and the decks never set it, so without it the new state runs on the old mesh.
   - Settings the first deck sets and the second does not reset carry over. Example: nonog's `com.isnonog = 1` carried into orthogonal_unittest gives fnrm 1.35 vs 0.128 fresh, with the state copied exactly. When only the mesh should differ, use one deck for both cases.
   - With the default `isgindx = 1` (`bbb/bbb.v:3084`), the normalised mesh `xnrm`/`ynrm` is built from the indices only (`bbb/geometry.m:2795-2823`; `isgindx = 0` uses true distances). Two gridue files with the same nx, ny and X-point indices give identical `xnrm`/`ynrm`, however different their geometry. Interpolation onto a stretched mesh is not a supported path.
   - To compare two decks' inputs, run `bbb.allocate()` on both first (owner, 2026-10-28, AIUE-191). `allocate` runs `setwallbcarrays` (`bbb/odesetup.m:319`), which fills the
@@ -44,7 +44,7 @@ AIUE-216).
 ## Model layout
 
 - **Inertial neutrals (`isupgon(1) = 1`) live in the ion arrays** (owner, 2026-10-22). Indices here are Fortran (1-based):
-  - The hydrogenic atoms are ion species `iigsp`, the hydrogenic slot with `zi = 0` (`bbb/odesetup.m:927-928`; `ifld = 2` in large_dd2c, dnull_imp2 and imp7, probed). Their density is `ni(,,iigsp)` under `isnion(iigsp)`, their parallel velocity `up(,,iigsp)` under `isupon(iigsp)`.
+  - The hydrogenic atoms are ion species `iigsp`, the hydrogenic slot with `zi = 0` (`bbb/odesetup.m:925-926`; `ifld = 2` in large_dd2c, dnull_imp2 and imp7, probed). Their density is `ni(,,iigsp)` under `isnion(iigsp)`, their parallel velocity `up(,,iigsp)` under `isupon(iigsp)`.
   - `ng(,,1)` is a copy of `ni(,,iigsp)` (`bbb/convert.m:282-284`), so `isngon(1) = 0` does not mean the atoms are not evolved.
   - Atom temperature: `istgon(1) = 1` evolves `tg(,,1)` separately; `istgon(1) = 0` sets it from `ti`, whose equation is then a common ion and atom energy equation.
   - Saved states hold the copies: `ngs(,,1) = nis(,,iigsp)` and, with `istgon(1) = 0`, `tgs(,,1) = tis`, bit for bit (every yldot state checked, AIUE-91).

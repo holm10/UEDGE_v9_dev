@@ -3689,14 +3689,6 @@ mombalni(ix:integer, ix1:integer, iy:integer)   subroutine
      # in ix          index
      # in iy          index
      # out ix1      result
-###fluxsurfav1(inarray:real)    real function
-     #  calcs flux surface average of 1D array inarray(ixpt1+1:ixpt2)
-     #  Inarray dimensions nx*ny, distributed to processors if parallel
-     # in inarray(*)       1-D flux array
-###fluxsurfav2(inarray:real)   real function
-     # calcs flux surface average of 2D array inarray.
-     #  Inarray dimensions nx*ny, distributed to processors if parallel
-     # in inarray(*,*)     2-D flux array
 ###interptrans()                                   subroutine
      # Deduces(interprets) radial transport coeff. from present profiles
      # Model is only applicable in core region; assumes plasma flux functions

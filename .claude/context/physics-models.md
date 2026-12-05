@@ -30,16 +30,16 @@ exists before proposing something new.
 | Potential | `isphion` `bbb/bbb.v:226` | off | `calc_currents` `bbb/pandf_potencur.m:39`, `calc_fqp` `bbb/pandf_potencur.m:313` | `calc_potential_residuals` `bbb/pandf_potencur.m:650` |
 
 Boundary conditions for all equations: `bouncon` `bbb/pandf_boundary.m:4`, which dispatches to
-`iwall_boundary`, `owall_boundary`, `left_boundary` and `right_boundary` (`bbb/pandf_boundary.m:1302`).
+`iwall_boundary`, `owall_boundary`, `left_boundary` and `right_boundary` (`bbb/pandf_boundary.m:1188`).
 Every selector, its options and the known issues: `boundary-conditions.md`.
 
 ## Models
 
 | Model | Switches (`bbb/bbb.v`) | Default | Main code | Spec |
 |---|---|---|---|---|
-| Inertial (parallel-momentum) neutrals | `isupgon` `bbb/bbb.v:221` (most code tests only `isupgon(1)`); the atoms become ion species `iigsp` (`bbb/odesetup.m:927-928`), evolved under `isnion(iigsp)` and `isupon(iigsp)`, with `ng(,,1)` a copy of `ni(,,iigsp)` (`bbb/convert.m:282-284`); atom temperature `tg(,,1)` evolved if `istgon(1) = 1` (`bbb/bbb.v:225`), else set from `ti` (owner, 2026-10-22; `uedge-gotchas.md` → Model layout) | off | `bbb/pandf_gas_continuity.m`, `bbb/pandf_plasma_momentum.m` | pre-spec |
+| Inertial (parallel-momentum) neutrals | `isupgon` `bbb/bbb.v:221` (most code tests only `isupgon(1)`); the atoms become ion species `iigsp` (`bbb/odesetup.m:925-926`), evolved under `isnion(iigsp)` and `isupon(iigsp)`, with `ng(,,1)` a copy of `ni(,,iigsp)` (`bbb/convert.m:282-284`); atom temperature `tg(,,1)` evolved if `istgon(1) = 1` (`bbb/bbb.v:225`), else set from `ti` (owner, 2026-10-22; `uedge-gotchas.md` → Model layout) | off | `bbb/pandf_gas_continuity.m`, `bbb/pandf_plasma_momentum.m` | pre-spec |
 | Molecular hydrogen | `ishymol` `bbb/bbb.v:152` (needs `nhgsp=2`); CRUMPET rates `ismolcrm` `bbb/bbb.v:257` | off; CRUMPET on | `bbb/pandf_gas_*.m`, `bbb/pandf_plasma_energy.m`, `bbb/oderhs.m` | pre-spec |
-| Impurities (fixed fraction / multi-charge-state) | `isimpon` `bbb/bbb.v:3882` | off | `api/` (rates, sputtering, `fmombal`), `bbb/pandf_plasma_momentum.m`, `bbb/pandf_plasma_energy.m` | pre-spec |
+| Impurities (fixed fraction / multi-charge-state) | `isimpon` `bbb/bbb.v:3874` | off | `api/` (rates, sputtering, `fmombal`), `bbb/pandf_plasma_momentum.m`, `bbb/pandf_plasma_energy.m` | pre-spec |
 | Volume recombination | `isrecmon` `bbb/bbb.v:62`, `cfrecom` `bbb/bbb.v:65` | off | `bbb/pandf_plasma_continuity.m`, `bbb/pandf_plasma_energy.m` | pre-spec |
 | Drifts: E×B, ∇B, diamagnetic, B×∇T | `cf2ef` `bbb/bbb.v:357`, `cfyef` `bbb/bbb.v:358`, `cftef` `bbb/bbb.v:359`, `cf2bf` `bbb/bbb.v:360`, `cfydd` `bbb/bbb.v:371`, `cfbgt` `bbb/bbb.v:353` | off (0.) | `calc_driftterms` `bbb/pandf_potencur.m:1254` | pre-spec |
 | Potential from toroidal momentum balance | `isnewpot` `bbb/bbb.v:233` | off | `bbb/pandf_potencur.m`, `bbb/pandf_boundary.m` | pre-spec |

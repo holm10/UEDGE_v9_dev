@@ -1034,120 +1034,6 @@ c        with smooth transition to standard algorithm
       end
 c **** End of Function kappa  *************
 
-c -----------------------------------------------------------------
-      real function fluxsurfav2(inarray)
-c    returns the flux surface average of 2D inarray (dimensioned nx by ny)
-c       at the core boundary, averaged over
-c     the core flux surface
-
-      implicit none
-
-c_mpi      Use(MpiVars)  #module defined in com/mpivarsmod.F.in
-      Use(Dim)                  # nx,ny
-      Use(Xpoint_indices)       # ixpt1, ixpt2
-      Use(Indices_domain_dcl)   # iymnbcl, nx_loc,ny_loc
-      Use(Npes_mpi)             # npes
-      Use(Comgeo)               # vol, volv
-
-      integer ifake  #forces Forthon scripts to put implicit none above here
-CC c_mpi      include 'mpif.h'
-
-c_mpi      integer typeind, ierr, status(MPI_STATUS_SIZE)
-c_mpi      data typeind/1/
-c    Assuming nx, ny are resized to be the same as nx_loc,ny_loc, per TDR.
-      real inarray(0:nx,0:ny)
-      real sumarr(2),gsumarr(2)
-      integer ibeg,iend,i
-c    sumarr(1) will be numerator, sumarr(2) will be denominator
-      sumarr(1) = 0.
-      sumarr(2) = 0.
-      fluxsurfav2 = 0.
-c    only calculate something if this domain touches the inner boundary.
-c    Following coding makes use of min(ixpt1) = 0.
-      if (iymnbcl == 1) then
-           ibeg = ixpt1(1)+1
-           iend = min(ixpt2(1),nx)
-c         only calculate something if this domain is in the core, in which case ibeg <= iend
-           if (iend >= ibeg) then
-              do i = ibeg,iend
-                  sumarr(1) = sumarr(1)+volv(i,0)*inarray(i,0)
-                  sumarr(2) = sumarr(2) + vol(i,0)
-              enddo
-           endif
-       endif
-c    copy so we have a result if we are not parallel
-      gsumarr(1) = sumarr(1)
-      gsumarr(2) = sumarr(2)
-c    Sum results from all processors if in parallel
-c_mpi      if(npes > 1) then
-c_mpi        call mpi_allreduce(sumarr,gsumarr,2,MPI_DOUBLE_PRECISION,MPI_SUM,
-c_mpi     .     uedgeComm,ierr)
-c  JRC: 11nov09: Do NOT USE MPI_COMM_WORLD
-cc_mpi     .     MPI_COMM_WORLD,ierr)
-c_mpi      endif
-      if (gsumarr(2) == 0) return
-      fluxsurfav2 = gsumarr(1)/gsumarr(2)
-      return
-      end
-
-c------End of function fluxsurfav2
-
-c----------------------------------------------------------------------------
-      real function fluxsurfav1(inarray)
-c    returns the flux surface average of 1D inarray which runs from global ixpt1(1)+1 to ixpt2(1)
-c       at the core boundary, averaged over the core flux surface
-c    For running in parallel, the array runs from ixpt1(1)+1 to iend = min(ixpt2(1),nx).
-c    Coding below uses current convention that ixpt1 = 0 if x point is to left of this domain
-
-      implicit none
-
-c_mpi      Use(MpiVars)  #module defined in com/mpivarsmod.F.in
-      Use(Dim)                  # nx,ny
-      Use(Indices_domain_dcl)   # iymnbcl, nx_loc,ny_loc
-      Use(Xpoint_indices)       # ixpt1, ixpt2
-      Use(Npes_mpi)             # npes
-      Use(Comgeo)               # vol, volv
-
-      integer ifake  #forces Forthon scripts to put implicit none above here
-CC c_mpi      include 'mpif.h'
-c_mpi      integer typeind, ierr, status(MPI_STATUS_SIZE)
-c_mpi      data typeind/1/
-c    Assuming nx, ny are resized to be the same as nx_loc,ny_loc, per TDR
-cc      real inarray(ixpt1(1)+1:ixpt2(1))
-      real inarray(*)
-      real sumarr(2),gsumarr(2)
-      integer ibeg,iend,i
-c    sumarr(1) will be numerator, sumarr(2) will be denominator
-      sumarr(1) = 0.
-      sumarr(2) = 0.
-      fluxsurfav1 = 0.
-c    only calculate something if this domain touches the inner boundary.
-      if (iymnbcl == 1) then
-           ibeg = ixpt1(1)+1
-           iend = min(ixpt2(1),nx)
-c         only calculate something if this domain is in the core, in which case ibeg <= iend
-           if (iend >= ibeg) then
-              do i = ibeg,iend
-                  sumarr(1) = sumarr(1)+volv(i,0)*inarray(i)
-                  sumarr(2) = sumarr(2) + vol(i,0)
-              enddo
-           endif
-       endif
-c    copy so we have a result if we are not parallel
-      gsumarr(1) = sumarr(1)
-      gsumarr(2) = sumarr(2)
-c    Sum results from all processors if in parallel
-c_mpi      if(npes > 1) then
-c_mpi        call mpi_allreduce(sumarr,gsumarr,2,MPI_DOUBLE_PRECISION,MPI_SUM,
-c_mpi     .     uedgeComm,ierr)
-c  JRC: 11nov09: Do NOT USE MPI_COMM_WORLD
-cc_mpi     .     MPI_COMM_WORLD,ierr)
-c_mpi      endif
-      if (gsumarr(2) == 0) return
-      fluxsurfav1 = gsumarr(1)/gsumarr(2)
-      return
-      end
-
 c----------------------------------------------------------------------c
 c------------------------------------------------------------------------
       subroutine outwallflux
@@ -3340,6 +3226,7 @@ cc              endif
            fqpsate = 0.
 	   kappal(iy,jx) = 3.  # some default of e*phi/Te - used for sputtering
         endif
+c ... isphion2 is 0 or 1: ueinit refuses isphion with isphiofft (T130)
         isphion2 = isphion + isphiofft
         bcel(iy,jx) = (1-newbcl(jx)*isphion2) * bcee
      .              + newbcl(jx)*isphion2 * (2. + kappal(iy,jx))
@@ -4068,6 +3955,7 @@ cccTDR            if ((isnewpot==1) .and. ((iy==1) .or. (iy==ny))) then
            fqpsate = 0.
 	   kappar(iy,jx) = 3.  # estimate for e*phi/Te; may be used for sputtering
         endif
+c ... isphion2 is 0 or 1: ueinit refuses isphion with isphiofft (T130)
         isphion2 = isphion + isphiofft
         bcer(iy,jx) = (1-newbcr(jx)*isphion2) * bcee
      .              + newbcr(jx)*isphion2 * (2. + kappar(iy,jx))
