@@ -2707,7 +2707,7 @@ c... BC for neutral gas temperature/energy at iy=ny+1
               yldot(iv) = nurlxg*(tgwall(igsp)*ev-tg(ix,ny+1,igsp))/
      .                                                    (temp0*ev)
             elseif (istgwcix(ix,igsp) == 1)    # extrapolation
-              tbound = tg(ix,ny,igsp) + gyf(ix,ny)*
+              tbound = tg(ix,ny,igsp) + gyf(ix,ny-1)*
      .                     (tg(ix,ny,igsp)-tg(ix,ny-1,igsp))/gyf(ix,ny)
               tbound = max(tbound, 0.25*tbmin*ev)  #tbmin=.1 eV
               yldot(iv) = nurlxg *(tbound - tg(ix,ny+1,igsp))/(temp0*ev)
