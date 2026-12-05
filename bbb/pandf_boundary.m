@@ -1555,8 +1555,9 @@ c     the adjacent cells.
                         yldot(iv) = nurlxn*(ncore(iimp)-ni(ix,0,iimp))/
      .                                                         n0(iimp)
                      endif
-                  elseif (isnicore(iimp) .eq. 3) then # set integr. flux, const ni 
-                     yldot(iv1) = nurlxn*( ni(ix,0,iimp) -
+                  elseif (isnicore(iimp) .eq. 3) then # const ni; ion outflux
+                                      # = curcore/qe, no neutral term (T331)
+                     yldot(iv) = -nurlxn*( ni(ix,0,iimp) -
      .                                 ni(ixp1(ix,0),0,iimp) ) / n0(iimp)
                      if (ix.eq.ix_fl_bc) then
                         ii=ixc1
@@ -1566,7 +1567,7 @@ c     the adjacent cells.
                           fniytotc=fniytotc+fniy(ii,0,iimp)-fniycbo(ii,iimp)
                           if (ii==ix_fl_bc) break
                         enddo
-                        yldot(iv1)= -nurlxn*(qe*fniytotc-
+                        yldot(iv)= -nurlxn*(qe*fniytotc-
      .                               curcore(iimp))/(qe*vpnorm*n0(iimp))
                      endif
                   elseif (isnicore(iimp) .eq. 4) then  # use bndry impur source
