@@ -2482,7 +2482,7 @@ c...   Caution: the wall source models assume gas species 1 only is inertial
      .                                                           n0(ifld)
                   elseif (recycwot(ix,1) .le. 0.) then  # treat recycwot as albedo
                     yldot(iv1) = nurlxg*( fniy(ix,ny,ifld) -
-     .                     (1+recycwot(ix,1))*ni(ix,ny+1,ifld)*vyn*sy(ix,ny) )/
+     .                     (1+recycwot(ix,1))*nharmave*vyn*sy(ix,ny) )/
      .                                            (vyn*n0(ifld)*sy(ix,ny))
                   endif 
                 endif
