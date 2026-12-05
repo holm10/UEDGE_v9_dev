@@ -2339,8 +2339,8 @@ c ... isutcore sets phi(ixmp,1) BC
                    yldot(iv1) = -nurlxp*( (ey(ix,1)-ey(ix,0))*gy(ix,1) -
      .                                   (ey(ix,2)-ey(ix,1))*gy(ix,2) )/
      .                                                  (gy(ix,1)*temp0)
-                 elseif (iphibcc==2 .or. iphibcc==3) then
-                   yldot(iv1)=-nurlxp*(ey(ix,0)-eycore)/(gyf(ix,0)*temp0)
+                 elseif (iphibcc==2 .or. iphibcc==3) then  # sign: llnl/UEDGE#123
+                   yldot(iv1)=nurlxp*(ey(ix,0)-eycore)/(gyf(ix,0)*temp0)
                  else  # any iphibcc > 3 uses isutcore BC at ix=ixmp
                    if (isutcore .eq. 0) then # flux-ave R*n*m*uz = lzcore
                      yldot(iv1)=-nurlxp*(uztotc -
