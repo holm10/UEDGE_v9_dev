@@ -2469,7 +2469,7 @@ c...   Caution: the wall source models assume gas species 1 only is inertial
      .                 fngyo_use(ix,1)+fngyso(ix,1) - (
      .                          1-albedoo(ix,1) 
      .                          + (1-recycwot(ix,1))*albedoo(ix,1) 
-     .                      )*nharmave*vyn*sy(ix,0)
+     .                      )*nharmave*vyn*sy(ix,ny)
      .                      - (1-recycwot(ix,1))*fniy(ix,ny,2)+ fng_chem ) / 
      .                                          (vyn*n0(ifld)*sy(ix,ny))
                         else
