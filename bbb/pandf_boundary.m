@@ -1880,7 +1880,7 @@ ccc     .             (vpnorm*ennorm*sy(ix,0))
                  yldot(iv2) = -nurlxi*( feiy(ix,0) - bceiw*fniy(ix,0,1)*
      .                                                        ti(ix,0) -
      .                     cftiexclg*( bcenw*fniy(ix,0,iigsp)*tg(ix,0,1) -
-     .                                cgengw*2.*tg(ix,0,iigsp)*fngyw ) ) /
+     .                                cgengw*2.*tg(ix,0,1)*fngyw ) ) /
      .                                          (vpnorm*ennorm*sy(ix,0))
                endif
             endif   # end if-test for core and p.f. boundaries
