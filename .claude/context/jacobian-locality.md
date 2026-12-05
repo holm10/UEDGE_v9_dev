@@ -15,8 +15,8 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
 - **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-248`) sets them (`bbb/pandf.m:67-77`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
-  (`bbb/bbb.v:1112-1114`).
-- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1115`), a column with `yc − yinc ≤ 0` uses
+  (`bbb/bbb.v:1124-1126`).
+- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1127`), a column with `yc − yinc ≤ 0` uses
   the **whole** ix range (`bbb/pandf.m:53-66`), because the integrated core-flux boundary condition couples every ix
   there.
 - **What can go wrong.** Any term whose stencil reaches beyond the window misses part of the coupling, and so does any
@@ -57,9 +57,9 @@ perturbed cell.
    are inside the window, but one array on the path is recomputed over a narrower range:
    - `fqp` at a plate face is extrapolated from the next face, `bbb/pandf_potencur.m:503-509` (left: `pre` and `te` at
      `ixlb+2`) and `bbb/pandf_potencur.m:527-533` (right: cell `ixrb−1`), and limited by the saturation current
-     (`bbb/pandf_potencur.m:511-523`, `bbb/pandf_potencur.m:535-547`). With `isfdiax ≠ 0` (default 0) the saturation
+     (`bbb/pandf_potencur.m:511-523`, `bbb/pandf_potencur.m:535-523`). With `isfdiax ≠ 0` (default 0) the saturation
      current `fqpsatlb`/`fqpsatrb` holds `v2ce`, which brings in `phi` at iy ±1, and the diamagnetic plate flux
-     `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1138-1150`), which brings in `ni` and `te`
+     `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1138-523`), which brings in `ni` and `te`
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
      (`bbb/pandf_plasma_momentum.m:1173-1174`), and the friction part of Q_e in `seec` of the plate cell averages
@@ -112,10 +112,10 @@ perturbed cell.
 5. **`ispsorave > 0`: 5-point average of the particle sources.** `ni` rows at diy −1, dix −1..+1 respond to
    `ni`/`up`, inside the window, so the averaged source apparently uses values the local evaluation does not
    recompute. Where: `bbb/pandf_plasma_continuity.m:347-398` (`psorg`, `psor` averaged over the neighbours;
-   `bbb/bbb.v:182`). With `ispsorave = 1`: d_mols 14,042 new entries, 14,016 above M_loc; ortho 8 above; d_only 37
+   `bbb/bbb.v:187`). With `ispsorave = 1`: d_mols 14,042 new entries, 14,016 above M_loc; ortho 8 above; d_only 37
    new, none above. **Not investigated**.
 6. **Minor: `ishosor = 1`, `ineudif = 3`, `dif_use`.** 1-2 new entries each in d_only and d_mols, all below M_loc at
-   δ = 1e-6. `ishosor` is documented as full RHS only (`bbb/bbb.v:180`), so a local miss is expected. Not
+   δ = 1e-6. `ishosor` is documented as full RHS only (`bbb/bbb.v:185`), so a local miss is expected. Not
    investigated; low priority.
 7. **The window inputs themselves.** `xrinc = 0` misses the ix+1 couplings everywhere (above M_loc: d_only 133, d_mols
    111, ortho 131, d_c 1355, slab_phi 7735): expected, it confirms the check works. `xlinc = 3` on slab_phi: 28

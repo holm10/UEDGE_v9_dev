@@ -583,7 +583,6 @@ c...  Need to allocate BC arrays with proper dimensions
             lyniix(1,ix,ifld) = lyni(1)
           enddo       
           do ifld = 1, nisp
-            isupwiix(ix,ifld) = isupwi(ifld)
             lyupix(1,ix,ifld) =lyup(1)
           enddo
           do igsp = 1, ngsp
@@ -609,7 +608,6 @@ c ..................
             isupwoix(ix,ifld) = isupwo(ifld)
           enddo
           do ifld = 1, nisp
-            isupwoix(ix,ifld) = isupwo(ifld)
             lyupix(2,ix,ifld) =lyup(2)
           enddo
           do igsp = 1, ngsp

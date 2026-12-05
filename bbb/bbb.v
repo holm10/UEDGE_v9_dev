@@ -177,6 +177,11 @@ ineudif   integer  /2/  +input
 		       #otherwise, old case has ug=ui (strong cx coupling)
 thetar    real    /0./  +input #rotate (R,Z) coordinates by angle theta (degrees)
 isbcwdt   integer /0/   +solver #include dtreal in B.C. if isbcwdt=1
+                                        #=0 (AIUE-254 D1): add_timestep skips the time term -(yl-ylodt)/dtuse and
+                                        #the (1-fdt*xy) factor on every algebraic row (iseqalg=1: guard cells,
+                                        #internal BC rows such as cuts, limiter, symmetry, and every phi row), and
+                                        #the Jacobian skips their -1/dtuse; dtphi<1e10 still relaxes phi rows;
+                                        #the time term enters only for dtreal<1e15 under nksol (yl(neq+1)<0) or petsc
 ishosor   integer /0/   +input #if=1, integrate hydr. sources over cell; full RHS only
 iseesorave real   /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave elec eng sors
 ispsorave real    /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave of psorg,psor,etc.
@@ -248,12 +253,16 @@ isngoffxy(0:nx+1,0:ny+1,ngsp) _integer /0/ +input #user:=1, ng eqn off; =0 for e
 istgoffxy(0:nx+1,0:ny+1,ngsp) _integer /0/ +input #user:=1, tg eqn off; =0 for eqn on
 isphioffxy(0:nx+1,0:ny+1)     _integer /0/ +input #user:=1, phi eqn off;=0 for eqn on
 fdtnixy(0:nx+1,0:ny+1,nisp) _real /0./ +input #user:=1 for ni eqn off; =0 for eqn on
+                                        #fdt*xy: where the time term is added (see isbcwdt), the row becomes
+                                        #yldot=(1-fdt)*yldot-(yl-ylodt)/dtuse (exp(yl) for neutral ni and ng when
+                                        #ineudif=3), so fdt=1 holds the variable at ylodt; algebraic rows ignore it
+                                        #when isbcwdt=0
 fdtupxy(0:nx+1,0:ny+1,nisp) _real /0./ +input #user:=1 for up eqn off; =0 for eqn on
 fdttexy(0:nx+1,0:ny+1)      _real /0./ +input #user:=1 for te eqn off; =0 for eqn on
 fdttixy(0:nx+1,0:ny+1)      _real /0./ +input #user:=1 for ti eqn off; =0 for eqn on
 fdtngxy(0:nx+1,0:ny+1,ngsp) _real /0./ +input #user:=1 for ng eqn off; =0 for eqn on
 fdttgxy(0:nx+1,0:ny+1,ngsp) _real /0./ +input #user:=1 for tg eqn off; =0 for eqn on
-fdtphixy(0:nx+1,0:ny+1)     _real /0./ +input #user:=1 for phi eqn off; =0 for eqn on
+fdtphixy(0:nx+1,0:ny+1)     _real /0./ +input #user:=1 for phi eqn off; =0 for eqn on; acts only with isbcwdt=1
 ismolcrm                  real  /1./ +input # =1 uses CRUMPET rates, =0 uses old model
 isugfm1side               integer /0/   +input 
                                         #=0, use pol ave gas vels in par up eqn
@@ -261,7 +270,10 @@ isugfm1side               integer /0/   +input
 isnupdot1sd               integer /0/   +input 
                                         #=0, use 2-pt ndot for (n*up)_dot;
                                         #=1, use 1-sided n_dot for (n*up)_dot
-isphicore0		  integer /0/  +input #=1 sets phi=phi_mp in core if isphion=1
+isphicore0		  integer /0/  +input #=1: ey=0 in the core region (ixpt1+1..ixpt2, iy<=iysptrx); with isphion=1
+                                        #phi there (iy>=1) is held at phi(ixmp,iysptrx+1), and with isnewpot=1 the
+                                        #core cells at iy=0 take the PF-wall phi BC (iphibcwiix) instead of the core
+                                        #phi BCs (uniform phi, icoreelec); the iy=1 row stays held
 is_z0_imp_const           integer /0/  +input #=0 use hydr Keilhacker;=1 z0_imp_const
 z0_imp_const              real    /1./ +input #z0 in therm force if is_z0_imp_const=1
 					
@@ -491,16 +503,16 @@ isupcore(nispmx) integer /nispmx*0/ +input #=0 sets up=upcore on core bdry
 isngcore(ngspmx) integer /ngspmx*0/ +input #switch for neutral-density core B.C.
 				    #=0, set loc flux= -(1-albedoc)*ng*vtg/4
 				    #=1, set uniform, fixed density, ngcore
-				    #=2, not available
+				    #=2, refused by allocate (every gas)
 				    #=3, extrapolation, but limited
-				    #=anything else, set zero deriv which was
-				    #prev default inert hy
-				    # anything else same as =0
-istgcore(ngspmx) integer /ngspmx*1/ +input #switch for neutral-density core B.C.
+				    #=4, zero gradient
+				    #any other value: zero gradient for the
+				    #inertial atoms, no equation for the diffusive gas
+istgcore(ngspmx) integer /ngspmx*1/ +input #switch for gas-temperature core B.C.
                     #=0, set tg(ixcore,0,igsp)=ti(ixcore,0)*cftgticore
 				    #=1, set fixed temp tgcore(igsp)
                     #=2, set energy flux = cfalbedo(=2.0)*fng_alb*tg
-                    #if > 2, set zero grad; tg(,0,)=tg(,1,)
+                    #any other value: zero gradient; tg(,0,)=tg(,1,)
 cftgticore(ngspmx) real /ngspmx*1./ +input #set tg(ixcore,0,igsp)=ti(ixcore,0)*cftgticore(igsp) when istgcore(igsp) = 0.
 curcore(1:nispmx) real [A] /0.,30*0./ +input #value of current from core if isnicore=0
 lzcore(1:nispmx)  real [kg/ms] /nispmx*0./ +input #tor. ang. mom dens core bdry; phi eqn
@@ -527,8 +539,8 @@ tedge     real [eV] /2./     +input #edge ion and elec. temp; used for te,iwalli
                              #arrays if last element zero (as in interpolation)
 tepltl    real [eV]  /2./    +input #left plate Te B.C. if ibctepl=0
 tipltl    real [eV]  /2./    +input #left plate Ti B.C. if ibctipl=0
-tepltr    real [eV]  /2./    +input #right plate Te B.C. if ibcteplr=0
-tipltr    real [eV]  /2./    +input #right plate Ti B.C. if ibctiplr=0
+tepltr    real [eV]  /2./    +input #right plate Te B.C. if ibctepr=0
+tipltr    real [eV]  /2./    +input #right plate Ti B.C. if ibctipr=0
 tbmin     real [eV] /.1/     +input #min. wall & pf temp for extrap. b.c.(isextrt..)
 nbmin     real [m**-3] /1.e17/ +input #min. wall & pf den for extrap. b.c.(isextrn..)
 ngbmin    real [m**-3] /1.e10/ +input #min. core gas den for extrap. b.c.(isextrngc)
@@ -3696,14 +3708,6 @@ mombalni(ix:integer, ix1:integer, iy:integer)   subroutine
      # in ix          index
      # in iy          index
      # out ix1      result
-###fluxsurfav1(inarray:real)    real function
-     #  calcs flux surface average of 1D array inarray(ixpt1+1:ixpt2)
-     #  Inarray dimensions nx*ny, distributed to processors if parallel
-     # in inarray(*)       1-D flux array
-###fluxsurfav2(inarray:real)   real function
-     # calcs flux surface average of 2D array inarray.
-     #  Inarray dimensions nx*ny, distributed to processors if parallel
-     # in inarray(*,*)     2-D flux array
 ###interptrans()                                   subroutine
      # Deduces(interprets) radial transport coeff. from present profiles
      # Model is only applicable in core region; assumes plasma flux functions
@@ -3829,7 +3833,12 @@ pnc_save_pdb(filename:string)				integer function
 	 # save uedge plasma and neutral source data
 
 get_fnrm(dtreal_try:real)					real function
-	# get fnrm given present value of yl and yldot for time step dtreal_try
+	# Returns the norm nksol sees for a step dtreal_try with model_dt = 0:
+	# sqrt(sum((yldot*sfscal)**2)) with dtuse = dtreal_try, and 1e20 on the
+	# algebraic rows (iseqalg = 1) when isbcwdt = 0, as set_dt does. pandf adds
+	# the time term only for dtreal < 1e15 under nksol with yl(neq+1) < 0, or
+	# petsc. dtreal is restored; dtuse is left set (ueinit resets it to 1e20
+	# at each exmain)
 
 test_opt(;optarg:string)					subroutine
 	# test optional argument
