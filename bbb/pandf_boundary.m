@@ -1992,8 +1992,8 @@ c ... Include gas BC from sputtering by ions
                    if(isrefluxclip==1) fniy_recy=min(fniy_recy,0.)
                    if (igsp .gt. nhgsp) fniy_recy = zflux
                    if (ishymol.eq.1 .and. igsp.eq.2) then # 2 atoms per molecule
-                    nharmave = 2.*(ng(ix,0,1)*ng(ix,0,1)) /
-     .                    (ng(ix,0,1)+ng(ix,0,1))
+                    nharmave = 2.*(ng(ix,0,1)*ng(ix,1,1)) /
+     .                    (ng(ix,0,1)+ng(ix,1,1))
                     t0 = max(tg(ix,0,1), tgmin*ev)
                     vyn = 0.25 * sqrt( 8*t0/(pi*mg(1)) )
                     fniy_recy = 0.5*( 
