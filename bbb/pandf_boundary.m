@@ -3554,7 +3554,7 @@ c       sputtered impurities plus recycled impurities from all charge states.
      .                (1-alblb(iy,igsp,jx))*ng(ixt1,iy,igsp)*vxn*areapl-
      .                   zflux_chm + fngxslb(iy,igsp,jx)+fngxlb_use(iy,igsp,jx)
                     yldot(iv) = -nurlxg * (fngx(ixt,iy,igsp) - zflux) /
-     .                         (n0(igsp) * vpnorm * sx(ixt,iy))
+     .                         (n0g(igsp) * vpnorm * sx(ixt,iy))
                  elseif (sputtlb(iy,igsp,jx).ge.-9.9) then # neg. sputtlb ==> albedo
                     t0 = max(cdifg(igsp)*tg(ixt1,iy,igsp), tgmin*ev)
                     vxn = 0.25 * sqrt( 8*t0/(pi*mg(igsp)) )
@@ -4287,7 +4287,7 @@ c       sputtered impurities plus recycled impurities from all charge states.
      .                (1-albrb(iy,igsp,jx))*ng(ixt1,iy,igsp)*vxn*areapl-
      .                   zflux_chm + fngxsrb(iy,igsp,jx)-fngxrb_use(iy,igsp,jx)
                     yldot(iv) = nurlxg * (fngx(ixt1,iy,igsp) - zflux) /
-     .                         (n0(igsp) * vpnorm * sx(ixt1,iy))
+     .                         (n0g(igsp) * vpnorm * sx(ixt1,iy))
                  elseif (sputtrb(iy,igsp,jx).ge.-9.9) then # neg. sputtrb ==> albedo
                     t0 = max(cdifg(igsp)*tg(ixt1,iy,igsp), tgmin*ev)
                     vxn = 0.25 * sqrt( 8*t0/(pi*mg(igsp)) )
@@ -5007,7 +5007,7 @@ c... Add chem sputtering from neutral H
      .                   zflux_chm + fngxsllim(iy,igsp) +
      .                                       fngxllim_use(iy,igsp)
                     yldot(iv) = -nurlxg*(fngx(ixtl1,iy,igsp) - zflux) /
-     .                         (n0(igsp) * vpnorm * sx(ixtl1,iy))
+     .                         (n0g(igsp) * vpnorm * sx(ixtl1,iy))
                  elseif (sputllim_use(iy,igsp).lt.0. .and.
      .                   sputllim_use(iy,igsp).ge.-1.) then # sputllim_use; ==> -albedo
                     t0 = max(cdifg(igsp)*tg(ixtl1,iy,igsp), temin*ev)
@@ -5090,7 +5090,7 @@ c...  where -uu gives flow onto the limiter as for the left-side plate
      .                   zflux_chm + fngxsrlim(iy,igsp) +
      .                                       fngxrlim_use(iy,igsp)
                     yldot(iv) = nurlxg * (fngx(ixtr,iy,igsp) - zflux) /
-     .                         (n0(igsp) * vpnorm * sx(ixtr,iy))
+     .                         (n0g(igsp) * vpnorm * sx(ixtr,iy))
                  elseif (sputrlim_use(iy,igsp).lt.0. .and. 
      .                   sputrlim_use(iy,igsp).ge.-1) then # sputrlim_use; ==> -albedo
                     t0 = max(cdifg(igsp)*tg(ixtr1,iy,igsp), temin*ev)
