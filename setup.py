@@ -5,12 +5,13 @@
 import os
 import os.path
 from os import remove, environ
+import json
 import string
 import site
 from Forthon.compilers import FCompiler
 import getopt
 import logging
-from subprocess import call
+from subprocess import call, check_output, CalledProcessError, DEVNULL
 from sys import hexversion, argv, platform
 import numpy
 try:
@@ -38,6 +39,8 @@ arglist = {
         'serial': False,
         'checkbounds': False,
         'noclean': False,
+        'noopt': False,
+        'coverage': False,
 #        'petsc': False,
 }
 
@@ -64,6 +67,10 @@ for arg, _ in arglist.items():
     if "--{}".format(arg) in argv:
         argv.remove("--{}".format(arg))
         arglist[arg] = True
+
+# A coverage build is serial: gcov's counter updates are not atomic, so OpenMP threads would race on them (AIUE-105)
+if arglist['coverage']:
+    arglist['serial'] = True
 
         
 # Flags for makefile. Flags are easier to handle from setup.py and it prevents dealing with the makefile.)
@@ -94,6 +101,13 @@ FLAGS  = {
     # Specify OMP args
     'OMPargs': ['--omp'],
 }
+
+# A serial build drops the OpenMP flags here, before setup() below copies FLAGS['CARGS'] into the uedgeC link
+# line. Removed only in uedgeBuild.run, they still reached that link (AIUE-109).
+if arglist['serial']:
+    FLAGS['OMPargs'].remove('--omp')
+    FLAGS['FARGS'].remove('-fopenmp')
+    FLAGS['CARGS'].remove('-fopenmp')
 
 fcompiler = FCompiler(machine=machine,
                       debug=int(arglist['debug']),
@@ -461,9 +475,9 @@ class processdirs:
     # in a root directory whose default is called "converted" and
     # is parallel to ".".
     def __init__(self,indirs = ["."],outroot = "../converted",clean=None):
-        from os import getenv, mkdir, chdir
-        # create the output root directory if it needs to be
-        curpath = getenv("PWD")
+        from os import getcwd, mkdir, chdir
+        # create the output root directory if it needs to be; return to the cwd, not $PWD (AIUE-163)
+        curpath = getcwd()
         try:
             mkdir(outroot)
             print("Creating directory "+outroot)
@@ -681,7 +695,126 @@ def mppl2f90(
 ========================================================================== """
 
 
+# The build record written into the installed package as uedge/_build_info.json (AIUE-181): the options, the flags
+# passed to make, the compiler and the commit. Read by src/uedge/_provenance.py and the yldot tests.
+SRCDIR = os.path.dirname(os.path.abspath(__file__))
 
+
+def _probe(command):
+    """The command's stripped output, run in the source tree; None if it can't be run or fails."""
+    try:
+        return check_output(command, cwd=SRCDIR, stderr=DEVNULL, text=True).strip()
+    except (OSError, CalledProcessError):
+        return None
+
+
+def build_info(makeenv):
+    """The build record (schema 1), from the flags uedgeBuild.run passed to make and make's environment (None:
+    make inherited the caller's)."""
+    version = _probe([fcompiler.fcompexec, '--version'])
+    info = {
+        'schema': 1,
+        'options': dict(sorted(arglist.items())),
+        'fargs': ' '.join(FLAGS['FARGS']),
+        'cargs': ' '.join(FLAGS['CARGS']) if FLAGS['CARGS'] != [] else None,
+        'ompflags': ' '.join(FLAGS['OMPargs']),
+        'ldflags': None if makeenv is None else makeenv.get('LDFLAGS'),
+        # make runs Forthon3 with --omp in an OpenMP build and never with -g, -t or -F; its own optimisation flags
+        # come before --fargs on every Fortran source compile
+        'forthon_fopt': getattr(FCompiler(debug=0, omp=not arglist['serial']), 'fopt', None),
+        'fcompiler': fcompiler.fcompexec,
+        'fcompiler_version': version.splitlines()[0] if version else None,
+        'platform': platform,
+        'machine': os.uname().machine,
+        'git_sha': None,
+        'git_branch': None,
+        'git_commit_date_iso': None,
+        'git_dirty': None,
+    }
+    # Only the source tree's own repository: a tree without .git (a git archive) inside another one records no commit.
+    # git_dirty counts changes to tracked files only
+    if os.path.exists(os.path.join(SRCDIR, '.git')):
+        status = _probe(['git', 'status', '--porcelain', '--untracked-files=no'])
+        info.update(git_sha=_probe(['git', 'rev-parse', 'HEAD']),
+                    git_branch=_probe(['git', 'rev-parse', '--abbrev-ref', 'HEAD']),
+                    git_commit_date_iso=_probe(['git', 'show', '-s', '--format=%cI', 'HEAD']),
+                    git_dirty=None if status is None else bool(status))
+    return info
+
+
+# What the objects and generated .F files in the tree were built with, kept in build/ (make clean deletes it): make sees
+# only file times. A --noclean build whose inputs differ from it, or that finds none, cleans first (tracker T27). Its
+# own file time is the end of the last build: an object or .F file newer than that is another build's (an older
+# setup.py, make by hand) or an interrupted one's, and cleans as well
+STAMP = os.path.join('build', '.uedge_build_stamp.json')
+# Environment variables that setuptools, the compilers, make (FCOMP, READLINE) or the MPPL conversion (the last four)
+# read. LDFLAGS is compared as make gets it
+STAMP_ENV = ('CC', 'CPP', 'CFLAGS', 'CPPFLAGS', 'LDFLAGS', 'LDSHARED', 'AR', 'ARFLAGS', 'RANLIB', 'ARCHFLAGS',
+             'MACHTYPE', 'MACOSX_DEPLOYMENT_TARGET', 'SDKROOT', 'DEVELOPER_DIR', 'CPATH', 'C_INCLUDE_PATH',
+             'LIBRARY_PATH', 'GCC_EXEC_PREFIX', 'COMPILER_PATH', 'FCOMP', 'READLINE',
+             'OMP', 'PACT_DIR', 'PETSC_DIR', 'PARALLEL')
+
+
+def build_stamp(makeenv):
+    """The inputs that decide the object code, as the stamp holds them (makeenv: None if make inherits ours)."""
+    from glob import glob
+    from hashlib import sha256
+    from shlex import split
+    from sysconfig import get_config_var
+    info = build_info(makeenv)
+    stamp = {k: info[k] for k in ('fargs', 'cargs', 'ompflags', 'forthon_fopt', 'fcompiler', 'fcompiler_version')}
+    # The compiler setuptools uses for the wrappers and uedgeC
+    stamp['ccompiler'] = os.environ.get('CC') or get_config_var('CC') or ''
+    try:
+        version = _probe(split(stamp['ccompiler']) + ['--version'])
+    except ValueError:  # a CC that shlex refuses (tracker T189): no version; the compile step reports such a CC
+        version = None
+    stamp['ccompiler_version'] = version.splitlines()[0] if version else None
+    stamp['env'] = {k: (os.environ if makeenv is None else makeenv).get(k) for k in STAMP_ENV}
+    # make sees no header (.h, and the .inc files ncl/nclass_mod.f includes), and Forthon's rules recompile no Fortran
+    # when a .v file changes: the new C wrapper then runs on the old objects
+    stamp['files'] = {}
+    headers = glob('*.h') + glob(os.path.join('*', '*.h')) + glob(os.path.join('*', '*.inc'))
+    for f in headers + glob(os.path.join('*', '*.v')):
+        try:
+            with open(f, 'rb') as source:
+                stamp['files'][f] = sha256(source.read()).hexdigest()
+        except OSError:  # a dangling link, a directory, unreadable: for the build to refuse if it needs it
+            stamp['files'][f] = None
+    return stamp
+
+
+def build_outputs():
+    """The objects and extensions under build/ and the .F files converted from the packages' .m files."""
+    from glob import glob
+    objects = [f for s in ('*.o', '*.so') for f in glob(os.path.join('build', '**', s), recursive=True)]
+    converted = [m[:-1] + 'F' for m in glob(os.path.join('*', '*.m'))]
+    return sorted(objects + [f for f in converted if os.path.exists(f)])
+
+
+def clean_leftovers():
+    """What make clean should have removed: the files under build/ and the converted .F files."""
+    files = [os.path.join(d, f) for d, _, names in os.walk('build') for f in names]
+    return sorted(files + [f for f in build_outputs() if f.endswith('.F')])
+
+
+def stamp_changes(stamp):
+    """Why the build tree does not match stamp, one line each; empty if it does."""
+    try:
+        with open(STAMP) as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = None
+    if not isinstance(old, dict) or not all(isinstance(old.get(k), dict) for k in ('env', 'files')):
+        return ['no usable record of the previous build ({})'.format(STAMP)]
+    old, new = [{**s, **s['env'], **s['files'], 'env': None, 'files': None} for s in (old, stamp)]
+    changes = ['{}: {!r} -> {!r}'.format(k, old.get(k), new.get(k))
+               for k in sorted(set(old) | set(new)) if old.get(k) != new.get(k)]
+    end = os.stat(STAMP).st_mtime_ns
+    later = [f for f in build_outputs() if os.lstat(f).st_mtime_ns > end]
+    if later:
+        changes.append('{}: newer than the end of the previous build (the first of {})'.format(later[0], len(later)))
+    return changes
 
 
 class uedgeWheel(bdist_wheel):
@@ -728,16 +861,21 @@ class uedgeBuild(build):
             build.run(self)
             return
         '''
-        # If serial buid requested, remove parallel flags
+        # Flag for localrules (a serial build removed its OpenMP flags above, at module level)
         if arglist['serial']:
-            FLAGS['OMPargs'].remove('--omp')
-            FLAGS['FARGS'].remove('-fopenmp')
-            FLAGS['CARGS'].remove('-fopenmp')
-            # Flag for localrules
             os.environ["OMP"] = "FALSE"
         else:
-            # Flag for localrules
             os.environ["OMP"] = "TRUE"
+        # Unoptimised build without FPE traps, for the yldot round-off measurement (AIUE-85)
+        if arglist['noopt']:
+            if arglist['debug']:
+                raise SystemExit("--noopt cannot be combined with --debug")
+            FLAGS['FARGSOPT'] = ['-O0']
+        # gcov build for the yldot coverage report: -O0 and --coverage on every Fortran compile (AIUE-105)
+        if arglist['coverage']:
+            if arglist['debug']:
+                raise SystemExit("--coverage cannot be combined with --debug")
+            FLAGS['FARGSOPT'] = ['-O0', '--coverage']
         # Add boundary checking to non-debug build
         if arglist['checkbounds']:
             FLAGS['FARGSOPT'] = FLAGS['FARGSOPT']  + [
@@ -749,27 +887,102 @@ class uedgeBuild(build):
             FLAGS['FARGS'] = FLAGS['FARGS'] + FLAGS['FARGSDEBUG']
         else:
             FLAGS['FARGS'] = FLAGS['FARGS'] + FLAGS['FARGSOPT']
-        # Clean build directory unless flagged not to
-        if arglist['noclean'] is False:
-            print("Cleaning UEDGE build directory")
-            status = call(['make', '-f', 'Makefile.Forthon', 'clean'])
-            if status != 0: 
-                raise SystemExit("Pre-UEDGE build clean failure")
-            print("Build directory cleaned")
-
-        print("Converting MPPL files to Fortran in build")
-        mppl2f90()
-        print("MPPL files converted to Fortran")
-
+        # Linux: keep exp, log, pow, sin and cos scalar (AIUE-211). On glibc the gfortran driver pre-includes
+        # math-vector-fortran.h, and -O3 -ftree-vectorize then calls libmvec's 2-lane kernels, whose log uses rcpps:
+        # its bits differ between Intel and AMD, and so did the results (AIUE-210). -nostdinc drops the pre-include,
+        # and with it the intrinsic module path (omp_lib, iso_c_binding), which is passed back
+        if platform.startswith('linux'):
+            try:
+                finclude = check_output([fcompiler.fcompexec, '-print-file-name=finclude'], text=True).strip()
+            except (OSError, CalledProcessError):  # not GCC's driver
+                finclude = ''
+            if not os.path.isabs(finclude) or not os.path.isdir(finclude) or ' ' in finclude:
+                raise SystemExit("{} gives no usable intrinsic module directory (-print-file-name=finclude: '{}'), "
+                                 "needed with -nostdinc (AIUE-211)".format(fcompiler.fcompexec, finclude))
+            FLAGS['FARGS'] = FLAGS['FARGS'] + ['-nostdinc', '-fintrinsic-modules-path ' + finclude]
         # Compile arguments into compiler flags    
         OMPFLAGS='OMPFLAGS = {}'.format(' '.join(FLAGS['OMPargs']))
         COMPILEFLAGS ='DEBUG = -v --fargs "{}"'.format(' '.join(FLAGS['FARGS']))
         if FLAGS['CARGS']!=[]:
             COMPILEFLAGS = COMPILEFLAGS+' --cargs="{}"'.format(' '.join(FLAGS['CARGS']))
+        # Linux OpenMP build: link every Forthon extension with -fopenmp (AIUE-64). Forthon's --omp,
+        # --fargs and --cargs reach only the compile lines, so bbbpy, ppppy and apipy were linked without
+        # the OpenMP runtime; where gcc links with --as-needed (Ubuntu 24.04; also seen on Debian 12), uedgeC
+        # drops it as well, and import failed with "undefined symbol: GOMP_parallel". setuptools appends
+        # LDFLAGS to every extension link. Set it for the Forthon make only, so the uedgeC link below is
+        # unchanged. macOS is left alone: there, uedgeC loads libomp and the flat-namespace extensions
+        # bind to it.
+        makeenv = None
+        if not arglist['serial'] and platform.startswith('linux'):
+            makeenv = dict(os.environ)
+            ldflags = makeenv.get('LDFLAGS', '')
+            if '-fopenmp' not in ldflags.split():
+                ldflags = (ldflags + ' -fopenmp').strip()
+            makeenv['LDFLAGS'] = ldflags
+            print("Linux OpenMP build: linking the Forthon extensions with LDFLAGS='{}'".format(makeenv['LDFLAGS']))
+        # gfortran's --coverage objects need GCC's libgcov, but Forthon links each extension with the C compiler
+        # and without --fargs, so add it to LDFLAGS for the Forthon make only, as for OpenMP above (AIUE-105).
+        # setuptools puts LDFLAGS before the objects. On Linux, gcc's --coverage adds -lgcov after them (GNU ld
+        # searches an archive only where it stands); on macOS clang would link LLVM's runtime instead, so give it
+        # GCC's archive, which ld64 resolves wherever it stands.
+        if arglist['coverage']:
+            if platform.startswith('linux'):
+                gcovlink = '--coverage'
+            else:
+                gcovlink = check_output([fcompiler.fcompexec, '-print-file-name=libgcov.a'], text=True).strip()
+                if not os.path.isabs(gcovlink) or not os.path.isfile(gcovlink):
+                    raise SystemExit("--coverage: {} has no libgcov.a".format(fcompiler.fcompexec))
+            if makeenv is None:
+                makeenv = dict(os.environ)
+            makeenv['LDFLAGS'] = (makeenv.get('LDFLAGS', '') + ' ' + gcovlink).strip()
+            print("Coverage build: linking the Forthon extensions with LDFLAGS='{}'".format(makeenv['LDFLAGS']))
+        # Clean build directory unless flagged not to and the tree holds this build's objects (tracker T27)
+        stamp = build_stamp(makeenv)
+        changes = stamp_changes(stamp) if arglist['noclean'] else []
+        if changes:
+            print("--noclean: cleaning anyway, the build tree does not match this build:")
+            for line in changes:
+                print("  " + line)
+        stamped = True
+        if changes or arglist['noclean'] is False:
+            print("Cleaning UEDGE build directory")
+            # A clean that stops half-way must not leave a record that a later build trusts
+            try:
+                remove(STAMP)
+            except OSError:
+                pass
+            # With --noclean our own NOCLEAN is TRUE, and make clean would remove nothing
+            status = call(['make', '-f', 'Makefile.Forthon', 'clean'], env={**os.environ, 'NOCLEAN': 'FALSE'})
+            # make's status is 0 even if find's rm fails
+            left = clean_leftovers()
+            if left:
+                print("make clean left {} (the first of {})".format(left[0], len(left)))
+            if status != 0 or (left and changes):
+                raise SystemExit("Pre-UEDGE build clean failure")
+            stamped = not left  # a normal build goes on as it always has, but no later --noclean build may trust it
+            print("Build directory cleaned")
+        # Before the conversion, so that the .F file an interrupted one leaves unfinished is newer
+        if stamped:
+            os.makedirs(os.path.dirname(STAMP), exist_ok=True)
+            with open(STAMP, 'w') as f:
+                json.dump(stamp, f, indent=1, sort_keys=True)
+
+        print("Converting MPPL files to Fortran in build")
+        mppl2f90()
+        print("MPPL files converted to Fortran")
+
         # Call compiler
-        if call(['make',COMPILEFLAGS,OMPFLAGS,'-f','Makefile.Forthon']) != 0:
-            raise SystemExit("UEDGE build failure")
-        build.run(self)
+        try:
+            if call(['make',COMPILEFLAGS,OMPFLAGS,'-f','Makefile.Forthon'], env=makeenv) != 0:
+                raise SystemExit("UEDGE build failure")
+            build.run(self)
+        finally:
+            if stamped:
+                os.utime(STAMP)  # also after a compile error: the objects it left are this stamp's
+        # Record how this build was compiled, for the installed package (AIUE-181; read by _provenance.py and AIUE-96)
+        infopath = os.path.join(self.build_lib, 'uedge', '_build_info.json')
+        with open(infopath, 'w') as f:
+            json.dump(build_info(makeenv), f, indent=1, sort_keys=True)
 
 # Modify clean to use make clean
 class uedgeClean(build):

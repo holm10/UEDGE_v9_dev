@@ -7,14 +7,14 @@ c-----------------------------------------------------------------------
 
       Use(Dim)      # nx,ny,nhsp,nisp,ngsp,nxpt
       Use(Xpoint_indices)   # ixlb,ixpt1,ixpt2,ixrb,iysptrx
-      Use(Interp)   # ixlbo,ixpt1o,ixpt2o,ixrbo,iysptrxo
+      Use(Interp)   # ixlbo,ixpt1o,ixpt2o,ixrbo,iysptrxo,nxpto,geometryo
                     # xnrmo,xvnrmo,ynrmo,yvnrmo,
                     # nis,tes,tis,tgs,ups,phis,ngs,isimesh,afracs,
                     # ixst,ixend,ixsto,ixendo
       Use(Imprad)   # afrac,isimpon
       Use(Compla)   # ni,up,ng,te,ti,phi
       Use(Comgeo)   # xnrm,xvnrm,ynrm,yvnrm
-      Use(Share)    # nyomitmx
+      Use(Share)    # nyomitmx,geometry
       Use(Npes_mpi) # ismpion
       Use(Cut_indices)	# ixcut1,iycut1,ixcut2,iycut2,ixcut3,iycut3
                         # ixcut4,iycut4
@@ -26,6 +26,8 @@ c-----------------------------------------------------------------------
       if (ismpion == 0) isimesh = 0  #turn-off switch; at least one mesh calc
 
       iysptrxo = iysptrx
+      nxpto = nxpt
+      geometryo = geometry
       do jx=1,nxpt
          ixlbo(jx) = ixlb(jx)
          ixpt1o(jx) = ixpt1(jx)
@@ -859,7 +861,7 @@ c...  Special case for xno = 0,1; yyn could be more general if xn.ne.0,1
      .points, check vel. grd at nx')
                write(*,*) 'ixo,iy,ixm,iyom = ',ixo,iy,ixm,iyom,
      .                    '  ixf,ixof,iyf,iyof = ',ixf,ixof,iyf,iyof
-               call xerrab("")
+               call xerrab('Error in subroutine grdintpy: cannot find straddling grid points, check vel. grd at nx')
             endif
             if (abs(xno(ixo,iyomp)-xno(ixo,iyom)) .lt. smalln) then
                xxn = xno(ixo,iyom)
@@ -1166,7 +1168,7 @@ c --  Local variables
       do 40 ix = ixs, ixf
          do 30 iy = iys, iyf
             ixl = ixos
-            do 30 ixo = ixos, ixof
+            do 20 ixo = ixos, ixof
                if(xo(ixo,iy).gt.xn(ix,iy) .or. ixo.eq.ixof) goto 25
                ixl = ixo
   20        continue

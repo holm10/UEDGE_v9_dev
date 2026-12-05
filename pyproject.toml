@@ -63,6 +63,16 @@ ueplot = [
     "scikit-image",
     "h5py",
 ]
+# The yldot suite (tests/yldot, epic AIUE-9): pip install ".[test]". setuptools because test_build_flags.py
+# runs setup.py's machinery and venvs of Python >= 3.12 lack it.
+test = [
+    "pytest",
+    "pytest-xdist",
+    "pytest-timeout",
+    "h5py",
+    "numpy",
+    "setuptools",
+]
 
 # TODO: rewrite scripts to be importable
 #[project.scripts]
@@ -72,7 +82,11 @@ ueplot = [
 [tool.setuptools]
 packages = [
     "uedge",
+    "uedge.compat",
+    "uedge.compat.data",
+    "uedge.compat.data.snapshots",
     "uedge.rates",
+    "uedge.rates.aph",
 ]
 script-files = [
     "pyscripts/pdb2hdf5",
@@ -90,3 +104,7 @@ version = {file = ["src/uedge/VERSION"]}
 
 [tool.setuptools.package-data]
 "*" = ['*.dat']
+# Version-compatibility data (epic T159): the tracked-set exclusions and the defaults snapshots. The data directories
+# are listed in `packages` above, as rates/aph is: setuptools warns "Package would be ignored" otherwise.
+"uedge.compat.data" = ["*.json"]
+"uedge.compat.data.snapshots" = ["*.json"]

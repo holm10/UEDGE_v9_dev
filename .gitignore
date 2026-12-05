@@ -25,3 +25,56 @@ logs/
 
 # Per-worktree virtualenvs (.claude/context/branching.md)
 .venv/
+
+# Default output directory of tests/deterministic_omp/ci/run_omp_ci.sh (OMP_CI_OUT overrides it)
+omp-ci-out/
+
+# yldot release assets (epic AIUE-9, decision 29): fetched by tests/yldot/tools/fetch_data.py into .data/<tag>/ and
+# linked at their manifest paths (AIUE-84); never committed
+tests/yldot/.data/
+tests/yldot/references/*.h5
+
+# Ticket and epic working documents: never committed; their lasting content goes to the ticket's or the epic's
+# Confluence pages (.claude/context/branching.md). .claude/work/<KEY>/ is the working folder; the other paths are
+# where these documents used to be committed (change_kind.py refuses them too).
+.claude/work/
+.claude/plans/
+.claude/execution-reports/
+.claude/system-reviews/
+.claude/code-reviews/
+docs/prds/
+docs/specs/
+docs/reviews/
+docs/rca/
+
+# yldot owner families (epic AIUE-9): grids, inputs.h5 and states are release assets (yldot-data-v<N>, owner
+# 2026-10-19), listed with SHA-256 only in tests/yldot/references/<f>.manifest.json (owner, 2026-10-21) and fetched
+# by tests/yldot/tools/fetch_data.py (AIUE-84)
+tests/yldot/families/large_dd2c/*.h5
+tests/yldot/families/large_dd2c/*.hdf5
+tests/yldot/families/dnull_imp2/*.h5
+tests/yldot/families/dnull_imp2/*.hdf5
+tests/yldot/families/imp7/*.h5
+tests/yldot/families/imp7/*.hdf5
+tests/yldot/families/sf105_imp6/*.h5
+tests/yldot/families/sf105_imp6/*.hdf5
+tests/yldot/families/sf75_imp6/*.h5
+tests/yldot/families/sf75_imp6/*.hdf5
+tests/yldot/families/dnbot_d/*.h5
+tests/yldot/families/dnbot_d/*.hdf5
+# the INGRID snowflake families (tracker T300): a text gridue, the states and sigma.h5 (no inputs.h5)
+tests/yldot/families/sf45_imp6/*.h5
+tests/yldot/families/sf45_imp6/gridue
+tests/yldot/families/sf15_imp6/*.h5
+tests/yldot/families/sf15_imp6/gridue
+tests/yldot/families/sf15a_imp6/*.h5
+tests/yldot/families/sf15a_imp6/gridue
+tests/yldot/families/sf165_imp6/*.h5
+tests/yldot/families/sf165_imp6/gridue
+tests/yldot/families/sf75i_imp6/*.h5
+tests/yldot/families/sf75i_imp6/gridue
+
+# gcov outputs of the --coverage build (AIUE-105, AIUE-107)
+*.gcno
+*.gcda
+*.gcov

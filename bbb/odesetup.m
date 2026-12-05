@@ -27,7 +27,7 @@ c-----------------------------------------------------------------------
       Use(Lsode)    # neq,jacflg,jpre,ipar,ismmaxuc,mmaxu
       Use(Solver_work_arrays)   # liw,lrw,iwork
       Use(Grid)     # inewton
-      Use(Interp)   # nxold,nyold
+      Use(Interp)   # nxold,nyold,isimesh
       Use(Decomp)   # ubw,lbw
       Use(Jacobian)     # neqp1,nnzmx
       Use(Jacreorder)   # ireorder
@@ -58,6 +58,7 @@ cc      Use(Rccoef)
 * --  local variables
       integer lda, lenk, ngspon, nispon, nuspon, ntgspon, ifld, isor, id
       character*60 runid
+      character*256 xerrmsg   # the xerrab message (AIUE-239); a plain local, so per thread under OpenMP
       #Former Aux module variables
       integer igsp
 
@@ -185,14 +186,17 @@ c ... Check that number neutral gas species is not larger than ngspmx
       if (ngsp .gt. ngspmx) then
          call remark('***Increase ngspmx (now <ngsp) & recompile***')
          call remark('*** And increase nuixold,psorgold in pandf ***')
-         call xerrab("")
+         call xerrab('Error in subroutine allocate: increase ngspmx (now < ngsp) and recompile; also increase nuixold,psorgold '//
+     .      'in pandf')
       endif
 
 c ... Check that isupcore=2 is not being used
       do igsp = 1, ngsp
         if (isngcore(igsp) == 2) then
           write(*,*) "*** isngcore=2 option unvailable; igsp = ",igsp
-          call xerrab("")
+          write (xerrmsg,'(a,i0)') 'Error in subroutine allocate: '//
+     .       'isngcore=2 option unavailable; igsp = ',igsp
+          call xerrab(trim(xerrmsg))
         endif
       enddo
 
@@ -201,7 +205,7 @@ c ... Check that a gas source and albedo is not assigned to nonexistent gas sp
       do isor = 1, nwsor
          if (igspsori(isor).gt. ngsp .or. igspsoro(isor).gt.ngsp) then
             call remark('*** igspsori,o refers to igsp > ngsp *** ')
-            call xerrab("")
+            call xerrab('Error in subroutine allocate: igspsori,o refers to igsp > ngsp')
          endif
       enddo
 
@@ -272,6 +276,7 @@ c ... Calculate variables related to size of the problem.
       nisp = nhsp + nzspt
       if (nisp .gt. nispmx)
      .   call xerrab('**Error:  variables in Comtra limit nisp < nispmx')
+      call chkziin
       nusp = nhsp
       if (isimpon .eq. 4) nusp = nisp
       if (isimpon .eq. 5 .or. isimpon .eq. 6 .or. isimpon .eq. 7) then
@@ -350,7 +355,8 @@ c 'banded'.
               write(STDOUT,*) "*** Invalid option:  premeth=",premeth
               write(STDOUT,*) "When using standard Newton, premeth ",
      .                        "must equal banded."
-              call xerrab("")
+              call xerrab('Error in subroutine allocate: invalid option premeth; when using standard Newton, premeth must equal '//
+     .           'banded')
             endif
          endif
       endif
@@ -383,7 +389,8 @@ c save preconditioner reordering info for icntnunk=1 case.
          call gallot("Nonzero_diagonals",0)
       else
          write(STDOUT,*) "*** Invalid option:  premeth=",premeth
-         call xerrab("")
+         call xerrab('Error in subroutine allocate: invalid option premeth='//
+     .      trim(premeth))
       endif
 
 c ... Set lengths of work arrays for desired solver option.
@@ -427,7 +434,8 @@ cc     do not reset if icntnunk=1 (saved Jac) as storage changes if mmaxu reset
          liw = 20 + mmaxu + liwp
       else
          write(STDOUT,*) "*** Invalid option:  svrpkg=",svrpkg
-         call xerrab("")
+         call xerrab('Error in subroutine allocate: invalid option svrpkg='//
+     .      trim(svrpkg))
       endif
 
 c ... Set maximum lengths of arrays to hold part of Jacobian matrix,
@@ -524,6 +532,7 @@ cc      endif
             nxold = nx
             nyold = ny
             call gchange("Interp",0)
+            if (ifexmain .eq. 0) isimesh = 1  # Python allocate(): the state to come is for this mesh (AIUE-141)
          endif
 
 c	  Allocate PNC_data group
@@ -824,6 +833,7 @@ c-----------------------------------------------------------------------
       integer ifld_fcs, ifld_lcs, igsp_lcs, jz
       #Former Aux module variables
       integer ix,iy,igsp
+      integer isamemesh
       real tv
 
 *=======================================================================
@@ -908,6 +918,7 @@ c     call sscal (nisp, mp, mi, 1)
       zn_last = 0.
       igsp = 1
       iigsp = 1
+      call chkziin
       do 1 ifld = 1, nhsp    # determine mi, zi, iigsp, and mg for hydrogen
 	 mi(ifld) = minu(ifld)*mp
          zi(ifld) = ziin(ifld)
@@ -1145,6 +1156,13 @@ c ... Set up tables for impurity atomic-physics processes.
             if (newapi == 1) call readmc(nzdf,mcfilename)
          endif
       elseif (isimpon .eq. 7) then      # read both Post and Braams tables
+c ... Without impurity species pandf evaluates neither radiation model (T178)
+         if (nzspt .lt. 1) then
+            call xerrab('Error in subroutine ueinit: isimpon=7 needs '//
+     .        'impurity species, but nzspt=0: use isimpon=2 for '//
+     .        'fixed-fraction impurities alone, or set ngsp and nzsp '//
+     .        'and call allocate')
+         endif
 c.....First the Post table(s):
          call readpost(coronalimpfname)
          call splinem
@@ -1160,12 +1178,22 @@ c.....Then the Braams table(s):
          endif
       endif
 
+c ... Impurity species need the Braams tables (ismctab=2), but none were read
+      if ((isimpon .ge. 4) .and. (isimpon .le. 7) .and. (ismctab .eq. 2)
+     .    .and. (nzspt .gt. 0) .and. (rtnsd .eq. 0)) then
+         call xerrab('*** ueinit: ismctab=2 but no impurity rate '//
+     .     'tables were read (newapi=0 or nzdf=0); set newapi=1 '//
+     .     'and nzdf, mcfilename ***')
+      endif
+
 c ... If isimpon > 0 and isph_sput = 1, init. DIVIMP data for physical sputt.
       do igsp = 1, ngsp    # note only one species should have isph_sput=1
          if (isimpon.gt.0 .and. isph_sput(igsp).ge.1) then
             call syld96(matt,matp,cion,cizb,crmb)
          endif
       enddo
+c ... Stop if yld96 can run without the data syld96 sets up (AIUE-225)
+      call chksputt
 
 c ... Set up new grid geometry, if desired.
       if(newgeo .eq. 1) then
@@ -1195,6 +1223,22 @@ c...  Calculate parallel connection length along B
                                           # need sep for this calc of lconi,e
            if(ndomain <=1) call conlen    #if parall, compute only at setup
          endif
+      endif
+
+c ... Stop if idalg would flag limiter tg rows: limiter_patch has no tg
+c ... boundary condition, so those rows would have no equation. After
+c ... nphygeo, which sets ix_lim for a generated flux grid (setlimindex)
+      if (islimon .ne. 0) then
+         do igsp = 1, ngsp
+            do iy = 1, ny
+               if (istgonxy(ix_lim,iy,igsp)*
+     .             istgonxy(ix_lim+1,iy,igsp) .eq. 1) then
+                  call xerrab('Error in subroutine ueinit: islimon'//
+     .               ' with istgon = 1 is not supported (limiter_patch'//
+     .               ' has no tg boundary condition)')
+               endif
+            enddo
+         enddo
       endif
 
 c...  rescale magnetic field quantities with b0
@@ -1561,17 +1605,58 @@ c...  method chosen.
          endif
       endif
 
+c...  After a gridseq (isimesh=0): the magnetic topology must not change, and an
+c...  unchanged mesh is copied, not interpolated onto itself (AIUE-132)
+      isamemesh = 0
+      if (isimesh .eq. 0) then
+         if (nxpt .ne. nxpto .or.
+     .       (nxpt .eq. 2 .and. geometry .ne. geometryo)) then
+            call remark('*** nxpt or nxpt=2 geometry differs from the last converged exmain,')
+            call remark('*** or isimesh=0 before any; load a state for this mesh, then isimesh=1')
+            call xerrab('** topology changed; set isimesh=1 **')
+         endif
+         if (nx .eq. nxold .and. ny .eq. nyold .and.
+     .       iysptrx .eq. iysptrxo) then
+            isamemesh = 1
+c...        A Python allocate() can re-size Interp below nxpt: then interpolate
+            if (size(ixlbo) .lt. nxpt .or. size(ixpt1o) .lt. nxpt .or.
+     .          size(ixpt2o) .lt. nxpt .or. size(ixrbo) .lt. nxpt) then
+               isamemesh = 0
+            else
+               do jx = 1, nxpt
+                  if (ixlb(jx) .ne. ixlbo(jx)
+     .                .or. ixpt1(jx) .ne. ixpt1o(jx)
+     .                .or. ixpt2(jx) .ne. ixpt2o(jx)
+     .                .or. ixrb(jx) .ne. ixrbo(jx)) isamemesh = 0
+               enddo
+            endif
+            do iy = 0, ny+1
+               do ix = 0, nx+1
+                  if (xnrm(ix,iy) .ne. xnrmo(ix,iy) .or.
+     .                xvnrm(ix,iy) .ne. xvnrmo(ix,iy) .or.
+     .                ynrm(ix,iy) .ne. ynrmo(ix,iy) .or.
+     .                yvnrm(ix,iy) .ne. yvnrmo(ix,iy)) isamemesh = 0
+               enddo
+            enddo
+         endif
+      endif
+
 *     ------------------------------------------------------------------
 *     interpolate plasma state to the larger grid; either same or double
 *     ------------------------------------------------------------------
 
-      if(isnintp.eq.0 .or. isimesh.eq.1) then  # Use old interp or copy
+      if(isnintp.eq.0 .or. isimesh.eq.1 .or. isamemesh.eq.1) then  # Use old interp or copy
          if (nis(nxold+1,nyold+1,1) .eq. 0.) then
             call xerrab ('variable nis=0, no saved solution for interp')
          endif
-       if(nx.ne.nxold .and. ny.ne.nyold) then
-         if(nx.ne.2*nxold .and. ny.ne.2*nyold) then
-            call xerrab ('must double both nx and ny to interpolate')
+       if(nx.ne.nxold .or. ny.ne.nyold) then
+         if(nx.ne.2*nxold .or. ny.ne.2*nyold) then
+            if (isnintp .eq. 1) then   # here only with isimesh=1: no gridseq data on the old mesh
+               call remark('*** ueinit: nx or ny changed, but no old-mesh data is saved for the isnintp=1 interpolator')
+               call xerrab('*** isimesh=1: converge on the old mesh first, or double both nx and ny ***')
+            else
+               call xerrab ('must double both nx and ny to interpolate')
+            endif
          endif
 
 c...  If the grid is doubled in each direction, interpolate the solution
@@ -1594,7 +1679,7 @@ c.... If the grid does not change, but restart from saved variables
                    if (nis(ix,iy,ifld) <= 0.) then
                       call remark('*** Error: nis <= 0 ***')
                       write (*,*) 'Error at ix=', ix,'  iy=',iy,' ifld=',ifld
-                      call xerrab("")
+                      call xerrab('Error in subroutine ueinit: nis <= 0')
                    endif
                 enddo
              enddo
@@ -1606,7 +1691,7 @@ c.... If the grid does not change, but restart from saved variables
                    if (ngs(ix,iy,igsp) <= 0.) then
                       call remark('*** Error: ngs <= 0 ***')
                       write (*,*) 'Error at ix=', ix,'  iy=',iy
-                      call xerrab("")
+                      call xerrab('Error in subroutine ueinit: ngs <= 0')
                    endif
                    lng(ix,iy,igsp) = log(ng(ix,iy,igsp))
                    tg(ix,iy,igsp) = tgs(ix,iy,igsp)
@@ -1794,7 +1879,7 @@ c...  Check if any ion density is zero
             if (ni(ix,iy,ifld) <= 0) then
               call remark('****** ERROR: ni <= 0 ******')
               write(*,*) 'begins at ix,iy,ifld = ',ix,iy,ifld
-              call xerrab("")
+              call xerrab('Error in subroutine ueinit: ni <= 0')
             endif
           enddo
         enddo
@@ -1979,6 +2064,70 @@ c...  Set eymask1d to give ey=0 in core+sep for 1d SOL pot (isphicore0=1)
       end
 c***** end of subroutine ueinit ****************************************
 
+c-----------------------------------------------------------------------
+      subroutine chkziin
+
+c ... Stop if an ion charge ziin(ifld), ifld = 1..nisp, is not a whole
+c ... number (ziin = 0 for neutral species).
+
+      implicit none
+      Use(Dim)      # nisp
+      Use(UEint)    # ziin
+      integer ifld
+
+      do ifld = 1, nisp
+         if (ziin(ifld) .ne. anint(ziin(ifld))) then
+            write (*,*) '*** ziin(', ifld, ') = ', ziin(ifld)
+            call xerrab('*** ziin must be an integer ion charge ***')
+         endif
+      enddo
+      return
+      end
+
+c----------------------------------------------------------------------c
+
+      subroutine chksputt
+
+c ... Stop if the physical sputtering yield yld96 (api/sputt.m) can be
+c ... reached although ueinit did not call syld96, which it does only
+c ... for isimpon > 0 and some isph_sput >= 1: then matt and matp name no
+c ... material and yld96 reads cidata out of bounds (AIUE-225). yld96 is
+c ... called for isi_sputw, isi_sputpf (igsp >= 2, any isimpon) and for
+c ... islim_sput (islimon on, isimpon 4..7, nzspt >= 1, igsp > nhgsp);
+c ... the plates (isph_sput) need isimpon 4..7 and so always have it.
+
+      implicit none
+      Use(Dim)      # ngsp,nhgsp,nzspt
+      Use(Share)    # islimon
+      Use(Imprad)   # isimpon
+      Use(Bcond)    # isph_sput,isi_sputw,isi_sputpf,islim_sput
+      integer igsp
+
+      do igsp = 1, ngsp
+         if (isimpon .gt. 0 .and. isph_sput(igsp) .ge. 1) return
+      enddo
+      do igsp = 2, ngsp
+         if (isi_sputw(igsp) .ge. 1 .or. isi_sputpf(igsp) .ge. 1) then
+            write (*,*) '*** igsp = ', igsp, ': isi_sputw = ',
+     .         isi_sputw(igsp), ', isi_sputpf = ', isi_sputpf(igsp)
+            call xerrab('*** isi_sputw, isi_sputpf need isimpon > 0'//
+     .         ' and an isph_sput >= 1 (syld96 data) ***')
+         endif
+      enddo
+      if (islimon .ne. 0 .and. isimpon .ge. 4 .and. isimpon .le. 7
+     .    .and. nzspt .ge. 1) then
+         do igsp = nhgsp+1, ngsp
+            if (islim_sput(igsp) .ge. 1) then
+               write (*,*) '*** igsp = ', igsp, ': islim_sput = ',
+     .            islim_sput(igsp)
+               call xerrab('*** islim_sput needs an isph_sput >= 1'//
+     .            ' (syld96 data) ***')
+            endif
+         enddo
+      endif
+      return
+      end
+
 c----------------------------------------------------------------------c
 
       subroutine set_indirect_address(isglobal)
@@ -2001,6 +2150,7 @@ Use(Indices_domain_dcg) # ndomain,isddcon
 Use(Npes_mpi)           # mype
 c     local variables --
       integer ix,iy,jx
+      character*512 xerrmsg   # the xerrab message (T226)
 
 c...  Set cut indices (duplicative for now, but used for snowflake)
       ixcut1 = ixpt1(1)
@@ -2372,6 +2522,27 @@ c...  Special fix for core-only cases
          ixm1(1,ny+1) = ixpt2(1)
          ixp1(nx,ny+1) = 1
       endif
+
+c...  Refuse neighbour indices outside 0:nx+1 (T226). A cut at
+c...  ixpt1 = -1 (generated slab with isgrdsym = 0, or nxomit) with
+c...  iysptrx1 > 0 stays multiply connected unless isfixlb or
+c...  isfixrb = 2 resets it: ixm1 points at ix = -1, ixp1 wraps into
+c...  the left guard cell (nphygeo reads angfx(-1), walsor never ends).
+      do iy = 0, ny+1
+         do ix = 0, nx+1
+            if (ixm1(ix,iy) < 0 .or. ixm1(ix,iy) > nx+1 .or.
+     .          ixp1(ix,iy) < 0 .or. ixp1(ix,iy) > nx+1) then
+               write (xerrmsg,'(a,6(a,i0),a)')
+     .            'Error in subroutine set_indirect_address: ',
+     .            'ixm1/ixp1 outside 0:nx+1 at ix=', ix, ' iy=', iy,
+     .            ' (ixm1=', ixm1(ix,iy), ' ixp1=', ixp1(ix,iy),
+     .            '); ixpt1=', ixpt1(1), ' iysptrx1=', iysptrx1(1),
+     .            '; needs isfixlb = 2 or isfixrb = 2'//
+     .            ' (generated slab: or nycore = 0)'
+               call xerrab(trim(xerrmsg))
+            endif
+         enddo
+      enddo
 
       return
       end  # end of subroutine set_indirect_address

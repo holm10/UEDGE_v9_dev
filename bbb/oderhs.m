@@ -1190,7 +1190,7 @@ c ...  Add a pseudo timestep to the diagonal ## if eqn is not algebraic
      .             '*** jac_calc -- More storage needed for Jacobian.',
      .             ' Storage exceeded at (i,j) = (',ii,',',iv,').',
      .             ' Increase lenpfac.'
-	          call xerrab("")
+                  call xerrab('Error in subroutine jac_calc: more storage needed for Jacobian. Increase lenpfac.')
                endif
 cc               if (rdoff.ne.0.e0) jacelem=jacelem*(1.0e0+ranf()*rdoff)
                rcsc(nnz) = jacelem
@@ -1206,7 +1206,7 @@ cc               if (rdoff.ne.0.e0) jacelem=jacelem*(1.0e0+ranf()*rdoff)
                endif
                call remark("***** non-zero jac_elem at irstop,icstop")
                write(*,*) 'irstop = ', irstop, ', icstop = ', icstop
-               call xerrab("")
+               call xerrab('Error in subroutine jac_calc: non-zero jac_elem at irstop,icstop')
             endif
 
          enddo  # end of ii loop over equations
@@ -1275,6 +1275,7 @@ c ... Local variables:
       integer lowd, ierr, i, idum(1)
       real rcond, dum(1)
       real tsmatfac, tick, tock
+      character*256 xerrmsg   # the xerrab message (AIUE-239); a plain local, so per thread under OpenMP
       external tick, tock
 
 c ... Convert compressed sparse row to banded format and use exact
@@ -1286,7 +1287,9 @@ c     factorization routine sgbco from Linpack/SLATEC.
          if (ierr .ne. 0) then
             write(STDOUT,*)
      .         '*** jac_lu_decomp -- csrbnd returned ierr =', ierr
-            call xerrab("")
+            write (xerrmsg,'(a,i0)') 'Error in subroutine jac_lu_decomp: '//
+     .         'csrbnd returned ierr = ',ierr
+            call xerrab(trim(xerrmsg))
          endif
          tsmatfac = tick()
          call sgbco (wp, lowd, neq, lbw, ubw, iwp(4), rcond, rwk1)
@@ -1329,7 +1332,9 @@ c ... Use incomplete factorization routine ilut from SparsKit.
      ./'    decrease the value of lfililut if lenplufac cannot be'
      ./'    increased.'
      .)
-            call xerrab("")
+            write (xerrmsg,'(a,i0)') 'Error in subroutine jac_lu_decomp: '//
+     .         'error return from ilut, ierr = ',ierr
+            call xerrab(trim(xerrmsg))
          endif
 
 c ... Use incomplete factorization routine precond5 from INEL.
@@ -1342,7 +1347,8 @@ c ... Get the number of nonzero diagonals and the maximum in LU.
          if (ndiag .gt. ndiagmx) then
             call remark('More storage for diagonals of the Jacobian')
             call remark('is needed.  Increase value of ndiagmx.')
-            call xerrab("")
+            call xerrab('Error in subroutine jac_lu_decomp: more storage for diagonals of the Jacobian is needed. Increase value '//
+     .         'of ndiagmx.')
          endif
          ndiagm = min(lfilinel+ndiag, ndiagmx)
          iwp(1) = ndiag
@@ -1576,6 +1582,7 @@ c     an argument.
 c ... Local variables:
       integer neq, lbw, ubw
       integer lowd, ierr
+      character*256 xerrmsg   # the xerrab message (AIUE-239); a plain local, so per thread under OpenMP
 
 c ... Get total number of equations (all grid points) and
 c     lower and upper bandwidths.
@@ -1601,7 +1608,9 @@ c     format.
      .             lbw, ubw, ierr)
       if (ierr .ne. 0) then
          write(STDOUT,*) '*** jacd1 -- ierr =', ierr
-         call xerrab("")
+         write (xerrmsg,'(a,i0)') 'Error in subroutine jacd1: '//
+     .      'csrbnd returned ierr = ',ierr
+         call xerrab(trim(xerrmsg))
       endif
 
       return
@@ -1914,6 +1923,7 @@ c ... Common blocks:
       Use(UEpar)          # isnion,isupon,isteon,istion,isngon,isphion,isnionxy,
                           # isuponxy,isteonxy,istionxy,isngonxy,isphionxy
       Use(Jac_work_arrays) # iwwp,wwp,liwp,lwp  # diagnostic arrays in this sub
+      Use(Jacobian_capture) # jaccapcur
 
 c ... Local variables:
       real tp
@@ -1943,8 +1953,10 @@ c ... Call pandf to set terms with yl(neq+1) flag on for Jacobian
 
 c ... Calculate Jacobian matrix. 
       tp = 0.
+      jaccapcur = 2        # tag for raw-Jacobian capture (AIUE-47)
       call jac_calc_interface (neq, tp, yl, f0, lbw, ubw, wk,
      .               nnzmx, jac, jacj, jaci)
+      jaccapcur = 0
       yl(neq+1) = -1.             # Turn-off Jacobian flag for pandf
       call rhsnk (neq, yl, f0)    # Reset f0 with nufak off
 
@@ -2314,10 +2326,12 @@ c ... Common blocks:
       Use(Dim)                 # nx,ny
       Use(Time_dep_nwt)        # ydt_max0,nufak0
       Use(Share)               # cutlo
+      Use(Jacobian_capture)    # jaccapcur
 
 c ... Local variables:
       real tp
       integer i
+      character*256 xerrmsg   # the xerrab message (AIUE-239); a plain local, so per thread under OpenMP
       #Add working array to avoid recursive variable assignment
       real wk(neq)
       wk(1:neq)=0.0
@@ -2330,8 +2344,10 @@ c ... Calculate right-hand sides at unperturbed values of variables.
 c ... Calculate Jacobian matrix.
       tp = 0.
       #Working array wk in place of sf in the call to jac_calc (J.Guterl)
+      jaccapcur = 1        # tag for raw-Jacobian capture (AIUE-47)
       call jac_calc_interface (neq, tp, yl, yldot0, lbw, ubw, wk,
      .               nnzmx, jac, jacj, jaci)
+      jaccapcur = 0
 
       yl(neq+1) = -1.      # Turn-off Jacobian flag for pandf
 c ... Compute inverse of column-scaling vector, and perform column
@@ -2349,7 +2365,9 @@ c ... Also find initial maximum of yldot*sf = ydt_max0 for scaling nufak
       do i = 1, neq
          if (abs(sf(i)) .lt. 1e20*cutlo) then
             write(*,*) '*** Error: Jacobian row = 0 for eqn iv =', i
-            call xerrab("")
+            write (xerrmsg,'(a,i0)') 'Error in subroutine sfsetnk: '//
+     .         'Jacobian row = 0 for equation iv = ',i
+            call xerrab(trim(xerrmsg))
          else
             sf(i) = 1./sf(i)
          endif
@@ -2663,7 +2681,7 @@ c ... Convert Jacobian matrix to full storage format.
          write (STDOUT,*)
      .      '*** jacmap got error return ierr =', ierr,
      .      ' from csrdns.'
-         call xerrab("")
+         call xerrab('Error in subroutine jacmap: got error return from csrdns')
       endif
 
 c ... Open a file, and output the map.
@@ -2864,12 +2882,18 @@ c ... Implicit function:
      .                            cmesori*(emolia(ix,iy,1) + emolia(ix,iy,2))
      .                          + cmesore*edisse(ix,iy)
      .                      )
-                pmpot(ix,iy) = ismolcrm*ng(ix,iy,2)*vol(ix,iy)*
+                if (ishymol .eq. 1) then  # ng(,,2) is H2 only when ishymol=1 (AIUE-151)
+                  pmpot(ix,iy) = ismolcrm*ng(ix,iy,2)*vol(ix,iy)*
      .                          sv_crumpet(te(ix,iy), ne(ix,iy), 22)
-                pmrada(ix,iy) = ismolcrm*ng(ix,iy,2)*vol(ix,iy)*
+                  pmrada(ix,iy) = ismolcrm*ng(ix,iy,2)*vol(ix,iy)*
      .                          sv_crumpet(te(ix,iy), ne(ix,iy), 23)
-                pmradm(ix,iy) = ismolcrm*ng(ix,iy,2)*vol(ix,iy)*
+                  pmradm(ix,iy) = ismolcrm*ng(ix,iy,2)*vol(ix,iy)*
      .                          sv_crumpet(te(ix,iy), ne(ix,iy), 24)
+                else
+                  pmpot(ix,iy) = 0.
+                  pmrada(ix,iy) = 0.
+                  pmradm(ix,iy) = 0.
+                endif
             peirad(ix,iy) = cnsor*( erliz(ix,iy) + erlrc(ix,iy) +
      .                              ebind*ev*psor(ix,iy,1) -
      .                              ebind*ev*psorrg(ix,iy,1) +
@@ -4186,7 +4210,7 @@ c     Dimensions:
          call remark('*** READMCNTEST: nmcsp > nmcmx')
          call remark('                 re-compile with larger nmcmx')
          call remark('***')
-         call xerrab("")
+         call xerrab('Error in subroutine readmcntest: nmcsp > nmcmx; re-compile with larger nmcmx')
       endif
 
       call gchange("MCN_test",0)
@@ -4262,7 +4286,7 @@ c     dimension; Dynamic allocation not allowed on C90 (MER 97/03/11).
          call remark('*** READ44: natmi or nmoli or nioni > nmcmx')
          call remark('            re-compile with larger nmcmx')
          call remark('***')
-         call xerrab("")
+         call xerrab('Error in subroutine read44: natmi or nmoli or nioni > nmcmx; re-compile with larger nmcmx')
       endif
 
       call gchange("MCN_sources",0)
@@ -4690,8 +4714,10 @@ c ... Output arguments:
       integer ja(nnzmx)   # col indices of nonzero Jacobian elements
       integer ia(neq+1)   # pointers to beginning of each row in jac,ja
       real tick, tock, tsjf
+      integer jcsrc       # producer tag for jac_capture
 
       Use(ParallelEval)   # ParallelJac
+      Use(Jacobian_capture) # jaccapture
       tsjf = tick()
 c!omp if (ParallelJac.eq.1) then
 c!omp    call jac_calc_parallel (neq, t, yl, yldot00, ml, mu, wk,
@@ -4701,6 +4727,15 @@ c!omp else
      .               nnzmx, jac, ja, ia)
 c!omp  endif
        ttotjf = ttotjf + tock(tsjf)
+
+c ... Raw-Jacobian capture (AIUE-47, off by default): copy the unscaled,
+c     unpermuted CSR Jacobian before sfsetnk/psetnk scale or reorder it.
+c     Runs on the master thread, outside any OpenMP parallel region.
+      if (jaccapture .gt. 0) then
+         jcsrc = 1
+c!omp    if (ParallelJac.eq.1) jcsrc = 2
+         call jac_capture (neq, jac, ja, ia, jcsrc)
+      endif
        end subroutine jac_calc_interface
 
 
@@ -4717,3 +4752,70 @@ c!omp  endif
             endif
         end subroutine PrintTimingPandf
 
+c-----------------------------------------------------------------------
+      subroutine jac_capture (neq, jac, ja, ia, isrc)
+
+c ... Raw-Jacobian capture hook (AIUE-47). Copy the CSR Jacobian just
+c     returned by jac_calc or jac_calc_parallel (no suscal/sfscal
+c     scaling, no row normalisation, no reordering) into the next slot
+c     of the Jacobian_capture arrays. Called from jac_calc_interface
+c     only when jaccapture > 0, by the master thread outside any
+c     OpenMP parallel region. Stores the Jacobians with sequence numbers
+c     jaccapskip+1 .. jaccapskip+jaccapture (counted in jaccapcount).
+
+      implicit none
+
+c ... Input arguments:
+      integer neq         # total number of equations (all grid points)
+      real jac(*)         # nonzero Jacobian elements
+      integer ja(*)       # col indices of nonzero Jacobian elements
+      integer ia(neq+1)   # pointers to beginning of each row in jac,ja
+      integer isrc        # 1 = jac_calc, 2 = jac_calc_parallel
+
+c ... Common blocks:
+      Use(Jacobian_capture)   # jaccapture,jaccapskip,jaccapcount,...
+
+c ... Local variables:
+      integer nnz, islot, i
+
+      jaccapcount = jaccapcount + 1
+      if (jaccapcount .le. jaccapskip) return
+      islot = jaccapcount - jaccapskip
+      if (islot .gt. jaccapture) return
+      nnz = ia(neq+1) - 1
+
+c ... Grow the capture arrays if needed. Slots are allocated by use, not
+c     up front: the slot dimension doubles (capped at jaccapture) when
+c     slot islot does not exist yet. gchange keeps the slots already
+c     stored. If the group was freed from Python it is reallocated here,
+c     zero-filled: earlier slots are then lost (reset the counters).
+      jaccapnnzmx = max(jaccapnnzmx, nnz, 1)
+      jaccapneqp1 = max(jaccapneqp1, neq+1)
+      if (islot .gt. jaccapnslot) then
+         jaccapnslot = min(jaccapture, max(islot, 2*jaccapnslot))
+      endif
+      call gchange("Jacobian_capture",0)
+
+      do i = 1, nnz
+         jaccapv(i,islot) = jac(i)
+         jaccapj(i,islot) = ja(i)
+      enddo
+      do i = nnz+1, jaccapnnzmx
+         jaccapv(i,islot) = 0.
+         jaccapj(i,islot) = 0
+      enddo
+      do i = 1, neq+1
+         jaccapi(i,islot) = ia(i)
+      enddo
+      do i = neq+2, jaccapneqp1
+         jaccapi(i,islot) = 0
+      enddo
+      jaccapneq(islot) = neq
+      jaccapnnz(islot) = nnz
+      jaccapsrc(islot) = isrc
+      jaccapfrom(islot) = jaccapcur
+      jaccapseq(islot) = jaccapcount
+      jaccapn = islot
+
+      return
+      end subroutine jac_capture

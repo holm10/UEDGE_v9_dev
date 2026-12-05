@@ -846,7 +846,7 @@ c ... Jump to here for domain decomposition
 *  -- of a cell, vtag; in radians (0 is orthogonal); angfx is angle on x-face
          call s2fill (nx+2, ny+2, 0., vtag, 1, nx+2)
          call s2fill (nx+2, ny+2, 0., angfx, 1, nx+2)
-         call s2fill (nx+2, ny+2, 0., cosangfx, 1, nx+2)
+         call s2fill (nx+2, ny+2, 1., cosangfx, 1, nx+2) # cos(angfx) for angfx=0; nonorthg resets it if isnonog>=1
          do iu = 0, 1
             call s2fill (nx+2, ny+2, 1., fx0(0:nx+1,0:ny+1,iu), 1, nx+2)
             call s2fill (nx+2, ny+2, 0., fxm(0:nx+1,0:ny+1,iu), 1, nx+2)
@@ -1551,6 +1551,26 @@ c...  Reset fym, fy0, fyp at ixpt1,2+0,1 if half-space problem with no flux
               enddo
            enddo
         endif
+
+c...  Make the face of each interior cut guard ix = ixrb(jx)+1 (jx < nxpt)
+c...  orthogonal: the cell is its own poloidal neighbour, so nonorthg left
+c...  dxnog there at round-off (0 in places) and the nonorthogonal fluxes
+c...  divided by it (AIUE-253)
+        do jx = 1, nxpt-1
+           ix = ixrb(jx) + 1
+           do ik = 0, 1
+              do iy = 0, ny+1
+                 fym(ix,iy,ik)  = 0.
+                 fy0(ix,iy,ik)  = 1.
+                 fyp(ix,iy,ik)  = 0.
+                 fymx(ix,iy,ik) = 0.
+                 fypx(ix,iy,ik) = 0.
+              enddo
+           enddo
+           do iy = 0, ny+1
+              dxnog(ix,iy) = 1./gxf(ix,iy)
+           enddo
+        enddo
 
       endif   # end of if (isnonog .ge. 1)
 

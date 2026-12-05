@@ -13,8 +13,9 @@ sgvcxc   real [m^2/s] /2.e-14/# const. value of sigv_cx for issgvcxc=1;
 isaphdir integer       /1/    #=1 uses aphdir; =0 uses explicit rate file names
 crmnfname character*120 /"crumpet_nrates.dat"/ # Name of CRM rate data file
 crmefname character*120 /"crumpet_Erates.dat"/ # Name of CRM E-sink data file
-crmdir character*120 /"."/  # Path to folder containing CRM data files: data files
-                            # specified by crmnfname and crmename
+crmdir character*256 /"."/  # Path to folder containing CRM data files: data files
+                            # specified by crmnfname and crmefname; set to the
+                            # installed uedge/rates/aph by uedge/__init__.py
 aphdir	character*120 # name of directory containing data files
 data_directory	character*120 # another dirname containing data files. This is to be be passed in
 
@@ -207,7 +208,7 @@ kyords_aph  integer /4/               # order of spline fit versus log10(ne)
                                   # kyords_aph=4 (default) is cubic interpolation
 xknots_aph(1:nxdata_aph+kxords_aph)     _real
 yknots_aph(1:nydata_aph+kyords_aph)     _real
-workh(1:nxdata_aph*nydata_aph+2*kxords_aph*(nxdata_aph+1)) _real # work array
+workh(1:nxdata_aph*nydata_aph+2*kxords_aph*nxdata_aph+2*kxords_aph) _real +threadprivate # work array
 rsacoef(1:nxdata_aph,1:nydata_aph)  _real # spline coeff's for ionization
 rracoef(1:nxdata_aph,1:nydata_aph)  _real # spline coeff's for recombination
 rqacoef(1:nxdata_aph,1:nydata_aph)  _real # spline coeff's for line emission

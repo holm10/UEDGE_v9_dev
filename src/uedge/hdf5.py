@@ -181,6 +181,19 @@ def hdf5_save(file, varlist=['bbb.ngs', 'bbb.ng',
         except:
             print("HDF5 write failed to ", file, ' var ', vt[1])
 
+    # Provenance (epic T159, uedge.compat.provenance): never blocks the save
+    try:
+        from uedge.compat.provenance import write_provenance
+        write_provenance(hf)
+    except Exception as error:
+        print("hdf5_save: provenance not written to {} ({}: {}); the save is complete without it".format(
+            file, type(error).__name__, error))
+        try:
+            if 'provenance' in hf:
+                del hf['provenance']
+        except Exception:
+            pass
+
     hf.close()
     return True
 
@@ -293,6 +306,9 @@ def hdf5_restore_dump(file, scope=None, hdffile=None,quiet=False):
 
         for (path, dset) in h5py_dataset_iterator(hf):
             vt = path.split('/')
+            if vt[1] == 'provenance':
+                # The save's provenance group (uedge.compat.provenance) holds no package data
+                continue
             if vt[1] == 'globals':
                 if scope != None:
                     if dset.size > 1:
