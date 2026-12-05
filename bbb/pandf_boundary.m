@@ -507,7 +507,7 @@ c...  calculate the normalization factors
          ix=ixbegi
          do
             argi = (xcpf(ix) - xnoti) * pi / (wgasi(isor)+1.e-20)
-            if(ix <= ixpt1(1) .or. ix > ixpt2(1)) then
+            if(isixcore(ix) == 0) then
               if( abs(argi)<pi/2. ) sycosi(isor) = sycosi(isor) +
      .                                            cos(argi) * sy(ix,0)
             endif
@@ -551,7 +551,7 @@ c...  The gas is injected via fluxes fngyso,i
                iesori(isor) = ix
                if(ncpli(isor).gt.0 .or. cplsori(isor).gt. 0.)
      .                                                   iscpli(ix) = 1
-               if(ix <= ixpt1(1) .or. ix > ixpt2(1)) then
+               if(isixcore(ix) == 0) then
                  fwsori(ix,isor) = cos(argi)*sy(ix,0)/(sycosi(isor)*qe)
                  fngysi(ix,igspsori(isor)) = fngysi(ix,igspsori(isor)) +
      .                                     igasi(isor)*fwsori(ix,isor) +
@@ -608,7 +608,7 @@ c...  calculate the current out at source isor
         iwalli(isor) = 0.
         if (jsor > 0) then
           do ixt = issori(isor), iesori(isor)
-            if(ixt <= ixpt1(1) .or. ixt > ixpt2(1)) then
+            if(isixcore(ixt) == 0) then
 	      t0 = max(tg(ixt,0,ig),tgmin*ev)
               vyn = 0.25 * sqrt( 8*t0/(pi*mg(ig)) ) # mass only for scaling here
               iwalli(isor) = iwalli(isor) + qe*(1 - albedoi(ixt,ig))*
@@ -627,7 +627,7 @@ c...  calculate the current out at source isor
 c...  reinject current at coupled source jsor
         if (abs(jsor) > 0) then
           do ixt = issori(jsor), iesori(jsor)
-            if(ixt <= ixpt1(1) .or. ixt > ixpt2(1)) then
+            if(isixcore(ixt) == 0) then
 	      t0 = max(tg(ixt,0,ig),tgmin*ev)
               vyn = 0.25 * sqrt( 8*t0/(pi*mg(ig)) ) # mass only for scaling here
               fngysi(ixt,ig)= iwalli(isor)*cplsori(jsor)*fwsori(ixt,jsor)
@@ -1332,6 +1332,7 @@ c----------------------------------------------------------------------c
       Use(Interp)
       integer ifld, ix, iv1, ii, jx, iv2, iimp, iv, ix1, nzsp_rt, igsp,
      .  jz, igsp2, iv3, ix3, ix4, iy, ixt, ixc1, ix_fl_bc, ix2
+      integer jxregion
       real wsmo, vyn, fng_chem, flx_incid, nharmave, fng_alb, 
      .  albe, fniy_recy, nbound, tbound, fngyw, eng_sput, yld96, 
      .  yld_chm, cfalbe, vxn, flux_inc, ta0, vxa, feeytotc,
@@ -1428,30 +1429,30 @@ cc                  if (fng_chem .ne. 0.) yldot(iv1) = -nurlxg*(
 cc     .               fniy(ix,0,ifld) - fng_chem )/(vyn*sy(ix,0)*n0(ifld))
 c...   Caution: the wall source models assume gas species 1 only is inertial
                   if(matwalli(ix) .gt. 0) then
-                    if (recycwit(ix,1,1) .gt. 0.) then  
-                      fniy_recy = recycwit(ix,1,1)*fac2sp*fniy(ix,0,1)
+                    if (recycwit(ix,1,jxregion(ix)) .gt. 0.) then  
+                      fniy_recy = recycwit(ix,1,jxregion(ix))*fac2sp*fniy(ix,0,1)
                       if (isrefluxclip==1) fniy_recy=min(fniy_recy,0.)
                         if (ishymol .eq. 1) then
                       yldot(iv1)=-nurlxg*( fniy(ix,0,ifld) + fniy_recy 
      .                            - fngyi_use(ix,1) - fngysi(ix,1) 
      .                            + (
      .                              1-albedoi(ix,1) 
-     .                              + (1-recycwit(ix,1,1))*albedoi(ix,1) 
+     .                              + (1-recycwit(ix,1,jxregion(ix)))*albedoi(ix,1) 
      .                          )*nharmave*vyn*sy(ix,0)
-     .                            - (1-recycwit(ix,2,1))*fniy(ix,0,2)
+     .                            - (1-recycwit(ix,2,jxregion(ix)))*fniy(ix,0,2)
      .                            - fng_chem ) / (vyn*n0(ifld)*sy(ix,0))
                         else
                       yldot(iv1)=-nurlxg*( fniy(ix,0,ifld) + fniy_recy -
      .                            fngyi_use(ix,1) - fngysi(ix,1) + fng_alb - 
      .                            fng_chem ) / (vyn*n0(ifld)*sy(ix,0))
                         endif
-                    elseif (recycwit(ix,1,1) < -1) then
+                    elseif (recycwit(ix,1,jxregion(ix)) < -1) then
                       yldot(iv1)=nurlxg*(ngbackg(1)-ni(ix,0,ifld))/n0(ifld)
-                    elseif (recycwit(ix,1,1) .le. 0.) then  # treat recycwit as albedo
+                    elseif (recycwit(ix,1,jxregion(ix)) .le. 0.) then  # treat recycwit as albedo
                       nharmave = 2.*(ni(ix,0,ifld)*ni(ix,1,ifld)) /
      .                              (ni(ix,0,ifld)+ni(ix,1,ifld))
                       yldot(iv1) = -nurlxg*( fniy(ix,0,ifld) +
-     .                   (1+recycwit(ix,1,1))*nharmave*vyn*sy(ix,0) )/
+     .                   (1+recycwit(ix,1,jxregion(ix)))*nharmave*vyn*sy(ix,0) )/
      .                                             (vyn*n0(ifld)*sy(ix,0))
                     endif                  
                   endif
@@ -1987,7 +1988,7 @@ c ... Include gas BC from sputtering by ions
      .                                   fng_chem + sputflxpf(ix,igsp) ) / 
      .                                        (vyn*sy(ix,0)*n0g(igsp))
                if(matwalli(ix) .gt. 0) then
-                 if (recycwit(ix,igsp,1) .gt. 0.) then
+                 if (recycwit(ix,igsp,jxregion(ix)) .gt. 0.) then
                    fniy_recy = fac2sp*fniy(ix,0,1)
                    if(isrefluxclip==1) fniy_recy=min(fniy_recy,0.)
                    if (igsp .gt. nhgsp) fniy_recy = zflux
@@ -2000,22 +2001,22 @@ c ... Include gas BC from sputtering by ions
      .                  fniy(ix,0,1) 
      .                  + fniy(ix,0,2)*isupgon(1) + fngy(ix,0,1)*(1-isupgon(1))
      .                  - albedoi(ix,1)*nharmave*vyn*sy(ix,0)
-     .              )*(1-recycwit(ix,1,1)) 
+     .              )*(1-recycwit(ix,1,jxregion(ix))) 
                      if(isrefluxclip==1) fniy_recy=min(fniy_recy,0.)
                    endif
                    yldot(iv) = -nurlxg*( fngy(ix,0,igsp) + fniy_recy*
-     .                          recycwit(ix,igsp,1) - fngyi_use(ix,igsp) -
+     .                          recycwit(ix,igsp,jxregion(ix)) - fngyi_use(ix,igsp) -
      .                                        fngysi(ix,igsp) + fng_alb -
      .                             fng_chem + sputflxpf(ix,igsp) ) / 
      .                                        (vyn*n0g(igsp)*sy(ix,0))
-                 elseif (recycwit(ix,igsp,1) < -1) then
+                 elseif (recycwit(ix,igsp,jxregion(ix)) < -1) then
                    yldot(iv)=nurlxg*(ngbackg(igsp)-ng(ix,0,igsp))/
      .                                                          n0g(igsp)
-                elseif (recycwit(ix,igsp,1) .le. 0.) then # treat recycwit as albedo
+                elseif (recycwit(ix,igsp,jxregion(ix)) .le. 0.) then # treat recycwit as albedo
                    nharmave = 2.*(ng(ix,0,igsp)*ng(ix,1,igsp)) /
      .                           (ng(ix,0,igsp)+ng(ix,1,igsp))
                    yldot(iv) = -nurlxg*( fngy(ix,0,igsp) +
-     .                     (1+recycwit(ix,igsp,1))*nharmave*vyn*
+     .                     (1+recycwit(ix,igsp,jxregion(ix)))*nharmave*vyn*
      .                            sy(ix,0) )/(vyn*n0g(igsp)*sy(ix,0))
                  endif 
                endif
@@ -2092,8 +2093,8 @@ c... BC for neutral gas temperature/energy at iy=0
      .                                     /(vpnorm*ennorm*sy(ix,0))
                 fniy_recy = 0.
                 if (matwalli(ix) .gt. 0) then
-                  if (recycwit(ix,igsp,1) .gt. 0) then
-                    fniy_recy = recycwit(ix,igsp,1)*fac2sp*fniy(ix,0,1)
+                  if (recycwit(ix,igsp,jxregion(ix)) .gt. 0) then
+                    fniy_recy = recycwit(ix,igsp,jxregion(ix))*fac2sp*fniy(ix,0,1)
                     if (isrefluxclip==1) fniy_recy=min(fniy_recy,0.)
                     yldot(iv)=-nurlxg*(fegy(ix,0,igsp) + cfalbedo*fng_alb*t0
      .                                             - 2.*fng_chem*t0
@@ -5227,3 +5228,25 @@ cc ######################### End of limiter BCs #######################
 
 
         END SUBROUTINE igas_patch
+
+
+c-----------------------------------------------------------------------
+      integer function jxregion(ix)
+c ... The mesh region jx that holds poloidal cell ix (guard cells
+c ... included): the first jx with ixlb(jx) <= ix <= ixrb(jx)+1, else 1.
+c ... Selects the region slot of recycwit(ix,igsp,jx) on the PF wall
+c ... (T329, decision #8). Reads grid indices only (OpenMP-safe).
+      IMPLICIT NONE
+      Use(Dim)                  # nxpt
+      Use(Xpoint_indices)       # ixlb, ixrb
+      integer ix
+      integer jx
+      jxregion = 1
+      do jx = 1, nxpt
+         if (ix .ge. ixlb(jx) .and. ix .le. ixrb(jx)+1) then
+            jxregion = jx
+            return
+         endif
+      enddo
+      return
+      end function jxregion
