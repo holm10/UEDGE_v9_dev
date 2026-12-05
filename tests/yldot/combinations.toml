@@ -836,7 +836,7 @@ reason = "per-cell istgpfcix on the interior PF cells ix = 1, 2, 7, 8: options 0
 assign = { "bbb.ispfbcvsix" = 1, "bbb.istgpfc" = 0, "bbb.istgpfcix" = { cycle = [2, 2, 5, 0, 0, 0, 0, 2, 0, 0] } }
 families = ["d_mols_tg", "d_only_tg"]
 issues = ["AIUE-269"]
-reason = "per-cell istgpfcix = 5 with the scalar istgpfc = 0: option 5 tests the scalar, so cell ix = 2 writes no equation (2103)"
+reason = "per-cell istgpfcix = 5 on cell ix = 2 with the scalar istgpfc = 0: tg = ti*cftgtipfc there (option 5 reads the per-cell array since T118)"
 
 ["set:tg-wcix"]
 assign = { "bbb.iswobcvsix" = 1, "bbb.istgwcix" = { cycle = [0, 1, 2, 3, 4] } }
@@ -847,7 +847,7 @@ reason = "per-cell istgwcix on the outer wall: options 0 to 4 (2786)"
 assign = { "bbb.iswobcvsix" = 1, "bbb.istgwc" = 0, "bbb.istgwcix" = { cycle = [0, 5] } }
 families = ["d_mols_tg", "d_only_tg"]
 issues = ["AIUE-269"]
-reason = "per-cell istgwcix = 5 with the scalar istgwc = 0: option 5 tests the scalar (2827)"
+reason = "per-cell istgwcix = 5 on every second outer-wall cell with the scalar istgwc = 0: tg = ti*cftgtiwc there (option 5 reads the per-cell array since T118)"
 
 ["set:tg-plt4-cfdiss"]
 assign = { "bbb.cfdiss" = 0.5 }

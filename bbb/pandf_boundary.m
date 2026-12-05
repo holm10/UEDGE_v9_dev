@@ -2016,11 +2016,11 @@ c... BC for neutral gas temperature/energy at iy=0
      .                                     /(vpnorm*ennorm*sy(ix,0))
                   endif
                 endif
-              elseif (istgpfc(igsp) == 5) then   # tg=ti*cftgtipfc
+              elseif (istgpfcix(ix,igsp) == 5) then   # tg=ti*cftgtipfc
                 yldot(iv) = nurlxg*(ti(ix,0)*cftgtipfc(igsp)
      .                                        -tg(ix,0,igsp))/
      .                                                      (temp0*ev)
-              elseif (istgpfc(igsp) > 5)
+              elseif (istgpfcix(ix,igsp) > 5)
                  call xerrab("***Input error: invalid istgpfc ***")
               endif
 
@@ -2744,7 +2744,7 @@ c... BC for neutral gas temperature/energy at iy=ny+1
      .                                     /(vpnorm*ennorm*sy(ix,ny))
                 endif
               endif
-	          elseif (istgwc(igsp) == 5) then    # set tg=ti*cftgtiwc
+            elseif (istgwcix(ix,igsp) == 5) then    # set tg=ti*cftgtiwc
               yldot(iv) = nurlxg*(ti(ix,ny+1)*cftgtiwc(igsp) -
      .                                   tg(ix,ny+1,igsp))/(temp0*ev)
             elseif (istgwcix(ix,igsp) > 5)
