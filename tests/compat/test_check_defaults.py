@@ -773,7 +773,8 @@ def test_f_dev_json_must_follow_exclusions_json(cd, repo):
 
 @pytest.mark.parametrize("path", ["src/uedge/compat/snapshot.py", "src/uedge/compat/schema.py",
                                   "tools/compat/check_defaults.py", ".github/workflows/compat-guard.yml",
-                                  ".github/workflows/compat-build-check.yml"])
+                                  ".github/workflows/compat-build-check.yml", "tests/compat/build_check.py",
+                                  "tests/compat/test_build_check.py"])
 def test_g_criteria_paths_need_the_declaration(cd, repo, path):
     body = "Models removed: none"
     rc, out = run(cd, repo, files={path: "changed\n"}, body=body)

@@ -52,9 +52,9 @@ Rules (epic 7.4 and 11 (a)-(h)); each failure is an error line, and a missing en
                   every new id, unless a tag snapshot the PR adds lists it (a v8-line release; the snapshot must
                   validate as a tag snapshot of this tree's schema and be snapshots/<tag>.json, else it is an error)
     (g) criteria  a change to src/uedge/compat/snapshot.py, src/uedge/compat/schema.py, exclusions.json, this
-                  script, compat-guard.yml or compat-build-check.yml needs the line Compat criteria: changed with a
-                  justification (on the line, or the next non-empty one); Compat criteria: unchanged is no
-                  declaration
+                  script, compat-guard.yml, compat-build-check.yml or the build check's tests/compat/build_check.py
+                  and tests/compat/test_build_check.py needs the line Compat criteria: changed with a justification
+                  (on the line, or the next non-empty one); Compat criteria: unchanged is no declaration
     (d) models    a change to a *.m, *.F90, *.f or *.v file outside tests/, or to src/uedge/*.py (not its
                   subpackages), or a new model-removed entry, needs the line Models removed: none, or
                   Models removed: <ids>, whose ids are exactly the new model-removed entries
@@ -87,11 +87,12 @@ DEV = SNAPSHOTS + "dev.json"
 CHANGES = DATA + "changes.json"
 EXCLUSIONS = DATA + "exclusions.json"
 DOCS = (DEV, CHANGES, EXCLUSIONS)
-# What the build check sees and the judge itself (epic 7.4; round-3 finding P3-m1): Compat criteria: changed. The
-# build check's own test joins this list with T262.
+# What the build check sees and the judges themselves (epic 7.4; round-3 finding P3-m1): Compat criteria: changed.
+# The build check's script and test joined the list with T262 (it runs the PR's own copy, on pull_request).
 CRITERIA_PATHS = ("src/uedge/compat/snapshot.py", "src/uedge/compat/schema.py", EXCLUSIONS,
                   "tools/compat/check_defaults.py", ".github/workflows/compat-guard.yml",
-                  ".github/workflows/compat-build-check.yml")
+                  ".github/workflows/compat-build-check.yml", "tests/compat/build_check.py",
+                  "tests/compat/test_build_check.py")
 MODEL_SUFFIXES = (".m", ".F90", ".f", ".v")
 MODEL_PY_RE = re.compile(r"^src/uedge/[^/]+\.py$")  # src/uedge/*.py (epic 7.4): the package's own modules
 CRITERIA, MODELS = "criteria", "models"

@@ -7,9 +7,11 @@ facts below). There are no unit tests of individual Fortran routines.
 
 The repository holds three test trees. `tests/compat/` (T254) tests the `uedge.compat` package: the schema of its data,
 the committed `exclusions.json`, `dev.json` and the 20 tag snapshots (`test_history.py`, T255), the change log
-(`test_changes.py`, T256), the `provenance` group of saves (`test_provenance.py`, T258), and the defaults
+(`test_changes.py`, T256), the `provenance` group of saves (`test_provenance.py`, T258), the defaults
 snapshot of the installed build (`python-layer.md` →
-Version-compatibility data); run it as `pytest tests/compat`, a few seconds; no CI job runs it yet. `tests/deterministic_omp/` is the OpenMP Jacobian reproducer of AIUE-8 (deck, trimmed
+Version-compatibility data), the data check (`test_check_defaults.py`, T261) and the build check
+(`test_build_check.py`, T262); run it as `pytest tests/compat`, about a minute with `-n 8`; no CI job runs it yet
+(CI runs only the build check's script, `tests/compat/build_check.py`, CI facts below). `tests/deterministic_omp/` is the OpenMP Jacobian reproducer of AIUE-8 (deck, trimmed
 data, `tests/deterministic_omp/tools/fingerprint.py`; see `tests/deterministic_omp/README.md`; its rate
 files are the synthetic ones of `tests/yldot/data`, T169), with the bitwise harness in `tests/deterministic_omp/harness/` (OpenMP vs serial: `cli.py`, with the test flow `cli.py flow`, see
 `openmp-jacobian.md`; serial old vs new: `serial_check.py`). No CI job runs them yet. Each run directory's
@@ -1104,8 +1106,9 @@ the code. A pull request that changes what a build exposes or defaults to adds t
 same pull request, and its description carries two declaration lines. Two CI checks read them (epic §7.4): the
 **data check** (T261: `tools/compat/check_defaults.py` in the `pull_request_target` workflow `compat-guard.yml`,
 CI facts below, so `v9-develop`'s copy judges the pull request, as the reference guard does) and the
-**build check** (T262: builds the head and compares its values with the head's `dev.json`). They become required in ruleset A only after the AI layer knows the lines
-(Phase 4 order). Until they have merged, `code-review` §9 and `validate` step 3b check the same rules by hand.
+**build check** (T262: `compat-build-check.yml` builds the head and compares its values with the head's `dev.json`,
+CI facts below). They become required in ruleset A only after the AI layer knows the lines
+(Phase 4 order; the owner adds them, T262). Until they have merged, `code-review` §9 and `validate` step 3b check the same rules by hand.
 
 **The two lines.** Each sits on a line of its own, as the reference guard's declarations do.
 
@@ -1115,8 +1118,10 @@ CI facts below, so `v9-develop`'s copy judges the pull request, as the reference
   shows in no snapshot: this line and the review are the only check.
 - `Compat criteria: changed <justification>`. Needed when the pull request changes what the build check sees or how
   the checks judge: `src/uedge/compat/snapshot.py`, `src/uedge/compat/schema.py`,
-  `src/uedge/compat/data/exclusions.json`, the build check's test and workflow (T262), and the data check itself
-  (`tools/compat/check_defaults.py`, `.github/workflows/compat-guard.yml`; review P3-m1; T261). Otherwise write `Compat criteria: unchanged` or leave the line out. Like `Default results: unchanged`, the `unchanged` form is for
+  `src/uedge/compat/data/exclusions.json`, the build check's script, test and workflow (T262:
+  `tests/compat/build_check.py`, `tests/compat/test_build_check.py`, `.github/workflows/compat-build-check.yml`),
+  and the data check itself (`tools/compat/check_defaults.py`, `.github/workflows/compat-guard.yml`; review P3-m1;
+  T261). Otherwise write `Compat criteria: unchanged` or leave the line out. Like `Default results: unchanged`, the `unchanged` form is for
   the reader; the checks look for `changed`.
 - Write a keyword only at the start of its own declaration line. The reference guard strips list markers, `>` quotes
   and leading spaces before it matches a keyword (`declaration` in `tests/yldot/tools/check_reference_change.py`), so
@@ -1159,8 +1164,9 @@ item follows T257's selector grammar; (d) a change to `*.m`, `*.F90`,
 it; (e) existing entries are unchanged, except that an `unknown` field or a null `commit` may be filled, and ids
 stay unique and consecutive; (f) a name that moves between `exclusions.json`'s classes and the tracked set has a
 `reclassified` entry; (g) a change to the files of the Compat criteria bullet above carries `Compat criteria: changed` with a justification; (h) every new entry's id is appended to `dev.json`'s
-`entries`. The build check fails when the built values differ from the head's `dev.json`: a `.v` default change
-needs `dev.json` regenerated.
+`entries`. The build check fails when the built values differ from the head's `dev.json`, one line per
+difference with the variable, the field and both values (`bbb.ftol value: built 1e-07, dev.json 1e-08`): a `.v`
+default change needs `dev.json` regenerated.
 
 **Adding an entry**, from the worktree root with any Python 3 (`schema.py` is stdlib-only and loaded by path, so no
 `uedge` is imported; edit the entry before running):
@@ -1203,10 +1209,12 @@ worktree with the PR description in a file, as step 3 runs the reference guard; 
   `paths-ignore` on `push` and `pull_request` with the process paths of `.claude/hooks/change_kind.py` (`PROCESS`:
   `CLAUDE.md`, `.mcp.json`, `.claude/**`, `.githooks/**`, `.github/workflows/claude-*.yml`), and `nightly-tests.yml`
   has them on `pull_request` together with `docs/**`, `doc/**` and `**/*.md` (AIUE-104); keep the four lists in
-  step. One product file in the change runs everything; tag pushes, the nightly schedule and dispatches are
-  unaffected. Such a PR still gets `claude-context-drift.yml` and the reference guard. A required
-  check whose workflow a path filter skips stays pending and blocks the merge, so the one workflow meant to be
-  required, `reference-guard.yml`, has no path filter. `build-test-wheel.yml` runs nothing on the data tags
+  step, and `PROCESS` in `tests/compat/build_check.py` (T262; `test_build_check.py` compares it with
+  `change_kind.py` and `build-test-wheel.yml`). One product file in the change runs everything; tag pushes, the nightly schedule and dispatches are
+  unaffected. Such a PR still gets `claude-context-drift.yml`, the reference guard, the compat data check and the
+  compat build check, which reports success without building (T262). A required
+  check whose workflow a path filter skips stays pending and blocks the merge, so the workflows meant to be
+  required, `reference-guard.yml`, `compat-guard.yml` and `compat-build-check.yml`, have no path filter. `build-test-wheel.yml` runs nothing on the data tags
   (`tags-ignore: ["yldot-data-*"]`, with `branches: ["**"]` next to it, since a push filter with tags only would stop
   every branch push; T212).
 - **The reference guard in CI** (AIUE-104, archived Confluence page 5111855): `.github/workflows/reference-guard.yml`, on
@@ -1272,10 +1280,38 @@ worktree with the PR description in a file, as step 3 runs the reference guard; 
   existed) it names the reclassification of `api.avgz`, `api.avgz2` and `api.xno` (tracked → derived) without
   `reclassified` entries and the missing declarations. T261 backfills the three as C0251-C0253 (commit 2f0c331a;
   owner, 2026-12-04): the replay still names them, as it reads B3's own head, and the check on T261's pull request
-  notes the three backfills. Not required yet: T262 adds the job to ruleset A. It cannot
-  run until the Actions policy below names `compat-guard.yml` (owner). Tests: `tests/compat/test_check_defaults.py`
+  notes the three backfills. Required once the owner adds it to ruleset A (next bullet). It runs only while the
+  Actions policy below names `compat-guard.yml` (owner, 2026-12-04: policy 21615 names it). Tests: `tests/compat/test_check_defaults.py`
   (synthetic git repositories, a failing and a passing case per criterion, the head-code and stdlib-import checks,
   parity with `seed_changes` on the committed history).
+- **The compat build check in CI** (T262): `.github/workflows/compat-build-check.yml`, on `pull_request` (opened,
+  synchronize, reopened; any base branch; no path filter), job `compat build check` (the required-check context once
+  ruleset A names it: rename it only together with the ruleset). It checks out the PR head commit (not the merge
+  ref; epic §7.4 compares "the head's `dev.json`"), then `python -I tests/compat/build_check.py changed --base <base
+  sha> --head <head sha>` decides: build unless every path from the merge base to the head is an AI-layer path (the
+  `PROCESS` list of `change_kind.py` and of `build-test-wheel.yml`'s `paths-ignore`, kept equal by
+  `test_build_check.py`; a superset of §7.4's product list, so a build input that list omits, such as
+  `Makefile.Forthon` or a `.c` file, never skips the check). Build: Python 3.12 with the image's pins
+  (`make_references.PINS`; the runner's gfortran is the image's GCC 13.3, CI run 47458097886), the serial wheel
+  as `build-test-wheel.yml` builds it (111 s there), installed `--no-deps`; then `build_check.py compare` dumps it
+  with the tree's `snapshot.py` and compares `schema.COMPARED_KEYS` with the head's `dev.json` (exit 1 on any
+  difference, listed in the job log and the step summary with the fix). No build: the step summary says "success
+  without building". A `changed` that writes no decision fails the job (step "Refuse a missing decision").
+  `pull_request`, not `pull_request_target`, because it builds and runs the PR's own code (read-only token, no
+  secrets); a PR can thus change this workflow or `build_check.py`, and the data check (base-run) requires `Compat
+  criteria: changed` for them and for `test_build_check.py`. It needs no Actions policy: policy 21615 restricts
+  only the workflows its `workflow_path` names to `pull_request_target`, so naming this file there would stop it.
+  A head commit whose message holds `[skip ci]` skips `pull_request` runs, and a required check then stays pending:
+  never use it on a PR into `v9-develop`. No `edited` trigger: a stacked PR retargeted without a push keeps the
+  decision taken against its old base (the rebase after the parent's merge pushes and re-runs it). A PR whose head
+  predates T262 lacks `tests/compat/build_check.py` and fails the check until rebased, so open PRs are rebased before
+  the owner makes it required. Fields compare with Python `==`, as the data check's diffs do (`1` → `1.0` or `0.0` →
+  `-0.0` is no difference). Locally: `python -I tests/compat/build_check.py compare` in a venv with
+  the branch's build (`validate` step 3b's `test_committed_dev_json_is_this_build` is the same comparison).
+  **Ruleset A** (`v9-develop guard`, id 26917223) requires `reference guard` (integration 15368, GitHub Actions);
+  T262 hands the owner the change that adds `compat data check` and `compat build check` with the same
+  integration, after both have run green on a real PR into `v9-develop` (`gh api
+  repos/<owner>/<repo>/rulesets/26917223 --jq .rules` shows the list).
 - **The coverage check in CI** (T358): `.github/workflows/coverage-check.yml` on `pull_request` (opened, synchronize,
   reopened, edited) with a path filter on `**.m`, `**.F90`, `**.f` and itself (owner, 2026-12-03, T358 (a)); it
   builds and runs the PR head (read-only token, the description through `env:` and a file only). Job `coverage

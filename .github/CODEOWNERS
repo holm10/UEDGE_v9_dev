@@ -5,11 +5,14 @@
 /tests/yldot/ @holm10
 /.github/workflows/ @holm10
 /.github/CODEOWNERS @holm10
-# The version-compatibility record (epic T159 7.4, T261): what the build check sees and the data check that judges
-# the change log (.github/workflows/compat-guard.yml, covered above). Code-owner review is ruleset B; the data check's
-# own rules (entries, reclassified, Compat criteria: changed) are the protection that holds.
+# The version-compatibility record (epic T159 7.4, T261, T262): what the build check sees, the build check itself
+# and the data check that judges the change log (their workflows compat-build-check.yml and compat-guard.yml are
+# covered above). Code-owner review is ruleset B; the data check's own rules (entries, reclassified, Compat criteria:
+# changed) are the protection that holds.
 /src/uedge/compat/snapshot.py @holm10
 /src/uedge/compat/schema.py @holm10
 /src/uedge/compat/data/ @holm10
 /tools/compat/check_defaults.py @holm10
 /tests/compat/test_check_defaults.py @holm10
+/tests/compat/build_check.py @holm10
+/tests/compat/test_build_check.py @holm10
