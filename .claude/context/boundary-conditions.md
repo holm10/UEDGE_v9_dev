@@ -124,6 +124,18 @@ The selectors with no `else` are listed under issue #14 below.
 | `istglb`/`istgrb` (`bbb/pandf_boundary.m:3459`, `bbb/pandf_boundary.m:4193`) | 0 `tgwall`; 1 extrapolation; 2 `xerrab`; 3 Maxwellian; 4 half-Maxwellian (needs `isupgon`); 5 `cftgtipltl` (`+threadprivate`, not `+input`) |
 | `isfixlb`/`isfixrb` (`bbb/pandf_boundary.m:2907`, `bbb/pandf_boundary.m:3622`) | 1 fixed profiles, 2 symmetry point. Family-level: `isfixlb` 2 in `slab_fixlb2`, 1 in `slab_fixlb1` (half slab, T16; coverage: the block for ni, up, te, ti, phi, gas and tg taken, with its rlimiter branches and `is1D_gbx = 1` (the gas and tg ones through slab_fixlb2's `set:isfixlb2-*` sets), `testing.md` → Coverage); `isfixrb` 2 in `slab_fixrb2`, 1 in `slab_fixrb1` (their mirrors, read from a `gridue.hdf5`, T236). The two are not coded alike: `isfixlb = 2` zeroes up on the symmetry face 0, `isfixrb = 2` on the dummy face nx+1 (face nx stays an interior row); `isfixrb = 1` gives up a zero gradient and ignores `upb`; the gas rows loop over `nhgsp` on the right, `ngsp` on the left; `is1D_gbx` has a left branch only; more in T236's record (the table and its dispositions, `tests/yldot/tools/mirror_check.py`) |
 
+## Time term on BC rows
+
+Under nksol (`yl(neq+1) < 0`) or petsc, with `dtreal < 1e15` (`bbb/pandf.m:738`), `add_timestep` adds
+`-(yl - ylodt)/dtuse` and the `(1 - fdt*xy)` factor to each row. With `isbcwdt = 0`, the default, it skips both on every
+algebraic row (`iseqalg = 1`: guard cells, internal BC rows such as cuts, limiter and symmetry, and every phi row,
+`bbb/pandf_boundary.m:147`), and the Jacobian skips their `-1/dtuse` (`bbb/oderhs.m:1172`); `set_dt` sets `dtuse = 1e20`
+there (`bbb/oderhs.m:2635`). With `isbcwdt = 0` it also skips the `up` rows at `ix = nx` (`bbb/pandf.m:447`). So
+`fdt*xy` acts on BC rows only with `isbcwdt = 1` (AIUE-254 D1, kept by T136 (b); `bbb/bbb.v:179`). `get_fnrm(dt)`
+(`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, so it leaves `dtuse` as nksol's step has it; its
+return value is the same as before, since no row reads `dtuse` where the rule changes it.
+`tests/yldot/test_get_fnrm_timestep.py` checks both on the limiter annulus.
+
 ## Known issues (page §7)
 
 Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. Lines are

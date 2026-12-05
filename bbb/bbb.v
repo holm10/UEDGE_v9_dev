@@ -177,6 +177,11 @@ ineudif   integer  /2/  +input
 		       #otherwise, old case has ug=ui (strong cx coupling)
 thetar    real    /0./  +input #rotate (R,Z) coordinates by angle theta (degrees)
 isbcwdt   integer /0/   +solver #include dtreal in B.C. if isbcwdt=1
+                                        #=0 (AIUE-254 D1): add_timestep skips the time term -(yl-ylodt)/dtuse and
+                                        #the (1-fdt*xy) factor on every algebraic row (iseqalg=1: guard cells,
+                                        #internal BC rows such as cuts, limiter, symmetry, and every phi row), and
+                                        #the Jacobian skips their -1/dtuse; dtphi<1e10 still relaxes phi rows;
+                                        #the time term enters only for dtreal<1e15 under nksol (yl(neq+1)<0) or petsc
 ishosor   integer /0/   +input #if=1, integrate hydr. sources over cell; full RHS only
 iseesorave real   /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave elec eng sors
 ispsorave real    /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave of psorg,psor,etc.
@@ -248,12 +253,16 @@ isngoffxy(0:nx+1,0:ny+1,ngsp) _integer /0/ +input #user:=1, ng eqn off; =0 for e
 istgoffxy(0:nx+1,0:ny+1,ngsp) _integer /0/ +input #user:=1, tg eqn off; =0 for eqn on
 isphioffxy(0:nx+1,0:ny+1)     _integer /0/ +input #user:=1, phi eqn off;=0 for eqn on
 fdtnixy(0:nx+1,0:ny+1,nisp) _real /0./ +input #user:=1 for ni eqn off; =0 for eqn on
+                                        #fdt*xy: where the time term is added (see isbcwdt), the row becomes
+                                        #yldot=(1-fdt)*yldot-(yl-ylodt)/dtuse (exp(yl) for neutral ni and ng when
+                                        #ineudif=3), so fdt=1 holds the variable at ylodt; algebraic rows ignore it
+                                        #when isbcwdt=0
 fdtupxy(0:nx+1,0:ny+1,nisp) _real /0./ +input #user:=1 for up eqn off; =0 for eqn on
 fdttexy(0:nx+1,0:ny+1)      _real /0./ +input #user:=1 for te eqn off; =0 for eqn on
 fdttixy(0:nx+1,0:ny+1)      _real /0./ +input #user:=1 for ti eqn off; =0 for eqn on
 fdtngxy(0:nx+1,0:ny+1,ngsp) _real /0./ +input #user:=1 for ng eqn off; =0 for eqn on
 fdttgxy(0:nx+1,0:ny+1,ngsp) _real /0./ +input #user:=1 for tg eqn off; =0 for eqn on
-fdtphixy(0:nx+1,0:ny+1)     _real /0./ +input #user:=1 for phi eqn off; =0 for eqn on
+fdtphixy(0:nx+1,0:ny+1)     _real /0./ +input #user:=1 for phi eqn off; =0 for eqn on; acts only with isbcwdt=1
 ismolcrm                  real  /1./ +input # =1 uses CRUMPET rates, =0 uses old model
 isugfm1side               integer /0/   +input 
                                         #=0, use pol ave gas vels in par up eqn
@@ -3814,7 +3823,12 @@ pnc_save_pdb(filename:string)				integer function
 	 # save uedge plasma and neutral source data
 
 get_fnrm(dtreal_try:real)					real function
-	# get fnrm given present value of yl and yldot for time step dtreal_try
+	# Returns the norm nksol sees for a step dtreal_try with model_dt = 0:
+	# sqrt(sum((yldot*sfscal)**2)) with dtuse = dtreal_try, and 1e20 on the
+	# algebraic rows (iseqalg = 1) when isbcwdt = 0, as set_dt does. pandf adds
+	# the time term only for dtreal < 1e15 under nksol with yl(neq+1) < 0, or
+	# petsc. dtreal is restored; dtuse is left set (ueinit resets it to 1e20
+	# at each exmain)
 
 test_opt(;optarg:string)					subroutine
 	# test optional argument
