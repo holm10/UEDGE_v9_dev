@@ -3543,8 +3543,7 @@ c       sputtered impurities plus recycled impurities from all charge states.
                      enddo
                    endif
                  endif
-                 if (sputtlb(iy,igsp,jx) .ge. 0. .or. 
-     .                              abs(sputflxlb(iy,igsp,jx)).gt. 0.) then
+                 if (sputtlb(iy,igsp,jx) .ge. 0.) then
                     t0 = max(cdifg(igsp)*tg(ixt1,iy,igsp), tgmin*ev)
                     vxn = 0.25 * sqrt( 8*t0/(pi*mg(igsp)) )
                     areapl = isoldalbarea*sx(ixt1,iy) + (1-isoldalbarea)*sxnp(ixt1,iy)
@@ -4276,8 +4275,7 @@ c       sputtered impurities plus recycled impurities from all charge states.
                      enddo
                    endif    #test on isph_sput = 3
                  endif   #test on isph_sput > 1              
-                 if (sputtrb(iy,igsp,jx) .ge. 0. .or.
-     .                              abs(sputflxrb(iy,igsp,jx)).gt.0.) then
+                 if (sputtrb(iy,igsp,jx) .ge. 0.) then
                     t0 = max(cdifg(igsp)*tg(ixt1,iy,igsp), tgmin*ev)
                     vxn = 0.25 * sqrt( 8*t0/(pi*mg(igsp)) )
                     areapl = isoldalbarea*sx(ixt1,iy) + (1-isoldalbarea)*sxnp(ixt1,iy)
@@ -4997,8 +4995,7 @@ c... Add chem sputtering from neutral H
                      enddo
                    endif  #test on islim_sput = 3
                  endif   #test on islim_sput > 1
-                 if (sputllim_use(iy,igsp) .ge. 0. .or. 
-     .                           abs(sputflxllim(iy,igsp)).gt. 0.) then
+                 if (sputllim_use(iy,igsp) .ge. 0.) then
                     t0 = max(cdifg(igsp)*tg(ixtl1,iy,igsp), temin*ev)
                     vxn = 0.25 * sqrt( 8*t0/(pi*mg(igsp)) )
                     zflux = - sputllim_use(iy,igsp) * hflux - 
@@ -5080,8 +5077,7 @@ c...  where -uu gives flow onto the limiter as for the left-side plate
                      enddo
                    endif   #test on islim_sput = 3
                  endif    #test on islim_sput >= 1
-                 if (sputrlim_use(iy,igsp) .ge. 0. .or. 
-     .                           abs(sputflxrlim(iy,igsp)).gt. 0.) then
+                 if (sputrlim_use(iy,igsp) .ge. 0.) then
                     t0 = max(cdifg(igsp)*tg(ixtr1,iy,igsp), temin*ev)
                     vxn = 0.25 * sqrt( 8*t0/(pi*mg(igsp)) )
                     zflux = - sputrlim_use(iy,igsp) * hflux - 
