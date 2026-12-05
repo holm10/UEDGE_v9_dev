@@ -542,7 +542,7 @@
   "bbb.frici": {"attrs": ["maybeinput"], "dynamic": true, "group": "Cfric", "type": "double", "value": {"fill": 0.0, "shape": [8, 4, 1]}},
   "bbb.fricnrl": {"attrs": ["maybeinput"], "dynamic": true, "group": "Cfric", "type": "double", "value": {"fill": 0.0, "shape": [8, 4, 1]}},
   "bbb.fsprd": {"attrs": ["input"], "dynamic": false, "group": "UEpar", "type": "double", "value": 0.0625},
-  "bbb.ftol": {"attrs": [], "dynamic": false, "group": "Lsode", "type": "double", "value": 1e-08},
+  "bbb.ftol": {"attrs": [], "dynamic": false, "group": "Lsode", "type": "double", "value": 1e-07},
   "bbb.fupe_cur": {"attrs": ["input", "restart"], "dynamic": false, "group": "Comtra", "type": "double", "value": 1.0},
   "bbb.fvapi": {"attrs": ["input", "restart"], "dynamic": false, "group": "Bcond", "type": "double", "value": {"fill": 0.0, "shape": [10]}},
   "bbb.fvaplb": {"attrs": ["input"], "dynamic": true, "group": "Rccoef", "type": "double", "value": {"fill": 0.0, "shape": [6, 2]}},
