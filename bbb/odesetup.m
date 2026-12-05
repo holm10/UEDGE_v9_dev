@@ -1201,13 +1201,16 @@ c ... Set up new grid geometry, if desired.
          newgeo = 0 # Disable re-reading of grid unless explicitly requested
 
 c...  "zero out" sx at ixpt2(1) if isfixlb=2 and ixpt1(1).le.0 to prevent
-c...  flux thru cut
-         if (isfixlb(1).eq.2 .and. ixpt1(1).le.0 .and. ixpt2(1).ge.0) then
+c...  flux thru cut; on the right its mirror, sx at ixpt1(1) if isfixrb=2
+c...  and ixpt2(1).ge.nx (faces map f -> nx-f; tracker T301)
+         if (isfixlb(1).eq.2 .and. ixpt1(1).le.0 .and. ixpt2(1).ge.0
+     .                       .and. ixpt2(1).le.nx) then
             do iy = 0, iysptrx1(1)
                sx(ixpt2(1),iy) = 1.e-10*sx(ixpt2(1),iy)
             enddo
          endif
-         if (isfixrb(1).eq.2 .and. ixpt1(1).gt.0 .and. ixpt2(1).ge.nx) then
+         if (isfixrb(1).eq.2 .and. ixpt2(1).ge.nx .and. ixpt1(1).le.nx
+     .                       .and. ixpt1(1).ge.0) then
             do iy = 0, iysptrx1(1)
                sx(ixpt1(1),iy) = 1.e-10*sx(ixpt1(1),iy)
             enddo
