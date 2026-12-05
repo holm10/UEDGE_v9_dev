@@ -1574,9 +1574,17 @@ c     the adjacent cells.
                      yldot(iv) = -nurlxn *
      .                           (fniy(ix,0,iimp) - fnzysi(ix,ifld)) /
      .                           (sy(ix,0) * n0(iimp) * vpnorm)
-                  elseif (isnicore(iimp) == 5) then # set dni/dy=0
-                     yldot(iv1) = nurlxn*( ni(ix,1,iimp) -
-     .                                       ni(ix,0,iimp) ) / n0(ifld)
+                  elseif (isnicore(iimp) == 5) then # ni const poloidally,
+                                       # d(ni)/dy=-ni/lynicore at ixmp
+                     if (ix .ne. ixmp) then  #  flux func for ni
+                       yldot(iv) = -nurlxn*( ni(ix,0,iimp) -
+     .                                 ni(ixp1(ix,0),0,iimp) ) / n0(iimp)
+                     else  # close by setting midp gradient 1/lynicore
+                       yldot(iv)=-nurlxn*( ni(ix,0,iimp) - ni(ix,1,iimp)*
+     .                                 (2*gyf(ixmp,0)*lynicore(iimp)+1)/
+     .                                 (2*gyf(ixmp,0)*lynicore(iimp)-1)- 
+     .                                     ncoremin(iimp) ) / n0(iimp)
+                     endif
                   endif
                else   # ix is not part of the core boundary:
                   if (isnwconiix(ix,iimp) .eq. 0) then

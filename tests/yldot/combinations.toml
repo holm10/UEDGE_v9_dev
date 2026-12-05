@@ -662,7 +662,7 @@ reason = "impurity core ni flux fnzysi (isnicore = 4 on the top C charge state, 
 assign = { "bbb.isnicore" = { value = 5, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-262", "AIUE-292"]
-reason = "impurity core dni/dy = 0 on the top C charge state (isnicore = 5); covers AIUE-262 as the code behaves today: the impurity loop writes the stale yldot(iv1) normalised by n0(ifld) (1688-1690); d_c's own isnicore = 3 there covers AIUE-261"
+reason = "impurity core ni constant poloidally with d(ni)/dy = -ni/lynicore at ixmp (isnicore = 5, the lynicore/ncoremin rows) on the top C charge state, written by the impurity loop into its own row (1691-1701, AIUE-262, T111); d_c's own isnicore = 3 there covers AIUE-261"
 
 # ================================================================ gas temperature (T22; families d_mols_tg, d_only_tg)
 
