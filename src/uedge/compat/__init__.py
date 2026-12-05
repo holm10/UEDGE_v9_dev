@@ -11,6 +11,10 @@
   T256); each snapshot's ``entries`` lists the ids in its history.
 - ``provenance``: the ``provenance`` group that ``hdf5_save`` writes into every save (``write_provenance``) and its
   reader ``read_provenance`` (T258).
+- ``restore``: the restore engine (T257): ``restore_version(target)`` before a deck and ``finish_restore()`` after
+  its ``allocate`` take the case's inputs to a release tag's (or a save's build's) defaults; ``check_settings()``
+  warns for removed models the current settings select. Each prints and returns a ``Report``.
 
-Importing this package imports nothing else: the restore engine comes later (T257).
+Importing this package imports the standard library only: ``restore`` imports ``uedge`` when it applies a restore.
 """
+from .restore import Report, check_settings, finish_restore, restore_version  # noqa: F401

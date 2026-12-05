@@ -150,9 +150,51 @@ setup, the Jacobian and the preconditioner, every step restarted at the first `d
   `seed_changes.coverage()` is the git-free check of `tests/compat/test_changes.py`. The
   former per-version defaults file is gone (T256): its `oldseec` (type-changed, then default-changed) and
   `isoldalbarea` (default-changed) are entries.
+- **Restore engine** (`src/uedge/compat/restore.py`, T257; exported by `uedge.compat`): `restore_version(target,
+  apply=True, quiet=False)` before the deck, `finish_restore(quiet=False)` after the deck's `bbb.allocate()` (it calls
+  `allocate` itself first, so a deck without one works too; call it before reading a saved state), and
+  `check_settings()` from any deck; each prints and returns a `Report` (`set`, `pending`, `deck`, `neutral`,
+  `routines_added`, `warnings`, `info`, `unaccounted`, `unused`, `messages`; `apply=False` plans only). Every line
+  starts `UEDGE-COMPAT`, then the explaining entry ids (header, count and unaccounted lines have none); model-removed
+  warnings come first after the report's header line, presumed-neutral additions as one count.
+  - **T and R.** R is the installed `dev.json` (the build check keeps it equal to the build), T a tag's snapshot (the
+    file stem, with or without a leading `v`; else an Exception listing the known tags) or a save (owner D11): the
+    shipped snapshot whose `entries` equal the save's `provenance` list (several tags can share a list, and so equal
+    values; the save's `uedge_ver` picks), else the nearest snapshot whose list holds it with its extra entries undone
+    in reverse id order (`snapshot_from_entries`). A save without the group, with ids this change log lacks, or held by
+    no snapshot raises, saying to name the version.
+  - **Kinds from the snapshots, entries only explain** (above): per tracked name, a value that differs is set
+    (converted when lossless: integer to real, an integral real to integer, a uniform value to another shape; else
+    warned and left); a name only R has takes its latest `added` entry's `neutral` (presumed: counted, set only where R's
+    default differs; `non-neutral`/`unknown`: set and warned, e.g. `bbb.ismolcrm` C0207); a name only T has is
+    information when T's value equals the tombstone's `neutral_then`, else warned with its `last_tags`. Routines the
+    same way. A difference no entry of the symmetric difference names is unaccounted (none for the 20 tags);
+    `behaviour-changed` entries there are listed once.
+  - **model-removed**: one warning per entry whose `selected_by` holds for T's snapshot values or the case's current
+    values (`[]`: information; `"unknown"`: warned); an `equivalent` entry in R's history that `replaces` it applies its
+    `settings` (`{name: value}` or a list of `pkg.name = literal`) instead. **`selected_by` grammar**: `pkg.name OP
+    literal` or `pkg.name[i] OP literal` (Python 0-based index), OP `==`, `!=`, `<`, `<=`, `>`, `>=` (a single `=`
+    reads as `==`), literal a number or a quoted string; an array without an index matches when any element does;
+    parsed with `ast`, never `eval` (`parse_selector`). `check_settings` warns for every model-removed entry in R's
+    history that the current settings select; `finish_restore` runs it and skips entries phase 1 warned.
+  - **Phase 2**, per pending dynamic array, elementwise (the epic 11 oracle): elements still at R's default take T's
+    value, the others are "set by deck"; a part named by a `derived_when` rule is left to setup when its condition
+    holds or cannot be evaluated in the case, or, for an `allocate`-path rule, held or cannot be evaluated at T's or
+    R's reference allocation (the snapshot holds a derived value there, not a default: the per-cell wall arrays at
+    `ispfbcvsix = iswobcvsix = 0`) (`derived_in_setup`). Conditions are the Fortran text translated and evaluated with
+    `ast` over live scalars (array elements, loop indices and locals cannot be evaluated); parts map to numpy through
+    the lower bounds of Forthon's `listvar` Dimension line. A non-uniform default at dimensions other than the
+    snapshot's is warned and left. `allocate` runs again when anything was set.
+  - Tests: `tests/compat/test_restore.py` (planning and rules, no build; a save round trip in a child) and
+    `test_restore_deck.py`: epic 11's real-deck criterion for each tag on d_only (children through
+    `tests/compat/restore_child.py`: engine, the engine-free oracle S_T, S_R; every readable variable compared), and a
+    synthetic slab case for phase 2. `tests/compat/measure_cross_version.py` (T259, measurement only: owner D11) is
+    not a test: it evaluates one family's yldot at its reference state in an old tag's own build, the tip, and the
+    tip after `restore_version(<tag>)`, and prints the per-block differences with the behaviour-changed entries.
 - `import uedge.compat` (and `python -m uedge.compat.snapshot`) runs `src/uedge/__init__.py` first: the Fortran packages,
   `.uedgerc.py`, the PyPI check. Code that must not, such as a base-run data check or a test without a build, loads
-  `schema.py` (stdlib only) and `snapshot.py` by path, as `tests/compat/conftest.py` does.
+  `schema.py` (stdlib only), `snapshot.py` and `restore.py` by path, as `tests/compat/conftest.py` and
+  `tests/compat/test_restore.py` do.
 
 ## Packaging
 
