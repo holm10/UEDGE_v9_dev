@@ -2206,6 +2206,8 @@ c...  Now do the corners: the ion density corners are done elsewhere
      .                      ( up(ixrb(jx),0,ifld) -
      .             0.5*(up(ixrb(jx)-1,0,ifld)+up(ixrb(jx),1,ifld)) )
      .                                         /vpnorm
+             endif
+	     if(isuponxy(ixrb(jx)+1,0,ifld)==1) then
                yldot(idxu(ixrb(jx)+1,0,ifld)) = - nurlxu*
      .                   ( up(ixrb(jx)+1,0,ifld)-up(ixrb(jx),0,ifld) )
      .                                            /vpnorm
@@ -2228,7 +2230,7 @@ c...  Now do the corners: the ion density corners are done elsewhere
          enddo
          do igsp = 1, ngsp
            do jx = 1, nxpt
-	     if(isngonxy(ixrb(jx),0,igsp)==1) then
+	     if(isngonxy(ixrb(jx)+1,0,igsp)==1) then
                yldot(idxg(ixrb(jx)+1,0,igsp)) = nurlxg*
      .           (ng(ixrb(jx),0,igsp) - ng(ixrb(jx)+1,0,igsp))/n0g(igsp)
              endif
@@ -2236,7 +2238,7 @@ c...  Now do the corners: the ion density corners are done elsewhere
          enddo
          do igsp = 1, ngsp
            do jx = 1, nxpt
-	     if(istgonxy(ixrb(jx),0,igsp)==1) then
+	     if(istgonxy(ixrb(jx)+1,0,igsp)==1) then
                yldot(idxtg(ixrb(jx)+1,0,igsp)) = nurlxg*
      .          (tg(ixrb(jx),0,igsp) - tg(ixrb(jx)+1,0,igsp))/(temp0*ev)
              endif
