@@ -1416,7 +1416,10 @@ c --- Here the initial xnrm, ynrm, etc. are calculated
       if (isnonog .ge. 1) then
 c...  Reset fxm, fx0, fxp around the x-point - only orthogonal coupling
 c...  Also reset gyf, so we need the gy calc. after call to nonorthg
-       if (isfixlb(1) .eq. 0 .and. isfixrb(1) .eq. 0) then 
+c...  (not on a half slab, ixpt1 < 0 or ixpt2 > nx: its cut is reset below
+c...  and ixpt1(jx)+ij would index outside the mesh; tracker T230)
+       if (isfixlb(1) .eq. 0 .and. isfixrb(1) .eq. 0 .and.
+     .     ixpt1(1) .ge. 0 .and. ixpt2(1) .le. nx) then 
         do ik = 0, 1
           do ij = 0, 1
             do jx = 1, nxpt
@@ -1474,8 +1477,10 @@ c...  Reset fym, fy0, fyp around the x-point - only orthogonal coupling
 c...  Reset fxm, fx0, fxp at the closed cut of a half-space problem with
 c...  no flux: next to face ixpt2(1) for isfixlb = 2 and to its mirror,
 c...  face ixpt1(1), for isfixrb = 2 (tracker T301)
-        cutl = isfixlb(1).eq.2
-        cutr = isfixrb(1).eq.2
+        cutl = isfixlb(1).eq.2 .or.
+     .       (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)
+        cutr = isfixrb(1).eq.2 .or.
+     .       (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)
         do jside = 1, 2
            ix = -1
            if (jside.eq.1 .and. cutl) ix = ixpt2(1)
@@ -1537,8 +1542,10 @@ c...  Reset fym, fy0, fyp if half-space problem with no flux: on the cut
 c...  face (ixpt2(1) for isfixlb = 2, its mirror ixpt1(1) for isfixrb = 2)
 c...  and on the symmetry face of the slab boundary (x-face 0 for
 c...  isfixlb = 2, its mirror x-face nx for isfixrb = 2; tracker T301)
-        cutl = isfixlb(1).eq.2
-        cutr = isfixrb(1).eq.2
+        cutl = isfixlb(1).eq.2 .or.
+     .       (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)
+        cutr = isfixrb(1).eq.2 .or.
+     .       (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)
         do jside = 1, 2
            ix = -1
            ix2 = -1
@@ -2098,8 +2105,10 @@ c...  reset values around x-point - make orthogonal for now
 c...  reset values next to cut at ixpt1 or ixpt2 if half-space problem:
 c...  face ixpt2(1) > 0 for isfixlb = 2, its mirror face ixpt1(1) < nx
 c...  for isfixrb = 2 (faces map f -> nx-f; tracker T301)
-      cutl = isfixlb(1).eq.2
-      cutr = isfixrb(1).eq.2
+      cutl = isfixlb(1).eq.2 .or.
+     .       (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)
+      cutr = isfixrb(1).eq.2 .or.
+     .       (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)
       do jside = 1, 2
          ix = -1
          if (jside.eq.1 .and. cutl .and. ixpt2(1).gt.0) ix = ixpt2(1)

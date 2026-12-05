@@ -697,8 +697,8 @@ matwalli(0:nx+1)    _integer +maybeinput
                              #flag (=1) denoting inner material side wall (pf)
 matwallig(0:nxg+1)  _integer +maybeinput #global val matwalli if domain-decomp (parll)
 sinphi    real         /.1/     +input #sine of angle between side wall and flux surf.
-isfixlb(nxptmx) integer /nxptmx*0/+input #left bndry ix=0: =1 fixes ni,up,te,ti,ng from nib,upb,teb,tib,ngbackg and profiles;=2 symm. plane (up=0 on face 0, cut face ixpt2 closed)
-isfixrb(nxptmx) integer /nxptmx*0/+input #right bndry ix=nx+1, mirror of isfixlb: =1 fixes values (up(nx)=-upb*upbprof);=2 symm. plane (up=0 on face nx, cut face ixpt1 closed)
+isfixlb(nxptmx) integer /nxptmx*0/+input #left bndry ix=0: =1 fixes ni,up,te,ti,ng from nib,upb,teb,tib,ngbackg and profiles;=2 symm. plane (up=0 on face 0, cut face ixpt2 closed); a half slab with a core (ixpt1<0) closes that cut for any value
+isfixrb(nxptmx) integer /nxptmx*0/+input #right bndry ix=nx+1, mirror of isfixlb: =1 fixes values (up(nx)=-upb*upbprof);=2 symm. plane (up=0 on face nx, cut face ixpt1 closed); a half slab with a core (ixpt2>nx) closes that cut for any value
 nib(20)   real [m**-3]/20*5.e19/+input #bndry density for isfixlb=1 or isfixrb=1
 upb(20)   real [m/s]  /20*1e2/  +input #bndry parallel velocity for isfixlb=1 or isfixrb=1 (>0 into the domain)
 teb       real [eV]    /50./    +input #bndry electron temp for isfixlb=1 or isfixrb=1

@@ -39,9 +39,13 @@ c...  face ixpt2(1) for isfixlb = 2; right side, its mirror: face ixpt1(1)
 c...  for isfixrb = 2 (tracker T301).  Written after both plate routines
 c...  so that a cut on a plate face wins.  Face 0 is in the window when
 c...  i3 <= 0 (as the left plate rows), every other face when i2..i5
-c...  holds it.
-      cutl = isfixlb(1).eq.2
-      cutr = isfixrb(1).eq.2
+c...  holds it.  A half slab with a core (ixpt1 < 0, or its mirror
+c...  ixpt2 > nx, with iysptrx1 > 0) closes its cut for every isfix
+c...  value, so the core rows end at the cut (tracker T230).
+      cutl = isfixlb(1).eq.2 .or.
+     .       (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)
+      cutr = isfixrb(1).eq.2 .or.
+     .       (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)
       do ii = 1, 2
          ixc = -1
          iyc = -1
@@ -255,8 +259,10 @@ c ... Now set iseqalg=1 for boundary equations and potential equation
 c ... Check for interior boundaries with set velocities; used in rscalf:
 c ... the closed cut of a half-space problem (the rows bouncon writes),
 c ... face ixpt2(1) for isfixlb = 2 and face ixpt1(1) for isfixrb = 2
-      cutl = isfixlb(1).eq.2
-      cutr = isfixrb(1).eq.2
+      cutl = isfixlb(1).eq.2 .or.
+     .       (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)
+      cutr = isfixrb(1).eq.2 .or.
+     .       (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)
       do ii = 1, 2
          ix = -1
          iyc = -1
