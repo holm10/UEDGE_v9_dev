@@ -34,8 +34,8 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
   `xcnearlb`/`xcnearrb`/`openbox`.
 - The set-up routines run once, from `bbb/odesetup.m:1381-1387`:
   - `walsor` (`bbb/pandf_boundary.m:363`): wall gas sources `igasi`/`igaso`, albedos `albdsi`, material walls `matwsi`.
-    PF sources skip every core cell (`isixcore = 1`, `bbb/pandf_boundary.m:510`, `bbb/pandf_boundary.m:510`; `wsmodi`
-    likewise, `bbb/pandf_boundary.m:611`, `bbb/pandf_boundary.m:611`; the second X-point's core too since T329).
+    PF sources skip every core cell (`isixcore = 1`, `bbb/pandf_boundary.m:510`, `bbb/pandf_boundary.m:554`; `wsmodi`
+    likewise, `bbb/pandf_boundary.m:611`, `bbb/pandf_boundary.m:630`; the second X-point's core too since T329).
     A source's profile is cos(π(x − x0)/`wgasi`) over |x − x0| < `wgasi`/2 and zero beyond it, so a width narrower
     than the PF wall cuts it off inside the wall (`bbb/pandf_boundary.m:509-513, 546-560`; the yldot set
     `set:pfpuff-narrow`, `wgasi(1)` = 0.2 m, takes the cut-off branches, T20);

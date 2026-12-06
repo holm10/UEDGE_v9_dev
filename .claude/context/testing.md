@@ -1085,7 +1085,7 @@ Builds and test matrices were the longest waits of epic AIUE-8 (one ticket 5.7 h
 
 Every commit before AIUE-109 (62ac2b1) passes `-fopenmp` to the C compiler, even with `--serial` (which `setup.py` has
 had since d32c88b, 2025-01), so Apple clang fails the link. With `CC=gcc-15`, gcc 15's C23 default makes the pointer
-assignments in `bbb/exmain.c:71,71` hard errors on every commit before AIUE-212. Build each bisect step with
+assignments in `bbb/exmain.c:71,117` hard errors on every commit before AIUE-212. Build each bisect step with
 
 ```bash
 CC=gcc-15 CFLAGS="-std=gnu17 -Wno-error=incompatible-pointer-types" OMP_NUM_THREADS=1 \
