@@ -45,7 +45,7 @@ tests/yldot/tools/coverage.sh new OUT --jobs 10      # pandf*.F and grid-setup c
 # tests/deterministic_omp/ holds the OpenMP reproducer. The old regression suite is retired (AIUE-107, testing.md)
 ```
 
-There is no linter, formatter, or type checker, and CI runs none. Compiler warnings come from `-Wconversion -fimplicit-none` (`setup.py:80-98`).
+There is no linter, formatter, or type checker, and CI runs none. Compiler warnings come from `-Wconversion -fimplicit-none` (`setup.py:80-87`).
 
 ## On-demand context
 

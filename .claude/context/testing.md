@@ -66,7 +66,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   made once on a synthetic equilibrium (INGRID is not a suite dependency, T238 D5). Their reference states are
   sf105_imp6's state mapped onto each grid and accepted unrelaxed (T238 D2: `rundt` cannot take a first step), so
   every block misses the ratio rule and all 14 are accepted at sigma 0.05 (owner, T300 task 3; `accepted_ratio`).
-  Each grid's `fy search failure` faces (16-26, on the separatrix rows; `bbb/geometry.m:2365-2365`) take the
+  Each grid's `fy search failure` faces (16-26, on the separatrix rows; `bbb/geometry.m:2362-2368`) take the
   orthogonal y-stencil on the failed side, accepted (T300 D4, `family.toml` `grid_notes`); they store today's
   behaviour of the faults of epic T294 (T296: sf165_imp6's `ix_fl_bc`; T297: sf15_imp6's and sf15a_imp6's `ixmp` on
   the cut guard; T299: the isfniycbozero range). A child takes 0.26 s steady, about 350 CPU-s for the sweep on an M4
@@ -792,14 +792,14 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   nightly plans, 2052 tests, 8 min at 8 workers on an M4 Pro, 2026-11-29; `../uedge-wt/data/T16/coverage-db8078e6/`;
   1 failed: slab_fixlb1's `bbb.icnucx`, the -O0 build against the -O3 macOS preview, that variant's FMA difference)
   take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup for isfixlb = 2 (`bbb/pandf_boundary.m:218`),
-  the ix = 0 block (`bbb/pandf_boundary.m:2913`, to its `endif` at 3013) for ni, up, te, ti and phi under isfixlb 1 and
+  the ix = 0 block (`bbb/pandf_boundary.m:2913`, to its `endif` at 3019) for ni, up, te, ti and phi under isfixlb 1 and
   2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
   through slab_fixlb2's three `set:isfixlb2-*` sets (owner, 2026-11-29, T16 Q5; at 2cff32ea, without them, those three
   branches were untaken). Untaken: the `ishymol` row (ngsp = 1 in these families).
   T236's mirrors (coverage build of 746db073, run at da2b8d71 on their host preview, both families' PR and nightly
   plans, 2048 tests, 12 min at 6 workers on an M4 Pro, 2026-11-30; `../uedge-wt/data/T236/coverage/`; 1 failed:
   slab_fixrb1's `bbb.thetar`, the -O0 build against the -O3 macOS preview) take the `isfixrb = 2` side of that setup
-  (`bbb/pandf_boundary.m:218`) and the ix = nx+1 block (`bbb/pandf_boundary.m:3627` to 3748), except its `ishymol`
+  (`bbb/pandf_boundary.m:218`) and the ix = nx+1 block (`bbb/pandf_boundary.m:3627` to 3753), except its `ishymol`
   row (3800-3806, ngsp = 1). The `isfixrb` lines of `bbb/geometry.m` (1473-1475, 1531-1533, 2084-2086) run only
   under `isnonog = 1`: the variant `com.isnonog=1` of slab_fixrb2 takes them, and slab_fixlb2's the `isfixlb` twins
   (gcov of the same build after one evaluation each, T236's `probes/nonog_cov.sh`; UEDGE remarks that `methg` is
@@ -1067,7 +1067,7 @@ Builds and test matrices were the longest waits of epic AIUE-8 (one ticket 5.7 h
 - **Probing initialisation without a solve** (grid-change interpolation, `ueinit` checks): after the restore and the
   input changes, `bbb.ifexmain = 1; bbb.allocate(); bbb.ifexmain = 0; bbb.ueinit()`. A Python `allocate()`
   (`ifexmain = 0`) sets `nxold`/`nyold` to the current size, reallocates `Interp` and sets `isimesh = 1`
-  (`bbb/odesetup.m:531-6914`, AIUE-141). The next `ueinit` then copies the saved state as it is: a restore after the
+  (`bbb/odesetup.m:531-536`, AIUE-141). The next `ueinit` then copies the saved state as it is: a restore after the
   allocate is used for the current mesh, and the last `gridseq`'s old-mesh data are dropped. To interpolate after a
   same-mesh allocate (e.g. one made to set wall arrays), set `bbb.isimesh = 0` after it (owner, 2026-10-21). Without
   that, a mesh change with no restore stops with `variable nis=0, no saved solution for interp` (probed through

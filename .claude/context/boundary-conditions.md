@@ -155,7 +155,7 @@ Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. 
 9. AIUE-268: **fixed** (T117, T107-B1): `bbb/pandf_boundary.m:3445`, `bbb/pandf_boundary.m:4178`, `bbb/pandf_boundary.m:4897`, `bbb/pandf_boundary.m:4979` impurity gas was normalised by `n0(igsp)` instead of `n0g`.
 10. AIUE-269: `bbb/pandf_boundary.m:1993`, `bbb/pandf_boundary.m:2721` option 5 of `istgpfc`/`istgwc` tests the scalar, not the per-cell array.
 11. AIUE-270: `lyupix` and `isulyupx` are never read.
-12. AIUE-271: `bbb/pandf_boundary.m:2167` `iphibcc` outside 1-3 stops with `xerrab`, so `dphi_iy1` and `isutcore` (`bbb/pandf_boundary.m:2232-513`) are unreachable. Kept on purpose (T120, owner decision #15 delegated): the `> 3` branch set the non-`ixmp` core rows to `dphi_iy1`, rows that do not depend on phi, so the Jacobian was singular there (T332); `bbb.v` says so.
+12. AIUE-271: `bbb/pandf_boundary.m:2167` `iphibcc` outside 1-3 stops with `xerrab`, so `dphi_iy1` and `isutcore` (`bbb/pandf_boundary.m:2232-2243`) are unreachable. Kept on purpose (T120, owner decision #15 delegated): the `> 3` branch set the non-`ixmp` core rows to `dphi_iy1`, rows that do not depend on phi, so the Jacobian was singular there (T332); `bbb.v` says so.
 13. AIUE-272: `bbb/pandf_boundary.m:1279` inertial `isngcore=2` stops with `xerrab`. The diffusive-gas code for 2
     (`bbb/pandf_boundary.m:1798`) is unreachable too: `allocate` refuses `isngcore=2` for every gas (`bbb/odesetup.m:195`;
     corrected 2026-11-12, AIUE-272 comment 10361), so `.v`'s "refused by allocate (every gas)" (T131) holds for both.

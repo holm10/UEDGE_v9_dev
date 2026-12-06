@@ -57,9 +57,9 @@ perturbed cell.
    are inside the window, but one array on the path is recomputed over a narrower range:
    - `fqp` at a plate face is extrapolated from the next face, `bbb/pandf_potencur.m:503-509` (left: `pre` and `te` at
      `ixlb+2`) and `bbb/pandf_potencur.m:527-533` (right: cell `ixrb−1`), and limited by the saturation current
-     (`bbb/pandf_potencur.m:511-523`, `bbb/pandf_potencur.m:535-523`). With `isfdiax ≠ 0` (default 0) the saturation
+     (`bbb/pandf_potencur.m:511-523`, `bbb/pandf_potencur.m:535-547`). With `isfdiax ≠ 0` (default 0) the saturation
      current `fqpsatlb`/`fqpsatrb` holds `v2ce`, which brings in `phi` at iy ±1, and the diamagnetic plate flux
-     `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1138-523`), which brings in `ni` and `te`
+     `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1138-1150`), which brings in `ni` and `te`
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
      (`bbb/pandf_plasma_momentum.m:1173-1174`), and the friction part of Q_e in `seec` of the plate cell averages
