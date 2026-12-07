@@ -205,6 +205,9 @@ Run `git worktree add` from the main checkout (the first line of `git worktree l
 path is relative to the current directory, and from inside a ticket worktree `../uedge-wt/<KEY>` lands in
 `uedge-wt/uedge-wt/<KEY>` (AIUE-217).
 
+- **Every worktree that runs UEDGE cases sits under `../uedge-wt/`**, throwaway ones (a probe's, a reviewer's, a
+  rehearsal's) included, never in the session scratchpad: UEDGE's rate paths are 120 characters, and a deep path
+  fails the yldot suite and `serial_check.py` (`uedge-gotchas.md` → Test tooling; T267, T355).
 - **Give each worktree its own virtualenv.** Two worktrees that install into the same env overwrite each other's
   `uedge` build, and the tests then run the wrong code.
 - **Ticket work always runs in an explicit worktree** (`git worktree add … ../uedge-wt/<KEY>`, above), also when a
