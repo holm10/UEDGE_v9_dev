@@ -281,6 +281,11 @@ run:
   `unreachable`). A statement that a family's judged runs execute without moving anything there is not deferred: the
   family is declared covered, `<family>: none` (The declaration; T399).
 
+A block holds one `Untaken` key (`parse` refuses a second, `key Untaken twice`): each further entry is a continuation
+line (a line starting with a space, The declaration), one entry per line (T393). The `<owner>` field of a `deferred`
+line holds no comma and no parenthesis (`DEFERRED_RE` in `impact.py`; write `coordinator provisional for the absent
+owner`, not `coordinator, provisional`); the `<why>` may hold both.
+
 `parse` refuses a `deferred` line without a ticket and an attribution (exit 1). A line that names a statement some
 run executed, or no changed statement, is listed as stale and does not change the exit. Exit 2 is a build or
 harness problem (a missing gcov or gcovr, a `.F` whose line count differs from its `.m`, runs that left no counts).

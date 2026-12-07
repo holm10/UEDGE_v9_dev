@@ -136,9 +136,13 @@ When the owner reports a gate done (or Step 1 sees it), log it and continue the 
   they depend on it.
 - Each start, PR, gate, dispatch, approval, merge and re-plan is logged twice: one `progress.md` line for the batch,
   written through its first ticket (`ticket-page T<N> progress "B<k> <event>"`), and a Progress entry in each of the
-  batch's tickets' records (`ticket-page T<N> log Progress "B<k> <event>"`), so a fresh session resumes from Step 1. After a merge: `ticket-page T<N> status
-  Committed <merge sha>` for each ticket, and the batch worktree removed once its records hold everything
-  (`branching.md` → worktree removal).
+  batch's tickets' records (`ticket-page T<N> log Progress "B<k> <event>"`), so a fresh session resumes from Step 1.
+- **After a merge**, for each ticket of the batch: the final Resolution, `ticket-page T<N> conclude --file
+  <draft>` (no `--pending`), the draft being the batch agent's `.claude/work/T<E>-B<k>/conclusion-T<N>.md` (or the
+  record's `## Conclusion` when the worktree is gone) with the PR and the merge commit in its Commit / PR line and
+  anything that changed since the APPROVE (a rebase, a regeneration, a late decision); then `ticket-page T<N> status
+  Committed <merge sha>`, which is refused without that final conclusion (T401). Then the batch worktree is removed
+  once its records hold everything (`branching.md` → worktree removal).
 
 Long external work (CI about an hour, a regeneration up to hours) is checked at an interval matched to its measured
 duration, not polled every minute; agent completions arrive as notifications.
