@@ -359,6 +359,9 @@ literature belongs in the physics spec, not here.
   `bbb.istipfc` became INVALID in dnull_imp2's first `--checkbounds` sweep; T44). A change to the manifest schema,
   `manifest.validate` or the guard that ships with manifests using it is split into a prerequisite PR, merged first
   and named in the plan, since CI judges with the base's copy (`testing.md` → The reference guard in CI; T48).
+- **Change-log entries.** A plan that adds version-compatibility entries (`src/uedge/compat/data/changes.json`) of a
+  kind greps `tests/compat` for tests that pin that kind and plans their update in the same commit (`testing.md` →
+  Version-compatibility declarations and change-log entries, Adding an entry; T391).
 - **Package data.** A change that adds files the package ships (JSON, tables) lists each data directory in
   `pyproject.toml` `packages` with its package-data glob, as `rates/aph` and `uedge.compat.data` are (`python-layer.md`
   → Packaging): package-data on the parent package alone is ignored with a warning. Its validation is `validate` step
