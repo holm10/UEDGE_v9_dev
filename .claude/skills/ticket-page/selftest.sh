@@ -3,7 +3,8 @@
 # clone for its checkout, a throwaway repo for the UEDGE checkout (tracker.toml only in its main checkout), and a fake
 # `gh` first on PATH logs every call with the tracker's commit count at that moment and answers the issue query from
 # canned JSON. One case per guarantee: (A) one record per ticket, under its epic; (B) publish: provenance, masking,
-# secrets, GitHub only after the commit; (C) append-only log, multi-line and hostile text; (D) status and the
+# secrets, GitHub only after the commit; (C) append-only log, multi-line and hostile text; (J) conclude: the
+# Resolution's fields, section and comment, and Committed refused without a final one (T401); (D) status and the
 # Project/issue side; (E) the epic progress log; (F) a failed push loses nothing; (G) concurrent writers, parallel
 # calls, a rebase conflict, a dirty checkout, the wrong branch; (H) retired subcommands, Jira keys and sanitize;
 # (K) a GitHub rate limit is waited out (K7-K9 and K11 tested jira_import.py, retired in T165); (I) the tracker is not
@@ -34,13 +35,13 @@ esac
 EOF
 chmod +x "$W/bin/gh"
 cat > "$W/gh/issue-2.json" <<'EOF'
-{"data":{"repository":{"issue":{"title":"Port the thing","body":"## Scope\n\nDo it in /Users/someone/x.\n\n```sh\n# a comment, not a heading\n```\n","issueType":{"name":"Task"},"parent":{"number":1,"title":"Epic one"},"projectItems":{"nodes":[{"id":"ITEM2","project":{"number":7},"tier":{"name":"M"}}]}}}}}
+{"data":{"repository":{"issue":{"title":"Port the thing","body":"## Scope\n\nDo it in /Users/someone/x.\n\n```sh\n# a comment, not a heading\n```\n","issueType":{"name":"Task"},"labels":{"nodes":[]},"parent":{"number":1,"title":"Epic one"},"projectItems":{"nodes":[{"id":"ITEM2","project":{"number":7},"tier":{"name":"M"}}]}}}}}
 EOF
 cat > "$W/gh/issue-9.json" <<'EOF'
-{"data":{"repository":{"issue":{"title":"Loose end in /Users/someone/y","body":"Small.","issueType":{"name":"Bug"},"parent":null,"projectItems":{"nodes":[]}}}}}
+{"data":{"repository":{"issue":{"title":"Loose end in /Users/someone/y","body":"Small.","issueType":{"name":"Bug"},"labels":{"nodes":[]},"parent":null,"projectItems":{"nodes":[]}}}}}
 EOF
 cat > "$W/gh/issue-3.json" <<'EOF'
-{"data":{"repository":{"issue":{"title":"Quotes a record","body":"A pasted record:\n\n```\n## Progress\n- old\n```\n\nAnd an unclosed one:\n\n````md\n## Reviews\n","issueType":{"name":"Task"},"parent":{"number":1,"title":"Epic one"},"projectItems":{"nodes":[]}}}}}
+{"data":{"repository":{"issue":{"title":"Quotes a record","body":"A pasted record:\n\n```\n## Progress\n- old\n```\n\nAnd an unclosed one:\n\n````md\n## Reviews\n","issueType":{"name":"Task"},"labels":{"nodes":[]},"parent":{"number":1,"title":"Epic one"},"projectItems":{"nodes":[]}}}}}
 EOF
 echo '{"fields":[{"id":"F_STATUS","name":"Status","options":[{"id":"O_TODO","name":"To Do"},{"id":"O_PROG","name":"In Progress"},{"id":"O_REV","name":"In Review"},{"id":"O_DONE","name":"Done"}]},{"id":"F_TIER","name":"Tier","options":[{"id":"O_S","name":"S"},{"id":"O_M","name":"M"},{"id":"O_L","name":"L"}]},{"id":"F_JIRA","name":"Jira key"}]}' > "$W/gh/fields.json"
 export GH_LOG="$W/gh.log" GH_DIR="$W/gh" GH_TRACKER="$TR" PATH="$W/bin:$PATH" TICKET_PAGE_MAX_WAIT=0
@@ -85,7 +86,7 @@ for i in 11 12 13; do case $i in
   11) p='{"number":4,"title":"Epic four"}'; b='## Scope\n\nA follow-up.\n' ;;
   12) p='{"number":4,"title":"Epic four"}'; b='## Scope\n\nFiled by spec.\n\n## Rules every ticket of T4 carries\n\n- Rule one: ask the owner.\n- Rule two: no tolerance edits.\n' ;;
   13) p='{"number":6,"title":"Epic six"}'; b='## Scope\n\nC.\n' ;; esac
-  printf '{"data":{"repository":{"issue":{"title":"Rules %s","body":"%s","issueType":{"name":"Task"},"parent":%s,"projectItems":{"nodes":[]}}}}}\n' "$i" "$b" "$p" > "$W/gh/issue-$i.json"
+  printf '{"data":{"repository":{"issue":{"title":"Rules %s","body":"%s","issueType":{"name":"Task"},"labels":{"nodes":[]},"parent":%s,"projectItems":{"nodes":[]}}}}}\n' "$i" "$b" "$p" > "$W/gh/issue-$i.json"
 done
 T create T11 >/dev/null; R11=$(ls "$TR"/docs/T4-epic-four/T11-*/record.md)
 [ "$(grep -c '^### Rules every ticket of T4 carries$' "$R11")" = 1 ] && grep -q "^_Added from the epic's breakdown.md on 2026-01-02; not part of the issue as filed._\$" "$R11" && grep -q '^- Rule two: no tolerance edits.$' "$R11"; ok $? 0 "A6 a body without the epic's rules gets them, marked as added"
@@ -118,13 +119,41 @@ n=$(heads); T log T2 Progress 'password = hunter2hunter2' 2>/dev/null; ok $? 1 "
 [ "$(heads)" = "$n" ]; ok $? 0 "C4 nothing committed"
 T log T2 Notes x 2>/dev/null; ok $? 2 "C5 an unknown section: refused"
 
+echo "== J. conclude: the Resolution (T401)"
+RES="$W/res.md"
+fields(){ printf -- '- **Problem:** p, seen in /Users/someone/q.\n- **Fix:** f.\n- **Decisions:** d (owner, 2026-01-01).\n- **Results moved:** none, bitwise.\n- **Verification:** v.\n- **Deferred:** none.\n- **Commit / PR:** %s\n' "$1"; }
+fields "branch b, PR not opened" > "$RES"
+n=$(heads); : > "$GH_LOG"; T status T2 Committed abc1234 2>"$W/err"; ok $? 2 "J1 Committed without a conclusion: refused"
+[ "$(heads)" = "$n" ] && [ ! -s "$GH_LOG" ] && grep -q 'conclude T2 --file' "$W/err"; ok $? 0 "J1 nothing committed, nothing sent, the message names conclude"
+: > "$GH_LOG"; T conclude T2 --file "$RES" --pending >/dev/null; ok $? 0 "J2 conclude --pending"
+c=$(grep -n '^## Conclusion$' "$REC" | cut -d: -f1); [ "$c" -gt "$(grep -n '^## Ticket$' "$REC" | cut -d: -f1)" ] && [ "$c" -lt "$(grep -n '^## Progress$' "$REC" | cut -d: -f1)" ]; ok $? 0 "J2 the section sits between Ticket and Progress"
+section Conclusion | grep -q '^\*\*Resolution\*\* (2026-01-02, pending merge)$' && [ "$(section Conclusion | grep -c '^- \*\*')" = 7 ] && ! grep -q '/Users/someone/q' "$REC"; ok $? 0 "J2 headline pending merge, the seven fields, paths masked"
+section Progress | grep -q '(selftest): conclusion posted (pending merge).$'; ok $? 0 "J2 a Progress entry"
+grep -q "^$(heads) issue comment 2 -R acme/tracker --body \*\*Resolution\*\* (2026-01-02, pending merge)$" "$GH_LOG" && grep -q "^Record: \`docs/T1-epic-one/T2-port-the-thing/record.md\`. _Posted by an agent" "$GH_LOG"; ok $? 0 "J2 the Resolution comment with the record's path, after the commit"
+n=$(heads); T status T2 Committed abc1234 2>"$W/err"; ok $? 2 "J3 only a pending conclusion: Committed still refused"
+grep -q 'only one pending merge' "$W/err" && [ "$(heads)" = "$n" ]; ok $? 0 "J3 says so, nothing committed"
+fields "PR acme#5, merge commit abc1234" > "$RES"; T conclude T2 --file "$RES" >/dev/null; ok $? 0 "J4 the final conclusion"
+[ "$(grep -c '^## Conclusion$' "$REC")" = 1 ] && section Conclusion | grep -q '^\*\*Resolution\*\* (2026-01-02)$' && ! section Conclusion | grep -q 'pending merge\|branch b' && section Conclusion | grep -q 'merge commit abc1234'; ok $? 0 "J4 replaces the pending one: one section, the final headline and fields"
+[ "$(grep -c ' issue comment 2 ' "$GH_LOG")" = 2 ] && ! grep -q ' issue edit ' "$GH_LOG"; ok $? 0 "J4 a second comment; the issue description never edited"
+n=$(heads); : > "$GH_LOG"; grep -v 'Deferred' "$RES" > "$W/r5.md"; T conclude T3 --file "$W/r5.md" 2>"$W/err"; ok $? 2 "J5 a missing field: refused"
+grep -q 'lacks the field(s) Deferred;' "$W/err" && [ "$(heads)" = "$n" ] && [ ! -s "$GH_LOG" ]; ok $? 0 "J5 names it; nothing committed, nothing sent"
+{ cat "$W/r5.md"; printf -- '```\n- **Deferred:** inside a fence\n```\n'; } > "$W/r6.md"; T conclude T3 --file "$W/r6.md" 2>"$W/err"; ok $? 2 "J6 a field only inside a code fence: refused"
+{ cat "$RES"; echo 'token = abcdefghijkl123'; } > "$W/r7.md"; T conclude T3 --file "$W/r7.md" 2>/dev/null; ok $? 1 "J7 a secret-like string: refused"
+{ cat "$RES"; printf '%09000d\n' 0; } > "$W/r8.md"; T conclude T3 --file "$W/r8.md" 2>"$W/err"; ok $? 1 "J8 over the cap: refused"
+grep -q 'over the cap of 8000' "$W/err" && [ "$(heads)" = "$n" ]; ok $? 0 "J8 says so, nothing committed"
+{ cat "$RES"; printf '## Progress\n- a heading in the body\n'; } > "$W/r9.md"; T conclude T3 --file "$W/r9.md" >/dev/null; ok $? 0 "J9 a body with an H2, on a record quoting headings in fences"
+c=$(grep -n '^## Conclusion$' "$R3" | cut -d: -f1); [ "$(grep -c '^## Conclusion$' "$R3")" = 1 ] && grep -q '^### Progress$' "$R3" && [ "$c" -gt "$(grep -n 'And an unclosed one' "$R3" | cut -d: -f1)" ] && [ "$c" -lt "$(last Progress)" ]; ok $? 0 "J9 the body demoted; the section before the record's own Progress, not a quoted one"
+T log T3 Progress "after-conclusion" >/dev/null; T log T3 Reviews "rv-after" >/dev/null
+[ "$(grep -n 'after-conclusion' "$R3" | cut -d: -f1)" -gt "$(last Progress)" ] && [ "$(grep -n 'after-conclusion' "$R3" | cut -d: -f1)" -lt "$(last Validation)" ] && [ "$(grep -n 'rv-after' "$R3" | cut -d: -f1)" -gt "$(last Reviews)" ]; ok $? 0 "J10 later log entries land in their own sections"
+T conclude T3 2>/dev/null; ok $? 2 "J11 no --file: exit 2"
+
 echo "== D. status"
 : > "$GH_LOG"; uv run -q "$H" --repo "$W/wt" --tracker-dir "$TR" --date 2026-01-03 status T2 Executing >/dev/null; ok $? 0 "D1 status Executing"
 grep -q '^| Status | Executing |$' "$REC" && grep -q '^| Last update | 2026-01-03 |$' "$REC"; ok $? 0 "D1 header status and Last update"
 grep -q "^$(heads) project item-edit --id ITEM2 --project-id PVT_test --field-id F_STATUS --single-select-option-id O_PROG" "$GH_LOG"; ok $? 0 "D1 Project Status In Progress, after the commit"
 T status T2 Validating "a | b"$'\n'"c \\1" >/dev/null; ok $? 0 "D2 a note with a pipe, a newline and a backslash"
 grep -q '^| Status | Validating (a \\| b c \\1) |$' "$REC"; ok $? 0 "D2 the header row stays one row"
-T status T2 Committed abc1234 >/dev/null; grep -q " issue close 2 -R acme/tracker --reason completed" "$GH_LOG"; ok $? 0 "D3 Committed closes the issue"
+T status T2 Committed abc1234 >/dev/null; grep -q " issue close 2 -R acme/tracker --reason completed" "$GH_LOG"; ok $? 0 "D3 Committed (after J4's final conclusion) closes the issue"
 grep -q 'O_DONE' "$GH_LOG"; ok $? 0 "D3 Project Status Done"
 T status T2 Finished 2>/dev/null; ok $? 2 "D4 an unknown status: refused"
 

@@ -202,7 +202,10 @@ For AI-layer changes, one round plus their tests; round 2 only for an open BLOCK
    Not independently verified: <criteria or none>."`, one line per finding, every severity (round 1 also `status
    Plan review` or `status Implementation review`).
 3. **APPROVE** → done with this stage (implementation stage: `ticket-page T<N> status Approved` and `ticket-page
-   T<N> progress "<stage> approved, round <N>"`). MINOR findings may be fixed without a new round:
+   T<N> progress "<stage> approved, round <N>"`, then the provisional Resolution: write
+   `.claude/work/<KEY>/conclusion-T<N>.md`, the seven fields of `ticket-page` → `conclude` from the record and the
+   review, Commit / PR the branch and its commits so far, and run `ticket-page T<N> conclude --file <it> --pending`;
+   on a batch, per ticket; T401). MINOR findings may be fixed without a new round:
    list each fix in a `log Reviews "Agent: minors after APPROVE: <ID> fixed (<where>); …"` entry and re-run the
    validation they touch; the PR review checks them. Any other change after APPROVE (code, tests, data, behaviour
    beyond what a MINOR asked) needs a verification round on that diff. List deferred MINORs in the execution report.
@@ -236,8 +239,12 @@ reserves for the owner: prepare the evidence and the options, and stop at the de
 
 Commit what is not yet committed (any last fixes; never the working documents in `.claude/work/`) with the `commit`
 skill (`.claude/skills/commit/SKILL.md`). Then `ticket-page T<N> progress "committed <sha>"` and `log Progress
-"Committed <sha>: <subject>"`. `status Committed <merge sha>` (Project Done, issue closed) follows the merge, not
-this commit.
+"Committed <sha>: <subject>"`; the commit's sha goes into the Commit / PR line of
+`.claude/work/<KEY>/conclusion-T<N>.md`. The close follows the merge, not this commit: the final Resolution
+(`ticket-page T<N> conclude --file <the draft, with the PR and merge commit>`, no `--pending`), then `status
+Committed <merge sha>` (Project Done, issue closed), which is refused without that final conclusion (T401). Whoever
+handles the merge runs both (`run-batches` Step 5 for a batch); the draft is in the working folder, or in the
+record's `## Conclusion` once the worktree is gone.
 
 ---
 

@@ -221,8 +221,9 @@ path is relative to the current directory, and from inside a ticket worktree `..
   as `plan-feature` → `execute` (not `end-to-end-feature`) runs `execution-report` and `system-review` before its
   worktree is removed, while `.claude/work/<KEY>/` still holds the plan; for an S ticket only when the run diverged
   (as `end-to-end-feature` Step 5). AIUE-161's retrospective had to read its plan back from the archived Confluence ticket page.
-  For a tracker ticket, after the PR merges: `ticket-page T<N> status Committed <merge sha>` (Project Status Done,
-  issue closed), then remove the worktree. The owner's merge is the confirmation, so a ticket's Done needs no extra
+  For a tracker ticket, after the PR merges: the final Resolution, `ticket-page T<N> conclude --file <md>` (T401), then
+  `ticket-page T<N> status Committed <merge sha>` (Project Status Done, issue closed; refused without that
+  conclusion), then remove the worktree. The owner's merge is the confirmation, so a ticket's Done needs no extra
   question, unlike `close-epic`'s for an epic, which never closes the children itself (AIUE-201; `plan-feature`
   Phase 6 moves it to In Progress). Jira takes no writes: no Jira ticket was In Progress at the archive export (0 of
   317, 2026-11-20, T164).

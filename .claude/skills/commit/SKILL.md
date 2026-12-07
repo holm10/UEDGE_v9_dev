@@ -76,6 +76,13 @@ Nchunks > Nthreads.
 Only if files under `.claude/` or `CLAUDE.md` changed: one line per file on what evolved and why, and whether it
 was a process change (AI-layer branch) or a code-facts update (ticket branch, trailer).
 
+### Resolution (tracker ticket)
+The new commit's sha goes into the Commit / PR line of the ticket's Resolution draft,
+`.claude/work/<KEY>/conclusion-T<N>.md` (one per ticket on a batch). This skill posts nothing: the review gate posts
+the provisional Resolution at APPROVE and whoever handles the merge the final one, before `status Committed`
+(`ticket-page` → `conclude`; T401). Without a draft (a ticket run outside `end-to-end-feature` and `implement-fix`),
+say so in the output: the final `conclude` writes it from the record.
+
 ## The pull request description (when a PR is opened)
 
 This skill doesn't open PRs, but the description that goes with this branch's PR carries what the working documents

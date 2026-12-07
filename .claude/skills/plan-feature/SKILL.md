@@ -541,7 +541,8 @@ judged by actionlint and its CI run on the PR (T212, T362).
    written). Each call is one commit in the tracker checkout; a failed push is noted in the report and goes out with
    the next call. It never stops planning. On a batch `T<E>-B<k>`, the three calls run for each ticket, with
    `publish T<N> --plan .claude/work/T<E>-B<k>/plan.md`.
-3. Done follows the merge (`status T<N> Committed <merge sha>`; `branching.md` → worktree removal; AIUE-201).
+3. Done follows the merge (`conclude T<N> --file <md>`, the final Resolution, then `status T<N> Committed <merge
+   sha>`; `ticket-page` → Calls; `branching.md` → worktree removal; AIUE-201, T401).
 
 ## Adversarial plan review (L tier only)
 
