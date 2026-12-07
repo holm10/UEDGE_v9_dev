@@ -107,9 +107,11 @@ If new variables/routines were added in a `.v` file, also confirm they are visib
 In the worktree's own serial venv (step 1), from the worktree root:
 
 ```bash
-pip install -q pytest h5py
-pytest tests/yldot -m "not nightly"      # the PR tier, 15-20 min on a serial build; never `pytest tests/`
+pip install -q pytest pytest-xdist pytest-timeout h5py   # the [test] extra's plugins; uedge is not reinstalled
+pytest tests/yldot -n auto -m "not nightly"   # the PR tier, 8 min at -n 8 (T267, macOS arm64); never `pytest tests/`
 ```
+
+`-n` needs pytest-xdist: without it pytest exits 4 (`unrecognized arguments: -n`; T264, T348).
 
 `pytest tests/yldot` (no `-m`) adds the nightly tier: run it with `nightly` (any L-tier change), as `pytest
 tests/yldot -n <N> --dist worksteal`. Without `--dist worksteal` xdist leaves the slow locality variants (imp7's,

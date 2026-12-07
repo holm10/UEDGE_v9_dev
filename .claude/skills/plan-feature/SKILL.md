@@ -60,7 +60,8 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    give the absolute path. From inside a ticket worktree a bare `../uedge-wt` nests the new worktree under
    `uedge-wt/uedge-wt/` (AIUE-217).
 3. Tell the user the worktree path and that it needs its own venv before building
-   (`python -m venv .venv && . .venv/bin/activate`). Write the plan in the worktree's working folder
+   (`python -m venv .venv && . .venv/bin/activate`), with the test plugins `validate` step 3 uses (`pip install
+   pytest pytest-xdist pytest-timeout h5py`; T348). Write the plan in the worktree's working folder
    `.claude/work/<KEY>/` (gitignored; `<slug>` for work without a ticket).
 4. Never plan product work on an AI-layer branch, and never plan AI-layer process changes on a ticket branch.
 
