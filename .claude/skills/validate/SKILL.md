@@ -73,12 +73,13 @@ install mode"). A venv with none of them installed yet: `pip install "forthon>=0
 - List any **new** `-Wconversion` / implicit-typing warnings in files you touched.
 
 **An earlier build counts** for steps 1-2 when it is this step's build and nothing it installs changed since (a
-tests-only or docs diff; T171: T18 and T27 decided it by hand). Read its installed record, without importing uedge:
+tests-only, `docs/` or `doc/` diff, neither installed; T171: T18 and T27 decided it by hand; `doc/` T354). Read its
+installed record, without importing uedge:
 
 ```bash
 python -c "import json, importlib.util, pathlib; p = pathlib.Path(importlib.util.find_spec('uedge').origin).parent / '_build_info.json'; i = json.loads(p.read_text()); print(i['git_sha'], i['git_dirty'], i['options'])"
-git diff --name-only <git_sha> -- . ':!tests' ':!.claude' ':!CLAUDE.md' ':!docs'
-git ls-files -o --exclude-standard -- . ':!tests' ':!.claude' ':!CLAUDE.md' ':!docs'
+git diff --name-only <git_sha> -- . ':!tests' ':!.claude' ':!CLAUDE.md' ':!docs' ':!doc'
+git ls-files -o --exclude-standard -- . ':!tests' ':!.claude' ':!CLAUDE.md' ':!docs' ':!doc'
 ```
 
 It counts only when all of these hold; otherwise rebuild:
