@@ -22,6 +22,9 @@ description: Creates a git commit for the current work with an explicit file lis
      code this branch changes, add the trailer `AI-layer: code-facts`. Otherwise unstage them and move them to a
      `feature/v9-ai-<slug>` branch. `--staged` can't see the message, so for `CLAUDE.md`/`.claude/context/` it prints
      a `NOTE:` instead of a VIOLATION; add `--message "<the message>"` to check the trailer before committing.
+     The hook reads the trailer from the command text: give the message in the command (`-m`, or `-F -` with a
+     here-document as in step 6), never from a file (`-F <file>`); a `--fixup` commit of code-facts adds `-m
+     "AI-layer: code-facts"` (T107-B0: `-F <file>` was blocked, the same message inline passed).
    The PreToolUse hook runs the same check on `git commit` and blocks violations, so fix them here instead of
    working around the block. **Never** add the trailer to get a process change through.
 3. **Stage explicitly** by path: only files that belong to this change. Never `git add -A` / `git add .`.

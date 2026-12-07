@@ -174,7 +174,8 @@ def violations(branch: str, paths, message: str = "", deleted=(), renamed=None):
             out.append(f"'{branch}' is a ticket branch; AI-layer process files need their own "
                        f"feature/v9-ai-* branch. If this edit only keeps the AI layer factually in line "
                        f"with code this branch changes, add the trailer '{CODE_FACTS_TRAILER}' to the "
-                       f"commit message. Files: " + ", ".join(bad))
+                       f"commit message, given in the command itself (-m, or -F - with a here-document; the hook "
+                       f"does not read -F <file>). Files: " + ", ".join(bad))
     return out
 
 
