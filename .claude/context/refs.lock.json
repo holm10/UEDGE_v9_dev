@@ -444,6 +444,8 @@
  "src/uedge/rundt.py:767": "scale_timestep(1/(3*mult_dt))",
  "src/uedge/rundt.py:780": "def continuation_solve(self,",
  "svr/nksol.m:973": "if (itermx .eq. 0) itermx = 200",
+ "tests/compat/test_snapshot.py:156": "def installed_record():",
+ "tests/compat/test_snapshot.py:166": "return None",
  "tests/deterministic_omp/case/input_mod4.py:19": "if len(_mist) > 120:",
  "tests/deterministic_omp/case/input_mod4.py:24": "raise Exception(\"Rate directory path longer than 120 characters: {}\".format(_rates_dir))",
  "tests/yldot/families/d_c/input.py:122": "com.mcfilename[0] = \"C_rates.synthetic\" # Imp rate file name; not actual data (T169)",

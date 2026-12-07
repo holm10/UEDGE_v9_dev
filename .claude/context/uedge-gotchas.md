@@ -136,6 +136,14 @@ AIUE-216).
   process has finished its bootstrapping phase"; the harness reports `status='crash'` with no result). pytest never
   hits this, since conftest imports are not `__main__` (AIUE-107 probe 6, AIUE-248; the mechanism re-probed
   2026-11-10 with a plain `multiprocessing` spawn at module level: the same message, child exit code 1).
+- **In a checkout, `importlib.metadata` may find the tree's `uedge.egg-info` before the installed `uedge`** (T254,
+  T369). `python -m pytest` from the repository root puts the root first on `sys.path`, and a `uedge.egg-info` a
+  build left in the tree is a second distribution of the same name, listing `src/uedge/…`. So
+  `importlib.metadata.distribution("uedge")` and `files("uedge")` can describe the checkout instead of the venv's
+  dist-info; T254's installed-files test then skipped silently, found by mutation testing (issue #369; T254's record
+  lists it as a recommendation; not re-run). To check installed files, iterate `importlib.metadata.distributions()` and take the `uedge` one whose
+  RECORD holds the build record `_build_info.json` (`installed_record`, `tests/compat/test_snapshot.py:156-166`,
+  whose docstring records the probe).
 - **A worktree that runs UEDGE cases must have a short path: UEDGE's rate paths are 120 characters** (T267, T355).
   `aph.aphdir`, `api.apidir` and `com.coronalimpfname` are `character*120` (`aph/aph.v:19`, `api/api.v:102`,
   `com/com.v:322`). The OpenMP repro deck falls back to a relative path and then stops with "Rate directory path
