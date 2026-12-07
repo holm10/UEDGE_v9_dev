@@ -89,8 +89,9 @@ can't keep:
 - the two version-compatibility lines (`testing.md` → Version-compatibility declarations and change-log entries;
   the data check reads them): `Models removed: none` (or the ids of the new `model-removed` entries) for any change
   to a `*.m`, `*.F90`, `*.f`, `*.v` or `src/uedge/*.py` file, and `Compat criteria: changed <justification>` for a
-  change to `src/uedge/compat/snapshot.py`, `src/uedge/compat/data/exclusions.json`, the build check's test or the
-  data check (`Compat criteria: unchanged` otherwise). List the new change-log entries (id, kind, subject) beside
+  change to any file that section's `Compat criteria` bullet names (the data check's rule (g), `CRITERIA_PATHS` in
+  `tools/compat/check_defaults.py`: the snapshot and schema code, `exclusions.json`, the build check's script, test
+  and workflow, the data check and its workflow; `Compat criteria: unchanged` otherwise). List the new change-log entries (id, kind, subject) beside
   them, and fill `PR #<n>` in their `source` once the number exists;
 - **on a batch** `T<E>-B<k>` (`branching.md` → Batched PRs): a table of its tickets (ticket, commit, the
   `<family>:<id>` entries it moves, record path), since the squash merge keeps only the PR; the guard reads the union
