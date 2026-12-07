@@ -1,6 +1,6 @@
 """Check a result-moving change against its declared impact on the yldot references (epic T161; trackers T263 parse,
 diff; T264 switch, regen-check; T344 coverage; T359 derived equation-off blocks; T358 Guard: none and coverage in
-CI).
+CI; T399 covered families).
 
 Usage (from a checkout whose tests/yldot is the change's, references/ aside):
     python impact.py parse DECLARATION
@@ -52,11 +52,12 @@ regen-check (after a default flip and its regeneration) the manifest items that 
        as assemble does, release null and the before side's externals), as check_reference_change.diff_manifest finds
        them (its default-change findings; the others are listed as notes), judged against the block of --guard (the
        guard's key or the whole guard, or diff; all is refused, exit 2):
-         a declared family may move anything, and its base entry must move (each declared configuration's default
-         that the manifest guards, or its Variant's entry), else missed;
-         in another family a moved item is unexpected, except the switch's own entries (<key> or <key>=...) that
-         changed only d, applied, reason or class and are INERT or EXCLUDED after the flip;
-         an Accepted `<family>:<item> (<who, date, why>)` passes, listed apart.
+         a declared family with blocks may move anything, and its base entry must move (each declared
+         configuration's default that the manifest guards, or its Variant's entry), else missed;
+         in another family (a covered one, `<family>: none`, included) a moved item is unexpected, except the
+         switch's own entries (<key> or <key>=...) that changed only d, applied, reason or class and are INERT or
+         EXCLUDED after the flip;
+         an Accepted `<family>:<item> (<who, date, why>)` passes, listed apart (in a covered family too).
        Provenance, per family on both sides: equal compiler, flags and base image by digest (the last parentheses of
        runner_image; a local --platform linux preview builds its own image id over the same base); a host preview
        names no base image. A mismatch is exit 1. A family absent from a preview is listed, not checked. Writes
@@ -65,7 +66,8 @@ coverage (D7) every changed Fortran statement executed, or disposed of by an Unt
        those `git diff -U0 -w BASE REV` adds or modifies in .m, .F90 and .f files (not under tests/), numbered in REV
        (BASE as diff). One --coverage build of REV (serial, -O0 --coverage; gcovr in the venv) in DIR/src and DIR/venv
        runs, under YLDOT_START_METHOD=spawn (forkserver children leave no counts), counted and not judged: for a
-       Guard: diff block its Families' defaults, Variant bases and judged variants (as diff selects them); for switch
+       Guard: diff block its Families' defaults, Variant bases and judged variants (as diff selects them; a covered
+       family, `<family>: none`, is one of the Families, so its runs count: T399); for switch
        guards the guards-off pass over the union of the guard blocks' Families, each guard alone on its block's
        Families and all of them on the Guard: all block's (cumulative sets not repeated). gcov's records (gcovr JSON,
        read by coverage_compare.load) are of the compiled text: the generated .F of a .m, which keeps the .m's line
@@ -128,13 +130,26 @@ continues the previous key, one entry per line for the list keys):
                    no Blocks / Flag blocks key of its own moves only in the runs that Variant blocks names (never
                    on the defaults) and needs a Variant blocks entry (any one, of any family, waives the refusal)
     Configs        the configurations where the check fires (steady, timestep)
-    Families       the families where the code runs in some judged run; the others are negative controls
-    Blocks         (list; when Check names yldot) <family>: primary <eq[sp]>, ...[; coupled <eq[sp]>, ...]
-    Flag blocks    (list; when Check names flag difference) the same for the flag difference yldot_J - yldot;
+    Families       the families where the code runs in some judged run; the others are negative controls. Each has
+                   an entry in Blocks or Flag blocks: its blocks, or `<family>: none` (covered, below)
+    Blocks         (list; when Check names yldot) <family>: primary <eq[sp]>, ...[; coupled <eq[sp]>, ...], or
+                   <family>: none (T399, owner 2026-12-07): a covered family, one that runs the changed code in some
+                   judged run but where nothing may move. coverage runs it as any family of Families; diff, switch
+                   and regen-check judge it as a negative control (any fired block, any moved manifest item is
+                   unexpected; no primary, no miss, no derived block). It has no block in any part (`none` beside
+                   blocks in the other key is refused, and so is the family twice in one key), no per-family
+                   Variant, Variant blocks, Cells or Intermediate exception, and no Accepted line of the bare or
+                   run/part form (no fired block of a negative control is accepted: the code is fixed; a moved
+                   manifest item is, by regen-check's <family>:<item> form, as in any negative control); one bare
+                   Variant id skips it. A declaration still needs a primary block somewhere (a change that moves
+                   no result is Guard: none)
+    Flag blocks    (list; when Check names flag difference) the same for the flag difference yldot_J - yldot,
+                   `<family>: none` included (the form when Check names only the flag difference);
                    either key may be left out when a Variant blocks entry covers its part
     Cells          (list, optional) <family>: <eq[sp]> (ix,iy), ...: the primary block fails only in these cells,
                    in every checked part where that block fires (not only the part whose key lists it)
-    Variant        (list, optional) <family>: <variant id>, or one bare <variant id> for every family: the base of
+    Variant        (list, optional) <family>: <variant id>, or one bare <variant id> for every family with blocks
+                   (not a covered one): the base of
                    that family's blocks instead of the defaults; a stored SENSITIVE, EQSET or INERT entry of a full
                    store whose configuration is in Configs
     Variant blocks (list, optional) <family> <variant id>: <eq[sp]>, ...: blocks that variant may move besides the
@@ -163,9 +178,9 @@ continues the previous key, one entry per line for the list keys):
 Species are Fortran's 1-based ifld/igsp, as in the mutation headers.
 
 Judging (judge), per family and run (the defaults, or a variant id), the fired blocks those of run_mutations.fired:
-  - a family not in Families is a negative control: any fired block is unexpected;
-  - in a declared family, every run: a fired part not in Check, a fired configuration not in Configs, or a block
-    outside the part's primary and coupled blocks (and the run's Variant blocks) is unexpected;
+  - a family not in Families, or covered (`<family>: none`), is a negative control: any fired block is unexpected;
+  - in a declared family with blocks, every run: a fired part not in Check, a fired configuration not in Configs, or
+    a block outside the part's primary and coupled blocks (and the run's Variant blocks) is unexpected;
   - in the family's base run (the defaults, or its Variant) every primary block of each checked part fires in each
     declared configuration the run evaluates, else missed (also when only some primaries fire: run_mutations.verdict
     says unexpected there); Cells limits the primary block's failing cells; a declared Intermediate that differs is a
@@ -235,6 +250,7 @@ ACCEPTED_RE = re.compile(r"^(\w+)(?: (?!flag\b|yldot\b)(\S+))?(?: (yldot|flag di
 ACCEPTED_ITEM_RE = re.compile(r"^(\w+):(\S+) \((.+)\)$")
 UNOBSERVABLE_RE = re.compile(r"^unobservable \((.+)\)$")
 VARIANT_BLOCKS_RE = re.compile(r"^(\w+) (\S+): (.+)$")
+COVERED_RE = re.compile(r"^(\w+): none$")  # a Blocks / Flag blocks entry: a covered family (T399)
 FORTRAN_SUFFIXES = crc.FORTRAN_SUFFIXES  # the changed sources coverage judges (one list with the guard, T358)
 UNTAKEN_RE = re.compile(r"^([\w./-]+\.(?:m|F90|f)):(\d+)(?:-(\d+))? (deferred|unreachable) (.+)$")
 DEFERRED_RE = re.compile(r"^T(\d+) \(([^,()]+), (\d{4}-\d{2}-\d{2}), (.+)\)$")
@@ -276,6 +292,7 @@ class Impact:
     configs: list = field(default_factory=list)
     families: list = field(default_factory=list)
     blocks: dict = field(default_factory=dict)  # {part: {family: {"primary": [...], "coupled": [...]}}}
+    covered_in: dict = field(default_factory=dict)  # {part: [family, ...]}: its `<family>: none` entries (T399)
     cells: dict = field(default_factory=dict)  # {family: (block, [(ix, iy), ...])}
     variant: dict = field(default_factory=dict)  # {family: variant id}: the family's base
     variant_blocks: dict = field(default_factory=dict)  # {(family, variant id): [block, ...]}
@@ -295,6 +312,20 @@ class Impact:
     @property
     def guard_key(self):
         return self.guard.partition("=")[0] if self.switch else None
+
+    @property
+    def covered(self):
+        """The covered families (T399): a `<family>: none` entry in Blocks or Flag blocks, in order. They run the
+        changed code but move nothing: coverage runs them, the judging treats them as negative controls."""
+        out = []
+        for fams in self.covered_in.values():
+            out += [f for f in fams if f not in out]
+        return out
+
+    def active(self, family):
+        """True when family is judged by its blocks: in Families and not covered (a covered family, like one outside
+        Families, is a negative control)."""
+        return family in self.families and family not in self.covered
 
     def primary(self, part, family):
         return list(self.blocks.get(part, {}).get(family, {}).get("primary", []))
@@ -331,7 +362,7 @@ class Impact:
 
     def summary(self):
         return {"source": self.source, "guard": self.guard, "check": self.check, "configs": self.configs,
-                "families": self.families, "blocks": self.blocks,
+                "families": self.families, "covered": self.covered, "blocks": self.blocks,
                 "cells": {f: [b, [list(c) for c in cells]] for f, (b, cells) in self.cells.items()},
                 "variant": self.variant,
                 "variant_blocks": {"{} {}".format(*k): v for k, v in self.variant_blocks.items()},
@@ -457,9 +488,14 @@ def build(keys, source):
     d.families = rm.split_list(keys["Families"])
     for part, key in PART_KEYS.items():
         if key in keys:
-            d.blocks[part] = rm.parse_blocks(keys[key])
-    d.cells = rm.parse_cells(keys.get("Cells", []))
-    d.variant = parse_variant(keys.get("Variant", []), d.families)
+            covered = [hit.group(1) for hit in map(COVERED_RE.match, keys[key]) if hit]
+            d.blocks[part] = rm.parse_blocks([e for e in keys[key] if not COVERED_RE.match(e)])
+            for f in covered:
+                if covered.count(f) > 1 or f in d.blocks[part]:
+                    raise ValueError("{}: family {} twice".format(key, f))
+            d.covered_in[part] = covered
+    d.cells = rm.parse_cells(keys.get("Cells", []))  # one bare Variant id: the base of every family with blocks
+    d.variant = parse_variant(keys.get("Variant", []), [f for f in d.families if f not in d.covered])
     for entry in keys.get("Variant blocks", []):
         hit = VARIANT_BLOCKS_RE.match(entry)
         if not hit:
@@ -632,12 +668,40 @@ def block_problems(d, fx):
             both = sorted(set(b["primary"]) & set(b["coupled"]))
             if both:
                 out.append("{} {}: {} both primary and coupled".format(key, f, both))
+    with_blocks = set(named)
+    for part, fams in d.covered_in.items():  # `<family>: none` (T399): covered, a negative control
+        key = PART_KEYS[part]
+        for f in fams:
+            named.add(f)
+            if f not in d.families:
+                out.append("{}: {} is not in Families".format(key, f))
+            if f in with_blocks:
+                out.append("{}: {} is covered (`{}: none`) but has blocks in {}: a covered family has no block in any "
+                           "part".format(key, f, f, " and ".join(PART_KEYS[p] for p in d.blocks if f in d.blocks[p])))
     for f in d.families:
         if f not in named:
             out.append("Families: {} has no entry in {}".format(f, " or ".join(PART_KEYS[p] for p in d.check)))
     if not any(d.primary(p, f) for p in d.blocks for f in d.families) and d.unobservable is None:
         out.append("no primary block in any family: the change is unobservable in yldot; only an owner's "
-                   "`Accepted: unobservable (<who, date, ticket>)` lets it pass")
+                   "`Accepted: unobservable (<who, date, ticket>)` lets it pass (a change that moves no result is "
+                   "`Guard: none`)")
+    negative = "is covered (`<family>: none`), a negative control"
+    for f in d.covered:
+        if f in d.variant:
+            out.append("Variant: {} {}: it has no base".format(f, negative))
+        for vf, vid in d.variant_blocks:
+            if vf == f:
+                out.append("Variant blocks {} {}: {} {}: no block may move there".format(vf, vid, f, negative))
+        if f in d.intermediate_by:
+            out.append("Intermediate: exception for {}, which {}".format(f, negative))
+        for af, block, _ in d.accepted:
+            if af == f:
+                out.append("Accepted {} {}: {} {}: no Accepted line passes its blocks (fix the code)".format(
+                    af, block, f, negative))
+        for af, run, part, block, _ in d.accepted_parts:
+            if af == f:
+                out.append("Accepted {} {}{}{}: {} {}: no Accepted line passes its blocks (fix the code)".format(
+                    af, run + " " if run else "", part + " " if part else "", block, f, negative))
     for f, (block, _) in d.cells.items():
         if not any(block in d.primary(p, f) for p in d.blocks):
             out.append("Cells {}: {} is not a primary block of that family".format(f, block))
@@ -769,7 +833,7 @@ def judge_run(d, family, name, result, baseline):
     """{"verdict", "problems", "flags", "excluded", "accepted", "fired", "max_ratio"} of one run (the defaults, or a
     variant id) of one family: result and baseline are the child's {config: ...} on the change's and the base's
     build. problems: dicts {kind, text, config, part, block, ratio, cells, intermediate}."""
-    active = family in d.families
+    active = d.active(family)  # a covered family (`<family>: none`, T399) is a negative control, as one not in Families
     base = active and name == d.base(family)
     out = {"verdict": "expected", "problems": [], "flags": [], "excluded": [], "accepted": [], "derived": [],
            "fired": {}, "max_ratio": 0.0, "base": base}
@@ -818,9 +882,10 @@ def judge_run(d, family, name, result, baseline):
             out["derived"] += ["{} {}: {}".format(config, part, b) for b in sorted(set(cells) & derived)]
             cells = {b: c for b, c in cells.items() if b not in derived}
         if not active:
+            where = ("in a covered family (`{}: none`, a negative control)".format(family) if family in d.families
+                     else "where the change is inactive (not in Families)")
             for block in sorted(cells):
-                unexpected(block, "{} {}: {} fired where the change is inactive (not in Families)".format(
-                    config, part, block))
+                unexpected(block, "{} {}: {} fired {}".format(config, part, block, where))
             continue
         if part not in d.check:
             for block in sorted(cells):
@@ -868,7 +933,7 @@ def judge(d, family, runs, baseline, not_judged=None):
     res = {"runs": {}, "not_judged": dict(not_judged or {})}
     for name in sorted(runs, key=lambda n: (n != "defaults", n)):
         res["runs"][name] = judge_run(d, family, name, runs[name], baseline.get(name))
-    base = d.base(family) if family in d.families else "defaults"
+    base = d.base(family) if d.active(family) else "defaults"
     res["base"] = base
     res["base_verdict"] = res["runs"][base]["verdict"] if base in res["runs"] else "not run"
     verdict = "expected"
@@ -979,9 +1044,10 @@ def markdown(d, results, meta):
     and problem across runs and configurations (grouped_problems); every run's problems are in impact.json."""
     fams = list(results)
     lines = ["# Impact: {} ({})".format(d.guard, d.source), "",
-             "Change {} against base {}; declared families {}; check {}; configs {}.".format(
-                 meta.get("change", "?")[:12], meta.get("base", "?")[:12], ", ".join(d.families), ", ".join(d.check),
-                 ", ".join(d.configs)), "",
+             "Change {} against base {}; declared families {}{}; check {}; configs {}.".format(
+                 meta.get("change", "?")[:12], meta.get("base", "?")[:12], ", ".join(d.families),
+                 " (covered, judged as negative controls: {})".format(", ".join(d.covered)) if d.covered else "",
+                 ", ".join(d.check), ", ".join(d.configs)), "",
              "| family | run | config | verdict | fired blocks | largest \\|diff\\|/tol | first intermediate | "
              "accepted |", "|---|---|---|---|---|---|---|---|"]
     for f in fams:
@@ -1553,8 +1619,9 @@ def union(ds, name):
     """The Impact judged with the guards ds on together (a cumulative set below Guard: all): Check, Configs, Families,
     Variant blocks and Accepted their unions; per part and family the primaries' union and the coupled blocks' union
     less the primaries; a family's base its Variant when every guard that lists the family names the same one, else
-    the defaults, and then the primaries of a guard whose base differs count as coupled (not required to fire); no
-    Cells, no Intermediate."""
+    the defaults, and then the primaries of a guard whose base differs count as coupled (not required to fire); a
+    family covered (`<family>: none`) by every guard that lists it stays covered, and a guard that covers it adds no
+    block and no base (T399); no Cells, no Intermediate."""
     u = Impact(" + ".join(d.source for d in ds), {}, guard=name,
                description="the union of {}".format(", ".join(d.guard for d in ds)))
     for d in ds:
@@ -1565,13 +1632,16 @@ def union(ds, name):
             u.variant_blocks[k] = sorted(set(u.variant_blocks.get(k, [])) | set(v))
         u.accepted += [a for a in d.accepted if a not in u.accepted]
         u.accepted_parts += [a for a in d.accepted_parts if a not in u.accepted_parts]
+    covered = [f for f in u.families if not any(d.active(f) for d in ds)]
+    if covered:
+        u.covered_in["yldot" if "yldot" in u.check else "flag difference"] = covered
     for f in u.families:
-        bases = {d.base(f) for d in ds if f in d.families}
+        bases = {d.base(f) for d in ds if d.active(f)}
         base = bases.pop() if len(bases) == 1 else "defaults"
         if base != "defaults":
             u.variant[f] = base
         for d in ds:
-            if f not in d.families:
+            if not d.active(f):
                 continue
             same_base = d.base(f) == base
             for part, fams in d.blocks.items():
@@ -1850,13 +1920,16 @@ def regen_family(d, family, m0, m1, findings):
     """{"moved", "unexpected", "missed", "accepted", "own", "notes"} of one family: the moved items are the guard's
     DEFAULT findings (check_reference_change.diff_manifest), the notes its other findings. A declared family may move
     anything, and its base entry (each declared configuration's default, or its Variant) must move; in another family
-    a moved item is unexpected, but for the switch's own entries (own_entry). Accepted items pass, listed apart."""
+    a moved item is unexpected (a covered family, `<family>: none`, is such a family: T399), but for the switch's own
+    entries (own_entry). Accepted items pass, listed apart."""
     acc = {"{}:{}".format(f, i): why for f, i, why in d.accepted_items}
     out = {k: [] for k in ("moved", "unexpected", "missed", "accepted", "own", "notes")}
     out["notes"] = [x.why for x in findings if x.req != crc.DEFAULT]
     moved = [(x.item, x.why) for x in findings if x.req == crc.DEFAULT]
     out["moved"] = ["{}: {}".format(i, w) for i, w in moved]
-    declared = family in d.families
+    declared = d.active(family)
+    where = ("a covered family (`{}: none`, a negative control)".format(family) if family in d.families
+             else "a family where the change is inactive (not in Families)")
     for item, why in moved:
         if declared:
             continue
@@ -1867,8 +1940,7 @@ def regen_family(d, family, m0, m1, findings):
         if own is True:
             out["own"].append("{}: {}".format(item, why))
         else:
-            out["unexpected"].append("{}: {}, in a family where the change is inactive (not in Families){}".format(
-                item, why, "; " + own if own else ""))
+            out["unexpected"].append("{}: {}, in {}{}".format(item, why, where, "; " + own if own else ""))
     if declared:
         items = {i for i, _ in moved}
         vid = d.variant.get(family)
@@ -1886,7 +1958,9 @@ def regen_family(d, family, m0, m1, findings):
 
 def regen_markdown(d, results, provenance, not_checked, meta):
     lines = ["# Regen check: {} ({})".format(d.guard, d.source), "",
-             "Before {}, after {}; declared families {}.".format(meta["before"], meta["after"], ", ".join(d.families)),
+             "Before {}, after {}; declared families {}{}.".format(
+                 meta["before"], meta["after"], ", ".join(d.families),
+                 " (covered, judged as negative controls: {})".format(", ".join(d.covered)) if d.covered else ""),
              "", "## Provenance", ""]
     lines += ["- mismatch: {}".format(p) for p in provenance] or [
         "compiler, flags and base image match in every family checked"]
@@ -1894,8 +1968,8 @@ def regen_markdown(d, results, provenance, not_checked, meta):
               "|---|---|---|---|---|---|---|"]
     for f, r in results.items():
         lines.append("| {} | {} | {} | {} | {} | {} | {} |".format(
-            f, "yes" if f in d.families else "no", len(r["moved"]), len(r["unexpected"]), len(r["missed"]),
-            len(r["own"]), len(r["accepted"])))
+            f, "covered" if f in d.covered else "yes" if f in d.families else "no", len(r["moved"]),
+            len(r["unexpected"]), len(r["missed"]), len(r["own"]), len(r["accepted"])))
     probs = ["- {} {}: {}".format(f, k, x) for f, r in results.items() for k in ("unexpected", "missed")
              for x in r[k]]
     lines += ["", "## Problems", ""] + (probs or ["none"])
@@ -1929,7 +2003,7 @@ def regen_judge(d, before, after):
         findings, _ = crc.diff_manifest(f, before.get(f), after[f], base_classes)
         results[f] = regen_family(d, f, before.get(f), after[f], findings)
     for f in d.families:
-        if f not in after:
+        if f not in after and d.active(f):
             not_checked.append("{}: a declared family, absent after (its base entry is not checked)".format(f))
     if provenance:
         code = 1
@@ -2384,7 +2458,8 @@ def coverage_passes(decls, fx, ids, skipped, out, jobs, weight=None):
 
 
 def coverage_scope(decls):
-    """Every family of the declaration's blocks, in their order: the families coverage runs."""
+    """Every family of the declaration's blocks, in their order (covered ones, `<family>: none`, included: T399): the
+    families coverage runs."""
     scope = []
     for d in decls:
         scope += [f for f in d.families if f not in scope]
@@ -2826,8 +2901,9 @@ def parse_cmd(path):
     if bad:
         raise Stop(1, "invalid declaration:\n  " + "\n  ".join(bad))
     for d in decls:
-        print("{}: Guard {}; Check {}; Configs {}; Families {}{}".format(
+        print("{}: Guard {}; Check {}; Configs {}; Families {}{}{}".format(
             d.source, d.guard, ", ".join(d.check), ", ".join(d.configs), ", ".join(d.families),
+            "; covered {}".format(", ".join(d.covered)) if d.covered else "",
             "; Variant {}".format(d.variant) if d.variant else ""))
     print("{} block(s) valid".format(len(decls)))
     return 0
