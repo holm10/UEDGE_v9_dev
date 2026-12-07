@@ -108,17 +108,18 @@ with tempfile.TemporaryDirectory() as tmp:
     ok("`src/a.py:8-9`" in r.doc(), "T4 changed end: only the start is rewritten")
     ok(rc == 1 and "STALE" in out, "T4 changed end: reported STALE")
 
-    # T5 the same line cited by a range and on its own: only the range infers the move
+    # T5 the same line cited by a range and on its own: the range infers the move from its start, the lone citation
+    # from the file's nearest anchor (line 5, T392), marked for checking
     body = lines(40, {9: "]", 30: "]"})
     r = Repo(tmp / "t5", "See `src/a.py:5-9` and `src/a.py:9`.\n", body)
     r.write(insert(body, 4, 3, "ins"))
     rc, out = r.run("--fix")
-    ok("`src/a.py:8-12` and `src/a.py:9`" in r.doc(), "T5 per reference: only the range is rewritten")
+    ok("`src/a.py:8-12` and `src/a.py:12`" in r.doc(), "T5 both references rewritten")
     lock = r.lock()
-    ok(lock.get("src/a.py:9") == "]" and lock.get("src/a.py:12") == "]",
-       "T5 per reference: the still-cited key keeps its text, the new key gets it")
-    ok("src/a.py:5" not in lock and rc == 1 and "STALE" in out,
-       "T5 per reference: the uncited old start is dropped, the lone citation is STALE")
+    ok(lock.get("src/a.py:12") == "]" and "src/a.py:9" not in lock and "src/a.py:5" not in lock,
+       "T5 the new key gets the text, the uncited old keys are dropped")
+    ok(rc == 0 and "1 by a nearby reference's shift" in out and r.lock_is_fresh(),
+       "T5 clean, the shift move is counted for checking, and the lock equals what --update writes")
 
     # T6 a chain across two doc lines: 10 -> 17 on one line, 17 -> 24 on the next
     body = lines(40)
@@ -181,6 +182,71 @@ with tempfile.TemporaryDirectory() as tmp:
     rc, out = r.run("--fix")
     ok(rc == 1 and "held back 2" in out, "T9 end held: both ends of the range held back, exit 1")
     ok(r.doc() == "See `src/a.py:10-20`.\nAnd `src/a.py:25`.\n", "T9 end held: the range is not half-moved")
+
+    # T392a a lone citation whose text is not unique (`]` also on line 40) moves by the shift of the nearest anchor
+    # in the same file: another reference's line whose text is unique (20 -> 16 after deleting lines 2-5)
+    body = lines(40, {22: "]", 40: "]"})
+    r = Repo(tmp / "t392a", "See `src/a.py:20`.\nAnd `src/a.py:22`.\n", body)
+    r.write(body[:1] + body[5:])
+    rc, out = r.run()
+    ok(rc == 1 and "MOVED    CLAUDE.md:2  src/a.py:22  (line 22 -> 18 (by shift -4 of line 20: check it))" in out,
+       "T392a non-unique lone citation: MOVED by the nearest anchor's shift, marked for checking")
+    rc, out = r.run("--fix")
+    ok(r.doc() == "See `src/a.py:16`.\nAnd `src/a.py:18`.\n", "T392a --fix rewrites both citations")
+    ok(rc == 0 and "1 by a nearby reference's shift" in out and r.lock_is_fresh(),
+       "T392a clean, the shift move counted, and the lock equals what --update writes")
+
+    # T392b ... but not when its text is not on the shifted line (two other `]` keep it not unique): STALE, and
+    # --fix leaves it
+    body = lines(40, {22: "]", 35: "]", 40: "]"})
+    r = Repo(tmp / "t392b", "See `src/a.py:20`.\nAnd `src/a.py:22`.\n", body)
+    shifted = body[:1] + body[5:]
+    shifted[17] = "}"
+    r.write(shifted)
+    rc, out = r.run("--fix")
+    ok(rc == 1 and "STALE    CLAUDE.md:2  src/a.py:22" in out, "T392b text not on the shifted line: STALE")
+    ok(r.doc() == "See `src/a.py:16`.\nAnd `src/a.py:22`.\n", "T392b --fix moves the unique one only")
+
+    # T392c the nearest anchor is in place (line 10, shift 0) and a farther one moved (30, +2): the change sits
+    # between the anchor and the citation, so it is STALE, not moved by the far shift
+    body = lines(40, {12: "]", 40: "]"})
+    r = Repo(tmp / "t392c", "See `src/a.py:10`, `src/a.py:12` and `src/a.py:30`.\n", body)
+    r.write(insert(body, 11, 2, "ins"))
+    rc, out = r.run()
+    ok(rc == 1 and "STALE    CLAUDE.md:1  src/a.py:12" in out and "by shift" not in out,
+       "T392c nearest anchor in place: STALE")
+
+    # T392d the nearest anchors (9 moved +2, 15 in place) are at the same distance and disagree: STALE
+    body = lines(40, {12: "]", 40: "]"})
+    r = Repo(tmp / "t392d", "See `src/a.py:9`, `src/a.py:12` and `src/a.py:15`.\n", body)
+    shifted = insert(body, 8, 2, "ins")
+    del shifted[14:16]  # old lines 13 and 14
+    r.write(shifted)
+    rc, out = r.run()
+    ok(rc == 1 and "STALE    CLAUDE.md:1  src/a.py:12" in out and "by shift" not in out,
+       "T392d anchors at the same distance disagree: STALE")
+
+    # T392e a citation followed by `at <sha>` pins a past commit: not locked, not checked, never moved
+    doc = "Was `src/a.py:5` at 1234abcd, `src/a.py:7 at abcdef1234`; now `src/a.py:6`.\n"
+    r = Repo(tmp / "t392e", doc, lines(40))
+    ok(set(r.lock()) == {"src/a.py:6"}, "T392e pinned citations are not locked")
+    r.write(insert(lines(40), 0, 3, "ins"))
+    rc, out = r.run("--fix")
+    ok(r.doc() == doc.replace("`src/a.py:6`", "`src/a.py:9`"), "T392e --fix moves the live citation only")
+    ok(rc == 0 and "note: 2 reference(s) followed by 'at <sha>'" in out, "T392e clean, the pinned ones noted")
+
+    # T392f `at` followed by a word or a short number is no pin: the citations are checked
+    r = Repo(tmp / "t392f", "See `src/a.py:5` at line 5 and `src/a.py:7` at 12345.\n", lines(40))
+    ok(set(r.lock()) == {"src/a.py:5", "src/a.py:7"}, "T392f no sha after `at`: locked and checked")
+
+    # T392g a range whose start moves by an anchor's shift and whose non-unique end sits on its old line by chance
+    # (AIUE-243's case): the end moves with the start
+    body = lines(45, {12: "]", 40: "]", 15: "endif", 20: "endif"})
+    r = Repo(tmp / "t392g", "See `src/a.py:10` and `src/a.py:12-20`.\n", body)
+    r.write(insert(body, 0, 5, "ins"))
+    rc, out = r.run("--fix")
+    ok(r.doc() == "See `src/a.py:15` and `src/a.py:17-25`.\n", "T392g the end moves with a start moved by an anchor")
+    ok(rc == 0 and r.lock_is_fresh(), "T392g clean, and the lock equals what --update writes")
 
     # T10 in a git repository a cited path must be in the index, as in CI's clean checkout (T375): a generated file
     # that git ignores, or a file never added, fails; a tracked file, a staged new one and a tracked directory pass

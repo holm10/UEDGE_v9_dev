@@ -84,6 +84,9 @@ pre 'git add .claude/skills/a/SKILL.md && git commit -m x'; ok $? 2 "C12 a skill
 clean; stage .claude/context/testing.md
 pre 'git commit -m x'; ok $? 2 "C13 committing context without the trailer is still blocked (the --staged note defers to this)"
 pre $'git commit -m "x\n\nAI-layer: code-facts"'; ok $? 0 "C13 with the trailer allowed"
+printf 'x\n\nAI-layer: code-facts\n' > "$W/msg.txt"
+pre "git commit -F $W/msg.txt"; ok $? 2 "C13 the trailer only in a -F file is not seen: blocked (T394)"
+grep -q 'does not read -F <file>' "$W/err.txt"; ok $? 0 "C13 the message says to give the trailer in the command"
 clean
 
 echo "== D. here-documents are text, not commands"

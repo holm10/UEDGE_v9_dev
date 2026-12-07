@@ -728,7 +728,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `coverage: <source> exit <code> sha256 <digest>`, the `Coverage:` line's form. On
   macOS arm64 at `--jobs 10` (T344 S8, c265f0d0, 2026-12-02): a build about 35 s; `pfwall_te_sheath_factor2` on its
   five families with every full-store variant, 5721 runs in 301 s, statement 1823-1825 executed through its count
-  on 1825; the `api/fimp.m` change on d_c, `--variants none`, 49 s. `test_impact_unit.py`.
+  on 1825; the `api/fimp.m` change on d_c, `--variants none`, 49 s. After a fix to `impact.py` or to `tests/yldot`
+  during review, each such run needs a new throwaway commit: the change's Fortran cherry-picked onto the fix commit,
+  since `diff`, `switch` and `coverage` refuse a `--change` whose `tests/yldot` differs from the working tree's
+  (`make_references.check_tree`); T344's re-runs (tags `t344-r2-*`) took 301-697 s each, by load and `--jobs` 10 or 6
+  (T351). `test_impact_unit.py`.
   `sketch_sensitivity.py` (PRD §7.11 d, AIUE-92): `run <family>... --from-collection DIR | --from-store` per
   sketch-store block the weighted single-entry threshold δ_b/w_i (bisection-checked), R_i = δ_b/(tol_i·w_i) against
   R_max = 2·c·sqrt(N) (a block over it is an owner finding), the worst cell's multiple per region and, with

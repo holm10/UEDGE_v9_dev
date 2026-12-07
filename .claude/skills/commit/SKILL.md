@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Creates a git commit for the current work with an explicit file list and a repo-style imperative message (optional CI tags). Use when work is complete and ready to be committed.
+description: Creates a git commit for the current work with an explicit file list and a repo-style imperative message. Use when work is complete and ready to be committed.
 ---
 
 # Commit
@@ -22,6 +22,9 @@ description: Creates a git commit for the current work with an explicit file lis
      code this branch changes, add the trailer `AI-layer: code-facts`. Otherwise unstage them and move them to a
      `feature/v9-ai-<slug>` branch. `--staged` can't see the message, so for `CLAUDE.md`/`.claude/context/` it prints
      a `NOTE:` instead of a VIOLATION; add `--message "<the message>"` to check the trailer before committing.
+     The hook reads the trailer from the command text: give the message in the command (`-m`, or `-F -` with a
+     here-document as in step 6), never from a file (`-F <file>`); a `--fixup` commit of code-facts adds `-m
+     "AI-layer: code-facts"` (T107-B0: `-F <file>` was blocked, the same message inline passed).
    The PreToolUse hook runs the same check on `git commit` and blocks violations, so fix them here instead of
    working around the block. **Never** add the trailer to get a process change through.
 3. **Stage explicitly** by path: only files that belong to this change. Never `git add -A` / `git add .`.
@@ -52,8 +55,6 @@ description: Creates a git commit for the current work with an explicit file lis
    - Don't state in the message a claim the plan marks *assumed* unless execute or a probe confirmed it; leave it out
      or say it is unverified (AIUE-233: a commit stated an *assumed* stale `idxphi` as fact, and the reviewer's probe
      disproved it).
-   - Optional CI tags on their own line after `#`: `#@notest`, `#@nowheel` (only when the user asks to skip those
-     CI stages). Both are inert at present and there is no BASIS CI, so no `#@nobasis` (`testing.md` → CI facts).
    - Trailer `AI-layer: code-facts` (before the attribution line) only in the case described in step 2.
    - End with the attribution line from the session instructions, if one is given.
 
@@ -91,8 +92,9 @@ can't keep:
 - the two version-compatibility lines (`testing.md` → Version-compatibility declarations and change-log entries;
   the data check reads them): `Models removed: none` (or the ids of the new `model-removed` entries) for any change
   to a `*.m`, `*.F90`, `*.f`, `*.v` or `src/uedge/*.py` file, and `Compat criteria: changed <justification>` for a
-  change to `src/uedge/compat/snapshot.py`, `src/uedge/compat/data/exclusions.json`, the build check's test or the
-  data check (`Compat criteria: unchanged` otherwise). List the new change-log entries (id, kind, subject) beside
+  change to any file that section's `Compat criteria` bullet names (the data check's rule (g), `CRITERIA_PATHS` in
+  `tools/compat/check_defaults.py`: the snapshot and schema code, `exclusions.json`, the build check's script, test
+  and workflow, the data check and its workflow; `Compat criteria: unchanged` otherwise). List the new change-log entries (id, kind, subject) beside
   them, and fill `PR #<n>` in their `source` once the number exists;
 - **on a batch** `T<E>-B<k>` (`branching.md` → Batched PRs): a table of its tickets (ticket, commit, the
   `<family>:<id>` entries it moves, record path), since the squash merge keeps only the PR; the guard reads the union

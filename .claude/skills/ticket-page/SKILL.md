@@ -120,6 +120,9 @@ Mark **Owner** only when a source records it as the owner's, and cite it (an iss
 Short, dated, factual, with repo-relative paths and commit hashes; never just a pointer to a working file. Size caps
 (`.claude/context/process-tiers.md` → Report caps): a review round is the verdict, counts and one line per finding; a
 response is one line per finding; a validation entry is the verdicts and the failures verbatim, nothing else.
+A number or sha in an entry is copied from the output of the command run in the same step (a probe, `git log`,
+`run_mutations.py gates`), never typed from memory (T310: a fix sha and a minimum typed from earlier output were both
+wrong and needed corrections).
 
 ```text
 Progress:                execute: tasks 1-6 done (`ppp/ppp.v`, `ppp/omp_parallel.F90`), commits c95342e..a72694b.
