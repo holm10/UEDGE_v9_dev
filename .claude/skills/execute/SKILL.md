@@ -122,6 +122,11 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
   wrong, the whole class counted (every entry the same cause can reach), and where to fix it (this ticket, a new
   ticket). Never offer it as an optional follow-up (AIUE-241: imp7's stored `bbb.newapi` INVALID reason named a
   non-fatal remark; now AIUE-239).
+- When the owner has delegated (they are away and said to move on), an owner stop point in the plan, or a question
+  the bullet above asks at once, becomes a `Findings and decisions` entry `Agent: <decision> (options: …; precedent:
+  …), for owner review`. Gated runs are not held for it, and the final summary lists it for the owner. A loosening
+  (`Test criteria: loosened`), a reference publish, a force push and a merge still wait for the owner (T310: task 5's
+  stop point, decided on T13, T16 and T169's precedent overnight and accepted by the owner the next day).
 - Before a write to a shared system that derives fields from source data (a tier, an owner flag, a type), list the
   derived values next to the source text they came from (the dry run's output) and check them (T31: a Tier read as M
   from "Tier M or L" reached the tracker).
