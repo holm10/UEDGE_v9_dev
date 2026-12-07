@@ -139,6 +139,12 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
   --format='%h %cs' -- 'docs/*/T<N>-*/record.md'`; a worktree-isolated session runs it as `cd <tracker checkout> &&
   git log …` in a command of its own, as `prime` Step 3 does) and the date of its latest Findings and decisions
   entry, or "none". A shared step without that line is not done (AIUE-253 repeated AIUE-240's miss; T41).
+- After opening the PR (whoever opens it: this skill's runner, or `run-batches`' coordinator), check `gh pr view <n>
+  -R holm10/UEDGE_v9_dev --json isDraft,statusCheckRollup`. If `isDraft` differs from what was asked, run `gh pr
+  ready` (or `gh pr ready --undo` for a draft) or tell the owner. If no `pull_request` run and no `reference guard`
+  check exist after about 5 min, report it as GitHub event lag (the merge stays blocked on the required guard until
+  it runs); an empty commit or a close and reopen only with the owner's agreement (T212: `gh pr create --draft`
+  opened #183 as not a draft, and its events came late; T363).
 - Before a publishing `regenerate-references.yml` dispatch, list the variant ids that are new against the last
   preview replayed on a `--noopt` build (every id of a new family, every id added to an existing family since) and
   replay them: `tests/yldot/tools/variant_tolerances.py replay` from a `--noopt` venv against a host preview of the
