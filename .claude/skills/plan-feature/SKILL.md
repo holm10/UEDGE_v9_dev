@@ -485,7 +485,9 @@ the function or the text) on a `feature/v9-ai-<slug>` branch merged before the t
 
 ## Validation commands
 Run the `validate` skill (`nightly` for an L-tier change; `--omp` if applicable), plus any feature-specific commands,
-with each one's wall-time estimate (AIUE-235).
+with each one's wall-time estimate (AIUE-235). A process-only or workflow-only diff states that scope (`validate` →
+Scope of a process-only diff, Scope of a workflow-only diff) and budgets no local build or suite run: a workflow is
+judged by actionlint and its CI run on the PR (T212, T362).
 
 ## Acceptance criteria
 - [ ] Builds without new warnings in touched files

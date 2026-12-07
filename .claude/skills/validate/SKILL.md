@@ -21,8 +21,15 @@ Fast iteration).
 (step 0) is `process` and none is a script (`*.py`, `*.sh`), a hook, a test or a workflow, i.e. Markdown and config
 only, steps 1-3 and 3b report `n/a (process-only diff)` and steps 4-6 are skipped as usual: no build or yldot run can
 see the change. Step 0 still runs. A diff that changes a hook or helper script runs that script's tests instead of steps 1-3
-(`.claude/hooks/README.md` names each hook's test; the `ticket-page` skill has `selftest.sh`), and a workflow change is
-judged by its CI run on the PR.
+(`.claude/hooks/README.md` names each hook's test; the `ticket-page` skill has `selftest.sh`).
+
+**Scope of a workflow-only diff** (T212, T362). A diff that changes `.github/workflows/*` files (the process
+`claude-*.yml` ones included) and otherwise only files the process-only scope allows (no product source, `setup.py`,
+`pyproject.toml`, `tests/`, script or hook) also skips steps 1-3 and 3b locally: no local build or suite runs a
+workflow. It is judged by actionlint (`uvx --from actionlint-py actionlint <file>` from the worktree root, exit 0)
+and by the workflow's CI run on the PR, whose result the report quotes; step 0 still runs, and steps 4-6 are skipped
+as usual. The Build, Smoke, yldot and Compat data lines read `n/a (workflow-only diff: actionlint exit <code>, CI run
+<id>)`.
 
 ## 0. Branch hygiene
 
@@ -269,7 +276,8 @@ Overall: ✅ READY / ❌ NOT READY
 ```
 
 For a process-only diff (Scope, above) the Build, Smoke, yldot and Compat data lines read `n/a (process-only diff)`, and a changed
-hook or helper adds a line with its tests' result.
+hook or helper adds a line with its tests' result. For a workflow-only diff they read `n/a (workflow-only diff: …)`
+(Scope of a workflow-only diff, above).
 
 Quote failing output verbatim. Never loosen tolerances or skip a suite to get green.
 
