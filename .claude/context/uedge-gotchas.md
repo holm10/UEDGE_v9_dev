@@ -129,3 +129,12 @@ AIUE-216).
   process has finished its bootstrapping phase"; the harness reports `status='crash'` with no result). pytest never
   hits this, since conftest imports are not `__main__` (AIUE-107 probe 6, AIUE-248; the mechanism re-probed
   2026-11-10 with a plain `multiprocessing` spawn at module level: the same message, child exit code 1).
+- **A worktree that runs UEDGE cases must have a short path: UEDGE's rate paths are 120 characters** (T267, T355).
+  `aph.aphdir`, `api.apidir` and `com.coronalimpfname` are `character*120` (`aph/aph.v:19`, `api/api.v:102`,
+  `com/com.v:322`). The OpenMP repro deck falls back to a relative path and then stops with "Rate directory path
+  longer than 120 characters" (`tests/deterministic_omp/case/input_mod4.py:19-24`). In T267 a throwaway worktree in
+  the session scratchpad made `serial_check.py`'s repro presets `HARNESS ERROR` and failed 9 PR-tier tests
+  (`test_limiter_setup` x4, `test_setup_refusals` x5: "Cannot find ehr2.dat"); the same runs passed from
+  `../uedge-wt/T267` (T267 record, Validation, rehearsal steps 6a-6b; not re-run). So every worktree that runs cases (the yldot
+  suite, `serial_check.py`, a reviewer's or a probe's), throwaway ones included, goes under `../uedge-wt/`
+  (`branching.md` → Worktrees). A worktree that only runs the reference guard (`validate` step 3) evaluates no case.
