@@ -194,6 +194,12 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   bit-identical to the Linux image preview of 3e97ab82; against v40 only `bbb.isimpon=2` MARGINAL -> INERT and
   `bbb.pvoli` MARGINAL -> SENSITIVE (owner, 2026-11-30); the `--checkbounds` audit 0 findings, its 7 failures the 7
   INVALID; generate 13.5 min on an AMD EPYC 7763 (child wall 1003 s over 1305 evaluations).
+  `v46` (run 47609715411 from 8d429d2f, T301 and T230) re-sweeps slab_fixrb1 and slab_fixrb2 for the isfixrb coding: slab_fixrb1
+  1011 variants (282 SENSITIVE, 651 INERT, 10 MARGINAL, 7 INVALID, 49 EXCLUDED, 12 EQSET), slab_fixrb2 1016 (284, 653, 10, 7, 47,
+  15; `bbb.ineudif` now 0/1/3 values and `set:isfixrb2-ng-rlimiter-is1dgbx` added); against v40 and v45 slab_fixrb1's `bbb.upb`
+  INERT -> SENSITIVE and the default `yldot` moves only in the face-nx and cut-adjacent up rows (declared); the
+  `--checkbounds` audit 0 findings, its 7 failures per family the 7 INVALID; generate 14.9 min (child wall 433 s and 470 s over
+  1300 and 1311 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
