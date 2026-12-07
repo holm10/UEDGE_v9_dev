@@ -2383,6 +2383,7 @@ def test_covered_regen(manifest):
     assert not any("ortho" in x and "declared family" in x for x in nc)
     md = impact.regen_markdown(decls(text)[0], res, [], [], {"before": "b", "after": "a"})
     assert "| ortho | covered |" in md
+    assert "declared families d_only, ortho (covered, judged as negative controls: ortho)." in md
 
 
 def test_covered_base_is_the_defaults_even_with_a_variant():

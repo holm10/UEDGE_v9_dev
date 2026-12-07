@@ -54,9 +54,10 @@ regen-check (after a default flip and its regeneration) the manifest items that 
        guard's key or the whole guard, or diff; all is refused, exit 2):
          a declared family with blocks may move anything, and its base entry must move (each declared
          configuration's default that the manifest guards, or its Variant's entry), else missed;
-         in another family (a covered one, `<family>: none`, included) a moved item is unexpected, except the switch's own entries (<key> or <key>=...) that
-         changed only d, applied, reason or class and are INERT or EXCLUDED after the flip;
-         an Accepted `<family>:<item> (<who, date, why>)` passes, listed apart.
+         in another family (a covered one, `<family>: none`, included) a moved item is unexpected, except the
+         switch's own entries (<key> or <key>=...) that changed only d, applied, reason or class and are INERT or
+         EXCLUDED after the flip;
+         an Accepted `<family>:<item> (<who, date, why>)` passes, listed apart (in a covered family too).
        Provenance, per family on both sides: equal compiler, flags and base image by digest (the last parentheses of
        runner_image; a local --platform linux preview builds its own image id over the same base); a host preview
        names no base image. A mismatch is exit 1. A family absent from a preview is listed, not checked. Writes
@@ -138,9 +139,10 @@ continues the previous key, one entry per line for the list keys):
                    unexpected; no primary, no miss, no derived block). It has no block in any part (`none` beside
                    blocks in the other key is refused, and so is the family twice in one key), no per-family
                    Variant, Variant blocks, Cells or Intermediate exception, and no Accepted line of the bare or
-                   run/part form (a negative control is never accepted: the code is fixed); one bare Variant id
-                   skips it. A declaration still needs a primary block somewhere (a change that moves no result is
-                   Guard: none)
+                   run/part form (no fired block of a negative control is accepted: the code is fixed; a moved
+                   manifest item is, by regen-check's <family>:<item> form, as in any negative control); one bare
+                   Variant id skips it. A declaration still needs a primary block somewhere (a change that moves
+                   no result is Guard: none)
     Flag blocks    (list; when Check names flag difference) the same for the flag difference yldot_J - yldot,
                    `<family>: none` included (the form when Check names only the flag difference);
                    either key may be left out when a Variant blocks entry covers its part
@@ -177,8 +179,8 @@ Species are Fortran's 1-based ifld/igsp, as in the mutation headers.
 
 Judging (judge), per family and run (the defaults, or a variant id), the fired blocks those of run_mutations.fired:
   - a family not in Families, or covered (`<family>: none`), is a negative control: any fired block is unexpected;
-  - in a declared family with blocks, every run: a fired part not in Check, a fired configuration not in Configs, or a block
-    outside the part's primary and coupled blocks (and the run's Variant blocks) is unexpected;
+  - in a declared family with blocks, every run: a fired part not in Check, a fired configuration not in Configs, or
+    a block outside the part's primary and coupled blocks (and the run's Variant blocks) is unexpected;
   - in the family's base run (the defaults, or its Variant) every primary block of each checked part fires in each
     declared configuration the run evaluates, else missed (also when only some primaries fire: run_mutations.verdict
     says unexpected there); Cells limits the primary block's failing cells; a declared Intermediate that differs is a
@@ -1956,7 +1958,9 @@ def regen_family(d, family, m0, m1, findings):
 
 def regen_markdown(d, results, provenance, not_checked, meta):
     lines = ["# Regen check: {} ({})".format(d.guard, d.source), "",
-             "Before {}, after {}; declared families {}.".format(meta["before"], meta["after"], ", ".join(d.families)),
+             "Before {}, after {}; declared families {}{}.".format(
+                 meta["before"], meta["after"], ", ".join(d.families),
+                 " (covered, judged as negative controls: {})".format(", ".join(d.covered)) if d.covered else ""),
              "", "## Provenance", ""]
     lines += ["- mismatch: {}".format(p) for p in provenance] or [
         "compiler, flags and base image match in every family checked"]
@@ -1964,8 +1968,8 @@ def regen_markdown(d, results, provenance, not_checked, meta):
               "|---|---|---|---|---|---|---|"]
     for f, r in results.items():
         lines.append("| {} | {} | {} | {} | {} | {} | {} |".format(
-            f, "covered" if f in d.covered else "yes" if f in d.families else "no", len(r["moved"]), len(r["unexpected"]), len(r["missed"]),
-            len(r["own"]), len(r["accepted"])))
+            f, "covered" if f in d.covered else "yes" if f in d.families else "no", len(r["moved"]),
+            len(r["unexpected"]), len(r["missed"]), len(r["own"]), len(r["accepted"])))
     probs = ["- {} {}: {}".format(f, k, x) for f, r in results.items() for k in ("unexpected", "missed")
              for x in r[k]]
     lines += ["", "## Problems", ""] + (probs or ["none"])
