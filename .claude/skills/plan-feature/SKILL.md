@@ -205,6 +205,13 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
      the placeholders filled, run from the directory the text implies. For each path argument, say what it is
      relative to (AIUE-102, AIUE-194: the probe used an absolute `--out`, the text a relative one, and the text's
      form gave ERROR in every group).
+   - **A step added to a workflow** (a review, a check, a record entry) is traced through every place that decides
+     whether it runs: a review loop's Required/Skipped list, an "only when" or tier clause in another skill or agent.
+     Grep `.claude/skills` and `.claude/agents` for the step's skill names and the gating words (`grep -rnE
+     "Required|Skipped|only when|tier" .claude/skills .claude/agents`, then the hits that name the step's stage).
+     Each place gets a task line or an "unchanged, because …" line in Notes (T266 I1-M1: the impact declaration's
+     plan review was added to `physics-change.md`, but `implement-fix` §2b, `plan-feature` and `end-to-end-feature`
+     Step 2b still ran plan reviews for L plans only; T349).
    - **A rule that selects or partitions tests** (a marker, a `-k`, a conftest option) is probed itself: a throwaway
      conftest plugin applied to `--collect-only` on the real suite, with the per-group counts, not an approximation
      from node ids (AIUE-103, AIUE-203).
