@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Creates a git commit for the current work with an explicit file list and a repo-style imperative message (optional CI tags). Use when work is complete and ready to be committed.
+description: Creates a git commit for the current work with an explicit file list and a repo-style imperative message. Use when work is complete and ready to be committed.
 ---
 
 # Commit
@@ -52,8 +52,6 @@ description: Creates a git commit for the current work with an explicit file lis
    - Don't state in the message a claim the plan marks *assumed* unless execute or a probe confirmed it; leave it out
      or say it is unverified (AIUE-233: a commit stated an *assumed* stale `idxphi` as fact, and the reviewer's probe
      disproved it).
-   - Optional CI tags on their own line after `#`: `#@notest`, `#@nowheel` (only when the user asks to skip those
-     CI stages). Both are inert at present and there is no BASIS CI, so no `#@nobasis` (`testing.md` → CI facts).
    - Trailer `AI-layer: code-facts` (before the attribution line) only in the case described in step 2.
    - End with the attribution line from the session instructions, if one is given.
 
