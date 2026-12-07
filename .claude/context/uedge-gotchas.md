@@ -73,6 +73,13 @@ AIUE-216).
   time (`cp -p`, `rsync -t`), a source (`.m`, `.F90`, `.f`) restored with an old time (a `cp -p` backup moved back;
   `.v`, `.h` and `.inc` are hashed, so such a restore is seen) and two builds in one tree at once: make a clean build
   after these.
+- **A source tar made on macOS carries AppleDouble `._*` files** (T254, T368). macOS `tar` (bsdtar) stores each
+  file's extended attributes as a `._<name>` member next to it, so a tar of a checkout, unpacked in a Linux container,
+  has `._*.m` files, which broke the MPPL converter in T254's Linux build (its record; the UnicodeDecodeError and the
+  lost build round are from issue #368, not re-run). Make the tar with `COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -cf …`
+  (from a script file: the permission check refuses a `VAR=… cmd` prefix, `CLAUDE.md` → Gotchas). macOS `tar -tf`
+  hides the `._*` members; list with Python's `tarfile` instead (probed 2026-12-07, bsdtar 3.5.3: a file with an
+  xattr gave a `._a.m` member in a plain tar and nothing with the flags).
 
 ## Platform
 
