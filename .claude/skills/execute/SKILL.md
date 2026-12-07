@@ -230,6 +230,11 @@ Before validating, bring the AI layer's description of the code up to date (`.cl
    Each run-time or result claim written into `CLAUDE.md` or `.claude/context/` cites its evidence: a probe, a run id
    or a file:line. A claim taken from a ticket description or an earlier run that this ticket did not re-check says
    so (presumed, with its source), as `plan-feature` step 7 requires of plans (AIUE-216).
+   Before a fact about git history, data or code goes into a context module, a ticket record or a data entry's text
+   (a change-log `summary`, a reason), run the command that checks it (`git merge-base --is-ancestor`, `git log
+   <a>..<b>`, `git diff <a> <b>`, a grep) and keep that command, or its output, in the probe or the entry (T159-B3:
+   "every commit after the merge base is in HEAD" was false for 112, and a `summary` described one commit, not the
+   difference between its snapshots; both found only in review; T371).
 4. Commit these separately with the trailer `AI-layer: code-facts`. Only `CLAUDE.md` and `.claude/context/` may
    change this way. Skills, agents and hooks never change on a ticket branch.
    Commit the code-facts change before step 4's builds: `serial_check.py` refuses builds older than HEAD, so any
