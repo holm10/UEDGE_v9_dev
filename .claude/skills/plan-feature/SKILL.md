@@ -458,6 +458,11 @@ Execute top to bottom; each task is atomic.
   and a negative case (T32). A plan that adds a manifest class or entry kind also lists an inventory-level test that
   the expected ids come out in it (the count and a named sample), besides the per-rule tests (T24's EQSET class had
   per-rule tests only, a review MAJOR; T208).
+- A tool that parses or classifies repo source text (`.m`, `.F`, `.v`, decks, gcov records): a sweep over the real
+  corpus against an independent ground truth (e.g. every line of the real sources against gcov records), and unit
+  fixtures drawn from that sweep's input shapes (tab-led, labelled, continued, preprocessor lines) (T344 I1-B1: 151
+  tab-led lines of `bbb/pandf_boundary.m` read as continuations, while 238 unit tests and 44 one-rule mutants passed;
+  T350).
 - A skill whose output is a judgement (grouping, ordering, scheduling, triage): a rehearsal, in which a fresh agent
   given only the skill and the inputs of a precedent the owner made by hand reproduces it, and a negative rehearsal
   (one input perturbed) whose conflict must be flagged, not placed silently. Write the rules as an ordered procedure
