@@ -221,7 +221,9 @@ Before validating, bring the AI layer's description of the code up to date (`.cl
 
 1. Work through the plan's **AI-layer facts affected** list.
 2. Run `uv run .claude/hooks/check_context_refs.py --changed origin/v9-develop`. Apply `--fix` for moved line numbers. Rewrite stale claims after re-reading the code. Lock with
-   `--update` only once each claim has been checked.
+   `--update` only once each claim has been checked. Check each move marked `check it` (a citation moved by a nearby
+   reference's shift) in the doc diff. A citation followed by `at <sha>` states what a past commit held: the check
+   skips it, and it is never moved by hand (T107-B0 I1-m1: a hand move by the known shift made one false; T392).
 3. New or changed model, switch or default → update the row in `.claude/context/physics-models.md`. New file,
    package or build step → update `.claude/context/architecture.md` (and `CLAUDE.md` if a rule or gotcha changed).
    When the change removes a CI job, step or tool, also grep `CLAUDE.md` and `.claude/context/` for the names it
