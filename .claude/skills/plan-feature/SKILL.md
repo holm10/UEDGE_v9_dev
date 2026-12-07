@@ -218,6 +218,13 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    - **A new `workflow_dispatch` workflow** can be dispatched only once its file is on the default branch. Plan that
      step (a placeholder PR with the same inputs and no permissions, or merge first and test after), and probe `gh
      workflow run <file> --ref <branch>` during planning (AIUE-98, AIUE-205).
+   - **A change to a workflow's triggers or a release step** lists which refs start the workflow today, tags
+     included (`gh run list --repo holm10/UEDGE_v9_dev --workflow <file> --limit 50 --json headBranch,event`), and
+     reads the repository's release settings (`gh api repos/holm10/UEDGE_v9_dev/immutable-releases`) before it plans
+     a release step. An acceptance that needs every macOS arm64 leg plans a `gh run rerun --failed` round for runner
+     capacity cancellations and does not count on every leg running in one attempt (`testing.md` →
+     `build-test-wheel.yml` bullet; T212: the data tags started the wheel build, so `tags-ignore`; immutable
+     releases, so tag push → draft → owner publishes; 5 of 6 arm64 legs cancelled; T364).
    - **Platform- or CPU-dependent results** (round-off between machines, emulated vs native): first list the math
      symbols the build links (`nm -u` on the built objects, or `nm` of the extension), separating scalar libm (`exp`,
      `log`, …) from glibc's vector library libmvec (`_ZGV*`). Vectorized calls do not go through scalar libm, so a

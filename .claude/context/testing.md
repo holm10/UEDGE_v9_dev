@@ -1416,7 +1416,11 @@ worktree with the PR description in a file, as step 3 runs the reference guard; 
   the tag's release is already published: releases here are immutable, so push the tag, then publish the draft CI
   made (a release published from the web UI with a new tag cannot take them; the wheels stay in `all_wheels`). A
   partial set is attached as built. A dispatch on a tag builds but attaches nothing. `gather_wheels` takes only the `cibw-*` artifacts, and runs whenever `build_wheels` ran (`!cancelled()`), so a
-  failed leg, or one GitHub cancels for lack of runners, costs only its own wheels. `build_wheels` (T145; owner,
+  failed leg, or one GitHub cancels for lack of runners, costs only its own wheels. The `macos-15` (arm64) pool cancels legs unstarted
+  for lack of runners ("not acquired by Runner … after multiple attempts"): in T212's dispatch (run 47130157202)
+  attempt 1 cancelled 5 of the 6 arm64 legs, and `gh run rerun --failed` (attempt 2) built 3 of them, leaving cp311
+  and cp313 out (16 of 18 legs; owner, 2026-12-03; probed with `gh run view 47130157202 --attempt <n> --json jobs`).
+  An acceptance that needs every arm64 leg plans a rerun round (T364). `build_wheels` (T145; owner,
   2026-11-26) runs `pypa/cibuildwheel@v4.3.5` on `ubuntu-24.04` (manylinux_2_28 x86_64, no musllinux), `macos-15`
   (arm64) and `macos-15-intel`, for cp310–cp315: cibuildwheel v4 builds no cp38, and `import uedge` fails on Python
   3.9 (`src/uedge/__init__.py:113`, a `str | None` default argument; run 45860025768). It builds without isolation
