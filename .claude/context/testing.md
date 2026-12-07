@@ -622,7 +622,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `<pkg>.<name>=<value>` or `all`; `none` for a change that predicts no result, such as a refactor: only `Families`
   (`all` = every family with references, owner T358 (c)), `Description` and `Untaken`, the only block of its file,
   taken by `parse` and `coverage` only; `Check` yldot and/or flag difference; `Configs`; `Families`, the others negative
-  controls; `Blocks`/`Flag blocks` in the mutation header's form; optional `Cells` (limits the named primary block in every checked part where it fires), `Variant` (a base other than the
+  controls; `Blocks`/`Flag blocks` in the mutation header's form, or `<family>: none` for a covered family (runs
+  the changed code, moves nothing: `coverage` runs it, the other modes judge it as a negative control; T399,
+  `physics-change.md` → The declaration); optional `Cells` (limits the named primary block in every checked part where it fires), `Variant` (a base other than the
   defaults, full stores only), `Variant blocks` (part-agnostic; a part with no `Blocks`/`Flag blocks` key of its own is declared by it alone and moves only in those variants), `Intermediate`, `Accepted` (owner acceptances: `<family> <eq[sp]>`; `<family> [<variant id> | defaults] [yldot |
   flag difference] <eq[sp]>`, a block let through in a run, part or configuration the declaration does not name and
   listed apart, never a miss (T359); `<family>:<manifest item>` for `regen-check`; `unobservable`);
@@ -635,7 +637,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   (SENSITIVE its own, EQSET its own through `Store.check_eqset`, INERT the stored default or a based set's base;
   MARGINAL, INVALID, EXCLUDED and sets on such a base not judged, counted), and judges REV's runs with `judge` on
   `run_mutations.fired`: a fired block outside the declaration, in an undeclared part or configuration, or in a
-  negative control is `unexpected`, a primary block that does not fire in the family's base run is `missed`
+  negative control (a covered family included) is `unexpected`, a primary block that does not fire in the family's base run is `missed`
   (also when only some primaries fire, where `run_mutations.verdict` says unexpected). The base build is the
   baseline: a run that fails or fires there is excluded with its reason (on macOS `-O3`: d_c `bbb.mvolcur`, d_mols_tg
   `bbb.rsigpl`, slab_phi `bbb.icnucx`, the `BuildLimitWarning` cases). Stale-build rule: every extension's SHA-256
