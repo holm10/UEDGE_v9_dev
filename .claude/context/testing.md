@@ -66,7 +66,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   made once on a synthetic equilibrium (INGRID is not a suite dependency, T238 D5). Their reference states are
   sf105_imp6's state mapped onto each grid and accepted unrelaxed (T238 D2: `rundt` cannot take a first step), so
   every block misses the ratio rule and all 14 are accepted at sigma 0.05 (owner, T300 task 3; `accepted_ratio`).
-  Each grid's `fy search failure` faces (16-26, on the separatrix rows; `bbb/geometry.m:2366-2372`) take the
+  Each grid's `fy search failure` faces (16-26, on the separatrix rows; `bbb/geometry.m:2400-2406`) take the
   orthogonal y-stencil on the failed side, accepted (T300 D4, `family.toml` `grid_notes`); they store today's
   behaviour of the faults of epic T294 (T296: sf165_imp6's `ix_fl_bc`; T297: sf15_imp6's and sf15a_imp6's `ixmp` on
   the cut guard; T299: the isfniycbozero range). A child takes 0.26 s steady, about 350 CPU-s for the sweep on an M4
@@ -194,6 +194,12 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   bit-identical to the Linux image preview of 3e97ab82; against v40 only `bbb.isimpon=2` MARGINAL -> INERT and
   `bbb.pvoli` MARGINAL -> SENSITIVE (owner, 2026-11-30); the `--checkbounds` audit 0 findings, its 7 failures the 7
   INVALID; generate 13.5 min on an AMD EPYC 7763 (child wall 1003 s over 1305 evaluations).
+  `v46` (run 47609715411 from 8d429d2f, T301 and T230) re-sweeps slab_fixrb1 and slab_fixrb2 for the isfixrb coding: slab_fixrb1
+  1011 variants (282 SENSITIVE, 651 INERT, 10 MARGINAL, 7 INVALID, 49 EXCLUDED, 12 EQSET), slab_fixrb2 1016 (284, 653, 10, 7, 47,
+  15; `bbb.ineudif` now 0/1/3 values and `set:isfixrb2-ng-rlimiter-is1dgbx` added); against v40 and v45 slab_fixrb1's `bbb.upb`
+  INERT -> SENSITIVE and the default `yldot` moves only in the face-nx and cut-adjacent up rows (declared); the
+  `--checkbounds` audit 0 findings, its 7 failures per family the 7 INVALID; generate 14.9 min (child wall 433 s and 470 s over
+  1300 and 1311 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -244,7 +250,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   iysptrx2 per mesh half; guard also at the cut, ix = ixrb(1)+1 and ixlb(2); regions pf_upper, pf_lower,
   sol_between and four legs; owner, 2026-10-21, AIUE-91), or snowflake105 (the double-null keys plus `rule =
   "snowflake105"`, which that rule refuses since iysptrx2(1) > iysptrx1(1): six poloidal segments from the cut map of
-  `bbb/odesetup.m:2333-2367`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21), or snowflake75
+  `bbb/odesetup.m:2339-2373`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21), or snowflake75
   (the same keys with `rule = "snowflake75"`: the same segments and regions in the mirrored order, the core between
   ixpt1(1) and ixpt2(1) and the one-cell segment in pf_a; owner, 2026-11-30, T237; `compare.py` `SNOWFLAKE`), or
   snowflake45 (snowflake75's segments with the outer separatrix in half 2, where pf_b reaches it), snowflake15 and
@@ -292,8 +298,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `others` EXCLUDED with a reason that follows the code (no equation written, same as a coded value, or `xerrab`).
   `com.istabon` lists 0-17 there too, each value reading its synthetic files (T17; the Tg families keep the default
   rule).
-  `bbb.ineudif` lists 0, 1 and 3 there as well (T20: the values the retired suite ran; the other families keep
-  `bbb.ineudif`, d+1 = 3).
+  `bbb.ineudif` lists 0, 1 and 3 there as well (T20: the values the retired suite ran), and in slab_fixrb2 (T301,
+  T107 decision #21: the closed cut's `uug = 0` line sits in each of the four neutral-diffusion routines); the other
+  families keep `bbb.ineudif`, d+1 = 3.
   **Sets** (AIUE-257 D1): `tests/yldot/combinations.toml`, tables `["set:<name>"]`, each assigning several keys at once
   (`variants.load_sets`, fields `assign`, `phase`, `config`, `families`, `base`, `reason`, `issues`). An `assign`
   value is a scalar (elementwise) or a table with one of `value`, `scale` (d·x, reals), `cycle` (a list cycled along
@@ -765,8 +772,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   multi-line `if`) on its continuation lines. T240's run of dnbot_d and sf105_imp6 without the locality tests (`-m
   "" -k "(dnbot_d or sf105_imp6) and not test_locality"`, 2013 passed in 21 min at `--jobs 10`, M4 Pro, coverage
   build of 87da103d; `../uedge-wt/data/T240/intakes/`) took every line T14's and T21's records list as taken and none
-  they list as untaken except `geometry.m:1123`, dnbot_d's `else` branch (T21's run had sf105_imp6 alone; the snowflake105 neighbour block T21
-  cites by its 99d67398 lines is at 2335-2369 at 87da103d, now `bbb/odesetup.m:2333-2367`). Facts it relies on
+  they list as untaken except `geometry.m:1125`, dnbot_d's `else` branch (T21's run had sf105_imp6 alone; the snowflake105 neighbour block T21
+  cites by its 99d67398 lines is at 2335-2369 at 87da103d, now `bbb/odesetup.m:2339-2373`). Facts it relies on
   (AIUE-107 probes, macOS arm64, gcov 15): harness children keep counts only under `YLDOT_START_METHOD=spawn`, which
   it sets (forkserver children leave none); concurrent processes merge `.gcda` counts exactly; it passes no pytest
   `--timeout`, but a harness child timeout still kills a child, which then writes no counts (listed, exit 1);
@@ -791,16 +798,19 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   T16's half-slab families (coverage build of 26a877ce, run at db8078e6 on their host preview, both families' PR and
   nightly plans, 2052 tests, 8 min at 8 workers on an M4 Pro, 2026-11-29; `../uedge-wt/data/T16/coverage-db8078e6/`;
   1 failed: slab_fixlb1's `bbb.icnucx`, the -O0 build against the -O3 macOS preview, that variant's FMA difference)
-  take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup for isfixlb = 2 (`bbb/pandf_boundary.m:218`),
-  the ix = 0 block (`bbb/pandf_boundary.m:2907`, to its `endif` at 3013) for ni, up, te, ti and phi under isfixlb 1 and
+  take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup for isfixlb = 2 (since T301 one loop over
+  both sides' closed cuts, `bbb/pandf_boundary.m:261`),
+  the ix = 0 block (`bbb/pandf_boundary.m:2956`, to its `endif` at 3062) for ni, up, te, ti and phi under isfixlb 1 and
   2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
   through slab_fixlb2's three `set:isfixlb2-*` sets (owner, 2026-11-29, T16 Q5; at 2cff32ea, without them, those three
   branches were untaken). Untaken: the `ishymol` row (ngsp = 1 in these families).
   T236's mirrors (coverage build of 746db073, run at da2b8d71 on their host preview, both families' PR and nightly
   plans, 2048 tests, 12 min at 6 workers on an M4 Pro, 2026-11-30; `../uedge-wt/data/T236/coverage/`; 1 failed:
   slab_fixrb1's `bbb.thetar`, the -O0 build against the -O3 macOS preview) take the `isfixrb = 2` side of that setup
-  (`bbb/pandf_boundary.m:218`) and the ix = nx+1 block (`bbb/pandf_boundary.m:3622` to 3748), except its `ishymol`
-  row (3800-3806, ngsp = 1). The `isfixrb` lines of `bbb/geometry.m` (1473-1475, 1531-1533, 2084-2086) run only
+  and the ix = nx+1 block (`bbb/pandf_boundary.m:3658`), except its `ishymol` row (ngsp = 1; line numbers of
+  that build). T301 (batch T107-B4) rewrote both blocks as mirrors and moved the closed cut's up rows to `bouncon`;
+  its coverage run (`impact.py coverage` on the batch declaration) leaves the `ishymol` rows of both sides untaken,
+  deferred to T390 with T230's reworded backstop message in `set_indirect_address`. The `isfixrb` lines of `bbb/geometry.m` (1482-1488, 1547-1556, 2110-2117) run only
   under `isnonog = 1`: the variant `com.isnonog=1` of slab_fixrb2 takes them, and slab_fixlb2's the `isfixlb` twins
   (gcov of the same build after one evaluation each, T236's `probes/nonog_cov.sh`; UEDGE remarks that `methg` is
   not 66, not fatal).
@@ -988,9 +998,14 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `tests/yldot/test_impact_unit.py` `impact.py`'s declaration parser and refusals, `judge` on synthetic results and
   its agreement with `run_mutations.verdict` where both define a case, the S2 mutations' translated headers against
   the stored references, the variant selection, the stale-build rule and the report (no build, about 4 s; T263),
-  `tests/yldot/test_setup_refusals.py` the setup's refusal of neighbour indices outside `0:nx+1`: the half slab
-  (`isgrdsym = 0`, `ixpt1 = -1`) with `nycore = 1` and `isfixlb` 0 or 1 stops in `set_indirect_address`, and runs
-  with `isfixlb = 2` or `nycore = 0`; each case a fresh process under a hard timeout, about 2 s (T226),
+  `tests/yldot/test_setup_refusals.py` the half slab with a core (T226's refusal, turned into a run by T230): the
+  four shapes (left `ixpt1 = -1` with and without a right leg, and their mirrors from slab_fixrb2's `gridue.hdf5`,
+  the second with `com.nxomit = 24` and `isphion = 0`) x `isfix` 0, 1, 2 x `isnonog` 0, 1 run: neighbours in
+  `0:nx+1`, the expected `isixcore`, finite `yldot`, the cut closed (`sx` scaled, up = 0 rows equal in the full and
+  the local evaluation, `uug = 0`, the cut face's geometry reset as for `isfix = 2`, the slab face of an `isfix`
+  0/1 run not reset), plus the no-core controls and the left shapes with `isfixlb` 1, 2 and `isfixrb = 2`
+  (`ixpt1 = -1`: the guarded cut `uug` lines, out of bounds only on a `--checkbounds` build; T301 review); 36 tests,
+  each case a fresh process under a hard timeout (T226, T230),
   `tests/yldot/test_limiter_family_unit.py` `make_limiter_family.py`'s deck rules (T15),
   `tests/yldot/test_limiter_setup.py` the limiter (`islimon = 1`) setup on a generated toroidal annulus: it passes
   `sfsetnk` (the `iy = ny` closure), stops in `ueinit` with `tg` evolved at the limiter, and passes `ueinit` with `tg`
@@ -1201,7 +1216,10 @@ values equal macOS's, T253 finding F4), so a dump elsewhere also changes `build`
 in the pull request. Some tests pin the seeded log: `test_one_entry_per_change` and
 `test_the_two_defaults_yaml_settings_are_explained` in `tests/compat/test_changes.py` expect one `default-changed`
 entry for `bbb.isoldalbarea` with old 1, new 0 (probed: a new entry for it fails both), so a pull request that changes
-such a name updates those tests with it. `git diff` of `dev.json` shows the intended variables, `counts` when the tracked set changes,
+such a name updates those tests with it. `test_the_behaviour_changed_entries` pins only the seed's
+`behaviour-changed` entries (C0241-C0250, in commit order) and checks a later one by kind: a `summary`, a known
+`reason`, `Default results: changed` in its `yldot`, its id in `dev.json`'s `entries` (T107-B4, T107 decision #28), so
+a new entry needs no test edit. `git diff` of `dev.json` shows the intended variables, `counts` when the tracked set changes,
 `entries`, and that metadata, nothing else.
 
 **Running the data check locally** (`validate` step 3b): `v9-develop`'s copy, as CI runs it, from a detached base

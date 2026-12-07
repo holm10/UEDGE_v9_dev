@@ -25,12 +25,12 @@ exists before proposing something new.
 | Parallel ion momentum | `isupon` `bbb/bbb.v:223` | on | `calc_plasma_momentum` `bbb/pandf_plasma_momentum.m:153`, `calc_friction` `bbb/pandf_plasma_momentum.m:564`, `calc_plasma_viscosities` `bbb/pandf_plasma_momentum.m:1423` | `calc_plasma_momentum_residuals` `bbb/pandf_plasma_momentum.m:366` |
 | Electron energy | `isteon` `bbb/bbb.v:227` | on | `calc_plasma_energy` `bbb/pandf_plasma_energy.m:7`, `calc_plasma_heatconductivities` `bbb/pandf_plasma_energy.m:1243` | `calc_plasma_energy_residuals` `bbb/pandf_plasma_energy.m:968` |
 | Ion energy | `istion` `bbb/bbb.v:228` | on | as electron energy, plus `calc_plasma_equipartition` `bbb/pandf_plasma_energy.m:1543` | `calc_plasma_energy_residuals` |
-| Neutral gas density | `isngon` `bbb/bbb.v:229` | on | `neudif` `bbb/pandf_gas_continuity.m:19`, `neudifpg` `bbb/pandf_gas_continuity.m:493` | `calc_gas_continuity_residuals` `bbb/pandf_gas_continuity.m:1012` |
+| Neutral gas density | `isngon` `bbb/bbb.v:229` | on | `neudif` `bbb/pandf_gas_continuity.m:19`, `neudifpg` `bbb/pandf_gas_continuity.m:500` | `calc_gas_continuity_residuals` `bbb/pandf_gas_continuity.m:1026` |
 | Neutral gas energy | `istgon` `bbb/bbb.v:230` | off | `calc_gas_energy` `bbb/pandf_gas_energy.m:556`, `engbalg` `bbb/pandf_gas_energy.m:11` | `calc_gas_energy_residuals` `bbb/pandf_gas_energy.m:315` |
 | Potential | `isphion` `bbb/bbb.v:231` | off | `calc_currents` `bbb/pandf_potencur.m:39`, `calc_fqp` `bbb/pandf_potencur.m:313` | `calc_potential_residuals` `bbb/pandf_potencur.m:650` |
 
 Boundary conditions for all equations: `bouncon` `bbb/pandf_boundary.m:4`, which dispatches to
-`iwall_boundary`, `owall_boundary`, `left_boundary` and `right_boundary` (`bbb/pandf_boundary.m:1188`).
+`iwall_boundary`, `owall_boundary`, `left_boundary` and `right_boundary` (`bbb/pandf_boundary.m:1237`).
 Every selector, its options and the known issues: `boundary-conditions.md`.
 
 ## Models

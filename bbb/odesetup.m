@@ -1199,13 +1199,19 @@ c ... Set up new grid geometry, if desired.
          newgeo = 0 # Disable re-reading of grid unless explicitly requested
 
 c...  "zero out" sx at ixpt2(1) if isfixlb=2 and ixpt1(1).le.0 to prevent
-c...  flux thru cut
-         if (isfixlb(1).eq.2 .and. ixpt1(1).le.0 .and. ixpt2(1).ge.0) then
+c...  flux thru cut; on the right its mirror, sx at ixpt1(1) if isfixrb=2
+c...  and ixpt2(1).ge.nx (faces map f -> nx-f; tracker T301); a half slab
+c...  with a core closes its cut for every isfix value (tracker T230)
+         if ((isfixlb(1).eq.2 .or. (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0))
+     .                       .and. ixpt1(1).le.0 .and. ixpt2(1).ge.0
+     .                       .and. ixpt2(1).le.nx) then
             do iy = 0, iysptrx1(1)
                sx(ixpt2(1),iy) = 1.e-10*sx(ixpt2(1),iy)
             enddo
          endif
-         if (isfixrb(1).eq.2 .and. ixpt1(1).gt.0 .and. ixpt2(1).ge.nx) then
+         if ((isfixrb(1).eq.2 .or. (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0))
+     .                       .and. ixpt2(1).ge.nx .and. ixpt1(1).le.nx
+     .                       .and. ixpt1(1).ge.0) then
             do iy = 0, iysptrx1(1)
                sx(ixpt1(1),iy) = 1.e-10*sx(ixpt1(1),iy)
             enddo
@@ -2471,8 +2477,10 @@ c ...  First case is the default geometry=snull
                   endif
                endif	# end of geometry=="isoleg"
 
-               if (isfixlb(1)==2.or.isfixrb(1)==2.or.iysptrx1(1)==0) then
+               if (isfixlb(1)==2.or.isfixrb(1)==2.or.iysptrx1(1)==0
+     .             .or.ixpt1(1).lt.0.or.ixpt2(1).gt.nx) then
                                          # no multiple-connections here
+                                         # (a half slab: tracker T230)
                   ixm1(ix,iy) = ix-1
                   ixp1(ix,iy) = ix+1
                elseif (mype<=0.and.iysptrx1(1)==0) then #phys bndry at sep
@@ -2521,11 +2529,12 @@ c...  Special fix for core-only cases
          ixp1(nx,ny+1) = 1
       endif
 
-c...  Refuse neighbour indices outside 0:nx+1 (T226). A cut at
-c...  ixpt1 = -1 (generated slab with isgrdsym = 0, or nxomit) with
-c...  iysptrx1 > 0 stays multiply connected unless isfixlb or
-c...  isfixrb = 2 resets it: ixm1 points at ix = -1, ixp1 wraps into
-c...  the left guard cell (nphygeo reads angfx(-1), walsor never ends).
+c...  Refuse neighbour indices outside 0:nx+1 (T226). Since T230 a
+c...  half slab (ixpt1 < 0, or its mirror ixpt2 > nx) is wired as
+c...  singly connected above, its cut closed for every isfix value, so
+c...  this is a backstop for X-point indices outside the mesh that no
+c...  rule above handles (nphygeo would read angfx(-1), walsor would
+c...  never end).
       do iy = 0, ny+1
          do ix = 0, nx+1
             if (ixm1(ix,iy) < 0 .or. ixm1(ix,iy) > nx+1 .or.
@@ -2535,8 +2544,8 @@ c...  the left guard cell (nphygeo reads angfx(-1), walsor never ends).
      .            'ixm1/ixp1 outside 0:nx+1 at ix=', ix, ' iy=', iy,
      .            ' (ixm1=', ixm1(ix,iy), ' ixp1=', ixp1(ix,iy),
      .            '); ixpt1=', ixpt1(1), ' iysptrx1=', iysptrx1(1),
-     .            '; needs isfixlb = 2 or isfixrb = 2'//
-     .            ' (generated slab: or nycore = 0)'
+     .            '; an X-point index outside the mesh'//
+     .            ' that the half-slab closed cut does not handle'
                call xerrab(trim(xerrmsg))
             endif
          enddo

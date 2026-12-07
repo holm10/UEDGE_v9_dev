@@ -1129,15 +1129,20 @@ reason = "gas density at ix = 0 with is1D_gbx = 1: dng/dx = 0 overrides the flux
 # Agent, 2026-11-29, provisional (the twins of T16's sets, owner T16 Q5 A): slab_fixrb2's deck evolves no gas or
 # gas-temperature equation either, so the ix = nx+1 gas and tg rows beyond rlimiter are reached only with those
 # switches (bbb/pandf_boundary.m at 5a29d8e7). rlimiter = 0.01 m is overrides.toml's value: the rows iy >= 10 lie
-# beyond it (yyrb -0.0005..0.045 m, as slab_fixlb2's yylb). No is1D_gbx set: the right boundary has no is1D_gbx
-# branch (the left's is bbb/pandf_boundary.m:3098), so such a set would equal set:isfixrb2-ng-rlimiter, not observable.
+# beyond it (yyrb -0.0005..0.045 m, as slab_fixlb2's yylb). The is1D_gbx set is the twin of slab_fixlb2's: tracker
+# T301 mirrored the left's is1D_gbx branch on the right (line numbers below at the T301 commit).
 
 ["set:isfixrb2-ng-rlimiter"]
 assign = { "bbb.isngon" = 1, "bbb.rlimiter" = 0.01 }
 families = ["slab_fixrb2"]
-reason = "gas density at ix = nx+1 beyond rlimiter under isfixrb = 2: the recycled and albedo flux balance (3794-3812)"
+reason = "gas density at ix = nx+1 beyond rlimiter under isfixrb = 2: the recycled and albedo flux balance (3841-3860)"
 
 ["set:isfixrb2-tg-rlimiter"]
 assign = { "bbb.istgon" = 1, "bbb.rlimiter" = 0.01 }
 families = ["slab_fixrb2"]
-reason = "gas temperature at ix = nx+1 beyond rlimiter under isfixrb = 2: tg fixed at tgwall (3827-3830)"
+reason = "gas temperature at ix = nx+1 beyond rlimiter under isfixrb = 2: tg fixed at tgwall (3876-3879)"
+
+["set:isfixrb2-ng-rlimiter-is1dgbx"]
+assign = { "bbb.isngon" = 1, "bbb.rlimiter" = 0.01, "bbb.is1D_gbx" = 1 }
+families = ["slab_fixrb2"]
+reason = "gas density at ix = nx+1 with is1D_gbx = 1: dng/dx = 0 overrides the flux balance beyond rlimiter (3862-3863), the twin of set:isfixlb2-ng-rlimiter-is1dgbx (tracker T301)"

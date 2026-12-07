@@ -186,8 +186,8 @@ bbb.tib = 279.8         # [eV]
 # the fixed boundary at ix = nx+1 (no core region), rm shifted to R0 = 100 m, read from gridue.hdf5
 # (tools/make_mirror_family.py grid slab_fixrb1 --from slab_fixlb1). UEDGE cannot generate this mesh: mhdgeo = -1
 # always builds the core first (bbb/geometry.m:508-510) and reads no file. isfixrb = 1 fixes ni, te and ti at
-# ix = nx+1 to nib*nibprof, teb and tib (the values above, slab_fixlb1's) and gives up a zero gradient there
-# (bbb/pandf_boundary.m:3733-3841; upb is not used on the right). The block overrides the lines above: isfixlb, the
+# ix = nx+1 to nib*nibprof, teb and tib (the values above, slab_fixlb1's) and up on the boundary face nx to
+# -upb*upbprof, the mirror of the left's up(0) (tracker T301; bbb/pandf_boundary.m:3776-3880). The block overrides the lines above: isfixlb, the
 # grid source, and every left/right input pair that differs in slab_fixlb1's deck after allocate() (T236 probe
 # pairs_probe.py: recycflb/recycfrb and nglfix/ngrfix, isfix aside). The lines above for the generated slab (grd.*,
 # com.isgrdsym) do nothing with gengrid = 0; they stay as slab_fixlb1's.
