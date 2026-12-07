@@ -169,6 +169,11 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
   condition: the natural one, as CI or a user runs it, apart from every perturbed one (a padded environment, a memory
   fill, a hash seed), and says which conditions produced the events (T192's "8 of 1101 runs" all came from runs with a
   padded environment, none from a natural one; T215).
+- An `impact.py` run (`diff`, `switch` or `coverage`) on a throwaway commit or tag of the change (`--change REV`) is
+  redone on a new one after any fix to the tool or to `tests/yldot` during review: the change's Fortran cherry-picked
+  onto the fix commit, since every mode refuses a REV whose `tests/yldot` differs from the working tree's
+  (`make_references.check_tree`: "tests/yldot differs from <sha> (references/ excepted)"). Plan each re-run at
+  300-700 s, by load and `--jobs` (T344: new tags `t344-r2-*`, 301-697 s at `--jobs` 10 or 6; T351).
 
 ### 3. Implement Testing Strategy
 
