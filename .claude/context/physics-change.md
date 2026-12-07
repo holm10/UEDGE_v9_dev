@@ -72,8 +72,9 @@ diff` block, the only block of its file. Keys (grammar in `impact.py`'s docstrin
   has no primary (never missed) and no derived equation-off block. `parse` refuses (exit 1) a covered family with
   blocks in either key, twice in one key, outside `Families`, or named by a per-family `Variant`, `Variant blocks`,
   `Cells`, an `Intermediate` exception or an `Accepted` line of the bare or run/part form (one bare `Variant` id
-  skips it). A declaration still needs a primary block in some family; one that predicts no result anywhere is a
-  `Guard: none` block. Under switch guards, a family covered by every guard that lists it stays covered in their
+  skips it); only `regen-check`'s `Accepted: <family>:<item>` form names it, as it may any negative control. A
+  declaration still needs a primary block in some family; one that predicts no result anywhere is a `Guard: none`
+  block. Under switch guards, a family covered by every guard that lists it stays covered in their
   union; `Guard: all` lists it in its `Families` with its own entry. Example (T107-B2: T110 rewrites the impurity
   core loop, whose rows equal the old ones, and d_c runs it in every run):
   `Blocks: d_mols: primary ni[1]` / ` d_c: none`.
@@ -244,7 +245,8 @@ in the declaration. The owner's forms:
   declared family's run and/or part the block may fire, also outside `Check`, `Configs` or the declared blocks, and
   is listed apart as accepted; the declaration's blocks are not widened. It turns an unexpected block into an
   accepted one only: it never passes a missed primary or a `Cells` violation, nor a block in a negative control (a
-  covered family included: `parse` refuses an `Accepted` line naming one);
+  covered family included: `parse` refuses a bare or run/part `Accepted` line naming one; a moved manifest item
+  there passes by the `<family>:<item>` form below, as in any negative control);
 - an intermediate flag (the first differing intermediate on a family's defaults is not the declared one): a
   per-family exception on the `Intermediate` line, `Intermediate: <declared>; <family>: <array or none> (<owner>,
   <YYYY-MM-DD>, <why>)`, one `; <family>: …` per family (`run_mutations.parse_intermediate`; the line is split at
