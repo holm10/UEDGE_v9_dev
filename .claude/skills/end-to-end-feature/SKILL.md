@@ -181,10 +181,13 @@ For AI-layer changes, one round plus their tests; round 2 only for an open BLOCK
      and re-validate now, or at PR time) as a Progress entry (AIUE-234: AIUE-225 merged during AIUE-224's 4 h
      validate run, after `validate` §0's fetch);
    - the **run budget**: which builds/venvs it may use (never to be reinstalled), what it may build in a scratch
-     worktree, and a time limit. If it needs scratch files (venvs, logs, builds), it makes a scratch worktree in the
-     session scratchpad, keeps them inside it, and removes it before returning with `git worktree remove --force`
-     (this deletes untracked and ignored files too); the hook refuses `rm -rf` outside the session's project
-     directory (`CLAUDE.md` → Gotchas). Also say which acceptance criteria can't be reproduced in its environment
+     worktree, and a time limit. If it needs scratch files (venvs, logs, builds), it makes a scratch worktree under
+     `uedge-wt/` by its absolute path, or with `git worktree add` run from the main checkout (from inside a ticket
+     worktree, a relative `../uedge-wt/<name>` lands in `uedge-wt/uedge-wt/`), never in the session scratchpad:
+     UEDGE's rate paths are 120 characters (`uedge-gotchas.md` → Test tooling, `branching.md` → Worktrees; T355). It
+     keeps them inside it and removes it before returning with `git worktree remove --force` (this deletes untracked
+     and ignored files too); the hook refuses `rm -rf` outside the session's project directory (`CLAUDE.md` →
+     Gotchas). Also say which acceptance criteria can't be reproduced in its environment
      (another OS, CI, many-run statistics), so it records those as *not independently verified* instead of failing
      or trusting them;
    - the binding decisions and constraints (`CLAUDE.md` hard rules, epic decisions), so the reviewer checks against
