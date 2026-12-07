@@ -182,6 +182,21 @@ declarations and change-log entries (epic T159).
    checker on the base)`.
 3. Report the `Models removed:` and `Compat criteria:` lines the description needs, as step 3 reports `required:`.
 
+## 3c. Wheel content (optional: when the diff adds or moves files the package ships, such as JSON or tables)
+
+A data directory is listed in `pyproject.toml` `packages` with its package-data glob (`python-layer.md` →
+Packaging). Build a wheel with build isolation, from the worktree root, into a new scratch directory (a venv made by
+`build_uedge.sh` has no setuptools, so `--no-build-isolation` fails there; T254, T370):
+
+```bash
+pip wheel --no-deps -w <scratch> . -C --build-option=--serial > <scratch>/wheel.log 2>&1; echo "pip wheel exit $?"
+grep -c "would be ignored" <scratch>/wheel.log      # 0
+unzip -l <scratch>/uedge-*.whl | grep <data dir>     # each new file listed
+```
+
+✅ on exit 0, a count of 0 and every new file listed (probed at 58e2e9f7: exit 0, 0, `uedge/compat/data/` and its
+`snapshots/` listed; 2 min on macOS arm64). It is not a line of the report: quote it under the Compat data line.
+
 ## 4. OpenMP check (when the `pandf` tree or what it calls to unpack `yl` (`architecture.md` → RHS evaluation order), `ppp/`, or any `+threadprivate` var changed, or `--omp`)
 
 The AIUE-8 test flow (`tests/deterministic_omp/README.md` → Test flow). It needs a default (OpenMP) build of this

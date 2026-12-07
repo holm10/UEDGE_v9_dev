@@ -359,6 +359,10 @@ literature belongs in the physics spec, not here.
   `bbb.istipfc` became INVALID in dnull_imp2's first `--checkbounds` sweep; T44). A change to the manifest schema,
   `manifest.validate` or the guard that ships with manifests using it is split into a prerequisite PR, merged first
   and named in the plan, since CI judges with the base's copy (`testing.md` → The reference guard in CI; T48).
+- **Package data.** A change that adds files the package ships (JSON, tables) lists each data directory in
+  `pyproject.toml` `packages` with its package-data glob, as `rates/aph` and `uedge.compat.data` are (`python-layer.md`
+  → Packaging): package-data on the parent package alone is ignored with a warning. Its validation is `validate` step
+  3c, the wheel-content check (T254, T370).
 - **Outcomes cited from another run.** When a gate's expected result comes from another ticket's run (a matrix, a
   measurement, a report), copy that run's entries into the plan, not its summary line, so execute can tell a known
   entry from a new one (AIUE-188).
