@@ -154,6 +154,9 @@ fixes: a **fresh, small** agent given only the findings, the diff range, `<workt
 (written by the implementer before it returned, ≤60 lines) and the worktree path; it updates the handoff note.
 Never resume the long implementing agent with `SendMessage` for a fix round (a resume re-reads its whole history);
 `SendMessage` is only for a quick question. The one applying fixes re-validates before the next round.
+When the caller's helper-agent cap leaves no room for both a fresh fixer and the verification reviewer, keep the
+reviewer: the loop's runner fixes, and says so in the response file and the Reviews entry (T159-B3: a cap of 2
+helpers, round 2's two MAJORs fixed by the runner, round 3 APPROVE; T372).
 
 **Scale rounds to the findings.** MINORs alone never start a round: they are fixed (or declined in a line), listed in
 the response, and checked by the next gate or the PR. **Rounds 2+ are verification rounds**: the reviewer gets the

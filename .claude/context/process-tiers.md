@@ -60,7 +60,9 @@ tokens. So:
    build/venv to use). It is a working document: never committed.
 2. **Plain minors**: the coordinator fixes them itself.
 3. **BLOCKER/MAJOR fixes**: a **fresh, small** agent (`model` from the table below) gets only the review findings,
-   the diff range, the handoff note and the worktree path. It updates the handoff note before it returns.
+   the diff range, the handoff note and the worktree path. It updates the handoff note before it returns. When a
+   helper-agent cap leaves no room for both it and the verification reviewer, the reviewer stays and the loop's
+   runner fixes (`end-to-end-feature` → Who fixes; T372).
 4. `SendMessage` to a running or finished agent is the exception: a quick question with a short answer. Never a fix
    round. The `session_guard.py` hook warns when a resume targets a large transcript.
 
