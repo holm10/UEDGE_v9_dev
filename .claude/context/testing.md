@@ -222,6 +222,19 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   sf105_imp6 326 -> 245, sf75_imp6 362 -> 315, the five INGRID snowflakes' to 0 (sf15a_imp6 2, ti(3,5)), and te[1]
   entries of the `bbb.meth*` patterns and of `bbb.isimpon=6` in d_mols, d_mols_tg, d_only, d_only_tg, limiter_d and
   ortho. Every `--checkbounds` audit 0 findings, its failures the INVALID set.
+  `v52`-`v55` (from 64af0c02, batch T107-B2: T110, T133, T331, T115, T116, T118; mode only, each release a run of its
+  own; no default moves): `v52` (run 48074440438) d_mols_tg and d_only_tg (`bbb.istgwc=1`, `set:tg-wcix`,
+  `bbb.istglb=1`, `set:tg-pfcix5`, `set:tg-wcix5`: tg[1] guard rows, and tg[2] in d_mols_tg; T115, T116, T118;
+  generate 13 min on a Xeon 6975P-C, child wall 438 s and 288 s over 981 and 980 evaluations); `v53` (run
+  48080846522) d_mols (`bbb.isnicore=3`, `set:core-nicore3`, `set:core-nicore3-recycc`: the ni[1] guard row at (6,0),
+  T331; generate 11 min on an AMD EPYC 7763, child wall 960 s over 1042 evaluations); `v54` (run 48085068768) d_c
+  (`set:core-imp-nicore4` INVALID -> SENSITIVE, T133; `bbb.isjaccorall`'s locality pattern loses its 78 `ni[8]`
+  entries, 400 -> 322, T110; generate 8 min on a Xeon 6975P-C, child wall 347 s over 30 evaluations); `v55` (run
+  48074423385) large_dd2c (`bbb.isnicore` INVALID -> SENSITIVE, T133; `bbb.istgwc` and `bbb.istglb` in their tg[2]
+  guard rows, T115, T116; generate 74 min on an AMD EPYC 7763, child wall 13802 s over 27 evaluations, the defaults
+  and the 19 stored locality patterns). Every other entry, every default and every other stored locality pattern
+  bit-identical; no other class changes (d_c's `bbb.isupwi=3` and `set:pfup3` stay MARGINAL on Linux); every
+  `--checkbounds` audit 0 findings and no failure (mode only audits the dispatched ids).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -829,14 +842,14 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   1 failed: slab_fixlb1's `bbb.icnucx`, the -O0 build against the -O3 macOS preview, that variant's FMA difference)
   take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup for isfixlb = 2 (since T301 one loop over
   both sides' closed cuts, `bbb/pandf_boundary.m:261`),
-  the ix = 0 block (`bbb/pandf_boundary.m:2976`, to its `endif` at 3068) for ni, up, te, ti and phi under isfixlb 1 and
+  the ix = 0 block (`bbb/pandf_boundary.m:3002`, to its `endif` at 3108) for ni, up, te, ti and phi under isfixlb 1 and
   2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
   through slab_fixlb2's three `set:isfixlb2-*` sets (owner, 2026-11-29, T16 Q5; at 2cff32ea, without them, those three
   branches were untaken). Untaken: the `ishymol` row (ngsp = 1 in these families).
   T236's mirrors (coverage build of 746db073, run at da2b8d71 on their host preview, both families' PR and nightly
   plans, 2048 tests, 12 min at 6 workers on an M4 Pro, 2026-11-30; `../uedge-wt/data/T236/coverage/`; 1 failed:
   slab_fixrb1's `bbb.thetar`, the -O0 build against the -O3 macOS preview) take the `isfixrb = 2` side of that setup
-  and the ix = nx+1 block (`bbb/pandf_boundary.m:3684`), except its `ishymol` row (ngsp = 1; line numbers of
+  and the ix = nx+1 block (`bbb/pandf_boundary.m:3710`), except its `ishymol` row (ngsp = 1; line numbers of
   that build). T301 (batch T107-B4) rewrote both blocks as mirrors and moved the closed cut's up rows to `bouncon`;
   its coverage run (`impact.py coverage` on the batch declaration) leaves the `ishymol` rows of both sides untaken,
   deferred to T390 with T230's reworded backstop message in `set_indirect_address`. The `isfixrb` lines of `bbb/geometry.m` (1478-1484, 1543-1552, 2106-2113) run only

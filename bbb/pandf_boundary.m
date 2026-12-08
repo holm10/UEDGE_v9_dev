@@ -1271,7 +1271,8 @@ c----------------------------------------------------------------------c
       real wsmo, vyn, fng_chem, flx_incid, nharmave, fng_alb, 
      .  albe, fniy_recy, nbound, tbound, fngyw, eng_sput, yld96, 
      .  yld_chm, cfalbe, vxn, flux_inc, ta0, vxa, feeytotc,
-     .  feiytotc, fmiytotc, fngytotc, fniytotc, fqytotc, sytotc, 
+     .  feiytotc, fmiytotc, fngytotc, fngmtotc, fniytotc, fqytotc,
+     .  sytotc, 
      .  sfeeytotc, sfeiytotc, lengg, uztotc, uztotc1, uztotc2,
      .  upbdry1, upbdry2, upbdry, r_major, xtotc, zflux, ut0
       real ave, t0,t1
@@ -1303,6 +1304,9 @@ c  Note: j3 is local range index for iy passed from pandf in oderhs.m
               # this is a very large if-loop; check for 'j3 index' to find end
 
       do ifld = 1, nisp
+c...  Impurity ion species (slots nhsp+1..nisp) get their iy = 0 rows,
+c...  corners included, from the impurity loop below (T133)
+         if (ifld > nhsp .and. isimpon >= 3 .and. isimpon <= 7) cycle
          do ix = i4+1-ixmnbcl, i8-1+ixmxbcl # ix-loop over ion dens
            if (isnionxy(ix,0,ifld)==1) then
              iv1 = idxn(ix,0,ifld)
@@ -1417,24 +1421,35 @@ c
                         yldot(iv1) = nurlxn*(ncore(ifld)-ni(ix,0,ifld))/
      .                                                           n0(ifld)
                      endif                       
-		  elseif (isnicore(ifld) .eq. 3) then # const ni; flux set to
-                                                      # curcore-recycc*fngy
+		  elseif (isnicore(ifld) .eq. 3) then # const ni; ion outflux =
+                                    # curcore/qe + recycc*neutral influx
                      yldot(iv1) = -nurlxn*( ni(ix,0,ifld) -
      .                                ni(ixp1(ix,0),0,ifld) ) / n0(ifld)
                      if (ix.eq.ix_fl_bc) then
                         ii=ixc1
                         fniytotc=fniy(ii,0,ifld)-fniycbo(ii,ifld)
-                        fngytotc = fngy(ii,0,1)  # needs generalization
+                        fngytotc = fngy(ii,0,1)  # atoms (gas 1)
+                        fngmtotc = 0.            # molecules (gas 2)
+                        if (ishymol == 1) fngmtotc = fngy(ii,0,2)
                         do
                           ii=ixp1(ii,0)
                           fniytotc = fniytotc + fniy(ii,0,ifld) -
      .                                          fniycbo(ii,ifld)
-                          fngytotc = fngytotc + fngy(ii,0,1) #generalize
+                          fngytotc = fngytotc + fngy(ii,0,1)
+                          if (ishymol == 1) fngmtotc = fngmtotc +
+     .                                                 fngy(ii,0,2)
                           if (ii==ix_fl_bc) break
                         enddo
-			if (ifld > 1) fngytotc = 0.  # crude fix for imp.
+c...  Every hydrogen nucleus entering the core as a neutral returns as
+c...  an ion, times recycc: atoms, and two per molecule (ishymol = 1;
+c...  T331). A second hydrogenic ion (ifld > 1) has no neutral term.
+			if (ifld > 1) then
+                           fngytotc = 0.
+                           fngmtotc = 0.
+                        endif
                         yldot(iv1)= -nurlxn*(qe*fniytotc +
-     .                                       qe*recycc(1)*fngytotc -
+     .                                       qe*recycc(1)*fngytotc +
+     .                                       qe*2.*recycc(2)*fngmtotc -
      .                               curcore(ifld))/(qe*vpnorm*n0(ifld))
                      endif
                   elseif (isnicore(ifld)==5) then # set dni/dy=-ni/lynicore
@@ -1604,8 +1619,9 @@ c     the adjacent cells.
                         yldot(iv) = nurlxn*(ncore(iimp)-ni(ix,0,iimp))/
      .                                                         n0(iimp)
                      endif
-                  elseif (isnicore(iimp) .eq. 3) then # set integr. flux, const ni 
-                     yldot(iv1) = nurlxn*( ni(ix,0,iimp) -
+                  elseif (isnicore(iimp) .eq. 3) then # const ni; ion outflux
+                                      # = curcore/qe, no neutral term (T331)
+                     yldot(iv) = -nurlxn*( ni(ix,0,iimp) -
      .                                 ni(ixp1(ix,0),0,iimp) ) / n0(iimp)
                      if (ix.eq.ix_fl_bc) then
                         ii=ixc1
@@ -1615,16 +1631,26 @@ c     the adjacent cells.
                           fniytotc=fniytotc+fniy(ii,0,iimp)-fniycbo(ii,iimp)
                           if (ii==ix_fl_bc) break
                         enddo
-                        yldot(iv1)= -nurlxn*(qe*fniytotc-
+                        yldot(iv)= -nurlxn*(qe*fniytotc-
      .                               curcore(iimp))/(qe*vpnorm*n0(iimp))
                      endif
                   elseif (isnicore(iimp) .eq. 4) then  # use bndry impur source
                      yldot(iv) = -nurlxn *
      .                           (fniy(ix,0,iimp) - fnzysi(ix,ifld)) /
      .                           (sy(ix,0) * n0(iimp) * vpnorm)
-                  elseif (isnicore(iimp) == 5) then # set dni/dy=0
-                     yldot(iv1) = nurlxn*( ni(ix,1,iimp) -
-     .                                       ni(ix,0,iimp) ) / n0(ifld)
+                  elseif (isnicore(iimp) == 5) then # ni const poloidally,
+                                       # d(ni)/dy=-ni/lynicore at ixmp
+                     if (ix .ne. ixmp) then  #  flux func for ni
+                       yldot(iv) = -nurlxn*( ni(ix,0,iimp) -
+     .                                 ni(ixp1(ix,0),0,iimp) ) / n0(iimp)
+                     else  # close by setting midp gradient 1/lynicore
+                       yldot(iv)=-nurlxn*( ni(ix,0,iimp) - ni(ix,1,iimp)*
+     .                                 (2*gyf(ixmp,0)*lynicore(iimp)+1)/
+     .                                 (2*gyf(ixmp,0)*lynicore(iimp)-1)- 
+     .                                     ncoremin(iimp) ) / n0(iimp)
+                     endif
+                  else
+                     call xerrab ('** isnicore value not valid option **')
                   endif
                else   # ix is not part of the core boundary:
                   if (isnwconiix(ix,iimp) .eq. 0) then
@@ -2039,11 +2065,11 @@ c... BC for neutral gas temperature/energy at iy=0
      .                                     /(vpnorm*ennorm*sy(ix,0))
                   endif
                 endif
-              elseif (istgpfc(igsp) == 5) then   # tg=ti*cftgtipfc
+              elseif (istgpfcix(ix,igsp) == 5) then   # tg=ti*cftgtipfc
                 yldot(iv) = nurlxg*(ti(ix,0)*cftgtipfc(igsp)
      .                                        -tg(ix,0,igsp))/
      .                                                      (temp0*ev)
-              elseif (istgpfc(igsp) > 5)
+              elseif (istgpfcix(ix,igsp) > 5)
                  call xerrab("***Input error: invalid istgpfc ***")
               endif
 
@@ -2743,7 +2769,7 @@ c... BC for neutral gas temperature/energy at iy=ny+1
               yldot(iv) = nurlxg*(tgwall(igsp)*ev-tg(ix,ny+1,igsp))/
      .                                                    (temp0*ev)
             elseif (istgwcix(ix,igsp) == 1)    # extrapolation
-              tbound = tg(ix,ny,igsp) + gyf(ix,ny)*
+              tbound = tg(ix,ny,igsp) + gyf(ix,ny-1)*
      .                     (tg(ix,ny,igsp)-tg(ix,ny-1,igsp))/gyf(ix,ny)
               tbound = max(tbound, 0.25*tbmin*ev)  #tbmin=.1 eV
               yldot(iv) = nurlxg *(tbound - tg(ix,ny+1,igsp))/(temp0*ev)
@@ -2780,7 +2806,7 @@ c... BC for neutral gas temperature/energy at iy=ny+1
      .                                     /(vpnorm*ennorm*sy(ix,ny))
                 endif
               endif
-	          elseif (istgwc(igsp) == 5) then    # set tg=ti*cftgtiwc
+            elseif (istgwcix(ix,igsp) == 5) then    # set tg=ti*cftgtiwc
               yldot(iv) = nurlxg*(ti(ix,ny+1)*cftgtiwc(igsp) -
      .                                   tg(ix,ny+1,igsp))/(temp0*ev)
             elseif (istgwcix(ix,igsp) > 5)
@@ -3521,7 +3547,7 @@ c ... Neutral temperature - test if tg eqn is on, then set BC
               yldot(iv) = nurlxg*(tgwall(igsp)*ev -
      .                                    tg(ixt,iy,igsp))/(temp0*ev)
             elseif (istglb(igsp) == 1)  #extrap. tg from interior cells
-              tbound = tg(ixt1,iy,igsp) - gyf(ixt1,iy)*
+              tbound = tg(ixt1,iy,igsp) - gxf(ixt1,iy)*
      .                   (tg(ixt2,iy,igsp)-tg(ixt1,iy,igsp))/gxf(ixt,iy)
               tbound = max(tbound,0.5*temin*ev)
               yldot(iv) = nurlxg*(tbound - tg(ixt,iy,igsp))/(temp0*ev)
