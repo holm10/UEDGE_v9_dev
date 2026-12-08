@@ -942,7 +942,7 @@
     "/steady/variants/bbb.isnewpot/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isnewpot/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isnewpot/yldot/index": "25593de6f6a616e9beef4080ca8fc919bc0ee8518735ddb039b9e9e1142bada9",
-    "/steady/variants/bbb.isnewpot/yldot/value": "e49a41615195f664cd2aed46d847e692f30d5e9959e7a56f67cdfa315f7adddf",
+    "/steady/variants/bbb.isnewpot/yldot/value": "dde3e92dab8a7d6564201becb3dfdacf605c0e36c606224e00f05db73031b6e2",
     "/steady/variants/bbb.isngcore/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isngcore/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isngcore/yldot/index": "6b05f25ded1632fa193caae79d681eb8e07cf367a39849bb9b1a53b5727fa6af",
@@ -1524,7 +1524,7 @@
   "external": {
     "references/slab_fixlb2.h5": {
       "bytes": 6773321,
-      "sha256": "41d268fed399a60651bf3e880d5186ba5c80adaaebadd0c1e6fe005048b84234"
+      "sha256": "371418722d1f0b97ed33c762fbe36f45cf6a9b17b520932c0566e267612c6472"
     }
   },
   "family": "slab_fixlb2",
@@ -1677,15 +1677,15 @@
     }
   },
   "provenance": {
-    "commit": "1f031c2e3bbc947b49ce0078a8b499baecd7b1ef",
+    "commit": "24ff14b8fde7bfd84db26a7211e78534887b35f8",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-11-30T14:42:41+00:00",
+    "date": "2026-12-07T15:39:03+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v40",
+  "release": "yldot-data-v47",
   "schema": 1,
   "store": "full",
   "unguarded": {
@@ -14308,7 +14308,7 @@
         "shape": []
       },
       "block_l2": {
-        "phi[1] core": 106159565392.70094,
+        "phi[1] core": 106159888866.33925,
         "phi[1] guard": 15225971554615.002,
         "te[1] guard": 5.866064565124215e-11
       },
@@ -14322,7 +14322,7 @@
       "jflag_block_l2": {},
       "phase": "PRE",
       "reason": "max |diff|/tol = 2.14e+15",
-      "sha256": "9c64f3f83535bad798c55c88f654ae9d0b7de3274925c63e5caed53d60768200"
+      "sha256": "cc5b6a2543008e31f3c66124107ccec8b9fab550327fdd9ee8ee686156a8993d"
     },
     "bbb.isnfmiy=0": {
       "applied": {
