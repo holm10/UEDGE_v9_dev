@@ -14,12 +14,12 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
   - `owall_boundary` (`bbb/pandf_boundary.m:2332`, iy = ny+1);
   - `left_boundary` (`bbb/pandf_boundary.m:2918`) and `right_boundary` (`bbb/pandf_boundary.m:3621`): the plates `ixlb(jx)` and `ixrb(jx)+1`;
   - `dnull_patch` (`bbb/pandf_boundary.m:4358`: `isudsym=1` or `dnXtarget`), `limiter_patch` (`bbb/pandf_boundary.m:4499`: `islimon`), `igas_patch`
-    (`bbb/pandf_boundary.m:5133`: `igas=1`).
+    (`bbb/pandf_boundary.m:5169`: `igas=1`).
 - `idalg` (`bbb/pandf_boundary.m:90`) marks the guard-cell equations algebraic.
 - The limiter (`islimon`): `idalg` marks `ix_lim` and `ix_lim+1` algebraic for `iy = 1..ny` (`bbb/pandf_boundary.m:327`),
   and `up` at `ix_lim±1` for `iy ≥ iy_lims`. `limiter_patch` fills the closed field lines up to `iy_lims-1` and the
   SOL up to `ny-1`. Since T225 it closes `iy = ny` with a zero radial gradient, `y(ny) = y(ny-1)`, for `ni`, `up`, `te`,
-  `ti` and `ng` (`bbb/pandf_boundary.m:5040`). `phi` at `iy = ny` keeps the interior potential equation, which
+  `ti` and `ng` (`bbb/pandf_boundary.m:5076`). `phi` at `iy = ny` keeps the interior potential equation, which
   `calc_rhs` does not mask. Whether `iy = ny` should get the SOL limiter equations again, as before 37ba8249, is T228.
   - `limiter_patch` has no `tg` condition, so `ueinit` refuses `islimon` with an evolved `tg` (`bbb/odesetup.m:1232`;
     T229; tested in `tests/yldot/test_limiter_setup.py`).
@@ -27,8 +27,17 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
     `nzspt ≥ 1` (T225 plan review).
   - Tested by the yldot family `limiter_d` (T15): d_only's deck on the circular annulus (`mhdgeo = 2`) read from
     `gridue`, `ix_lim = 8`, `iy_lims = 5`, D ions and inertial atoms only, so the empty gas rows above do not arise
-    there (owner, 2026-11-29). A limiter case cannot take a time step: Newton makes no progress on `limiter_patch`'s
-    rows, from a converged state too (T249); the family's state is unrelaxed for that reason.
+    there (owner, 2026-11-29). With the default `islbcn = 2` a limiter case cannot take a time step from a state with
+    flow converging on the pair: the closed-field-line `ix_lim` row `fnix(ix_lim-1) = fnix(ix_lim+1)` is then an
+    index-2 constraint (T249). `islbcn = 3` (or 0, 1) can on closed field lines; limiter_d's annulus has its own
+    singularity (T395). The family's state is unrelaxed for these reasons.
+  - `islbcn = 3` (T249, `bbb/pandf_boundary.m:4568`; `docs/physics_specs/T249-limiter-conservative-pair-bc.md`): on
+    the closed field lines the `ix_lim` ni row is the merged pair's particle balance,
+    `(resco(ix_lim)+resco(ix_lim+1))/((vol(ix_lim)+vol(ix_lim+1))·n0)` minus its own time term
+    `(ni − n_old)/(n0·dtuse)` (`isbcwdt = 0`, `dtreal < 1e15`, nksol or petsc), with the tip face closed: at
+    `iy = iy_lims-1` (`iy_lims ≤ ny`) the row adds back the `fniy(ix_lim..ix_lim+1, iy_lims-1)` that `resco` subtracts,
+    so no flux to the limiter's SOL guard cells enters it. The `ix_lim+1` row is the copy `n(ix_lim+1) = n(ix_lim)`.
+    The row stays algebraic (`idalg` unchanged); its `dtuse` is a differential row's (Time term on BC rows, below).
 - Each option writes the guard row of `yldot`, as `nurlx*·(target − value)/norm` or as a flux balance.
 - In a Jacobian evaluation a wall row is built only when the window reaches it: `j3`/`isextr*`, `j7`, and
   `xcnearlb`/`xcnearrb`/`openbox`.
@@ -104,7 +113,7 @@ The selectors with no `else` are listed under issue #14 below.
 | `istepfcix`/`istipfcix` (`bbb/pandf_boundary.m:1745`, `bbb/pandf_boundary.m:1798`) | 0 zero flux; 1 `tewalli`/`tiwalli`; 2 extrapolation ≥ `tbmin`; 3 `lyteix`/`lytiix`; 4 `bceew`/`bceiw` sheath-like (Ti: ion flux + `bcenw`, `cgengw`) |
 | `istgpfcix` (`bbb/pandf_boundary.m:2000`) | 0 `tgwall`; 1 extrapolation; 2 `lytg(1,)`; 3 Maxwellian `cgengmw`; 4 half-Maxwellian; 5 `cftgtipfc` (tests the scalar, #10) |
 | `iphibcwiix` (`bbb/pandf_boundary.m:2309`) | **only when `isnewpot=1`**: 0 dphi/dy = 0; 1 `phintewi`·Te; 3 `lyphi` (≡ 0 at 1e20); 4 `phiwi` |
-| gas (`bbb/pandf_boundary.m:1832`) | albedo `albedoi`; chemical sputtering `isch_sput`/`chemsputi`; ion sputtering `isi_sputpf`; `matwalli` + `recycwit(ix,·,jx)` > 0 recycling, < −1 `ngbackg`, ≤ 0 albedo, with `jx` the mesh region that holds the cell (`jxregion`, `bbb/pandf_boundary.m:5159`; T329); a puff without a material wall adds the source and puff fluxes to the row and keeps its albedo and sputtering terms (T129) |
+| gas (`bbb/pandf_boundary.m:1832`) | albedo `albedoi`; chemical sputtering `isch_sput`/`chemsputi`; ion sputtering `isi_sputpf`; `matwalli` + `recycwit(ix,·,jx)` > 0 recycling, < −1 `ngbackg`, ≤ 0 albedo, with `jx` the mesh region that holds the cell (`jxregion`, `bbb/pandf_boundary.m:5195`; T329); a puff without a material wall adds the source and puff fluxes to the row and keeps its albedo and sputtering terms (T129) |
 
 **Outer wall (iy = ny+1).** Mirrors the PF wall: `isnwconoix` `bbb/pandf_boundary.m:2437`, `isupwoix` `bbb/pandf_boundary.m:2492`, `istewcix`/`istiwcix`
 `bbb/pandf_boundary.m:2572`/`bbb/pandf_boundary.m:2595`, `istgwcix` `bbb/pandf_boundary.m:2729`, `iphibcwoix` `bbb/pandf_boundary.m:2788`. The differences:
@@ -130,11 +139,16 @@ Under nksol (`yl(neq+1) < 0`) or petsc, with `dtreal < 1e15` (`bbb/pandf.m:738`)
 `-(yl - ylodt)/dtuse` and the `(1 - fdt*xy)` factor to each row. With `isbcwdt = 0`, the default, it skips both on every
 algebraic row (`iseqalg = 1`: guard cells, internal BC rows such as cuts, limiter and symmetry, and every phi row,
 `bbb/pandf_boundary.m:189`), and the Jacobian skips their `-1/dtuse` (`bbb/oderhs.m:1172`); `set_dt` sets `dtuse = 1e20`
-there (`bbb/oderhs.m:2635`). With `isbcwdt = 0` it also skips the `up` rows at `ix = nx` (`bbb/pandf.m:447`). So
-`fdt*xy` acts on BC rows only with `isbcwdt = 1` (AIUE-254 D1, kept by T136 (b); `bbb/bbb.v:179`). `get_fnrm(dt)`
-(`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, so it leaves `dtuse` as nksol's step has it; its
-return value is the same as before, since no row reads `dtuse` where the rule changes it.
-`tests/yldot/test_get_fnrm_timestep.py` checks both on the limiter annulus.
+there through `set_dt_algebraic` (`bbb/oderhs.m:2640`, the one copy of the rule). With `isbcwdt = 0` it also skips the
+`up` rows at `ix = nx` (`bbb/pandf.m:447`). So `fdt*xy` acts on BC rows only with `isbcwdt = 1` (AIUE-254 D1, kept by
+T136 (b); `bbb/bbb.v:179`). `get_fnrm(dt)` (`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, by the
+same helper since T249, so it leaves `dtuse` as nksol's step has it; its return value is the same as with
+`dtuse = dt` on the algebraic rows, since no row reads `dtuse` where the rule sets 1e20. The exception (T249): with
+`islimon ≠ 0` and `islbcn = 3` the merged limiter-pair ni rows `idxn(ix_lim, iy, ·)`, `iy = 1..min(ny, iy_lims-1)`,
+keep the differential row's `dtuse` (the `model_dt` value, or `get_fnrm`'s `dt`), which their own time term in
+`limiter_patch` reads; so the norm `get_fnrm` returns contains those rows' time terms, as nksol's residual does.
+`tests/yldot/test_get_fnrm_timestep.py` checks both on the limiter annulus, and `tests/yldot/test_limiter_setup.py`
+checks `set_dt`'s exception on the T249 reproducer.
 
 ## Known issues (page §7)
 
@@ -152,7 +166,7 @@ Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. 
 7. AIUE-266: `bbb/pandf_boundary.m:2733` outer Tg extrapolation `gyf(ix,ny)/gyf(ix,ny)`; every other outer-wall extrapolation uses
    `gyf(ix,ny-1)/gyf(ix,ny)` (Te `bbb/pandf_boundary.m:2578`).
 8. AIUE-267: `bbb/pandf_boundary.m:3504` left Tg extrapolation uses the radial `gyf`; the right plate uses `gxf` (`bbb/pandf_boundary.m:4240`).
-9. AIUE-268: **fixed** (T117, T107-B1): `bbb/pandf_boundary.m:3481`, `bbb/pandf_boundary.m:4217`, `bbb/pandf_boundary.m:4936`, `bbb/pandf_boundary.m:5018` impurity gas was normalised by `n0(igsp)` instead of `n0g`.
+9. AIUE-268: **fixed** (T117, T107-B1): `bbb/pandf_boundary.m:3481`, `bbb/pandf_boundary.m:4217`, `bbb/pandf_boundary.m:4972`, `bbb/pandf_boundary.m:5054` impurity gas was normalised by `n0(igsp)` instead of `n0g`.
 10. AIUE-269: `bbb/pandf_boundary.m:2042`, `bbb/pandf_boundary.m:2770` option 5 of `istgpfc`/`istgwc` tests the scalar, not the per-cell array.
 11. AIUE-270: `lyupix` and `isulyupx` are never read.
 12. AIUE-271: `bbb/pandf_boundary.m:2216` `iphibcc` outside 1-3 stops with `xerrab`, so `dphi_iy1` and `isutcore` (`bbb/pandf_boundary.m:2281-2292`) are unreachable. Kept on purpose (T120, owner decision #15 delegated): the `> 3` branch set the non-`ixmp` core rows to `dphi_iy1`, rows that do not depend on phi, so the Jacobian was singular there (T332); `bbb.v` says so.
