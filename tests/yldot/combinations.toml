@@ -494,7 +494,7 @@ reason = "nwalli in the cells where isnwconiix = 1, varied with the per-cell opt
 assign = { "bbb.ispfbcvsix" = 1, "bbb.isnwconiix" = { cycle = [0, 1, 0, 3] }, "bbb.nwalli" = { value = 1.0e18 }, "bbb.lyniix" = { cycle = [0.05], at = [0] }, "bbb.isupwiix" = { cycle = [1, 2, 3, 0] }, "bbb.lyupix" = { value = 0.05, at = [0] } }
 base = "set:pfvsix-n"
 issues = ["AIUE-270"]
-reason = "lyupix(1,,), which no routine reads (isupwiix = 3 reads the scalar lyup(1), 1633): expected INERT against its base, AIUE-270"
+reason = "lyupix(1,,), read by isupwiix = 3 since T119 (1570; before, the scalar lyup(1)): expected SENSITIVE against its base, AIUE-270"
 
 ["set:wovsix"]
 assign = { "bbb.iswobcvsix" = 1, "bbb.istewcix" = { cycle = [0, 1, 3] }, "bbb.istiwcix" = { cycle = [3, 0, 1] }, "bbb.tewallo" = { value = 5.0 }, "bbb.tiwallo" = { value = 5.0 }, "bbb.lyteix" = { cycle = [0.02, 0.05], at = [1] }, "bbb.lytiix" = { cycle = [0.05], at = [1] }, "bbb.isnwconoix" = { cycle = [0, 1, 3] }, "bbb.nwallo" = { value = 1.0e18 }, "bbb.lyniix" = { cycle = [0.05], at = [1] }, "bbb.isupwoix" = { cycle = [1, 2, 3, 0] } }

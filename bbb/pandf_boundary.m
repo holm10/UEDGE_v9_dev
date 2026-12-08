@@ -1567,8 +1567,8 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
                elseif (isupwiix(ix,ifld)==3) then   # PF bdry
                   yldot(iv2) = -nurlxu * nm(ix,0,ifld) / fnorm(ifld) *
      .                         ( up(ix,0,ifld) - up(ix,1,ifld)*
-     .                            (2*gyf(ix,0)*lyup(1)-1)/
-     .                                     (2*gyf(ix,0)*lyup(1)+1) )
+     .                            (2*gyf(ix,0)*lyupix(1,ix,ifld)-1)/
+     .                                     (2*gyf(ix,0)*lyupix(1,ix,ifld)+1) )
                else                          # PF bdry
                   yldot(iv2) = nurlxu * nm(ix,0,ifld) / fnorm(ifld) *
      .                                      (0. - up(ix,0,ifld))
@@ -2495,11 +2495,11 @@ c...  Do the parallel velocity BC along iy = ny+1
                elseif (isupwoix(ix,ifld)==2) then  #  d(up)/dy = 0
                   yldot(iv2) = nurlxu * nm(ix,ny,ifld) / fnorm(ifld) *
      .                           (up(ix,ny,ifld) - up(ix,ny+1,ifld))
-               elseif (isupwoix(ix,ifld)==3) then  # d(up)/dy = up/lyup
+               elseif (isupwoix(ix,ifld)==3) then  # d(up)/dy = up/lyupix
                   yldot(iv2) = -nurlxu * nm(ix,ny,ifld) / fnorm(ifld) *
      .                             ( up(ix,ny+1,ifld) - up(ix,ny,ifld)*
-     .                                (2*gyf(ix,ny)*lyup(2)-1)/
-     .                                      (2*gyf(ix,ny)*lyup(2)+1) )
+     .                                (2*gyf(ix,ny)*lyupix(2,ix,ifld)-1)/
+     .                                      (2*gyf(ix,ny)*lyupix(2,ix,ifld)+1) )
                else
                   yldot(iv2) = nurlxu * nm(ix,ny,ifld) / fnorm(ifld) *
      .                                      (0. - up(ix,ny+1,ifld))
