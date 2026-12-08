@@ -59,11 +59,14 @@ CASES = [
     ("limiter_d", "islbci", None, 3, {}, "islbci = 3"),
     ("limiter_d", "islbcp", None, 3, {}, "islbcp = 3"),
     ("limiter_d", "islbcg", None, 3, {"isngon": 1}, "islbcg = 3"),
-    # gated off: the equation is off, the gas is inertial, no gas equation at the limiter, the limiter is off
+    # gated off: the equation is off, the gas is inertial, no gas equation at the limiter, the limiter is off, a core
+    # cell (d_only's isixcore = 1 at ix 3-6) for a PF per-cell selector (isnewpot = 0, so iphibcwiix too)
     ("d_only", "ibctepl", None, 3, {"isteon": 0}, None),
     ("d_only_tg", "istglb", (0,), 4, {}, None),
     ("limiter_d", "islbcg", None, 3, {}, None),
     ("d_only", "islbcn", None, 3, {}, None),
+    ("d_only", "istepfcix", (4,), 7, {}, None),
+    ("d_only", "iphibcwiix", (4,), 2, {}, None),
 ]
 
 DECK = '''import json, os, sys
