@@ -102,7 +102,7 @@ reason = "plate atom zero gradient (recylb <= -2, 3163)"
 assign = { "bbb.recycp" = { value = -2.5, at = [1] } }
 families = ["d_mols"]
 issues = ["AIUE-260"]
-reason = "diffusive molecule gas at the plates with recylb <= -2 (3444); covers AIUE-260 as the code behaves today: the left plate writes yldot(iv1), the Te row, with an ion-density difference (3474-3475)"
+reason = "diffusive molecule gas at the plates with recylb <= -2: both plates write the gas zero-gradient row (3404, 4142); covers AIUE-260, fixed in T109 (the left plate wrote yldot(iv1), the Te row, with an ion-density difference past the end of ni)"
 
 ["set:plate-mol-ngfix"]
 assign = { "bbb.recycp" = { value = -1.5, at = [1] } }

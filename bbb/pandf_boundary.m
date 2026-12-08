@@ -3402,8 +3402,8 @@ c       Do hydrogenic gas equations --
      .               recylb(iy,igsp,jx) > -2.) then  #fix density nglfix
                yldot(iv)=nurlxg*(nglfix - ng(ixt,iy,igsp))/n0g(igsp)
              elseif (recylb(iy,igsp,jx) <= -2.) then #zero gradient
-               yldot(iv1) = nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
-     .                                                         n0g(ifld)
+               yldot(iv) = nurlxg*(ng(ixt1,iy,igsp) -
+     .                                      ng(ixt,iy,igsp))/n0g(igsp)
              endif
              if (is1D_gbx.eq.1) yldot(iv) = nurlxg*(ng(ixt1,iy,igsp) -
      .                                      ng(ixt,iy,igsp))/n0g(igsp)

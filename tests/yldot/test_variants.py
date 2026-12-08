@@ -211,15 +211,11 @@ def test_inert(runner, plan, default, family, vid):
 
 
 # Bounds-check entries whose serial outcome is not reproducible, with the outcomes test_invalid accepts for them,
-# (class, kind of an INVALID reason, else None), instead of their pin (owner, 2026-11-27, T192). d_mols' read of
-# ni(..., nisp + 1) past the end of ni (bbb/pandf_boundary.m:3473-3475, T109) gives SENSITIVE when the chunk after ni
-# varies with yl (logni) and INVALID 'error: ... jac_lu_decomp ... ierr = -5' (a zero Jacobian row) when it does not;
-# which follows the child's heap layout, which follows the environment's size (T192's CI probe, run 45867784394: 8 of
-# 1087 runs with a padded environment, 0 of 102 without; CI itself failed twice). test_not_reproducible fails once an
-# entry no longer pins one of its outcomes: remove it with T109's fix.
-NOT_REPRODUCIBLE = {
-    ("d_mols", "set:plate-mol-zerograd"): (("SENSITIVE", None), ("INVALID", "error")),
-}
+# (class, kind of an INVALID reason, else None), instead of their pin (owner, 2026-11-27, T192). Empty since T109:
+# its one entry, d_mols set:plate-mol-zerograd (a left-plate gas row that read ni(..., nisp + 1) past the end of ni,
+# SENSITIVE or INVALID 'error: ... ierr = -5' by the child's heap layout), writes the gas zero gradient now.
+# test_not_reproducible fails once an entry no longer pins one of its outcomes.
+NOT_REPRODUCIBLE = {}
 
 
 def invalid_problem(stored, cls, reason, accept=None):
@@ -279,8 +275,8 @@ def test_invalid_problem_accept(cls, reason, accept, ok):
 
 
 @pytest.mark.parametrize("family, vid, outcome, ok", [
-    ("d_mols", "set:plate-mol-zerograd", ("INVALID", "error: RuntimeError: jac_lu_decomp ierr = -5"), True),
-    ("d_mols", "set:plate-mol-zerograd", ("SENSITIVE", "max |diff|/tol = 3.9e+07"), True),
+    ("fam", "excepted", ("INVALID", "error: RuntimeError: jac_lu_decomp ierr = -5"), True),
+    ("fam", "excepted", ("SENSITIVE", "max |diff|/tol = 3.9e+07"), True),
     ("fam", "pinned", ("INVALID", "error: RuntimeError: jac_lu_decomp ierr = -5"), False),  # no exception: the pin
     ("fam", "pinned", ("SENSITIVE", "max |diff|/tol = 3.9e+07"), True),
 ])
@@ -288,8 +284,9 @@ def test_invalid_accepts(monkeypatch, family, vid, outcome, ok):
     """test_invalid hands a NOT_REPRODUCIBLE entry's outcomes to invalid_problem, and only that entry's."""
     from types import SimpleNamespace
 
-    monkeypatch.setitem(MANIFESTS, "fam", {"variables": {"pinned": {"class": "INVALID", "reason": PINNED,
-                                                                    "config": "steady"}}})
+    entry = {"class": "INVALID", "reason": PINNED, "config": "steady"}
+    monkeypatch.setitem(MANIFESTS, "fam", {"variables": {"pinned": entry, "excepted": dict(entry)}})
+    monkeypatch.setitem(NOT_REPRODUCIBLE, ("fam", "excepted"), BOTH)
     monkeypatch.setattr(mr, "classify", lambda r, base, tol: (outcome[0], outcome[1], None))
     monkeypatch.setattr(mr, "tolerance", lambda *a: None)
     monkeypatch.setattr(compare, "index_map", lambda *a: None)
@@ -335,8 +332,8 @@ def test_stale_exceptions(entry, ok):
 
 
 def test_not_reproducible():
-    """Every NOT_REPRODUCIBLE entry still pins one of its accepted outcomes; once a fix and a regeneration change it
-    (T109 for d_mols), the exception has to go."""
+    """Every NOT_REPRODUCIBLE entry still pins one of its accepted outcomes; once a fix and a regeneration change it,
+    the exception has to go."""
     stale = stale_exceptions(NOT_REPRODUCIBLE, MANIFESTS)
     assert not stale, "NOT_REPRODUCIBLE entries that no longer pin an accepted outcome: {}".format(stale)
 
