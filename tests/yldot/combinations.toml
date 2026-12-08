@@ -874,7 +874,7 @@ reason = "plate half-Maxwellian of the ion flux (recylb < -1, 3610)"
 assign = { "bbb.istglb" = { value = 4, at = [1] }, "bbb.istgrb" = { value = 4, at = [1] } }
 families = ["d_mols_tg"]
 issues = ["AIUE-273"]
-reason = "option 4 for the diffusive molecules, which acts only with isupgon = 1: no equation is written, yldot is 0 in their plate rows (3587, 4320)"
+reason = "option 4 for the diffusive molecules, which acts only with isupgon = 1: refused by ueinit (chkbcsel, T122; before, no equation was written and yldot was 0 in their plate rows)"
 
 ["set:tg-plt0"]
 assign = { "bbb.istglb" = 0, "bbb.istgrb" = 0 }
