@@ -200,6 +200,28 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   INERT -> SENSITIVE and the default `yldot` moves only in the face-nx and cut-adjacent up rows (declared); the
   `--checkbounds` audit 0 findings, its 7 failures per family the 7 INVALID; generate 14.9 min (child wall 433 s and 470 s over
   1300 and 1311 evaluations).
+  `v47`-`v51` (from 24ff14b8, batch T107-B1: T112, T113, T126, T129, T114, T329, T117, T135, T120, T334, T125, T134,
+  T241, T291; mode sweep) re-sweep the families its wall, plate and core-potential rows move, each release a run of its own:
+  `v47` (run 47850756298) large_dd2c, dnull_imp2, d_c, d_mols, d_mols_tg, d_only, d_only_tg, limiter_d, ortho,
+  slab_fixlb1, slab_fixlb2 and slab_phi (the default moves in large_dd2c's ng[2], ng[3], ni[2] guard and phi[1] core
+  rows, dnull_imp2's phi[1] core row, d_c's ng[2] guard rows, d_mols' and d_mols_tg's ni[2] and ng[2] guard rows; the
+  other seven move only named sets and variants; classes as before except dnull_imp2 `bbb.istipfc` INVALID ->
+  SENSITIVE, d_only, ortho and slab_phi `bbb.istipfc=4` and `set:pfti4` INVALID -> SENSITIVE and `set:pfti4-bceiw`,
+  `set:pfti4-neut` EXCLUDED -> SENSITIVE (T134's `tg(ix,0,1)`), d_c `bbb.fngyi_use`, `bbb.fngyo_use` SENSITIVE ->
+  INERT (T129); generate 144 min on an AMD EPYC 9V45, child wall 7569 s dnull_imp2, 7480 s large_dd2c, 386-2833 s the
+  others); `v48` (run 47850606214) imp7 (1009 variants, every class as in v28; the default moves in 84 ng[2] guard
+  rows and the phi[1] core row; its locality patterns, which hold no te row, unchanged; generate 170 min on an AMD
+  EPYC 9V74, child wall 31186 s over 1406 evaluations); `v49` (run 47897996725) sf45_imp6, sf15_imp6, sf15a_imp6,
+  sf165_imp6 and sf75i_imp6 (48 ng[2] guard rows each and the phi[1] core row in sf45, sf165 and sf75i; sf15's and
+  sf15a's phi[1] does not move, accepted; generate 138 min on a Xeon 6975P-C, child wall 2454-4611 s over 1406-1411
+  evaluations); `v50` (run 47926748274) sf105_imp6 (112 ng[2] guard rows, the phi[1] core row; generate 129 min on
+  an AMD EPYC 7763, child wall 23470 s over 1410 evaluations); `v51` (run 47939572743) sf75_imp6 (112 ng[2] guard
+  rows, the phi[1] core row; generate 111 min on an AMD EPYC 9V74, child wall 20414 s over 1412 evaluations). In
+  the five snowflake families `bbb.fngyi_use` and `bbb.fngyo_use` go SENSITIVE -> INERT (T129), no other class
+  changes. T291 removes the te[1] plate-row locality entries (none added): large_dd2c's default pattern 184 -> 149,
+  sf105_imp6 326 -> 245, sf75_imp6 362 -> 315, the five INGRID snowflakes' to 0 (sf15a_imp6 2, ti(3,5)), and te[1]
+  entries of the `bbb.meth*` patterns and of `bbb.isimpon=6` in d_mols, d_mols_tg, d_only, d_only_tg, limiter_d and
+  ortho. Every `--checkbounds` audit 0 findings, its failures the INVALID set.
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
