@@ -25,7 +25,8 @@ Three guarantees ship here:
      documents on any branch (they live in the gitignored `.claude/work/` and in the tracker record),
      no product files on AI-layer branches, no AI-layer process files on ticket branches
      unless the message carries the `AI-layer: code-facts` trailer. A commit in another
-     repository, such as the tracker, is not checked.
+     repository, such as the tracker, is not checked. A commit that concludes a merge of
+     origin/v9-develop is judged by its result against origin/v9-develop (T404).
 
 Everything else is allowed (exit 0). The hook FAILS OPEN: any unexpected error
 exits 0, so a bug in this script can never brick your session.
@@ -231,9 +232,10 @@ def strip_heredocs(command: str) -> str:
     return HEREDOC.sub(lambda m: "<<heredoc" + m.group("rest"), command)
 
 
-def _porcelain_z(workdir):
+def _porcelain_z(workdir, worktree_only=False):
     """Changes from `git status --porcelain -z -uall` (what `git add -A` would stage): NUL-separated entries
-    'XY path', a rename followed by its old path as the next field."""
+    'XY path', a rename followed by its old path as the next field. `worktree_only` keeps only the entries with a
+    work-tree change (Y not blank), for a merge whose staged changes are already judged by its result."""
     import subprocess
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import change_kind as ck
@@ -242,11 +244,13 @@ def _porcelain_z(workdir):
     ch, fields, i = ck.Changes(), out.split("\0"), 0
     while i < len(fields) and fields[i]:
         xy, path = fields[i][:2], fields[i][3:]
-        ch.paths.append(path)
-        if "D" in xy:
+        keep = not (worktree_only and xy[1] == " ")
+        if keep:
+            ch.paths.append(path)
+        if keep and "D" in xy:
             ch.deleted.append(path)
         if "R" in xy or "C" in xy:
-            if "R" in xy and i + 1 < len(fields):
+            if keep and "R" in xy and i + 1 < len(fields):
                 ch.renamed[path] = fields[i + 1]
             i += 2
             continue
@@ -342,7 +346,13 @@ def _commit_problems(ck, m, head, workdir, home, full, switched=None):
 
     branch = switched or ck.current_branch(workdir)
 
-    ch = ck.staged_changes(workdir)
+    # A commit that concludes a merge of v9-develop is judged by what the branch carries afterwards (its result
+    # against origin/v9-develop), not by v9-develop's own changes that the merge staged (T404).
+    merging = ck.v9_develop_merge(workdir)
+    if merging:
+        ch, full = ck.merge_result_changes(workdir), full + "\n" + ck.merge_messages(workdir)
+    else:
+        ch = ck.staged_changes(workdir)
     for a in GIT_ADD.finditer(head):
         try:
             args = shlex.split(a.group("args"))
@@ -350,7 +360,7 @@ def _commit_problems(ck, m, head, workdir, home, full, switched=None):
             args = a.group("args").split()
         files = [x for x in args if not x.startswith("-")]
         if any(x in (".", "-A", "--all") for x in args) or any(os.path.isdir(os.path.join(workdir, f)) for f in files):
-            ch.add(_porcelain_z(workdir))
+            ch.add(_porcelain_z(workdir, worktree_only=merging))
         else:
             ch.paths += files
             # Adding a path that no longer exists stages its deletion, but only for a tracked path: a file the same

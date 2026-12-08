@@ -48,14 +48,23 @@ Branch classes
   Tracker ticket branches (feature/v9-T<N>-<slug>, bugfix/v9-T<N>-<slug>) are ticket branches like Jira ones.
   The hook (pre_tool_use.py) applies these rules only to commits in this repository, i.e. any checkout sharing its
   git directory; a commit in another repository, such as the tracker, is not checked (owner, 2026-11-18, tracker #3).
+
+Merging v9-develop in (T404)
+  A commit that concludes a merge whose MERGE_HEAD commits are all in origin/v9-develop is judged by its result
+  against origin/v9-develop (`git diff --cached origin/v9-develop`), not by what the merge staged against HEAD, with
+  the same branch rules; the code-facts trailer may then also sit in MERGE_MSG or in the branch's own commits (the
+  text --range searches). Any other merge (another ticket branch, an AI branch, a parent batch) is checked like a
+  normal commit, as before. --staged applies the same rule.
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
 
 PROTECTED_BRANCHES = {"main", "develop", "v9-main", "v9-develop"}
+V9_DEVELOP = "origin/v9-develop"  # the base a merge is judged against (T404)
 AI_BRANCH = re.compile(r"^(feature/v9-ai-.+|v9-agentic)$")
 CODE_FACTS_TRAILER = "AI-layer: code-facts"
 
@@ -241,6 +250,42 @@ def modified_tracked_paths(cwd=None):
     return modified_tracked_changes(cwd).paths
 
 
+def _git_path(name, cwd=None):
+    """Absolute path of `name` in the checkout's git directory (worktree-safe)."""
+    p = _git(["rev-parse", "--git-path", name], cwd).strip()
+    return p if os.path.isabs(p) else os.path.join(cwd or os.getcwd(), p)
+
+
+def v9_develop_merge(cwd=None) -> bool:
+    """True when the checkout is concluding a merge (MERGE_HEAD) of commits that are all in origin/v9-develop."""
+    try:
+        with open(_git_path("MERGE_HEAD", cwd)) as f:
+            shas = f.read().split()
+        return bool(shas) and all(subprocess.run(["git", "merge-base", "--is-ancestor", s, V9_DEVELOP], cwd=cwd,
+                                                 capture_output=True).returncode == 0 for s in shas)
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
+def merge_result_changes(cwd=None):
+    """What the merge commit's tree changes against origin/v9-develop: what the branch carries after the merge."""
+    return name_status_z(_git(["diff", "--cached", "--name-status", "-z", "-M", V9_DEVELOP], cwd))
+
+
+def merge_messages(cwd=None) -> str:
+    """Where a v9-develop merge's code-facts trailer may also sit: MERGE_MSG (`git commit --no-edit`) and the
+    branch's own commits (the text --range searches)."""
+    try:
+        with open(_git_path("MERGE_MSG", cwd)) as f:
+            text = f.read()
+    except (OSError, subprocess.CalledProcessError):
+        text = ""
+    try:
+        return text + "\n" + _git(["log", "--format=%B", f"{V9_DEVELOP}..HEAD"], cwd)
+    except subprocess.CalledProcessError:
+        return text
+
+
 def range_changes(rng, cwd=None):
     return name_status_z(_git(["diff", "--name-status", "-z", "-M", rng], cwd))
 
@@ -299,11 +344,15 @@ def main() -> int:
     a = ap.parse_args()
     try:
         branch = a.branch or current_branch()
-        ch = range_changes(a.range) if a.range else staged_changes()
+        merging = not a.range and v9_develop_merge()
+        ch = range_changes(a.range) if a.range else merge_result_changes() if merging else staged_changes()
     except subprocess.CalledProcessError as e:
         print(e.stderr.strip() or str(e), file=sys.stderr)
         return 2
     message = a.message or ""
+    if merging:
+        print(f"merge of {V9_DEVELOP}: checking its result against {V9_DEVELOP}, not the staged set")
+        message += "\n" + merge_messages()
     if a.range and not message:
         # On a range, the trailer may sit in any commit of the branch.
         try:
