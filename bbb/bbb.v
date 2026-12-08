@@ -485,7 +485,10 @@ isnicore(nispmx)  integer   /1,30*0/      +input #switch for ion-density core B.
 				    #=1, set uniform, fixed density, ncore
 				    #=0, set flux to curcore/sy locally in ix
 				    #=2, set flux & ni over range
-				    #=3, set icur=curcore-recycc*fngy, const ni
+				    #=3, ni constant poloidally; at ix_fl_bc the total
+				    #    ion outflux = curcore/qe + recycc(1)*atom
+				    #    influx + 2*recycc(2)*molecule influx
+				    #    (ishymol=1); impurities: no neutral term
 				    #=4, use impur. source terms (impur only)
 				    #=5, set d(ni)/dy=-ni/lynicore at midp &
                                     #    ni constant poloidally
@@ -514,7 +517,7 @@ istgcore(ngspmx) integer /ngspmx*1/ +input #switch for gas-temperature core B.C.
                     #=2, set energy flux = cfalbedo(=2.0)*fng_alb*tg
                     #any other value: zero gradient; tg(,0,)=tg(,1,)
 cftgticore(ngspmx) real /ngspmx*1./ +input #set tg(ixcore,0,igsp)=ti(ixcore,0)*cftgticore(igsp) when istgcore(igsp) = 0.
-curcore(1:nispmx) real [A] /0.,30*0./ +input #value of current from core if isnicore=0
+curcore(1:nispmx) real [A] /0.,30*0./ +input #value of current from core if isnicore=0, 2 or 3 (impurities: curcore/qe is the particle flux)
 lzcore(1:nispmx)  real [kg/ms] /nispmx*0./ +input #tor. ang. mom dens core bdry; phi eqn
 lzflux(1:nispmx)  real [kg/s**2]/nispmx*0./ +input #tor. ang. mom dens flux core bdry; up eqn
 utorave(1:nispmx) real [m/s] /nispmx*0./ +input #ave tor ave vel = utorave; up eqn
@@ -948,7 +951,7 @@ recycmrb(0:ny+1,ngspmx,nxptmx) _real   +maybeinput #total outer plt mom recyclin
 recyce           real       /0./       +input #energy recycling/Rp for inertial gas
 recycwe          real       /0./       +input #energy recycling/Rp for inertial gas on walls and prfs
 recycml          real       /0.1/      +input #momentum recycling/Rp for gas at limtr
-recycc(ngspmx)   real       /6*1./     +input #core recycling coeff. if isnicore=3
+recycc(ngspmx)   real       /6*1./     +input #core recycling coeff. if isnicore=3: hydrogen gases only (1 atoms, 2 molecules if ishymol=1)
 albedoc(ngspmx)  real       /6*1./     +input #core neut albedo for isngcore=0
 albedolb(ngspmx,nxptmx) _real /1./       +input #albedo at inner plate if ndatlb=0
 albedorb(ngspmx,nxptmx) _real /1./       +input #albedo at outer plate if ndatrb=0

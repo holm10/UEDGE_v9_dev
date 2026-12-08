@@ -2142,6 +2142,14 @@
     "/steady/variants/bbb.isngrf/yldot/l2": "705287ea33b8471658d3674b18a5a1d42c33dc0d3c812bb17992817592b11672",
     "/steady/variants/bbb.isngrf/yldot/maxabs": "110972dd9307b79ccf685a3cdea2468908ef73165558e8b8b2cf9cffe3444583",
     "/steady/variants/bbb.isngrf/yldot/proj": "3e99332c6f35d2bb03779475de60427f42140464baaa7321506c8dc75822445e",
+    "/steady/variants/bbb.isnicore/jflag/argmax": "02f10c1dce25abb41ca46baaa9f90e8ebe1db75f035eede9382fa3b9e160d2f1",
+    "/steady/variants/bbb.isnicore/jflag/l2": "5b03b722160ae12c91a5c37efb6627139a74b6e22fd6c8cdee2a7e7e426d6947",
+    "/steady/variants/bbb.isnicore/jflag/maxabs": "5b03b722160ae12c91a5c37efb6627139a74b6e22fd6c8cdee2a7e7e426d6947",
+    "/steady/variants/bbb.isnicore/jflag/proj": "ad6c8492d97ad88762eb73657a61c68e78bd5c36c5da3452b9d3094aaf7ea8bd",
+    "/steady/variants/bbb.isnicore/yldot/argmax": "a06b691822dda58410bccbd3ba077f470a1fd51d0c33b5dccad944f6887859fa",
+    "/steady/variants/bbb.isnicore/yldot/l2": "3239922d06f2fe2c0dce7aff16900bdb8ef2bb3c0cf1c9c1bdb7d1ce42acd460",
+    "/steady/variants/bbb.isnicore/yldot/maxabs": "0d2dab0a878eafb7ef659be1d0ceb8acdb8fe1ff7699fce2147f6cd37ab542b0",
+    "/steady/variants/bbb.isnicore/yldot/proj": "c105699840f734a717b8f0ba6e0f50ab943f5dcb49cb7cef49688b7de16f8c93",
     "/steady/variants/bbb.isnupdot1sd/jflag/argmax": "02f10c1dce25abb41ca46baaa9f90e8ebe1db75f035eede9382fa3b9e160d2f1",
     "/steady/variants/bbb.isnupdot1sd/jflag/l2": "5b03b722160ae12c91a5c37efb6627139a74b6e22fd6c8cdee2a7e7e426d6947",
     "/steady/variants/bbb.isnupdot1sd/jflag/maxabs": "5b03b722160ae12c91a5c37efb6627139a74b6e22fd6c8cdee2a7e7e426d6947",
@@ -2315,9 +2323,9 @@
     "/steady/variants/bbb.istglb/jflag/maxabs": "5b03b722160ae12c91a5c37efb6627139a74b6e22fd6c8cdee2a7e7e426d6947",
     "/steady/variants/bbb.istglb/jflag/proj": "ad6c8492d97ad88762eb73657a61c68e78bd5c36c5da3452b9d3094aaf7ea8bd",
     "/steady/variants/bbb.istglb/yldot/argmax": "b6da2b6fb3f930241c94102a700c8654badcf8fc5f1386e393009f6c8153e80b",
-    "/steady/variants/bbb.istglb/yldot/l2": "47d430e2ee84d5228d0eea3631832adeaf6a474480f3accf4ce09b626f583e50",
-    "/steady/variants/bbb.istglb/yldot/maxabs": "6aa79b9ddf94f16acc5604758ac93acf0a054f3792d88bf3072de806a2183f6e",
-    "/steady/variants/bbb.istglb/yldot/proj": "ca8239fbd7a6172e2d1225d3d28b498e5a7ffceda87547cbc0016effac0535af",
+    "/steady/variants/bbb.istglb/yldot/l2": "768ba0199576bcacbbfd16fb25431c2ae934cb3e0dcc14b5f54a936ebff93c7b",
+    "/steady/variants/bbb.istglb/yldot/maxabs": "2eab48b4212a497bd6a18b967e5b84f64a07cf1530ce5a0c3e7ac9317f6754a0",
+    "/steady/variants/bbb.istglb/yldot/proj": "3040fd954771a90bd5b4ccbc5733419af422adb7a6b61a470e3d2ebb59dea29d",
     "/steady/variants/bbb.istgpfc/jflag/argmax": "02f10c1dce25abb41ca46baaa9f90e8ebe1db75f035eede9382fa3b9e160d2f1",
     "/steady/variants/bbb.istgpfc/jflag/l2": "5b03b722160ae12c91a5c37efb6627139a74b6e22fd6c8cdee2a7e7e426d6947",
     "/steady/variants/bbb.istgpfc/jflag/maxabs": "5b03b722160ae12c91a5c37efb6627139a74b6e22fd6c8cdee2a7e7e426d6947",
@@ -2339,9 +2347,9 @@
     "/steady/variants/bbb.istgwc/jflag/maxabs": "5b03b722160ae12c91a5c37efb6627139a74b6e22fd6c8cdee2a7e7e426d6947",
     "/steady/variants/bbb.istgwc/jflag/proj": "ad6c8492d97ad88762eb73657a61c68e78bd5c36c5da3452b9d3094aaf7ea8bd",
     "/steady/variants/bbb.istgwc/yldot/argmax": "76462743929d22fbeb66de249178509a15f2a29e4382bb86c1a83b11d9a00905",
-    "/steady/variants/bbb.istgwc/yldot/l2": "3ac2a332e50277e99da9d32b8de66663e5570d23c4ea83678c9324b7d9e8d461",
-    "/steady/variants/bbb.istgwc/yldot/maxabs": "dc7f1bc7b9016ab4d3a167a1a61a2d312f7e6faaef27c2f7c10c1cac9acda0d5",
-    "/steady/variants/bbb.istgwc/yldot/proj": "3455d72df1a0128452104a8d63ffd74b757bedfa7876a954e20c6c2abac56a67",
+    "/steady/variants/bbb.istgwc/yldot/l2": "23b010cd1d02d40102aa37a8e3c41be0b44b9cca0fe2e6401c2b33f29bb18f76",
+    "/steady/variants/bbb.istgwc/yldot/maxabs": "eeddc116b5f6917955e06841d97d0412a19f061a58f3c66b7e2d3fb357cb8ed3",
+    "/steady/variants/bbb.istgwc/yldot/proj": "301a6f5fc2c1680509705c90242af841e8d62d48b474fd87e67c31443c434095",
     "/steady/variants/bbb.istipfc/jflag/argmax": "02f10c1dce25abb41ca46baaa9f90e8ebe1db75f035eede9382fa3b9e160d2f1",
     "/steady/variants/bbb.istipfc/jflag/l2": "5b03b722160ae12c91a5c37efb6627139a74b6e22fd6c8cdee2a7e7e426d6947",
     "/steady/variants/bbb.istipfc/jflag/maxabs": "5b03b722160ae12c91a5c37efb6627139a74b6e22fd6c8cdee2a7e7e426d6947",
@@ -3558,8 +3566,8 @@
       "sha256": "c771adeb6fdaf2bb06c4d0b1f5d5cf691a56a82e68ad4074d2c5bce808ba7e70"
     },
     "references/large_dd2c.h5": {
-      "bytes": 11835104,
-      "sha256": "88343c562d0dda6ab7d3c1f7c807a18aa37814e7e4788442e70d884bc5be4881"
+      "bytes": 11855616,
+      "sha256": "16064de041669c6717a20263267ea293aae24b0b1861f3d5a38dfec2674b6400"
     }
   },
   "family": "large_dd2c",
@@ -3692,15 +3700,15 @@
     }
   },
   "provenance": {
-    "commit": "24ff14b8fde7bfd84db26a7211e78534887b35f8",
+    "commit": "64af0c02c2d66e04f8c1942d3333e6630bcfdf88",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-12-07T17:33:34+00:00",
+    "date": "2026-12-08T15:04:27+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v47",
+  "release": "yldot-data-v55",
   "schema": 1,
   "sketch": {
     "k": 8,
@@ -19400,15 +19408,35 @@
       "sha256": "c92e7b03bc815711736a9e7af40717c3b2693e8299dfa7a3d89aa0c4471828aa"
     },
     "bbb.isnicore": {
-      "applied": null,
-      "block_l2": {},
-      "class": "INVALID",
+      "applied": {
+        "dtype": "int64",
+        "runs": [[0, 1], [1, 1], [4, 6], [1, 23]],
+        "shape": [
+          31
+        ]
+      },
+      "block_l2": {
+        "ni[1] guard": 7451391.371104034,
+        "ni[3] guard": 10.594345850729182,
+        "ni[4] guard": 36.771778309649555,
+        "ni[5] guard": 10787.00584646775,
+        "ni[6] guard": 13693095.982400073,
+        "ni[7] guard": 7948884.888462763,
+        "ni[8] guard": 284829.4777577697
+      },
+      "class": "SENSITIVE",
       "config": "steady",
-      "d": null,
+      "d": {
+        "dtype": "int64",
+        "runs": [[1, 1], [0, 1], [3, 6], [0, 23]],
+        "shape": [
+          31
+        ]
+      },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "error: RuntimeError: ** isnicore value not valid option **",
-      "sha256": null
+      "reason": "max |diff|/tol = 4.94e+08",
+      "sha256": "57b788bb43577e22ca3fd193c82c77e8b6aa65100c109a74dce408f9b5afe7a2"
     },
     "bbb.isnioffxy": {
       "applied": {
@@ -20826,7 +20854,7 @@
         ]
       },
       "block_l2": {
-        "tg[2] guard": 526694.5726558821
+        "tg[2] guard": 655024.3728277163
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -20839,8 +20867,8 @@
       },
       "jflag_block_l2": {},
       "phase": "POST",
-      "reason": "max |diff|/tol = 1.69e+11",
-      "sha256": "6099fd13b677441292fa26a0743b7111a4091945090e7dc4331a60330acf11b9"
+      "reason": "max |diff|/tol = 1.4e+11",
+      "sha256": "c123a8b45fff5a831287db5e1a3944af6d96ad3c533dbd6472e34a2c00b083ad"
     },
     "bbb.istgoffxy": {
       "applied": {
@@ -21029,7 +21057,7 @@
         ]
       },
       "block_l2": {
-        "tg[2] guard": 155960.21292516566
+        "tg[2] guard": 372772.9306934306
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -21042,8 +21070,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "max |diff|/tol = 9.6e+10",
-      "sha256": "a7364be22cb4a9a0bf05e130bf47d750e8665934db6fc013b04966517bacf9da"
+      "reason": "max |diff|/tol = 1.78e+11",
+      "sha256": "158aa0006394b7ee821d08ee5fc65e6bff238034318c7e8b0a23e0b427769286"
     },
     "bbb.istgwcix": {
       "applied": {

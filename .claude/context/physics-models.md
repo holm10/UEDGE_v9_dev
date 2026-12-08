@@ -39,17 +39,17 @@ Every selector, its options and the known issues: `boundary-conditions.md`.
 |---|---|---|---|---|
 | Inertial (parallel-momentum) neutrals | `isupgon` `bbb/bbb.v:226` (most code tests only `isupgon(1)`); the atoms become ion species `iigsp` (`bbb/odesetup.m:925-926`), evolved under `isnion(iigsp)` and `isupon(iigsp)`, with `ng(,,1)` a copy of `ni(,,iigsp)` (`bbb/convert.m:282-284`); atom temperature `tg(,,1)` evolved if `istgon(1) = 1` (`bbb/bbb.v:230`), else set from `ti` (owner, 2026-10-22; `uedge-gotchas.md` → Model layout) | off | `bbb/pandf_gas_continuity.m`, `bbb/pandf_plasma_momentum.m` | pre-spec |
 | Molecular hydrogen | `ishymol` `bbb/bbb.v:152` (needs `nhgsp=2`); CRUMPET rates `ismolcrm` `bbb/bbb.v:266` | off; CRUMPET on | `bbb/pandf_gas_*.m`, `bbb/pandf_plasma_energy.m`, `bbb/oderhs.m` | pre-spec |
-| Impurities (fixed fraction / multi-charge-state) | `isimpon` `bbb/bbb.v:3898` | off | `api/` (rates, sputtering, `fmombal`), `bbb/pandf_plasma_momentum.m`, `bbb/pandf_plasma_energy.m` | pre-spec |
+| Impurities (fixed fraction / multi-charge-state) | `isimpon` `bbb/bbb.v:3901` | off | `api/` (rates, sputtering, `fmombal`), `bbb/pandf_plasma_momentum.m`, `bbb/pandf_plasma_energy.m` | pre-spec |
 | Volume recombination | `isrecmon` `bbb/bbb.v:62`, `cfrecom` `bbb/bbb.v:65` | off | `bbb/pandf_plasma_continuity.m`, `bbb/pandf_plasma_energy.m` | pre-spec |
 | Drifts: E×B, ∇B, diamagnetic, B×∇T | `cf2ef` `bbb/bbb.v:366`, `cfyef` `bbb/bbb.v:367`, `cftef` `bbb/bbb.v:368`, `cf2bf` `bbb/bbb.v:369`, `cfydd` `bbb/bbb.v:380`, `cfbgt` `bbb/bbb.v:362` | off (0.) | `calc_driftterms` `bbb/pandf_potencur.m:1254` | pre-spec |
 | Potential from toroidal momentum balance | `isnewpot` `bbb/bbb.v:238` | off | `bbb/pandf_potencur.m`, `bbb/pandf_boundary.m` | pre-spec |
-| Sheath energy transmission | `bcee` `bbb/bbb.v:2055`, `bcei` `bbb/bbb.v:2057` | 4.0 / 2.5 | `bbb/pandf_boundary.m` | pre-spec |
-| Parallel heat-flux limits | `flalfe` `bbb/bbb.v:1376`, `flalfi` `bbb/bbb.v:1377` | 0.21 | `calc_plasma_heatconductivities` | pre-spec |
-| Anomalous radial transport | `kye` `bbb/bbb.v:1400`, `kyi` `bbb/bbb.v:1407`, `dif_use` `bbb/bbb.v:2193`, `isbohmcalc` `bbb/bbb.v:1364` | constant | `calc_plasma_diffusivities` `bbb/pandf_plasma_momentum.m:1261` | pre-spec |
-| Turbulence-based transport | `isturbnloc` `bbb/bbb.v:1557` (group `Turbulence`) | 1, only used when the turbulence model is active | `turbdif` `bbb/turbulence.m:306` | pre-spec |
-| Interspecies friction / thermal force | `isofric` `bbb/bbb.v:215`, `cfgti` `bbb/bbb.v:2121` | new form / 1.0 | `calc_friction`, `mombal` `bbb/pandf_plasma_momentum.m:925` | pre-spec |
+| Sheath energy transmission | `bcee` `bbb/bbb.v:2058`, `bcei` `bbb/bbb.v:2060` | 4.0 / 2.5 | `bbb/pandf_boundary.m` | pre-spec |
+| Parallel heat-flux limits | `flalfe` `bbb/bbb.v:1379`, `flalfi` `bbb/bbb.v:1380` | 0.21 | `calc_plasma_heatconductivities` | pre-spec |
+| Anomalous radial transport | `kye` `bbb/bbb.v:1403`, `kyi` `bbb/bbb.v:1410`, `dif_use` `bbb/bbb.v:2196`, `isbohmcalc` `bbb/bbb.v:1367` | constant | `calc_plasma_diffusivities` `bbb/pandf_plasma_momentum.m:1261` | pre-spec |
+| Turbulence-based transport | `isturbnloc` `bbb/bbb.v:1560` (group `Turbulence`) | 1, only used when the turbulence model is active | `turbdif` `bbb/turbulence.m:306` | pre-spec |
+| Interspecies friction / thermal force | `isofric` `bbb/bbb.v:215`, `cfgti` `bbb/bbb.v:2124` | new form / 1.0 | `calc_friction`, `mombal` `bbb/pandf_plasma_momentum.m:925` | pre-spec |
 | Viscosity | `cfvisx` `bbb/bbb.v:343`, `cfvisy` `bbb/bbb.v:344` | 1.0 | `calc_plasma_viscosities` | pre-spec |
-| Monte-Carlo neutral coupling | `ismcnon` `bbb/bbb.v:2350` | off | `bbb/ext_neutrals.m`, `initialize_ismcnon` `bbb/pandf_plasma_continuity.m:7` | pre-spec |
+| Monte-Carlo neutral coupling | `ismcnon` `bbb/bbb.v:2353` | off | `bbb/ext_neutrals.m`, `initialize_ismcnon` `bbb/pandf_plasma_continuity.m:7` | pre-spec |
 | Neoclassical transport (NCLASS) | `ncl/ncl.v` | off | `ncl/ncl_driver.m` | pre-spec |
 
 ## Adding a row
