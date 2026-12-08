@@ -463,8 +463,10 @@ iphibcc 	integer /3/	+input #core BC at iy=1 when isnewpot=1;iy=0
 				#those core rows do not depend on phi (T120, T332)
 iphibcwi        integer /0/   +input #=0, d(ey)/dy=0
 				#=1, phi(ix,0) = phintewi*te(ix,0)/ev
-				#=3, d(phi)/dy/phi = 1/lyphi(1)
+				#=3, d(phi)/dy/phi = 1/lyphiix(1,ix)
 				#=4, phi(ix,0)=phiwi(ix) in PF region
+				#PF cells for every isnewpot; core cells
+				#only with isphicore0=1 and isnewpot=1
 iphibcwiix(0:nx+1) _integer +input # pol depend iphibcwi if ispfbcvsix=1
 iphibcwo        integer /0/    +input  #=0, d(ey)/dy=0
 				#=1, phi(ix,ny+1) = phintewi*te(ix,ny+1)/ev

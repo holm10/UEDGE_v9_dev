@@ -2060,6 +2060,19 @@ ccc  - - - - - - - - - - - - - -
             yldot(iv3) = nurlxp*( (phi(ix,1) - phi(ix,0)) -
      .                             0.5*(phi(ix,1) + phi(ix,0))/
      .                              (gyf(ix,0)*lyphiix(1,ix)) )/temp0
+c           PF cells take iphibcwi for every isnewpot, as the outer wall
+c           takes iphibcwo (T123); with isnewpot=1 the block below sets
+c           the same rows again (same gate: phi on at iy = 0 and 1)
+            if (isixcore(ix)==0 .and. isphionxy(ix,1)==1) then
+               if (iphibcwiix(ix) == 0) then
+                  yldot(iv3) = nurlxp*( phi(ix,1) - phi(ix,0) )/temp0
+               elseif (iphibcwiix(ix) == 1) then
+                  yldot(iv3) = nurlxp*
+     .                     (phintewi*te(ix,0)/ev - phi(ix,0))/temp0
+               elseif (iphibcwiix(ix) == 4) then
+                  yldot(iv3) = nurlxp*(phiwi(ix) - phi(ix,0))/temp0
+               endif   # iphibcwiix = 3 is the lyphiix row above
+            endif
             if (isnewpot==-1) then
                if (isixcore(ix)==1) then   # ix is part of the core boundary:
                   ix4 = ixm1(ix,0)
