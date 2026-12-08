@@ -344,7 +344,7 @@ reason = "core ng BC: 0 albedoc, 1 ngcore, 2 gradient length (diffusive gas; xer
 ["bbb.isnicore"]
 values = [0, 1, 2, 3, 5]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab (hydrogen) or write no equation (impurities) (1465; AIUE-273)"
+others = "not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot (1467); other values stop with xerrab in the hydrogen core chain (1467) and, for the impurity slots (isimpon 3-7), in the impurity core chain since T133 (1653) (AIUE-273)"
 reason = "core ni BC: 1 ncore, 0 curcore flux, 2 flux + ncore on ixfixnc..+incixc, 3 const ni + integral flux, 5 lynicore/ncoremin (1465; impurity 3 and 5 are AIUE-261, AIUE-262); AIUE-257 D2"
 
 ["bbb.isupcore"]
