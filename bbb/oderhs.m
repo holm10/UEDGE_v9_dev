@@ -2632,9 +2632,57 @@ ccc
  23   continue
 
 c ... Be sure that algebraic equations (esp. limiter) have large dt
+      call set_dt_algebraic(neq)
+
+      return
+      end
+c-----------------------------------------------------------------------
+      subroutine set_dt_algebraic(neq)
+
+c ... The one copy of the step rule for algebraic rows, called by set_dt
+c ... and get_fnrm (T136, T249). With isbcwdt = 0 every algebraic row
+c ... (iseqalg = 1) gets dtuse = 1e20, so it carries no time step. The
+c ... exception: with islimon .ne. 0 and islbcn = 3 the merged limiter-pair
+c ... ni rows idxn(ix_lim,iy,ifld), iy = 1..min(ny,iy_lims-1), keep the
+c ... differential row's dtuse their caller gave them, which their own
+c ... time term in limiter_patch uses
+c ... (docs/physics_specs/T249-limiter-conservative-pair-bc.md, 3.2).
+c ... Called outside pandf and any parallel region: dtuse is shared.
+
+      implicit none
+
+c ... Input arguments:
+      integer neq      # total number of equations (all grid points)
+
+c ... Common blocks:
+      Use(Dim)            # ny,nisp
+      Use(Share)          # islimon,ix_lim,iy_lims
+      Use(Bcond)          # islbcn
+      Use(UEpar)          # isbcwdt,isnionxy
+      Use(Indexes)        # idxn,iseqalg
+      Use(Time_dep_nwt)   # dtuse
+
+c ... Local variables:
+      integer iv,iy,ifld,iymx
+      real dtkeep(ny,nisp)   # the merged rows' dtuse (islbcn = 3)
+
       if (isbcwdt .eq. 0) then
+        iymx = 0
+        if (islimon.ne.0 .and. islbcn.eq.3) iymx = min(ny, iy_lims-1)
+        do iy = 1, iymx
+          do ifld = 1, nisp
+            if (isnionxy(ix_lim,iy,ifld)*isnionxy(ix_lim+1,iy,ifld)
+     .          .eq.1) dtkeep(iy,ifld) = dtuse(idxn(ix_lim,iy,ifld))
+          enddo
+        enddo
         do iv = 1, neq
           if (iseqalg(iv).eq.1) dtuse(iv) = 1.e20
+        enddo
+        do iy = 1, iymx
+          do ifld = 1, nisp
+            if (isnionxy(ix_lim,iy,ifld)*isnionxy(ix_lim+1,iy,ifld)
+     .          .eq.1) dtuse(idxn(ix_lim,iy,ifld)) = dtkeep(iy,ifld)
+          enddo
         enddo
       endif
 

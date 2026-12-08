@@ -4515,10 +4515,15 @@ c...  Do boundary condition for impurities along ix=nxc
       Use(Imprad)
       Use(Phyvar)
       Use(Coefeq)
+      Use(Rhsides)        # resco (islbcn = 3, T249)
+      Use(Time_dep_nwt)   # dtreal, ylodt, dtuse (islbcn = 3, T249)
+      Use(Comtra)         # fluxfacy (islbcn = 3, T249)
+      Use(MCN_sources)    # cfneutdiv, cfneutdiv_fng (islbcn = 3, T249)
       integer iy, ifld, iv, iv2, iv1, iv3, igsp, ixtl, ixtl1, jz, iimp
      .  nzsp_rt, ixtr, ixtr1, igsp2, ihyd, iimp, nzsp_rt
-      real csfac, totfeex, totfeix, hflux, zflux_chm, eng_sput, 
+      real csfac, totfeex, totfeix, hflux, zflux_chm, eng_sput,
      .  yld96, flx_incid, yld_chm, t0p, t0, vxn, zflux
+      real vpair, ppair, wdiv, nold     # islbcn = 3 (T249)
 
 cc    if (islimon .ne. 0) call subroutine limterbc  #to-be-done subroutine
 cc                                                  #to replace next
@@ -4557,6 +4562,37 @@ ccc islbcn=2:
                   yldot(iv) = nurlxn * (-fnix(ix_lim-1,iy,ifld)
      .                                   +fnix(ix_lim+1,iy,ifld))/
      .                             (sx(ix_lim-1,iy)*n0(ifld)*vpnorm)
+                  yldot(iv2) = nurlxn * (-ni(ix_lim+1,iy,ifld)
+     .                                    +ni(ix_lim,iy,ifld))/
+     .                                                      n0(ifld)
+                elseif (islbcn .eq. 3) then
+ccc islbcn=3: merged-pair particle balance with its time term, tip face
+ccc closed (T249; docs/physics_specs/T249-limiter-conservative-pair-bc.md,
+ccc section 3.1). The pair ix_lim, ix_lim+1 is one control volume V_p:
+ccc P = (resco(ix_lim)+resco(ix_lim+1) + tip add-back)/(V_p*n0), in which
+ccc fnix(ix_lim) cancels. At iy = iy_lims-1 (iy_lims <= ny) the add-back
+ccc removes the radial flux to the limiter's SOL guard cells, which resco
+ccc subtracts (section 2.5). T = (ni - n_old)/(n0*dtuse(iv)) is the row's
+ccc own time term, for isbcwdt = 0 only: the row stays algebraic, set_dt
+ccc keeps a differential row's dtuse on it (set_dt_algebraic), and with
+ccc isbcwdt = 1 add_timestep supplies it (section 3.2). Conditional
+ccc assignments are one-line logical IFs (section 3.3).
+                  vpair = vol(ix_lim,iy) + vol(ix_lim+1,iy)
+                  ppair = resco(ix_lim,iy,ifld) + resco(ix_lim+1,iy,ifld)
+                  if (iy.eq.iy_lims-1 .and. iy_lims.le.ny) then
+                    wdiv = 1.
+                    if (zi(ifld).eq.0.) wdiv = cfneutdiv*cfneutdiv_fng
+                    ppair = ppair + wdiv*fluxfacy*
+     .                      (fniy(ix_lim,iy,ifld) + fniy(ix_lim+1,iy,ifld))
+                  endif
+                  yldot(iv) = ppair/(vpair*n0(ifld))
+                  if (isbcwdt.eq.0 .and. dtreal.lt.1.e15 .and.
+     .                (svrpkg.eq.'nksol' .or. svrpkg.eq.'petsc')) then
+                    nold = ylodt(iv)*n0(ifld)
+                    if (zi(ifld).eq.0. .and. ineudif.eq.3) nold = exp(ylodt(iv))
+                    yldot(iv) = yldot(iv) -
+     .                       (ni(ix_lim,iy,ifld) - nold)/(n0(ifld)*dtuse(iv))
+                  endif
                   yldot(iv2) = nurlxn * (-ni(ix_lim+1,iy,ifld)
      .                                    +ni(ix_lim,iy,ifld))/
      .                                                      n0(ifld)
