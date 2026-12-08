@@ -976,7 +976,6 @@ END SUBROUTINE OMPSplitIndex
     USE Xpoint_indices, ONLY: ixrb, ixlb
     USE Indices_domain_dcl, ONLY: iymnbcl,iymxbcl, ixmnbcl, ixmxbcl
     USE Share, ONLY: isudsym, geometry, islimon, ix_lim, nxc
-    USE Bcond, ONLY: isfixlb
     USE OMPPandf1, ONLY: Nxptchunks, rangechunk, &
     &   rangexptchunk, Nchunks, ivchunk, ivxptchunk, &
     &   Nivxptchunk, Nivchunk

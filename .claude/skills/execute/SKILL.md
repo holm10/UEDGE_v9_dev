@@ -122,6 +122,11 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
   wrong, the whole class counted (every entry the same cause can reach), and where to fix it (this ticket, a new
   ticket). Never offer it as an optional follow-up (AIUE-241: imp7's stored `bbb.newapi` INVALID reason named a
   non-fatal remark; now AIUE-239).
+- When the owner has delegated (they are away and said to move on), an owner stop point in the plan, or a question
+  the bullet above asks at once, becomes a `Findings and decisions` entry `Agent: <decision> (options: …; precedent:
+  …), for owner review`. Gated runs are not held for it, and the final summary lists it for the owner. A loosening
+  (`Test criteria: loosened`), a reference publish, a force push and a merge still wait for the owner (T310: task 5's
+  stop point, decided on T13, T16 and T169's precedent overnight and accepted by the owner the next day).
 - Before a write to a shared system that derives fields from source data (a tier, an owner flag, a type), list the
   derived values next to the source text they came from (the dry run's output) and check them (T31: a Tier read as M
   from "Tier M or L" reached the tracker).
@@ -134,6 +139,12 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
   --format='%h %cs' -- 'docs/*/T<N>-*/record.md'`; a worktree-isolated session runs it as `cd <tracker checkout> &&
   git log …` in a command of its own, as `prime` Step 3 does) and the date of its latest Findings and decisions
   entry, or "none". A shared step without that line is not done (AIUE-253 repeated AIUE-240's miss; T41).
+- After opening the PR (whoever opens it: this skill's runner, or `run-batches`' coordinator), check `gh pr view <n>
+  -R holm10/UEDGE_v9_dev --json isDraft,statusCheckRollup`. If `isDraft` differs from what was asked, run `gh pr
+  ready` (or `gh pr ready --undo` for a draft) or tell the owner. If no `pull_request` run and no `reference guard`
+  check exist after about 5 min, report it as GitHub event lag (the merge stays blocked on the required guard until
+  it runs); an empty commit or a close and reopen only with the owner's agreement (T212: `gh pr create --draft`
+  opened #183 as not a draft, and its events came late; T363).
 - Before a publishing `regenerate-references.yml` dispatch, list the variant ids that are new against the last
   preview replayed on a `--noopt` build (every id of a new family, every id added to an existing family since) and
   replay them: `tests/yldot/tools/variant_tolerances.py replay` from a `--noopt` venv against a host preview of the
@@ -164,6 +175,11 @@ T<N> …` from the worktree) is one commit in the tracker checkout, outside the 
   condition: the natural one, as CI or a user runs it, apart from every perturbed one (a padded environment, a memory
   fill, a hash seed), and says which conditions produced the events (T192's "8 of 1101 runs" all came from runs with a
   padded environment, none from a natural one; T215).
+- An `impact.py` run (`diff`, `switch` or `coverage`) on a throwaway commit or tag of the change (`--change REV`) is
+  redone on a new one after any fix to the tool or to `tests/yldot` during review: the change's Fortran cherry-picked
+  onto the fix commit, since every mode refuses a REV whose `tests/yldot` differs from the working tree's
+  (`make_references.check_tree`: "tests/yldot differs from <sha> (references/ excepted)"). Plan each re-run at
+  300-700 s, by load and `--jobs` (T344: new tags `t344-r2-*`, 301-697 s at `--jobs` 10 or 6; T351).
 
 ### 3. Implement Testing Strategy
 
@@ -205,7 +221,9 @@ Before validating, bring the AI layer's description of the code up to date (`.cl
 
 1. Work through the plan's **AI-layer facts affected** list.
 2. Run `uv run .claude/hooks/check_context_refs.py --changed origin/v9-develop`. Apply `--fix` for moved line numbers. Rewrite stale claims after re-reading the code. Lock with
-   `--update` only once each claim has been checked.
+   `--update` only once each claim has been checked. Check each move marked `check it` (a citation moved by a nearby
+   reference's shift) in the doc diff. A citation followed by `at <sha>` states what a past commit held: the check
+   skips it, and it is never moved by hand (T107-B0 I1-m1: a hand move by the known shift made one false; T392).
 3. New or changed model, switch or default → update the row in `.claude/context/physics-models.md`. New file,
    package or build step → update `.claude/context/architecture.md` (and `CLAUDE.md` if a rule or gotcha changed).
    When the change removes a CI job, step or tool, also grep `CLAUDE.md` and `.claude/context/` for the names it
@@ -214,6 +232,11 @@ Before validating, bring the AI layer's description of the code up to date (`.cl
    Each run-time or result claim written into `CLAUDE.md` or `.claude/context/` cites its evidence: a probe, a run id
    or a file:line. A claim taken from a ticket description or an earlier run that this ticket did not re-check says
    so (presumed, with its source), as `plan-feature` step 7 requires of plans (AIUE-216).
+   Before a fact about git history, data or code goes into a context module, a ticket record or a data entry's text
+   (a change-log `summary`, a reason), run the command that checks it (`git merge-base --is-ancestor`, `git log
+   <a>..<b>`, `git diff <a> <b>`, a grep) and keep that command, or its output, in the probe or the entry (T159-B3:
+   "every commit after the merge base is in HEAD" was false for 112, and a `summary` described one commit, not the
+   difference between its snapshots; both found only in review; T371).
 4. Commit these separately with the trailer `AI-layer: code-facts`. Only `CLAUDE.md` and `.claude/context/` may
    change this way. Skills, agents and hooks never change on a ticket branch.
    Commit the code-facts change before step 4's builds: `serial_check.py` refuses builds older than HEAD, so any

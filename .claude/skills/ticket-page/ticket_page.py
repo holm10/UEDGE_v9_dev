@@ -11,14 +11,17 @@ The tracker is named only in `.claude/tracker.toml`.
   create   T<N>                          the record (Ticket section from the issue), or the existing one's path
   publish  T<N> [--plan F | --rca F]     plan.md / rca.md next to the record, cited by date and sha256
   log      T<N> <Section> <text>         one dated entry in an append-only section (multi-line text is fenced)
-  status   T<N> <Status> [note]          header status, Project Status, issue closed on Committed
+  status   T<N> <Status> [note]          header status, Project Status, issue closed on Committed (refused
+                                         without a final conclusion)
+  conclude T<N> --file F [--pending]     the Resolution (T401): an issue comment and the record's `## Conclusion`
   progress T<N> <text>                   one line in the epic's progress.md
   sanitize [--max-chars N]               stdin -> stdout: local paths masked, secret-like strings refused
 Global options (before the command): --caller <skill> (shown in the entry), --repo, --tracker-dir, --date.
 
 Exit codes: 0 ok (a failed fetch or push is reported; the commit stays and the next call pushes it); 1 refused
-(secret-like string, over --max-chars); 2 could not run (bad key, section or status, two records, a dirty checkout or
-one on another branch, a rebase conflict, a retired subcommand, any other error).
+(secret-like string, over --max-chars or the Resolution's cap); 2 could not run (bad key, section or status, two
+records, a dirty checkout or one on another branch, a rebase conflict, a retired subcommand, a Resolution without
+one of its fields, Committed without a final conclusion, any other error).
 """
 import argparse
 import fcntl
@@ -40,6 +43,11 @@ STATUSES = {"Planned": "To Do", "Backfilled": "To Do", "Planning": "In Progress"
             "Approved": "In Review", "Escalated": "In Progress", "Committed": "Done"}
 RETIRED = ["find", "ticket", "render", "verify", "extract-plan"]
 AGENT = "_Posted by an agent through the owner's account._"
+# The Resolution's fields, one bullet `- **<field>:**` each (T401; the form of the comments backfilled by hand on
+# T107's tickets, 2026-12-07)
+FIELDS = ["Problem", "Fix", "Decisions", "Results moved", "Verification", "Deferred", "Commit / PR"]
+CONCLUSION_MAX = 8000  # characters of a Resolution's body: a summary of the record, not a copy of it
+PENDING = "pending merge"
 
 # (name, pattern). Only the name is ever printed, never the match.
 SECRET_PATTERNS = [
@@ -329,6 +337,38 @@ def add_entry(text, section, item):
     return "\n".join(lines) + "\n"
 
 
+def conclusion_span(lines):
+    """(start, end) of the record's `## Conclusion` section (the last such heading outside fences), or None."""
+    heads = [i for i, (ln, f) in enumerate(zip(lines, fenced(lines)[0])) if not f and ln.startswith("## ")]
+    hits = [i for i in heads if lines[i] == "## Conclusion"]
+    if not hits:
+        return None
+    return hits[-1], next((i for i in heads if i > hits[-1]), len(lines))
+
+
+def conclusion_headline(text):
+    """The first non-empty line of the record's `## Conclusion` (its `**Resolution** (…)` headline), or None."""
+    lines = text.split("\n")
+    span = conclusion_span(lines)
+    return next((ln for ln in lines[span[0] + 1:span[1]] if ln.strip()), None) if span else None
+
+
+def set_conclusion(text, block):
+    """The record with `## Conclusion` holding `block`: replaced where it is, else inserted before the record's own
+    `## Progress` (after the Ticket section). A summary, not a log: earlier versions stay in git and on the issue."""
+    lines = text.rstrip("\n").split("\n")
+    new = ["## Conclusion", "", *block.split("\n"), ""]
+    span = conclusion_span(lines)
+    if span:
+        lines[span[0]:span[1]] = new
+    else:
+        heads = [i for i, (ln, f) in enumerate(zip(lines, fenced(lines)[0])) if not f and ln == "## Progress"]
+        if not heads:
+            die("the record has no '## Progress' section")
+        lines[heads[-1]:heads[-1]] = new
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
 def set_row(text, row, value):
     cell = one_line(value).replace("|", "\\|")
     new, n = re.subn(rf"^\| {re.escape(row)} \|.*\|$", lambda m: f"| {row} | {cell} |", text, count=1, flags=re.M)
@@ -410,6 +450,11 @@ def cmd_status(a, t, n):
     note = one_line(clean(" ".join(a.note), a))
     t.pull()
     rec = need_record(t, n)
+    if a.status == "Committed":  # a closed ticket says on its issue how it was resolved (T401)
+        head = conclusion_headline(rec.read_text())
+        if not head or head.endswith(f", {PENDING})"):
+            die(f"T{n} has no final conclusion{f' (only one {PENDING})' if head else ''}; nothing written. Run "
+                f"`conclude T{n} --file <md>` (without --pending) first, then `status T{n} Committed` (T401)")
     text = set_row(rec.read_text(), "Status", a.status + (f" ({note})" if note else ""))
     text = add_entry(text, "Progress", entry(t.today, a.caller, f"status {a.status}" + (f": {note}" if note else "")))
     sha = write_record(t, rec, text, f"T{n} status: {a.status}")
@@ -420,6 +465,29 @@ def cmd_status(a, t, n):
     elif a.status == "Escalated":
         gh("issue", "comment", str(n), "-R", t.slug, "--body", what)
     print(f"ticket_page: status {a.status} ({sha}); Project Status {STATUSES[a.status]}")
+
+
+def cmd_conclude(a, t, n):
+    body = demote(clean(Path(a.file).read_text(), a)).strip()
+    lines = body.split("\n")
+    outside = [ln for ln, f in zip(lines, fenced(lines)[0]) if not f]
+    missing = [f for f in FIELDS if not any(ln.startswith(f"- **{f}:**") for ln in outside)]
+    if missing:
+        die("the Resolution lacks the field(s) " + ", ".join(missing) + "; one bullet each, `- **<field>:** …`, "
+            "outside code fences: " + ", ".join(FIELDS) + " (write `none` where there is nothing)")
+    if len(body) > CONCLUSION_MAX:
+        die(f"the Resolution is {len(body)} characters, over the cap of {CONCLUSION_MAX}; summarise (the record "
+            "holds the detail)", 1)
+    head = f"**Resolution** ({t.today}{', ' + PENDING if a.pending else ''})"
+    t.pull()
+    rec = need_record(t, n)
+    text = set_conclusion(rec.read_text(), f"{head}\n{body}")
+    text = add_entry(text, "Progress", entry(t.today, a.caller,
+                                             f"conclusion posted{f' ({PENDING})' if a.pending else ''}."))
+    sha = write_record(t, rec, text, f"T{n} conclude" + (f" ({PENDING})" if a.pending else ""))
+    gh("issue", "comment", str(n), "-R", t.slug, "--body",
+       f"{head}\n{body}\n\nRecord: `{rec.relative_to(t.dir)}`. {AGENT}")
+    print(f"ticket_page: conclusion posted{f' ({PENDING})' if a.pending else ''} ({sha})")
 
 
 def cmd_progress(a, t, n):
@@ -445,7 +513,7 @@ def main():
     ap.add_argument("--date", help="entry date (default: today)")
     ap.add_argument("--caller", default="agent", help="the skill or person writing (shown in the entry)")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("create", "publish", "log", "status", "progress"):
+    for name in ("create", "publish", "log", "status", "conclude", "progress"):
         p = sub.add_parser(name)
         p.add_argument("key")
         if name == "publish":
@@ -458,6 +526,9 @@ def main():
         elif name == "status":
             p.add_argument("status")
             p.add_argument("note", nargs="*")
+        elif name == "conclude":
+            p.add_argument("--file", required=True, help="the Resolution's bullets (SKILL.md → Calls)")
+            p.add_argument("--pending", action="store_true", help="provisional, at APPROVE: marked 'pending merge'")
         elif name == "progress":
             p.add_argument("text", nargs="+")
     p = sub.add_parser("sanitize")

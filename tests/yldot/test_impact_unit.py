@@ -2237,3 +2237,157 @@ def test_derived_when_check_names_only_yldot():
     assert r["verdict"] == "expected" and r["derived"] == ["timestep flag difference: te[1]"]
     r = eqoff("bbb.istepfc=4", flag=FLAG_TE)
     assert r["verdict"] == "unexpected" and "a part Check does not name" in r["problems"][0]["text"]
+
+
+# ---------------------------------------------------------------- T399: a covered family (`<family>: none`)
+COV = {"Families": "fa, fb", "Blocks": ["fa: primary te[1]", "fb: none"]}
+
+
+def test_covered_parses():
+    d = decls(block(**COV))[0]
+    assert refused(block(**COV)) == []
+    assert d.covered == ["fb"] and d.covered_in == {"yldot": ["fb"]} and "fb" not in d.blocks["yldot"]
+    assert d.active("fa") and not d.active("fb") and not d.active("fc")
+    assert d.summary()["covered"] == ["fb"]
+    # Flag blocks takes it too (a declaration whose Check names only the flag difference has no Blocks key)
+    flag = block(Check="flag difference", Blocks=None, Families="fa, fb",
+                 **{"Flag blocks": ["fa: primary te[1]", "fb: none"]})
+    assert refused(flag) == [] and decls(flag)[0].covered == ["fb"]
+    # without the entry the family is refused as before
+    assert any("fb has no entry" in p for p in refused(block(Families="fa, fb")))
+
+
+@pytest.mark.parametrize("over, match", [
+    ({"Blocks": ["fa: primary te[1]", "fb: none"]}, "Blocks: fb is not in Families"),
+    ({"Families": "fa, fb", "Check": "yldot, flag difference", "Blocks": ["fa: primary te[1]", "fb: none"],
+      "Flag blocks": ["fa: primary te[1]", "fb: primary te[1]"]}, "fb is covered (`fb: none`) but has blocks"),
+    ({"Families": "fa, fb", "Check": "yldot, flag difference", "Blocks": ["fa: primary te[1]", "fb: primary ni[1]"],
+      "Flag blocks": ["fa: primary te[1]", "fb: none"]}, "fb is covered (`fb: none`) but has blocks"),
+    ({**COV, "Variant": ["fa: bbb.istepfc=4", "fb: bbb.istepfc=4"]}, "Variant: fb is covered"),
+    ({**COV, "Variant blocks": ["fb bbb.istepfc=4: ti[1]"]}, "Variant blocks fb bbb.istepfc=4: fb is covered"),
+    ({**COV, "Cells": ["fb: te[1] (1,1)"]}, "Cells fb: te[1] is not a primary block"),
+    ({**COV, "Intermediate": "resee; fb: none (owner, 2026-12-07, why)"}, "exception for fb, which is covered"),
+    ({**COV, "Accepted": ["fb ti[1] (owner, 2026-12-07, why)"]}, "Accepted fb ti[1]: fb is covered"),
+    ({**COV, "Accepted": ["fb defaults yldot ti[1] (owner, 2026-12-07, why)"]},
+     "Accepted fb defaults yldot ti[1]: fb is covered"),
+    ({"Families": "fa, fb", "Blocks": ["fa: none", "fb: none"]}, "no primary block in any family"),
+])
+def test_covered_refusals(over, match):
+    found = refused(block(**over))
+    assert any(match in p for p in found), found
+
+
+@pytest.mark.parametrize("entries, match", [
+    (["fa: primary te[1]", "fb: none", "fb: none"], "Blocks: family fb twice"),
+    (["fa: primary te[1]", "fa: none"], "Blocks: family fa twice"),
+    (["fa: primary te[1]", "fb: none; coupled ti[1]"], "need `<family>: primary"),
+    (["fa: primary te[1]", "fb: None"], "need `<family>: primary"),
+])
+def test_covered_malformed(entries, match):
+    with pytest.raises(ValueError, match=match):
+        decls(block(Families="fa, fb", Blocks=entries))
+
+
+def test_covered_bare_variant_skips_it():
+    d = decls(block(**COV, Variant=["bbb.istepfc=4"]))[0]
+    assert d.variant == {"fa": "bbb.istepfc=4"} and d.base("fb") == "defaults"
+    assert refused(block(**COV, Variant=["bbb.istepfc=4"])) == []
+
+
+@pytest.mark.parametrize("runs, verdict, text", [
+    ({"defaults": QUIET}, "expected", None),  # no primary: a quiet covered family is no miss
+    ({"defaults": run(yldot=TE)}, "unexpected", "te[1] fired in a covered family (`fb: none`, a negative control)"),
+    ({"defaults": QUIET, "bbb.istepfc=4": run(("steady",), yldot=TE)}, "unexpected", "in a covered family"),
+    ({"defaults": run(flag=TE)}, "unexpected", "in a covered family"),  # a part Check does not name
+    ({"defaults": QUIET, "bbb.fdttexy": run(("timestep",), flag=FLAG_TE)}, "unexpected", "in a covered family"),
+])
+def test_covered_judged_as_negative_control(runs, verdict, text):
+    r = judged(block(**{**COV, "Blocks": ["fa: primary te[1]; coupled ti[1]", "fb: none"]}), "fb", runs)
+    assert r["verdict"] == verdict and r["base"] == "defaults"
+    found = [p["text"] for x in r["runs"].values() for p in x["problems"]]
+    assert all(p["kind"] != "missed" for x in r["runs"].values() for p in x["problems"])
+    assert all(x["derived"] == [] and not x["base"] for x in r["runs"].values())
+    if text:
+        assert any(text in t for t in found), found
+    else:
+        assert found == []
+
+
+def test_covered_same_as_outside_families():
+    """The covered family is judged as a family outside Families; the family with blocks as before."""
+    fired = {"defaults": run(yldot=dict(TE, **{"ni[1]": [[1, 1]]}))}
+    cov = judged(block(**COV), "fb", fired)
+    out = judged(block(), "fb", fired)
+    assert cov["verdict"] == out["verdict"] == "unexpected"
+    assert [p["block"] for p in cov["runs"]["defaults"]["problems"]] == \
+        [p["block"] for p in out["runs"]["defaults"]["problems"]]
+    assert judged(block(**COV), "fa", {"defaults": run(yldot=TE)})["verdict"] == "expected"
+    assert judged(block(**COV), "fa", {"defaults": QUIET})["verdict"] == "missed"
+
+
+def test_covered_guard_missed_and_markdown():
+    d = decls(block(**COV))[0]
+    fa = impact.judge(d, "fa", {"defaults": run(yldot=TE)}, {"defaults": run()})
+    fb = {"base_verdict": "excluded"}
+    assert impact.guard_missed(d, {"fa": fa, "fb": fb}) is None  # fb has no primary: never required
+    assert impact.guard_missed(d, {"fa": {"base_verdict": "excluded"}, "fb": fb})
+    fb = impact.judge(d, "fb", {"defaults": QUIET}, {"defaults": run()})
+    md = impact.markdown(d, {"fa": fa, "fb": fb}, {"base": "b" * 40, "change": "c" * 40})
+    assert "declared families fa, fb (covered, judged as negative controls: fb)" in md
+    assert "declared families fa;" in impact.markdown(decls(block())[0], {"fa": fa}, {})
+
+
+def test_covered_coverage_scope_and_passes(tmp_path):
+    ds = decls(block(**COV))
+    assert impact.coverage_scope(ds) == ["fa", "fb"]
+    ids = {"fa": ["bbb.inert"], "fb": ["bbb.inert"]}
+    passes = impact.coverage_passes(ds, fx(), ids, {}, tmp_path, 2, weight=lambda f: 1)
+    assert [(p["name"], p["families"]) for p in passes] == [("diff", ["fa", "fb"])]
+    assert {t[0] for t in passes[0]["tasks"]} == {"fa", "fb"}
+    g1 = block(Guard="bbb.cfnew=1", **COV)
+    g2 = block(Guard="bbb.cfold=1", Families="fa", Blocks=["fa: primary ti[1]"])
+    every = block(Guard="all", **{**COV, "Blocks": ["fa: primary te[1], ti[1]", "fb: none"]})
+    assert impact.problems(decls(g1, g2, every), fx()) == []
+    passes = impact.coverage_passes(decls(g1, g2, every), fx(), ids, {}, tmp_path, 2, weight=lambda f: 1)
+    assert [(p["name"], p["families"]) for p in passes] == [
+        ("guards off", ["fa", "fb"]), ("bbb.cfnew=1", ["fa", "fb"]), ("bbb.cfold=1", ["fa"]), ("all", ["fa", "fb"])]
+    # Guard: all must list a guard's covered family, as any of its families
+    lacking = block(Guard="all", Families="fa", Blocks=["fa: primary te[1], ti[1]"])
+    assert any("lacks bbb.cfnew=1's families ['fb']" in p for p in impact.problems(decls(g1, g2, lacking), fx()))
+
+
+def test_covered_union():
+    g1 = block(Guard="bbb.cfnew=1", **COV)
+    g2 = block(Guard="bbb.cfold=1", Families="fa, fb", Blocks=["fa: primary ti[1]", "fb: none"])
+    g3 = block(Guard="bbb.istepfc=4", Families="fb", Variant=["fb: bbb.inert"], Blocks=["fb: primary up[1]"])
+    u = impact.union(decls(g1, g2), "12")
+    assert u.covered == ["fb"] and not u.active("fb") and "fb" not in u.blocks["yldot"]
+    u = impact.union(decls(g1, g3), "13")  # covered by one guard, blocks in the other: judged by those blocks
+    assert u.covered == [] and u.active("fb") and u.blocks["yldot"]["fb"] == {"primary": ["up[1]"], "coupled": []}
+    assert u.variant == {"fb": "bbb.inert"}  # the covering guard adds no base
+
+
+def test_covered_regen(manifest):
+    text = block(Guard="bbb.istepfc=4", Families="d_only, ortho", Blocks=["d_only: primary te[1]", "ortho: none"])
+    before = {"d_only": manifest(), "ortho": manifest()}
+    quiet = {"d_only": moved(manifest(), "steady/default", "timestep/default"), "ortho": manifest()}
+    _, res, nc, code = regen(text, before, quiet)
+    assert code == 0 and res["ortho"]["missed"] == [] and res["ortho"]["unexpected"] == []  # no base entry required
+    after = dict(quiet, ortho=moved(manifest(), "steady/default"))
+    _, res, _, code = regen(text, before, after)
+    assert code == 3 and "in a covered family (`ortho: none`" in res["ortho"]["unexpected"][0]
+    accepted = block(Guard="bbb.istepfc=4", Families="d_only, ortho", Blocks=["d_only: primary te[1]", "ortho: none"],
+                     Accepted=["ortho:steady/default (owner, 2026-12-07, why)"])
+    assert regen(accepted, before, after)[3] == 0  # an item acceptance passes, as for any negative control
+    _, _, nc, _ = regen(text, before, {"d_only": quiet["d_only"]})
+    assert not any("ortho" in x and "declared family" in x for x in nc)
+    md = impact.regen_markdown(decls(text)[0], res, [], [], {"before": "b", "after": "a"})
+    assert "| ortho | covered |" in md
+    assert "declared families d_only, ortho (covered, judged as negative controls: ortho)." in md
+
+
+def test_covered_base_is_the_defaults_even_with_a_variant():
+    """A per-family Variant naming a covered family is refused by parse; judge still never uses it as a base."""
+    text = block(**COV, Variant=["fa: bbb.istepfc=4", "fb: bbb.istepfc=4"])
+    r = judged(text, "fb", {"defaults": QUIET, "bbb.istepfc=4": run(("steady",))})
+    assert r["base"] == "defaults" and not any(x["base"] for x in r["runs"].values())

@@ -399,7 +399,14 @@ cc               uu(ix,iy,iigsp) = uug(ix,iy,igsp)
             end if
          enddo
 cfw ----   If doing only the outer half we want this boundary condition:
-         if (iy.le.iysptrx2(1) .and. isfixlb(1).eq.2) uug(ixpt2(1),iy,igsp) = 0
+         if (iy.le.iysptrx2(1) .and. ixpt2(1).ge.0 .and.
+     .       (isfixlb(1).eq.2 .or. (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)))
+     .      uug(ixpt2(1),iy,igsp) = 0
+cfw ----   and its mirror on the right (tracker T301); a half slab with a core
+cfw ----   closes its cut for every isfix value (tracker T230):
+         if (iy.le.iysptrx1(1) .and. ixpt1(1).ge.0 .and.
+     .       (isfixrb(1).eq.2 .or. (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)))
+     .      uug(ixpt1(1),iy,igsp) = 0
       enddo
 
 c **- loop for uu just as in the previous version - needed for correct Jac?
@@ -986,7 +993,14 @@ c --------------- transfer inertial gas velocities to neutral ion species
           endif
         enddo
 cfw ----   If doing only the outer half we want this boundary condition:
-        if(iy.le.iysptrx2(1).and.isfixlb(1).eq.2) uug(ixpt2(1),iy,igsp)=0
+        if (iy.le.iysptrx2(1) .and. ixpt2(1).ge.0 .and.
+     .      (isfixlb(1).eq.2 .or. (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)))
+     .     uug(ixpt2(1),iy,igsp) = 0
+cfw ----   and its mirror on the right (tracker T301); a half slab with a core
+cfw ----   closes its cut for every isfix value (tracker T230):
+        if (iy.le.iysptrx1(1) .and. ixpt1(1).ge.0 .and.
+     .      (isfixrb(1).eq.2 .or. (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)))
+     .     uug(ixpt1(1),iy,igsp) = 0
       enddo
 
 c **- loop for uu just as in the previous version - needed for correct Jac?
@@ -1418,7 +1432,14 @@ cc               uu(ix,iy,iigsp) = uug(ix,iy,igsp)
             end if
          enddo
 cfw ----   If doing only the outer half we want this boundary condition:
-         if (iy.le.iysptrx1(1).and.isfixlb(1).eq.2) uug(ixpt2(1),iy,igsp) = 0
+         if (iy.le.iysptrx1(1) .and. ixpt2(1).ge.0 .and.
+     .       (isfixlb(1).eq.2 .or. (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)))
+     .      uug(ixpt2(1),iy,igsp) = 0
+cfw ----   and its mirror on the right (tracker T301); a half slab with a core
+cfw ----   closes its cut for every isfix value (tracker T230):
+         if (iy.le.iysptrx1(1) .and. ixpt1(1).ge.0 .and.
+     .       (isfixrb(1).eq.2 .or. (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)))
+     .      uug(ixpt1(1),iy,igsp) = 0
       enddo
 
 c **- loop for uu just as in the previous version - needed for correct Jac?
@@ -1767,7 +1788,14 @@ c --------------- velocity to the "ion" species containing the neutrals
             end if
           end do
 cfw ----   If doing only the outer half we want this boundary condition:
-         if (iy.le.iysptrx1(1).and.isfixlb(1).eq.2) uug(ixpt2(1),iy,igsp) = 0
+         if (iy.le.iysptrx1(1) .and. ixpt2(1).ge.0 .and.
+     .       (isfixlb(1).eq.2 .or. (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)))
+     .      uug(ixpt2(1),iy,igsp) = 0
+cfw ----   and its mirror on the right (tracker T301); a half slab with a core
+cfw ----   closes its cut for every isfix value (tracker T230):
+         if (iy.le.iysptrx1(1) .and. ixpt1(1).ge.0 .and.
+     .       (isfixrb(1).eq.2 .or. (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)))
+     .      uug(ixpt1(1),iy,igsp) = 0
         end do
 
 c ... For nonorthogonal mesh and diffusive neutrals, limit fngy for pump out

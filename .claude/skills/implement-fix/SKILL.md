@@ -113,7 +113,7 @@ add tests for the fix here, except for a refusal or a guard (an `xerrab` on a co
 goes with the fix, in `tests/yldot/` (owner, AIUE-225: test the condition), as a test file, not a new family or an
 intake ticket. A new or edited test file is a loosening for the reference guard: declare `Test criteria: changed` and `Test criteria: loosened` (T226's PR #149). A case that can hang
 runs in a child process under a hard timeout, since a Fortran hang never returns to Python
-(`tests/yldot/test_setup_refusals.py:52`; T226, T232). Record in the report the exact case (input deck/script and settings) that reproduces the
+(`tests/yldot/test_setup_refusals.py:136`; T226, T232). Record in the report the exact case (input deck/script and settings) that reproduces the
 bug, and, when a yldot family or variant shows it, the family, configuration and variant id. A case no family covers
 becomes its own intake ticket (a new family), not part of the fix.
 
@@ -152,9 +152,13 @@ in the PR description; post it on the issue only when the user asks.
 ## 5b. Ticket record after the commit
 
 With a tracker key, after the fix is committed: `ticket-page T<N> progress "committed <sha>"` and `ticket-page T<N>
-log Progress "Committed <sha>: <subject>"`. After the merge: `ticket-page T<N> status Committed <merge sha>` (Project
-Done, issue closed). If this skill runs as a subagent, it runs in the issue's explicit worktree (never an Agent
-`isolation: "worktree"` one) and reports any `push failed` line a call printed.
+log Progress "Committed <sha>: <subject>"`. The provisional Resolution was posted at the APPROVE (the review loop's
+step 3, `conclude --pending`); the commit's sha goes into the Commit / PR line of its draft
+`.claude/work/<KEY>/conclusion-T<N>.md`. After the merge: the final Resolution, `ticket-page T<N> conclude --file
+<the draft, with the PR and merge commit>` (no `--pending`), then `ticket-page T<N> status Committed <merge sha>`
+(Project Done, issue closed; refused without that final conclusion, T401). If this skill runs as a subagent, it runs
+in the issue's explicit worktree (never an Agent `isolation: "worktree"` one) and reports any `push failed` line a
+call printed.
 
 ## 6. Process lessons
 

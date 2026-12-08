@@ -119,7 +119,7 @@ in the fields you use (no paraphrase; avatar and `url` fields of authors may be 
 | `project-items.json` | the Project items of the epic and its sub-issues (and the PRs added to the Project): item id, issue number, Status, Tier, `Jira key`; plus the Status field id and its Done option id |
 | `tracker-files.txt` | the commit read (`origin/main` sha) and the `ls-tree` listing of the epic directory and of every record directory read from outside it, with each file's last commit (`git -C <T> log -1 --format='%h %ad' origin/main -- <path>`) |
 | `tracker-epic.md`, `tracker-breakdown.md`, `tracker-progress.md` | the epic documents as read |
-| `tracker-records.md` | per ticket record: its path, the header, the Ticket section and the four log sections verbatim (Progress, Validation, Reviews, Findings and decisions). `plan.md`/`rca.md` are left out unless a criterion depends on them (then quote the part used): record the publish date and sha256 the header cites |
+| `tracker-records.md` | per ticket record: its path, the header, the Ticket section, the `## Conclusion` (T401) if there is one, and the four log sections verbatim (Progress, Validation, Reviews, Findings and decisions). `plan.md`/`rca.md` are left out unless a criterion depends on them (then quote the part used): record the publish date and sha256 the header cites |
 | `prs.json` | the public PRs the records and comments name: `gh pr view <N> -R <pub> --json number,title,state,headRefName,baseRefName,mergeCommit,mergedAt,url`. A public PR is one written `<pub>#<N>` or a PR URL of `<pub>`, or one in a record's `PR` row. A bare `#<N>` or `PR #<N>` next to a public merge commit or branch (a `Committed` entry, a `(commit)` progress line) is checked against both repos (`gh pr view <N> -R <pub>`, `gh issue view <N> -R <o>/<r>`) and taken as the one whose merge commit or branch matches; any other bare number is the tracker's own issue or PR |
 | `snapshot.md` | header: UTC time of the gather; the tracker commit read; `origin/v9-develop` sha; a legacy planning branch tip, if one exists; every ticket branch, merge commit or prototype worktree with its tip and `git status --short` line count; each issue's `updatedAt` |
 
@@ -321,6 +321,11 @@ Then list everything that is not done (the **open items**):
 
 - each gating criterion whose class is not Met or Superseded, with its class and the missing part;
 - children that are still open or whose Project Status is not Done;
+- closed children without a Resolution (T401): no final `## Conclusion` in the record (none, or only one headed
+  `pending merge`) and no issue comment starting `**Resolution**` that is not marked `pending merge`
+  (`tracker-records.md`, `issue-comments.md`), one line each; the fix
+  is `ticket-page conclude T<N> --file <md>` after the fact (the owner may instead accept the gap, e.g. for tickets
+  closed before 2026-12-07);
 - ticket work not merged into `v9-develop` (and branches with commits but no PR);
 - reviews not ending in APPROVE, and approvals given only on an owner override;
 - unreviewed post-APPROVE changes (the third class above);

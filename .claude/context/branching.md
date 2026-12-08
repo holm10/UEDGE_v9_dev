@@ -161,8 +161,9 @@ move the same reference families share one CI cycle and one regeneration.
 - Every ticket keeps its own record: the batch, branch and PR in its header (by hand, `ticket-page` → Process) and its
   own Findings and decisions, Validation and Reviews entries.
 - A batch is never stacked and is not an integration branch. Batches that share source files or regenerated families
-  are ordered; the one that merges second rebases onto the other's merge and regenerates the families they share on
-  top of it (`run-batches` → Events).
+  are ordered; the one that merges second rebases onto the other's merge, or merges `origin/v9-develop` in once the
+  other has merged (Updating a branch, below), and regenerates the families they share on top of it (`run-batches` →
+  Events).
 - `run-batches T<E>` starts the approved batches, staggers them around the shared regeneration queue and the owner's
   gates, and resumes from the records (T338).
 - **On a batch branch** the pipeline skills take the batch key `T<E>-B<k>` (working folder `.claude/work/T<E>-B<k>/`),
@@ -174,6 +175,20 @@ move the same reference families share one CI cycle and one regeneration.
   moved entries; the review loop reviews the batch's whole diff once and logs each round to every ticket. The
   epic's `progress.md` gets one line per batch event, written through the batch's first ticket. `commit` → The pull
   request description adds the ticket table.
+
+**Updating a branch by merging v9-develop in (T404).** A ticket or batch branch (or an AI-layer branch) that is
+behind may take `v9-develop` by merging it instead of rebasing, which needs no force-push: `git fetch origin`,
+`git merge --no-ff --no-commit origin/v9-develop`, resolve any conflict and `git add` it, then `git commit
+--no-edit`. The branch policy judges that commit by its **result against `origin/v9-develop`** (`git diff --cached
+origin/v9-develop`), not by the skills, hooks or product files `v9-develop` brought in: allowed when what the branch
+then carries is allowed for its class. On a ticket branch, a `CLAUDE.md` or `.claude/context/` file in that result
+needs the code-facts trailer in the command, in `MERGE_MSG`, or in one of the branch's own commits (`git log
+origin/v9-develop..HEAD`, the text `--range` searches), so after an earlier code-facts commit a conflict resolution
+may change those files too, as `--range` and CI already allow. The rule holds only when every `MERGE_HEAD` commit is in
+`origin/v9-develop`, so fetch first: a merge of anything else (a parent ticket or batch branch, an AI-layer branch, a
+local `v9-develop` ahead of `origin`) is checked like a normal commit, its staged set against `HEAD`, as before. Use
+`--no-commit`: a `git merge` that completes without conflicts makes its commit itself, which the hook (it matches
+`git commit` only) never sees; CI's range check still does.
 
 **Stacked tickets.** A ticket that depends on an unmerged ticket branches from that ticket's branch, and its PR
 targets that branch. After the parent merges, rebase it onto `v9-develop` (`git rebase --onto v9-develop <parent>`).
@@ -205,6 +220,9 @@ Run `git worktree add` from the main checkout (the first line of `git worktree l
 path is relative to the current directory, and from inside a ticket worktree `../uedge-wt/<KEY>` lands in
 `uedge-wt/uedge-wt/<KEY>` (AIUE-217).
 
+- **Every worktree that runs UEDGE cases sits under `../uedge-wt/`**, throwaway ones (a probe's, a reviewer's, a
+  rehearsal's) included, never in the session scratchpad: UEDGE's rate paths are 120 characters, and a deep path
+  fails the yldot suite and `serial_check.py` (`uedge-gotchas.md` → Test tooling; T267, T355).
 - **Give each worktree its own virtualenv.** Two worktrees that install into the same env overwrite each other's
   `uedge` build, and the tests then run the wrong code.
 - **Ticket work always runs in an explicit worktree** (`git worktree add … ../uedge-wt/<KEY>`, above), also when a
@@ -218,8 +236,9 @@ path is relative to the current directory, and from inside a ticket worktree `..
   as `plan-feature` → `execute` (not `end-to-end-feature`) runs `execution-report` and `system-review` before its
   worktree is removed, while `.claude/work/<KEY>/` still holds the plan; for an S ticket only when the run diverged
   (as `end-to-end-feature` Step 5). AIUE-161's retrospective had to read its plan back from the archived Confluence ticket page.
-  For a tracker ticket, after the PR merges: `ticket-page T<N> status Committed <merge sha>` (Project Status Done,
-  issue closed), then remove the worktree. The owner's merge is the confirmation, so a ticket's Done needs no extra
+  For a tracker ticket, after the PR merges: the final Resolution, `ticket-page T<N> conclude --file <md>` (T401), then
+  `ticket-page T<N> status Committed <merge sha>` (Project Status Done, issue closed; refused without that
+  conclusion), then remove the worktree. The owner's merge is the confirmation, so a ticket's Done needs no extra
   question, unlike `close-epic`'s for an epic, which never closes the children itself (AIUE-201; `plan-feature`
   Phase 6 moves it to In Progress). Jira takes no writes: no Jira ticket was In Progress at the archive export (0 of
   317, 2026-11-20, T164).
@@ -285,7 +304,9 @@ bash .claude/hooks/test_change_kind.sh                    # after changing chang
 
 Exit 0 means clean, 1 means violations (printed with the offending paths), 2 means the check couldn't run.
 `--staged` can't see the commit message: `CLAUDE.md` or `.claude/context/` on a ticket branch gets a `NOTE:` (exit 0)
-and the trailer is checked on `git commit`; `--staged --message "<message>"` checks it now.
+and the trailer is checked on `git commit`; `--staged --message "<message>"` checks it now. While a merge of
+`origin/v9-develop` is being concluded, `--staged` checks the merge's result against `origin/v9-develop` and says so,
+as the hook does (Updating a branch by merging v9-develop in, above).
 
 `--range` also checks the **PR size budget** and prints `WARNING: PR size budget …` lines (never a failure): more
 than 40 added files or 3,000 added lines outside product source and tests, any added file over 1 MB, or data-like
