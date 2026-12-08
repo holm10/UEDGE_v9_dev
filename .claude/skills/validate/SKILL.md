@@ -21,8 +21,15 @@ Fast iteration).
 (step 0) is `process` and none is a script (`*.py`, `*.sh`), a hook, a test or a workflow, i.e. Markdown and config
 only, steps 1-3 and 3b report `n/a (process-only diff)` and steps 4-6 are skipped as usual: no build or yldot run can
 see the change. Step 0 still runs. A diff that changes a hook or helper script runs that script's tests instead of steps 1-3
-(`.claude/hooks/README.md` names each hook's test; the `ticket-page` skill has `selftest.sh`), and a workflow change is
-judged by its CI run on the PR.
+(`.claude/hooks/README.md` names each hook's test; the `ticket-page` skill has `selftest.sh`).
+
+**Scope of a workflow-only diff** (T212, T362). A diff that changes `.github/workflows/*` files (the process
+`claude-*.yml` ones included) and otherwise only files the process-only scope allows (no product source, `setup.py`,
+`pyproject.toml`, `tests/`, script or hook) also skips steps 1-3 and 3b locally: no local build or suite runs a
+workflow. It is judged by actionlint (`uvx --from actionlint-py actionlint <file>` from the worktree root, exit 0)
+and by the workflow's CI run on the PR, whose result the report quotes; step 0 still runs, and steps 4-6 are skipped
+as usual. The Build, Smoke, yldot and Compat data lines read `n/a (workflow-only diff: actionlint exit <code>, CI run
+<id>)`.
 
 ## 0. Branch hygiene
 
@@ -73,12 +80,13 @@ install mode"). A venv with none of them installed yet: `pip install "forthon>=0
 - List any **new** `-Wconversion` / implicit-typing warnings in files you touched.
 
 **An earlier build counts** for steps 1-2 when it is this step's build and nothing it installs changed since (a
-tests-only or docs diff; T171: T18 and T27 decided it by hand). Read its installed record, without importing uedge:
+tests-only, `docs/` or `doc/` diff, neither installed; T171: T18 and T27 decided it by hand; `doc/` T354). Read its
+installed record, without importing uedge:
 
 ```bash
 python -c "import json, importlib.util, pathlib; p = pathlib.Path(importlib.util.find_spec('uedge').origin).parent / '_build_info.json'; i = json.loads(p.read_text()); print(i['git_sha'], i['git_dirty'], i['options'])"
-git diff --name-only <git_sha> -- . ':!tests' ':!.claude' ':!CLAUDE.md' ':!docs'
-git ls-files -o --exclude-standard -- . ':!tests' ':!.claude' ':!CLAUDE.md' ':!docs'
+git diff --name-only <git_sha> -- . ':!tests' ':!.claude' ':!CLAUDE.md' ':!docs' ':!doc'
+git ls-files -o --exclude-standard -- . ':!tests' ':!.claude' ':!CLAUDE.md' ':!docs' ':!doc'
 ```
 
 It counts only when all of these hold; otherwise rebuild:
@@ -107,9 +115,11 @@ If new variables/routines were added in a `.v` file, also confirm they are visib
 In the worktree's own serial venv (step 1), from the worktree root:
 
 ```bash
-pip install -q pytest h5py
-pytest tests/yldot -m "not nightly"      # the PR tier, 15-20 min on a serial build; never `pytest tests/`
+pip install -q pytest pytest-xdist pytest-timeout h5py   # the [test] extra's plugins; uedge is not reinstalled
+pytest tests/yldot -n auto -m "not nightly"   # the PR tier, 8 min at -n 8 (T267, macOS arm64); never `pytest tests/`
 ```
+
+`-n` needs pytest-xdist: without it pytest exits 4 (`unrecognized arguments: -n`; T264, T348).
 
 `pytest tests/yldot` (no `-m`) adds the nightly tier: run it with `nightly` (any L-tier change), as `pytest
 tests/yldot -n <N> --dist worksteal`. Without `--dist worksteal` xdist leaves the slow locality variants (imp7's,
@@ -171,6 +181,21 @@ declarations and change-log entries (epic T159).
    origin/v9-develop...HEAD -- '*.v' src/uedge/compat/` and the description draft; ⚠️ `checked by hand (no
    checker on the base)`.
 3. Report the `Models removed:` and `Compat criteria:` lines the description needs, as step 3 reports `required:`.
+
+## 3c. Wheel content (optional: when the diff adds or moves files the package ships, such as JSON or tables)
+
+A data directory is listed in `pyproject.toml` `packages` with its package-data glob (`python-layer.md` →
+Packaging). Build a wheel with build isolation, from the worktree root, into a new scratch directory (a venv made by
+`build_uedge.sh` has no setuptools, so `--no-build-isolation` fails there; T254, T370):
+
+```bash
+pip wheel --no-deps -w <scratch> . -C --build-option=--serial > <scratch>/wheel.log 2>&1; echo "pip wheel exit $?"
+grep -c "would be ignored" <scratch>/wheel.log      # 0
+unzip -l <scratch>/uedge-*.whl | grep <data dir>     # each new file listed
+```
+
+✅ on exit 0, a count of 0 and every new file listed (probed at 58e2e9f7: exit 0, 0, `uedge/compat/data/` and its
+`snapshots/` listed; 2 min on macOS arm64). It is not a line of the report: quote it under the Compat data line.
 
 ## 4. OpenMP check (when the `pandf` tree or what it calls to unpack `yl` (`architecture.md` → RHS evaluation order), `ppp/`, or any `+threadprivate` var changed, or `--omp`)
 
@@ -266,7 +291,8 @@ Overall: ✅ READY / ❌ NOT READY
 ```
 
 For a process-only diff (Scope, above) the Build, Smoke, yldot and Compat data lines read `n/a (process-only diff)`, and a changed
-hook or helper adds a line with its tests' result.
+hook or helper adds a line with its tests' result. For a workflow-only diff they read `n/a (workflow-only diff: …)`
+(Scope of a workflow-only diff, above).
 
 Quote failing output verbatim. Never loosen tolerances or skip a suite to get green.
 

@@ -205,6 +205,9 @@ Run `git worktree add` from the main checkout (the first line of `git worktree l
 path is relative to the current directory, and from inside a ticket worktree `../uedge-wt/<KEY>` lands in
 `uedge-wt/uedge-wt/<KEY>` (AIUE-217).
 
+- **Every worktree that runs UEDGE cases sits under `../uedge-wt/`**, throwaway ones (a probe's, a reviewer's, a
+  rehearsal's) included, never in the session scratchpad: UEDGE's rate paths are 120 characters, and a deep path
+  fails the yldot suite and `serial_check.py` (`uedge-gotchas.md` → Test tooling; T267, T355).
 - **Give each worktree its own virtualenv.** Two worktrees that install into the same env overwrite each other's
   `uedge` build, and the tests then run the wrong code.
 - **Ticket work always runs in an explicit worktree** (`git worktree add … ../uedge-wt/<KEY>`, above), also when a
@@ -218,8 +221,9 @@ path is relative to the current directory, and from inside a ticket worktree `..
   as `plan-feature` → `execute` (not `end-to-end-feature`) runs `execution-report` and `system-review` before its
   worktree is removed, while `.claude/work/<KEY>/` still holds the plan; for an S ticket only when the run diverged
   (as `end-to-end-feature` Step 5). AIUE-161's retrospective had to read its plan back from the archived Confluence ticket page.
-  For a tracker ticket, after the PR merges: `ticket-page T<N> status Committed <merge sha>` (Project Status Done,
-  issue closed), then remove the worktree. The owner's merge is the confirmation, so a ticket's Done needs no extra
+  For a tracker ticket, after the PR merges: the final Resolution, `ticket-page T<N> conclude --file <md>` (T401), then
+  `ticket-page T<N> status Committed <merge sha>` (Project Status Done, issue closed; refused without that
+  conclusion), then remove the worktree. The owner's merge is the confirmation, so a ticket's Done needs no extra
   question, unlike `close-epic`'s for an epic, which never closes the children itself (AIUE-201; `plan-feature`
   Phase 6 moves it to In Progress). Jira takes no writes: no Jira ticket was In Progress at the archive export (0 of
   317, 2026-11-20, T164).

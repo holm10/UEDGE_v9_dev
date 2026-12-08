@@ -60,7 +60,8 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
    give the absolute path. From inside a ticket worktree a bare `../uedge-wt` nests the new worktree under
    `uedge-wt/uedge-wt/` (AIUE-217).
 3. Tell the user the worktree path and that it needs its own venv before building
-   (`python -m venv .venv && . .venv/bin/activate`). Write the plan in the worktree's working folder
+   (`python -m venv .venv && . .venv/bin/activate`), with the test plugins `validate` step 3 uses (`pip install
+   pytest pytest-xdist pytest-timeout h5py`; T348). Write the plan in the worktree's working folder
    `.claude/work/<KEY>/` (gitignored; `<slug>` for work without a ticket).
 4. Never plan product work on an AI-layer branch, and never plan AI-layer process changes on a ticket branch.
 
@@ -204,12 +205,26 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
      the placeholders filled, run from the directory the text implies. For each path argument, say what it is
      relative to (AIUE-102, AIUE-194: the probe used an absolute `--out`, the text a relative one, and the text's
      form gave ERROR in every group).
+   - **A step added to a workflow** (a review, a check, a record entry) is traced through every place that decides
+     whether it runs: a review loop's Required/Skipped list, an "only when" or tier clause in another skill or agent.
+     Grep `.claude/skills` and `.claude/agents` for the step's skill names and the gating words (`grep -rnE
+     "Required|Skipped|only when|tier" .claude/skills .claude/agents`, then the hits that name the step's stage).
+     Each place gets a task line or an "unchanged, because …" line in Notes (T266 I1-M1: the impact declaration's
+     plan review was added to `physics-change.md`, but `implement-fix` §2b, `plan-feature` and `end-to-end-feature`
+     Step 2b still ran plan reviews for L plans only; T349).
    - **A rule that selects or partitions tests** (a marker, a `-k`, a conftest option) is probed itself: a throwaway
      conftest plugin applied to `--collect-only` on the real suite, with the per-group counts, not an approximation
      from node ids (AIUE-103, AIUE-203).
    - **A new `workflow_dispatch` workflow** can be dispatched only once its file is on the default branch. Plan that
      step (a placeholder PR with the same inputs and no permissions, or merge first and test after), and probe `gh
      workflow run <file> --ref <branch>` during planning (AIUE-98, AIUE-205).
+   - **A change to a workflow's triggers or a release step** lists which refs start the workflow today, tags
+     included (`gh run list --repo holm10/UEDGE_v9_dev --workflow <file> --limit 50 --json headBranch,event`), and
+     reads the repository's release settings (`gh api repos/holm10/UEDGE_v9_dev/immutable-releases`) before it plans
+     a release step. An acceptance that needs every macOS arm64 leg plans a `gh run rerun --failed` round for runner
+     capacity cancellations and does not count on every leg running in one attempt (`testing.md` →
+     `build-test-wheel.yml` bullet; T212: the data tags started the wheel build, so `tags-ignore`; immutable
+     releases, so tag push → draft → owner publishes; 5 of 6 arm64 legs cancelled; T364).
    - **Platform- or CPU-dependent results** (round-off between machines, emulated vs native): first list the math
      symbols the build links (`nm -u` on the built objects, or `nm` of the extension), separating scalar libm (`exp`,
      `log`, …) from glibc's vector library libmvec (`_ZGV*`). Vectorized calls do not go through scalar libm, so a
@@ -344,6 +359,13 @@ literature belongs in the physics spec, not here.
   `bbb.istipfc` became INVALID in dnull_imp2's first `--checkbounds` sweep; T44). A change to the manifest schema,
   `manifest.validate` or the guard that ships with manifests using it is split into a prerequisite PR, merged first
   and named in the plan, since CI judges with the base's copy (`testing.md` → The reference guard in CI; T48).
+- **Change-log entries.** A plan that adds version-compatibility entries (`src/uedge/compat/data/changes.json`) of a
+  kind greps `tests/compat` for tests that pin that kind and plans their update in the same commit (`testing.md` →
+  Version-compatibility declarations and change-log entries, Adding an entry; T391).
+- **Package data.** A change that adds files the package ships (JSON, tables) lists each data directory in
+  `pyproject.toml` `packages` with its package-data glob, as `rates/aph` and `uedge.compat.data` are (`python-layer.md`
+  → Packaging): package-data on the parent package alone is ignored with a warning. Its validation is `validate` step
+  3c, the wheel-content check (T254, T370).
 - **Outcomes cited from another run.** When a gate's expected result comes from another ticket's run (a matrix, a
   measurement, a report), copy that run's entries into the plan, not its summary line, so execute can tell a known
   entry from a new one (AIUE-188).
@@ -450,6 +472,11 @@ Execute top to bottom; each task is atomic.
   and a negative case (T32). A plan that adds a manifest class or entry kind also lists an inventory-level test that
   the expected ids come out in it (the count and a named sample), besides the per-rule tests (T24's EQSET class had
   per-rule tests only, a review MAJOR; T208).
+- A tool that parses or classifies repo source text (`.m`, `.F`, `.v`, decks, gcov records): a sweep over the real
+  corpus against an independent ground truth (e.g. every line of the real sources against gcov records), and unit
+  fixtures drawn from that sweep's input shapes (tab-led, labelled, continued, preprocessor lines) (T344 I1-B1: 151
+  tab-led lines of `bbb/pandf_boundary.m` read as continuations, while 238 unit tests and 44 one-rule mutants passed;
+  T350).
 - A skill whose output is a judgement (grouping, ordering, scheduling, triage): a rehearsal, in which a fresh agent
   given only the skill and the inputs of a precedent the owner made by hand reproduces it, and a negative rehearsal
   (one input perturbed) whose conflict must be flagged, not placed silently. Write the rules as an ordered procedure
@@ -472,7 +499,9 @@ the function or the text) on a `feature/v9-ai-<slug>` branch merged before the t
 
 ## Validation commands
 Run the `validate` skill (`nightly` for an L-tier change; `--omp` if applicable), plus any feature-specific commands,
-with each one's wall-time estimate (AIUE-235).
+with each one's wall-time estimate (AIUE-235). A process-only or workflow-only diff states that scope (`validate` →
+Scope of a process-only diff, Scope of a workflow-only diff) and budgets no local build or suite run: a workflow is
+judged by actionlint and its CI run on the PR (T212, T362).
 
 ## Acceptance criteria
 - [ ] Builds without new warnings in touched files
@@ -512,7 +541,8 @@ with each one's wall-time estimate (AIUE-235).
    written). Each call is one commit in the tracker checkout; a failed push is noted in the report and goes out with
    the next call. It never stops planning. On a batch `T<E>-B<k>`, the three calls run for each ticket, with
    `publish T<N> --plan .claude/work/T<E>-B<k>/plan.md`.
-3. Done follows the merge (`status T<N> Committed <merge sha>`; `branching.md` → worktree removal; AIUE-201).
+3. Done follows the merge (`conclude T<N> --file <md>`, the final Resolution, then `status T<N> Committed <merge
+   sha>`; `ticket-page` → Calls; `branching.md` → worktree removal; AIUE-201, T401).
 
 ## Adversarial plan review (L tier only)
 

@@ -50,7 +50,7 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   equal to serial on macOS arm64: it differs at round-off in the C2 rows.
   - The guarantee holds only where a full Jacobian-mode `pandf` resets all state and no shared variable carries
     results. `exmain` already refuses OpenMP with `ismcnon≠0` or `isimpon` not in {0, 2, 6, 7}
-    (`bbb/odesetup.m:6896-6914`). Not validated: `nxpt=2` and coupled walls (still racy, AIUE-69, see "Known
+    (`bbb/odesetup.m:6905-6923`). Not validated: `nxpt=2` and coupled walls (still racy, AIUE-69, see "Known
     OpenMP-unsafe paths"), limiter sputtering and `istabon=5,6` (made thread-safe by AIUE-60, not tested here).
   - The three inputs take effect at the next `exmain` (`InitOMPJac` runs from `allocate`).
   - Cost: the full problem (64 chunks) is within about 3 % of the old partition at 2-8 threads. Smaller problems get
@@ -105,7 +105,7 @@ copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/ode
 2. Use `ixm1/ixp1` and the `Selec` ranges; padding around chunk edges and X-point cuts depends on the stencil width.
    A new term with a wider stencil (e.g. second neighbours) requires increasing the padding/`xlinc`/`yinc`.
 3. No `save`d locals or accumulation into module arrays across calls.
-4. `psorcxg`, `psorrg`, `psordis` are zeroed per chunk (`ppp/omp_parallel.F90:1008-1010`) — similar global
+4. `psorcxg`, `psorrg`, `psordis` are zeroed per chunk (`ppp/omp_parallel.F90:1007-1009`) — similar global
    accumulators need the same treatment.
 5. **No threadprivate scalars before `bbb`; no later block larger than `bbb`'s.** Forthon's `--omp` copy routines give every package the same common block
    `/ompcommonscalarcopy/`, sized by that package's threadprivate *scalars* (arrays are not affected). The extensions
@@ -122,7 +122,7 @@ copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/ode
 ## Known OpenMP-unsafe paths
 
 - `exmain` stops OpenMP runs with `isimpon` other than 0/2/6/7, `ismcnon>0`, `ishosor>0`, `ispsorave>0` or
-  `cfvisxneoq/v≠0` (`bbb/odesetup.m:6896-6941`). Behind it: the `isimpon=5` reduced-ion path (`mombal`/`fmombal`:
+  `cfvisxneoq/v≠0` (`bbb/odesetup.m:6905-6950`). Behind it: the `isimpon=5` reduced-ion path (`mombal`/`fmombal`:
   shared `Reduced_ion_*` arrays and SAVE locals) and the Monte Carlo neutral coupling write shared state in `pandf`.
 - Not blocked, still racy (AIUE-69): full double null (`nxpt=2`) writes the shared `com` `ghxpt/gvxpt/sxyxpt` on every
   call; coupled wall sources (`iscpli/iscplo=1`) write `iwalli/iwallo/fngysi/fngyso` in `wsmodi/wsmodo`.

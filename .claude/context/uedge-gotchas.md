@@ -34,7 +34,7 @@ AIUE-216).
 - **Several cases in one Python process** behave differently from a fresh process, by design (owner, 2026-10-21). Check a multi-case run against a fresh process:
   - A second deck's grid is read only if `bbb.newgeo = 1` is set before its `exmain`. `ueinit` sets `newgeo = 0` after reading a grid (`bbb/odesetup.m:1197-1199`) and the decks never set it, so without it the new state runs on the old mesh.
   - Settings the first deck sets and the second does not reset carry over. Example: nonog's `com.isnonog = 1` carried into orthogonal_unittest gives fnrm 1.35 vs 0.128 fresh, with the state copied exactly. When only the mesh should differ, use one deck for both cases.
-  - With the default `isgindx = 1` (`bbb/bbb.v:3103`), the normalised mesh `xnrm`/`ynrm` is built from the indices only (`bbb/geometry.m:2791-2819`; `isgindx = 0` uses true distances). Two gridue files with the same nx, ny and X-point indices give identical `xnrm`/`ynrm`, however different their geometry. Interpolation onto a stretched mesh is not a supported path.
+  - With the default `isgindx = 1` (`bbb/bbb.v:3103`), the normalised mesh `xnrm`/`ynrm` is built from the indices only (`bbb/geometry.m:2825-2853`; `isgindx = 0` uses true distances). Two gridue files with the same nx, ny and X-point indices give identical `xnrm`/`ynrm`, however different their geometry. Interpolation onto a stretched mesh is not a supported path.
   - To compare two decks' inputs, run `bbb.allocate()` on both first (owner, 2026-10-28, AIUE-191). `allocate` runs `setwallbcarrays` (`bbb/odesetup.m:319`), which fills the
     per-cell wall-BC arrays (`*ix`) from their scalars. A deck that allocates mid-way, such as d_only
     (`tests/yldot/families/d_only/input.py:61`), leaves those arrays holding the scalars from that point, so a raw
@@ -73,6 +73,13 @@ AIUE-216).
   time (`cp -p`, `rsync -t`), a source (`.m`, `.F90`, `.f`) restored with an old time (a `cp -p` backup moved back;
   `.v`, `.h` and `.inc` are hashed, so such a restore is seen) and two builds in one tree at once: make a clean build
   after these.
+- **A source tar made on macOS carries AppleDouble `._*` files** (T254, T368). macOS `tar` (bsdtar) stores each
+  file's extended attributes as a `._<name>` member next to it, so a tar of a checkout, unpacked in a Linux container,
+  has `._*.m` files, which broke the MPPL converter in T254's Linux build (its record; the UnicodeDecodeError and the
+  lost build round are from issue #368, not re-run). Make the tar with `COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -cf …`
+  (from a script file: the permission check refuses a `VAR=… cmd` prefix, `CLAUDE.md` → Gotchas). macOS `tar -tf`
+  hides the `._*` members; list with Python's `tarfile` instead (probed 2026-12-07, bsdtar 3.5.3: a file with an
+  xattr gave a `._a.m` member in a plain tar and nothing with the flags).
 
 ## Platform
 
@@ -129,3 +136,20 @@ AIUE-216).
   process has finished its bootstrapping phase"; the harness reports `status='crash'` with no result). pytest never
   hits this, since conftest imports are not `__main__` (AIUE-107 probe 6, AIUE-248; the mechanism re-probed
   2026-11-10 with a plain `multiprocessing` spawn at module level: the same message, child exit code 1).
+- **In a checkout, `importlib.metadata` may find the tree's `uedge.egg-info` before the installed `uedge`** (T254,
+  T369). `python -m pytest` from the repository root puts the root first on `sys.path`, and a `uedge.egg-info` a
+  build left in the tree is a second distribution of the same name, listing `src/uedge/…`. So
+  `importlib.metadata.distribution("uedge")` and `files("uedge")` can describe the checkout instead of the venv's
+  dist-info; T254's installed-files test then skipped silently, found by mutation testing (issue #369; T254's record
+  lists it as a recommendation; not re-run). To check installed files, iterate `importlib.metadata.distributions()` and take the `uedge` one whose
+  RECORD holds the build record `_build_info.json` (`installed_record`, `tests/compat/test_snapshot.py:156-166`,
+  whose docstring records the probe).
+- **A worktree that runs UEDGE cases must have a short path: UEDGE's rate paths are 120 characters** (T267, T355).
+  `aph.aphdir`, `api.apidir` and `com.coronalimpfname` are `character*120` (`aph/aph.v:19`, `api/api.v:102`,
+  `com/com.v:322`). The OpenMP repro deck falls back to a relative path and then stops with "Rate directory path
+  longer than 120 characters" (`tests/deterministic_omp/case/input_mod4.py:19-24`). In T267 a throwaway worktree in
+  the session scratchpad made `serial_check.py`'s repro presets `HARNESS ERROR` and failed 9 PR-tier tests
+  (`test_limiter_setup` x4, `test_setup_refusals` x5: "Cannot find ehr2.dat"); the same runs passed from
+  `../uedge-wt/T267` (T267 record, Validation, rehearsal steps 6a-6b; not re-run). So every worktree that runs cases (the yldot
+  suite, `serial_check.py`, a reviewer's or a probe's), throwaway ones included, goes under `../uedge-wt/`
+  (`branching.md` → Worktrees). A worktree that only runs the reference guard (`validate` step 3) evaluates no case.

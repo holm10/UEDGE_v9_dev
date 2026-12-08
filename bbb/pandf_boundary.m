@@ -8,27 +8,68 @@ c-----------------------------------------------------------------------
       implicit none
       integer neq
       real yldot(neq)
+      integer ii, ixc, iyc, ifld, iy, iv
+      logical cutl, cutr, inwin
       Use(Indices_domain_dcl)
       Use(Share)
       Use(Bcond)
       Use(Selec)
       Use(UEpar)
+      Use(Dim)
+      Use(Xpoint_indices)
+      Use(Indexes)
+      Use(Compla)
+      Use(Ynorm)
 
-      if (iymnbcl .ne. 0) 
+      if (iymnbcl .ne. 0)
      .  call iwall_boundary(neq, yldot)
 
-      if (iymxbcl .ne. 0) 
+      if (iymxbcl .ne. 0)
      .  call owall_boundary(neq, yldot)
 
-      if (ixmnbcl .ne. 0) 
+      if (ixmnbcl .ne. 0)
      .  call left_boundary(neq, yldot)
 
-      if (ixmxbcl .ne. 0) 
+      if (ixmxbcl .ne. 0)
      .  call right_boundary(neq, yldot)
+
+c...  Closed cut of a half-space problem: the core rows of the up equation
+c...  on the cut face become up = 0 (no flux through the cut).  Left side:
+c...  face ixpt2(1) for isfixlb = 2; right side, its mirror: face ixpt1(1)
+c...  for isfixrb = 2 (tracker T301).  Written after both plate routines
+c...  so that a cut on a plate face wins.  Face 0 is in the window when
+c...  i3 <= 0 (as the left plate rows), every other face when i2..i5
+c...  holds it.  A half slab with a core (ixpt1 < 0, or its mirror
+c...  ixpt2 > nx, with iysptrx1 > 0) closes its cut for every isfix
+c...  value, so the core rows end at the cut (tracker T230).
+      cutl = isfixlb(1).eq.2 .or.
+     .       (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)
+      cutr = isfixrb(1).eq.2 .or.
+     .       (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)
+      do ii = 1, 2
+         ixc = -1
+         iyc = -1
+         if (ii.eq.1 .and. ixmnbcl.ne.0 .and. cutl) ixc = ixpt2(1)
+         if (ii.eq.1) iyc = iysptrx2(1)
+         if (ii.eq.2 .and. ixmxbcl.ne.0 .and. cutr) ixc = ixpt1(1)
+         if (ii.eq.2) iyc = iysptrx1(1)
+         inwin = (ixc.eq.0 .and. i3.le.0) .or.
+     .           (ixc.ge.1 .and. i2.le.ixc .and. i5.ge.ixc)
+         if (ixc.ge.0 .and. inwin .and. j2.le.iyc) then
+            do ifld = 1, nusp
+               do iy = 0+1-iymnbcl, iyc
+                  if (isuponxy(ixc,iy,ifld)==1) then
+                     iv = idxu(ixc,iy,ifld)
+                     yldot(iv) = nurlxu*(0.-up(ixc,iy,ifld))/vpnorm
+                  endif
+               enddo
+            enddo
+         endif
+      enddo
 
       if(
      .  (isudsym==1.or.(geometry .eq. "dnXtarget"))
-     .  .and. (isfixlb(1).eq.0)
+     .  .and. (isfixlb(1).eq.0) .and. (isfixrb(1).eq.0)
      .) then
         if (i2.le.nxc+1 .and. i5.ge.nxc-1)
      .      call dnull_patch(neq, yldot)
@@ -70,7 +111,8 @@ c************************************************************************
       Use(Indices_domain_dcl)   #ixmxbcl,ixmnbcl,iymxbcl,iymnbcl
       Use(Share)   # islimon, ix_lim, iy_lims, geometry, nxc
 
-      integer ifld, ii
+      integer ifld, ii, iyc
+      logical cutl, cutr
       #Former Aux module variables
       integer ix,iy,igsp
 c ... Initialize the iseqalg array to zero (==>differential equation)
@@ -214,26 +256,33 @@ c ... Now set iseqalg=1 for boundary equations and potential equation
    24    continue
         endif    # for iymxbcl test
 
-c ... Check for interior boundaries with set velocities; used in rscalf
-      if (isfixlb(1).eq.2 .or. isfixrb(1).eq.2) then
-         if (isfixlb(1).eq.2) then
-            ix = ixpt2(1)
-         else
-            ix = ixpt1(1)
-         endif
+c ... Check for interior boundaries with set velocities; used in rscalf:
+c ... the closed cut of a half-space problem (the rows bouncon writes),
+c ... face ixpt2(1) for isfixlb = 2 and face ixpt1(1) for isfixrb = 2
+      cutl = isfixlb(1).eq.2 .or.
+     .       (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)
+      cutr = isfixrb(1).eq.2 .or.
+     .       (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)
+      do ii = 1, 2
+         ix = -1
+         iyc = -1
+         if (ii.eq.1 .and. cutl) ix = ixpt2(1)
+         if (ii.eq.1) iyc = iysptrx2(1)
+         if (ii.eq.2 .and. cutr) ix = ixpt1(1)
+         if (ii.eq.2) iyc = iysptrx1(1)
          if (ix.ge.0) then
             do ifld = 1, nusp
-               do iy = 0+1-iymnbcl, iysptrx1(1)
+               do iy = 0+1-iymnbcl, iyc
                   if(isuponxy(ix,iy,ifld)==1) then
                      iseqalg(idxu(ix,iy,ifld)) = 1
                   endif
                enddo
             enddo
          endif
-      endif
+      enddo
 
 c ... Check for double-null symmetry boundaries
-      if (isudsym==1 .and. isfixlb(1) == 0) then
+      if (isudsym==1 .and. isfixlb(1) == 0 .and. isfixrb(1) == 0) then
         do iy=1,ny   # whole ix=nxc and nxc+1 surfaces use algebraic eqns.
           do ifld = 1, nisp
             if (isnionxy(nxc,iy,ifld)*isnionxy(nxc+1,iy,ifld)==1) then
@@ -2977,9 +3026,9 @@ c...  now do the gas and temperatures
                     ta0 = engbsr * max(tg(1,iy,1),temin*ev)
                     vxa = 0.25 * sqrt( 8*ta0/(pi*mg(1)) )
                     flux_inc = 0.5*( 
-     .                  fnix(ixt,iy,1) 
+     .                  fnix(0,iy,1)
      .                  + fnix(0,iy,2)*isupgon(1) + fngx(0,iy,1)*(1-isupgon(1))
-     .                      - alblb(iy,1,jx)*ng(1,iy,1)*vxa*sx(0,iy)
+     .                      - alblb(iy,1,1)*ng(1,iy,1)*vxa*sx(0,iy)
      .              )*(1-recylb(iy,1,1)) 
                   endif
                   areapl = isoldalbarea*sx(0,iy) + (1-isoldalbarea)*sxnp(0,iy)
@@ -3017,21 +3066,8 @@ c ... Neutral temperature - test if tg eqn is on, then set BC
         end do
 
       endif         # end of ix = 0, isfixlb.ne.0 boundary conditions
-
-c...  If isfixlb=2, check if i2,i5 range for yldot loop in pandf includes ixpt2(1)
-c...  Then overwrite pandf value is up(ixpt2(1)) --> 0 eqn.
-      if (isfixlb(1) .eq. 2) then
-         if (i2.le.ixpt2(1) .and. i5.ge.ixpt2(1) .and. j2.le.iysptrx2(1)) then  
-            do ifld = 1, nusp
-               do iy = 0+1-iymnbcl, iysptrx2(1)
-                 if(isuponxy(ixpt2(1),iy,ifld)==1) then
-                     iv = idxu(ixpt2(1),iy,ifld)
-                     yldot(iv) = nurlxu*(0.-up(ixpt2(1),iy,ifld))/vpnorm
-                 endif
-              end do
-            end do
-         endif 
-      endif            # end of isfixlb=2, check for ix=ixpt2
+c...  The up = 0 rows of the closed cut at ixpt2(1) (isfixlb = 2) are
+c...  written in bouncon, after both plate routines (tracker T301).
 c***********************************************************************
 
 
@@ -3638,8 +3674,23 @@ c...  First do the ion density
             endif
          enddo
 
-c...  Now do the parallel velocity
+c...  Now do the parallel velocity.  The boundary face is nx (between the
+c...  cells nx and nx+1), the mirror of face 0: up(nx) is set as the left
+c...  sets up(0), with the sign mirrored (a positive upb flows into the
+c...  domain on both sides); up(nx+1) lies outside the domain and keeps
+c...  its dummy row below (tracker T301).
          do ifld = 1, nusp
+            if(isuponxy(nx,iy,ifld)*isuponxy(nx+1,iy,ifld) .eq. 1) then
+               iv2 = idxu(nx,iy,ifld)
+               yldot(iv2) = nurlxu *
+     .           (-upb(ifld)*upbprof(iy) - up(nx,iy,ifld))/vpnorm
+               if(isfixrb(1).eq.2) yldot(iv2) = nurlxu *
+     .                           (0. - up(nx,iy,ifld))/vpnorm
+               if(isfixrb(1).eq.2 .and. yyrb(iy,1).gt.rlimiter) then
+                  cs = sqrt( (te(nx+1,iy)+ti(nx+1,iy))/mi(ifld) )
+                  yldot(iv2) = nurlxu*(cs -up(nx,iy,ifld))/vpnorm
+               endif
+            endif
             if(isuponxy(nx+1,iy,ifld) .eq. 1) then
                iv2 = idxu(nx+1,iy,ifld)
                yldot(iv2) = nurlxu*(up(nx,iy,ifld) - up(nx+1,iy,ifld))/
@@ -3678,15 +3729,17 @@ c...  now do the gas and temperatures
      .                                         (vpnorm*ennorm*sx(nx,iy))
             endif
          endif
-         do igsp = 1, nhgsp # not valid for ngsp > nhgsp; only on hydrog. gas
+c...  The gas rows mirror the left's (every gas species; ix = nx+1
+c...  belongs to the last right plate, index nxpt; tracker T301)
+         do igsp = 1, ngsp
             if (isngonxy(nx+1,iy,igsp) .eq. 1) then
                iv = idxg(nx+1,iy,igsp)
-               yldot(iv) = nurlxg * (ngbackg(igsp) - 
+               yldot(iv) = nurlxg * (ngbackg(igsp) -
      .                                     ng(nx+1,iy,igsp)) / n0g(igsp)
-               if(isfixrb(1).eq.2) yldot(iv) = nurlxg * 
+               if(isfixrb(1).eq.2) yldot(iv) = nurlxg *
      .                     (ng(nx,iy,igsp) - ng(nx+1,iy,igsp))/n0g(igsp)
                if(isfixrb(1).eq.2 .and. yyrb(iy,1).gt.rlimiter) then
-                  t1 = engbsr * max(tg(nx,iy,1),tgmin*ev)
+                  t1 = engbsr * max(tg(nx,iy,igsp),tgmin*ev)
                   vxn = 0.25 * sqrt( 8*t1/(pi*mg(igsp)) )
                   areapl = isoldalbarea*sx(nx,iy) + (1-isoldalbarea)*sxnp(nx,iy)
                   flux_inc = fac2sp*fnix(nx,iy,1)
@@ -3696,16 +3749,18 @@ c...  now do the gas and temperatures
                     flux_inc = 0.5*( 
      .                  fnix(nx,iy,1) 
      .                  + fnix(nx,iy,2)*isupgon(1) + fngx(nx,iy,1)*(1-isupgon(1))
-     .                      + albrb(iy,1,1)*ng(nx,iy,1)*vxa*sx(nx,iy)
-     .              )*(1-recyrb(iy,1,1)) 
+     .                      + albrb(iy,1,nxpt)*ng(nx,iy,1)*vxa*sx(nx,iy)
+     .              )*(1-recyrb(iy,1,nxpt))
 
                   endif
                   yldot(iv) = -nurlxg * ( fngx(nx,iy,igsp) +
-     .                                            fngxrb_use(iy,igsp,1) -
-     .                      fngxsrb(iy,igsp,1) + recyrb(iy,igsp,1)*flux_inc -
-     .                  (1-albrb(iy,igsp,nxpt))*ng(nx,iy,igsp)*vxn*areapl ) 
+     .                                         fngxrb_use(iy,igsp,nxpt) -
+     .                   fngxsrb(iy,igsp,nxpt) + recyrb(iy,igsp,nxpt)*flux_inc -
+     .                  (1-albrb(iy,igsp,nxpt))*ng(nx,iy,igsp)*vxn*areapl )
      .                                     / (vpnorm*n0g(igsp)*sx(nx,iy))
                endif
+               if (is1D_gbx.eq.1) yldot(iv) = nurlxg*(ng(nx,iy,igsp) -
+     .                                    ng(nx+1,iy,igsp))/n0g(igsp)
             endif
          enddo      # end of igsp loop over gas
 c ... Neutral temperature - test if tg eqn is on, then set BC
@@ -3733,24 +3788,8 @@ c ... Neutral temperature - test if tg eqn is on, then set BC
        enddo         # end of main loop starting with iy = j2, j5
 
       endif         # end of ix = nx+1, isfixrb.ne.0 boundary conditions
-
-c...  If isfixrb=2, check if i2,i5 range for yldot in pandf includes ixpt1(1);
-c...  the overwrite ix=ixpt1(1) up eqn with up(ixpt1(1)) --> 0 eqn.
-      if (isfixrb(1) .eq. 2) then
-         if (i2.le.ixpt1(1) .and. i5.ge.ixpt1(1) .and. j2.le.iysptrx1(1)) then  
-           do ifld = 1, nusp
-             if (isupcore(ifld).eq.0) then
-               do iy = 0+1-iymnbcl, iysptrx1(1)
-                 if(isuponxy(ixpt1(1),iy,ifld)==1) then
-                   iv = idxu(ixpt1(1),iy,ifld)
-                   yldot(iv) = nurlxu*(0.-up(ixpt1(1),iy,ifld))/vpnorm
-                 endif
-               enddo
-             endif
-           enddo
-         endif 
-
-      endif                             #end symm. BC at ix=nx+1 for isfixrb=2
+c...  The up = 0 rows of the closed cut at ixpt1(1) (isfixrb = 2) are
+c...  written in bouncon, after both plate routines (tracker T301).
 
 c************************************************************************
 c     begin standard divertor plate conditions for right boundaries

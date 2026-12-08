@@ -63,6 +63,21 @@ diff` block, the only block of its file. Keys (grammar in `impact.py`'s docstrin
   or a boundary row that reads the changed quantity. A term in one evaluation never couples through the physics the state
   would evolve under: a term in `resee` alone has no coupled block (equipartition couples `te` and `ti` through the
   state, not within one evaluation). Species are Fortran's 1-based `ifld`/`igsp`.
+- **Covered family** (T399; owner, 2026-12-07): a family of `Families` where the code runs in some judged run but
+  nothing may move (the change only restructures there, or writes the values the old code wrote) is declared with the
+  entry `<family>: none` in `Blocks` (in `Flag blocks` when `Check` names only the flag difference), exactly that
+  text. `coverage` runs it like every family of `Families` (its runs count, so a statement only it executes needs no
+  `Untaken` line); `diff`, `switch` (every guard set) and `regen-check` judge it as a **negative control**: any block
+  that fires in any of its runs, parts or configurations, and any manifest item that moves there, is unexpected; it
+  has no primary (never missed) and no derived equation-off block. `parse` refuses (exit 1) a covered family with
+  blocks in either key, twice in one key, outside `Families`, or named by a per-family `Variant`, `Variant blocks`,
+  `Cells`, an `Intermediate` exception or an `Accepted` line of the bare or run/part form (one bare `Variant` id
+  skips it); only `regen-check`'s `Accepted: <family>:<item>` form names it, as it may any negative control. A
+  declaration still needs a primary block in some family; one that predicts no result anywhere is a `Guard: none`
+  block. Under switch guards, a family covered by every guard that lists it stays covered in their
+  union; `Guard: all` lists it in its `Families` with its own entry. Example (T107-B2: T110 rewrites the impurity
+  core loop, whose rows equal the old ones, and d_c runs it in every run):
+  `Blocks: d_mols: primary ni[1]` / ` d_c: none`.
 - Labels must be blocks of each family's stored reference. List them (after `fetch_data.py`, below):
   `python -c "import sys; sys.path[:0] = ['tests', 'tests/yldot/tools']; import run_mutations as rm; [print(f, *v['blocks']) for f, v in rm.store_facts(rm.referenced()).items()]"`
   (from the worktree root; e.g. d_mols' atoms are the inertial ion species `ni[2]`, so it has no `ng[1]` block).
@@ -202,9 +217,9 @@ The reviewer recomputes the digest with `sed -n '/^```impact[[:space:]]*$/,/^```
 `Accepted` lines, with the move each one records (a block to `coupled`, a primary dropped; none for a line naming a
 run or part, Exit 3 below) and the per-family
 `Intermediate` exceptions that go with them, and by added `Untaken` lines. A miss is fixed in the code or accepted
-by the owner (Exit 3, below), never re-declared: no new `Check` part, family, block or `Variant blocks` entry. Any
-other change is a new prediction fitted to a run, refused by the reviewer. The T267 rehearsal re-declared `Check`
-and `Variant blocks` after its `--variants all` run on a stand-in ruling (record T267); that is no precedent.
+by the owner (Exit 3, below), never re-declared: no new `Check` part, family (a covered `<family>: none` entry
+included), block or `Variant blocks` entry. Any other change is a new prediction fitted to a run, refused by the
+reviewer. The T267 rehearsal re-declared `Check` and `Variant blocks` after its `--variants all` run on a stand-in ruling (record T267); that is no precedent.
 
 ## Exit 3 and owner acceptance
 
@@ -229,7 +244,9 @@ in the declaration. The owner's forms:
   [yldot|flag difference] <eq[sp]> (<who, date, why>)`, at least one of the run and the part (T359). In that
   declared family's run and/or part the block may fire, also outside `Check`, `Configs` or the declared blocks, and
   is listed apart as accepted; the declaration's blocks are not widened. It turns an unexpected block into an
-  accepted one only: it never passes a missed primary or a `Cells` violation, nor a block in a negative control;
+  accepted one only: it never passes a missed primary or a `Cells` violation, nor a block in a negative control (a
+  covered family included: `parse` refuses a bare or run/part `Accepted` line naming one; a moved manifest item
+  there passes by the `<family>:<item>` form below, as in any negative control);
 - an intermediate flag (the first differing intermediate on a family's defaults is not the declared one): a
   per-family exception on the `Intermediate` line, `Intermediate: <declared>; <family>: <array or none> (<owner>,
   <YYYY-MM-DD>, <why>)`, one `; <family>: …` per family (`run_mutations.parse_intermediate`; the line is split at
@@ -261,7 +278,13 @@ run:
 - `Untaken: <path>:<a>[-<b>] deferred T<N> (<owner>, <YYYY-MM-DD>, <why>)`: some input reaches it, but no judged run
   of the declared families sets that input. A coverage gap: **only the owner** accepts it, with a filed ticket and an
   Owner entry in Findings and decisions (owner, 2026-12-02, the narrow reading: an input-reachable branch is never
-  `unreachable`).
+  `unreachable`). A statement that a family's judged runs execute without moving anything there is not deferred: the
+  family is declared covered, `<family>: none` (The declaration; T399).
+
+A block holds one `Untaken` key (`parse` refuses a second, `key Untaken twice`): each further entry is a continuation
+line (a line starting with a space, The declaration), one entry per line (T393). The `<owner>` field of a `deferred`
+line holds no comma and no parenthesis (`DEFERRED_RE` in `impact.py`; write `coordinator provisional for the absent
+owner`, not `coordinator, provisional`); the `<why>` may hold both.
 
 `parse` refuses a `deferred` line without a ticket and an attribution (exit 1). A line that names a statement some
 run executed, or no changed statement, is listed as stale and does not change the exit. Exit 2 is a build or

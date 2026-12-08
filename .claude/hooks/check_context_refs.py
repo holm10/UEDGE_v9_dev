@@ -15,17 +15,25 @@ when someone last checked the reference by hand. A reference is
 
   OK       the cited line still has the locked text;
   MOVED    the locked text now sits on exactly one other line, or, for a number whose text is not unique (a
-           range end like `],`), on the line the nearest such number of the same reference moved it to
-           (`--fix` rewrites the number in the doc and moves its lock entry). The second kind is a heuristic,
-           marked `(with line k)`: check it in the doc diff. `--fix` holds back a move onto a line that another
-           reference cites as STALE or NEW, so no lock entry is overwritten. A range end whose text is not unique
-           and still sits on its old line moves with its start when its text is on the shifted line (AIUE-243);
+           range end like `],`), on the line the nearest such number of the same reference moved it to, or else
+           on the line the nearest anchor in the same file moved it to: an anchor is a cited number, of any
+           reference, whose locked text is on exactly one line of the file now (in place: shift 0), nearest by its
+           old line; anchors at the same distance that disagree move nothing (T392). `--fix` rewrites the number
+           in the doc and moves its lock entry. The second and third kinds are heuristics, marked `(with line k)`
+           and `(by shift d of line k: check it)`: check them in the doc diff. `--fix` holds back a move onto a
+           line that another reference cites as STALE or NEW, so no lock entry is overwritten. A range end whose
+           text is not unique and still sits on its old line moves with its start when its text is on the shifted
+           line (AIUE-243);
   STALE    the locked text is gone, or a range's start moved and its non-unique end text is still in place but not
            on the shifted line (then the start is not moved either). The claim must be re-checked by a person or
            agent, then `--update`;
   BROKEN   the file is missing, or the line is past the end of the file;
   NEW      the reference isn't in the lock yet. Check it, then `--update`;
   MISSING  a backticked repo path (no line number) that doesn't exist.
+
+A reference followed by `at <sha>` (7-40 hex digits, backticks allowed: `path:12` at 1a2b3c4d) states what a past
+commit held. It is skipped: not checked, locked, moved or listed by --changed, and a note counts the skipped ones
+(T392: a hand move by the known shift made such a statement false).
 
 A cited path exists only if git tracks it (it is in the index: committed or `git add`ed), as in CI's clean checkout:
 a generated `.F` or another build product that git ignores, or a file never added, is BROKEN or MISSING with the
@@ -59,6 +67,8 @@ EXT = r"(?:m|v|F|F90|f|py|c|h|yml|yaml|toml|json|md|pack|cfg|txt)"
 PATH = rf"(?:[A-Za-z0-9_.-]+/)*(?:[A-Za-z0-9_.-]+\.{EXT}|Makefile\.[A-Za-z]+)"
 # `path:12`, `path:12-30`, `path:12,14,20` (inside or outside backticks)
 REF = re.compile(rf"(?<![A-Za-z0-9_./-])(?P<path>{PATH}):(?P<nums>\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)")
+# what follows a reference that pins a past commit: `path:12 at 1a2b3c4d`, `path:12` at `1a2b3c4d` (T392)
+PINNED = re.compile(r"`?\s+at\s+`?[0-9a-f]{7,40}(?![0-9A-Za-z_])")
 # a bare `:12` reference (ambiguous: which file?)
 BARE = re.compile(r"`:(\d+)")
 # backticked path without line number
@@ -144,7 +154,9 @@ def numbers(spec: str):
     return out
 
 
-_cache = {}
+_cache, _counts = {}, {}
+_pinned = []  # doc:line of each reference the last scan skipped because it pins a past commit
+_by_shift = set()  # (doc, line, offset, old) of each move by a nearby anchor's shift in the last check
 
 
 def lines_of(path):
@@ -157,23 +169,46 @@ def norm(text: str) -> str:
     return " ".join(text.split())
 
 
+def counts_of(path):
+    """How many lines of the file hold each normalised text."""
+    if path not in _counts:
+        c = {}
+        for t in lines_of(path):
+            c[norm(t)] = c.get(norm(t), 0) + 1
+        _counts[path] = c
+    return _counts[path]
+
+
 def scan():
-    """Yield (doc, lineno, match, resolved_path) for every line reference."""
+    """Yield (doc, lineno, match, resolved_path) for every line reference, except those that pin a past commit."""
+    _pinned.clear()
     for doc in docs():
         rel = str(doc.relative_to(ROOT))
         for i, line in enumerate(doc.read_text().splitlines(), 1):
             for m in REF.finditer(line):
+                if PINNED.match(line, m.end()):
+                    _pinned.append(f"{rel}:{i}")
+                    continue
                 yield rel, i, m, resolve(m.group("path"))
+
+
+def nearest_shift(anchors, n):
+    """(line, shift) of the anchor nearest to old line n, or None without anchors or when the nearest disagree."""
+    if not anchors:
+        return None
+    dist = min(abs(k - n) for k, _d in anchors)
+    near = sorted((k, d) for k, d in anchors if abs(k - n) == dist)
+    return near[0] if len({d for _k, d in near}) == 1 else None
 
 
 def check(lock, changed=None):
     problems, moved, seen, unsettled = [], [], set(), set()
+    _by_shift.clear()
+    refs = []  # (doc, line, match, path, file lines, found) of every reference to a file that exists
     for doc, i, m, path in scan():
-        where = f"{doc}:{i}"
-        cited = m.group(0)
         if path is None:
             if not m.group("path").startswith(EXTERNAL):
-                problems.append(("BROKEN", where, cited, why_absent(m.group("path"), "file not found")))
+                problems.append(("BROKEN", f"{doc}:{i}", m.group(0), why_absent(m.group("path"), "file not found")))
             continue
         lines = lines_of(path)
         found = []  # (n, locked text, lines now holding it) for every number of this reference
@@ -183,8 +218,20 @@ def check(lock, changed=None):
                 want = lock.get(f"{path}:{n}")
                 gone = n <= len(lines) and want is not None and want != norm(lines[n - 1])
                 found.append((n, want, [k for k, t in enumerate(lines, 1) if norm(t) == want] if gone else []))
+        refs.append((doc, i, m, path, lines, found))
+    # anchors per file: cited numbers whose locked text is on exactly one line of the file now, with their shift
+    anchors = {}
+    for _doc, _i, _m, path, lines, found in refs:
+        for n, want, hits in found:
+            if want is None or n > len(lines) or counts_of(path).get(want, 0) != 1:
+                continue
+            anchors.setdefault(path, set()).add((n, 0 if want == norm(lines[n - 1]) else hits[0] - n))
+    for doc, i, m, path, lines, found in refs:
+        where = f"{doc}:{i}"
+        cited = m.group(0)
         # numbers whose text sits on exactly one other line; a number whose text is not unique (a range end
-        # like `],`) moves by the shift of the nearest of these, if its text is on the shifted line
+        # like `],`) moves by the shift of the nearest of these, if its text is on the shifted line, else by the
+        # shift of the nearest anchor in the file (T392)
         shifts = [(n, hits[0] - n) for n, _want, hits in found if len(hits) == 1]
         for n, want, hits in found:
             if n > len(lines):
@@ -205,12 +252,21 @@ def check(lock, changed=None):
                         problems.append(("MOVED", where, cited, f"line {n} -> {n + d} (with line {k})"))
                         break
                 else:
+                    near = nearest_shift(anchors.get(path), n)
+                    if near and 0 < n + near[1] <= len(lines) and norm(lines[n + near[1] - 1]) == want:
+                        k, d = near
+                        moved.append((doc, i, m.start(), path, n, n + d))
+                        _by_shift.add((doc, i, m.start(), n))
+                        problems.append(("MOVED", where, cited,
+                                         f"line {n} -> {n + d} (by shift {d:+d} of line {k}: check it)"))
+                        continue
                     unsettled.add(f"{path}:{n}")
                     problems.append(("STALE", where, cited, f"line {n} was {want[:60]!r}, now {have[:60]!r}"))
         # a range end whose text is not unique can still sit on its old line by chance after its start moved (an
         # `endif` shifted onto it, AIUE-243): it moves by the start's shift if its text is there, else the whole
-        # reference is held for a hand fix (the start's move too: once it is fixed, the end would look OK again)
-        shift_of = dict(shifts)
+        # reference is held for a hand fix (the start's move too: once it is fixed, the end would look OK again).
+        # The start's move is any of this reference's moves above
+        shift_of = {old: new - old for d_, i_, s_, _p, old, new in moved if (d_, i_, s_) == (doc, i, m.start())}
         for a, b in numbers(m.group("nums")):
             d = shift_of.get(a)
             want = lock.get(f"{path}:{b}")
@@ -325,7 +381,10 @@ def main() -> int:
         for _doc, _i, _s, path, old, new in moved:  # the locked text travels with the line
             lock[f"{path}:{new}"] = snap[f"{path}:{old}"]
         _cache.clear()
-        print(f"fixed {len(moved)} moved line number(s) in the docs and the lock")
+        _counts.clear()
+        n_shift = sum(1 for mv in moved if (mv[0], mv[1], mv[2], mv[4]) in _by_shift)
+        print(f"fixed {len(moved)} moved line number(s) in the docs and the lock"
+              + (f"; {n_shift} by a nearby reference's shift: check them in the doc diff" if n_shift else ""))
         olds = {f"{path}:{old}" for _doc, _i, _s, path, old, _new in moved}
         problems, moved, seen, unsettled = check(lock)
         for key in olds - seen:  # moved-from entries that nothing cites any more
@@ -358,6 +417,9 @@ def main() -> int:
 
     for kind, where, cited, info in problems:
         print(f"{kind:8s} {where}  {cited}  ({info})")
+    if _pinned:
+        print(f"note: {len(_pinned)} reference(s) followed by 'at <sha>' pin a past commit and are not checked "
+              f"(first: {_pinned[0]})")
     unused = sorted(set(lock) - seen)
     if unused:
         print(f"note: {len(unused)} lock entries are no longer cited (pruned on next --update)")

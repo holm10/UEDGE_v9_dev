@@ -108,8 +108,10 @@ the diff of the `.v` files, `src/uedge/compat/data/changes.json` and `src/uedge/
 - An `exclusions.json` change without a `reclassified` entry: HIGH.
 - The PR description (or, locally, the draft or plan) lacks `Models removed:` while the diff touches `*.m`,
   `*.F90`, `*.f`, `*.v` or `src/uedge/*.py`, or lacks a new `model-removed` id on it; or lacks `Compat criteria:
-  changed` with a justification while the diff touches `src/uedge/compat/snapshot.py`, `exclusions.json`, the build
-  check's test or the data check: MEDIUM (the check names it; list the missing line).
+  changed` with a justification while the diff touches a file that section's `Compat criteria` bullet names (the
+  data check's rule (g), `CRITERIA_PATHS` in `tools/compat/check_defaults.py`: the snapshot and schema code,
+  `exclusions.json`, the build check's script, test and workflow, the data check and its workflow): MEDIUM (the check
+  names it; list the missing line).
 - Results changed with no input that restores them (a `Default results: changed` fix or reformulation) and no
   `behaviour-changed` entry: MEDIUM (no snapshot shows it, so nothing else will).
 With a shell, run `pytest tests/compat` and, once T261 has merged, the data check as `validate` step 3b does.

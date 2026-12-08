@@ -710,12 +710,12 @@ matwalli(0:nx+1)    _integer +maybeinput
                              #flag (=1) denoting inner material side wall (pf)
 matwallig(0:nxg+1)  _integer +maybeinput #global val matwalli if domain-decomp (parll)
 sinphi    real         /.1/     +input #sine of angle between side wall and flux surf.
-isfixlb(nxptmx) integer /nxptmx*0/+input #=1 fixes values left bndry;=2 for symm. pt.
-isfixrb(nxptmx) integer /nxptmx*0/+input #=2 for symmetry pt. at ix=nx+1
-nib(20)   real [m**-3]/20*5.e19/+input #left plate density for isfixlb=1
-upb(20)   real [m/s]  /20*1e2/  +input #left plate parallel velocity for isfixlb=1
-teb       real [eV]    /50./    +input #left plate electron temp for isfixlb=1
-tib       real [eV]    /50./    +input #left plate ion temp for isfixlb=1
+isfixlb(nxptmx) integer /nxptmx*0/+input #left bndry ix=0: =1 fixes ni,up,te,ti,ng from nib,upb,teb,tib,ngbackg and profiles;=2 symm. plane (up=0 on face 0, cut face ixpt2 closed); a half slab with a core (ixpt1<0) closes that cut for any value
+isfixrb(nxptmx) integer /nxptmx*0/+input #right bndry ix=nx+1, mirror of isfixlb: =1 fixes values (up(nx)=-upb*upbprof);=2 symm. plane (up=0 on face nx, cut face ixpt1 closed); a half slab with a core (ixpt2>nx) closes that cut for any value
+nib(20)   real [m**-3]/20*5.e19/+input #bndry density for isfixlb=1 or isfixrb=1
+upb(20)   real [m/s]  /20*1e2/  +input #bndry parallel velocity for isfixlb=1 or isfixrb=1 (>0 into the domain)
+teb       real [eV]    /50./    +input #bndry electron temp for isfixlb=1 or isfixrb=1
+tib       real [eV]    /50./    +input #bndry ion temp for isfixlb=1 or isfixrb=1
 yylb0     real [m]     /0./     +input #radial shift in LHB profiles for isfixlb=1
 ywnii     real [m]     /.01/    +input #inner Gaussian radial width of nib
 ywnio     real [m]     /.04/    +input #outer Gaussian radial width of nib
@@ -732,7 +732,7 @@ tibprof(0:ny+1) _real           +input #radial profile of tib
 engbsr    real [ ]     /1./     +input #energy factor for backscattered neutrals to Ti
 epsbs     real [ ]     /1.e-5/  +input #small fac added (substracted) from Rbs (Rfc)
 isguardc  integer      /1/      +input #using guard cells? (=1 yes, =0 no)
-rlimiter  real [m]     /1.e20/  +input #position of limiter at ix=0 for isfixlb=2
+rlimiter  real [m]     /1.e20/  +input #position of limiter at ix=0 (isfixlb=2) or ix=nx+1 (isfixrb=2)
 islimsor  integer      /0/      +input #=1 extends sources into limiter region
 isutcore  integer      /0/      +input #ix=ixmp core phi BC, read only if iphibcc>3 (refused; T120)
 				#=0, tor mom=lzcore on core;

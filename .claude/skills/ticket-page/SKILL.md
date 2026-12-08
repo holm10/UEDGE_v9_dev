@@ -1,7 +1,7 @@
 ---
 name: ticket-page
-description: Keeps a tracker ticket's record, one per ticket for its whole life, in the private tracker repository named by .claude/tracker.toml. The record is the GitHub issue (Project Status, a few one-line comments) plus docs/<epic>/T<N>-<slug>/record.md, with a Ticket section and the append-only Progress, Validation, Reviews and Findings-and-decisions sections, and plan.md or rca.md next to it. Every call is one commit in the tracker checkout, pushed after a rebase onto the remote; nothing is queued. Called by spec, plan-feature, execute, validate, implement-fix and the end-to-end-feature review loop; never blocks them. Supports --dry-run and --no-tracker.
-argument-hint: "T<N> create | publish [--plan <file> | --rca <file>] | log <Section> <text> | progress <text> | status <status> [<note>] [--dry-run] [--no-tracker]"
+description: Keeps a tracker ticket's record, one per ticket for its whole life, in the private tracker repository named by .claude/tracker.toml. The record is the GitHub issue (Project Status, a few one-line comments, the Resolution comment at APPROVE and after the merge) plus docs/<epic>/T<N>-<slug>/record.md, with a Ticket section and the append-only Progress, Validation, Reviews and Findings-and-decisions sections, and plan.md or rca.md next to it. Every call is one commit in the tracker checkout, pushed after a rebase onto the remote; nothing is queued. Called by spec, plan-feature, execute, validate, implement-fix and the end-to-end-feature review loop; never blocks them. Supports --dry-run and --no-tracker.
+argument-hint: "T<N> create | publish [--plan <file> | --rca <file>] | log <Section> <text> | progress <text> | status <status> [<note>] | conclude --file <file> [--pending] [--dry-run] [--no-tracker]"
 ---
 
 # Ticket page: the record of a tracker ticket
@@ -45,6 +45,24 @@ uv run .claude/skills/ticket-page/ticket_page.py --caller <skill> <command> T<N>
   Implementation review/Approved → In Review; Committed → Done, and the issue is closed with a comment linking the
   record. Escalated also comments. (Owner, 2026-11-18; Backfilled and Escalated are the agent's additions: a
   backfilled ticket hasn't started, an escalated one is still open.) The note is one line in the header.
+  `Committed` is refused (exit 2, nothing written) until the record has a final conclusion (`conclude` without
+  `--pending`, below; T401).
+- `conclude T<N> --file <md> [--pending]`: the ticket's **Resolution**, so the issue itself says how it was resolved
+  (T401; owner, 2026-12-07: an issue comment plus the record's `## Conclusion`; the issue description stays the scope
+  as filed and is never edited). The file holds one bullet per field, `- **<field>:** …`, in this order:
+  **Problem** (one line), **Fix** (file and routine, the option chosen), **Decisions** (each with who took it: owner,
+  delegated or provisional, and its source), **Results moved** (families and entries, or "none, bitwise"),
+  **Verification** (review verdicts and rounds, tests, release), **Deferred** (to which tickets, or "none"),
+  **Commit / PR** (commit, PR and merge commit; at APPROVE the branch and commits). A missing field (or one only
+  inside a code fence) is refused (exit 2), more than 8000 characters too (exit 1: summarise, the record holds the
+  detail); the text is masked as every entry is. The helper adds the headline `**Resolution** (<date>)`, or
+  `**Resolution** (<date>, pending merge)` with `--pending`, and writes headline and bullets as the record's
+  `## Conclusion` (after the Ticket section; a later `conclude` replaces it, earlier versions stay in git and on the
+  issue) with a Progress entry, in one commit, then posts the same text as an issue comment with the record's path.
+  A failed comment after the commit exits non-zero, and `status Committed` reads only the record: re-run the same
+  `conclude` (it replaces the section) before `status Committed`. `--pending` is the provisional conclusion at the implementation APPROVE; the final one follows the merge, before
+  `status Committed`. The draft lives in the working folder, `.claude/work/<KEY>/conclusion-T<N>.md`. The T107
+  Resolution comments backfilled by hand on 2026-12-07 (e.g. tracker #127) show the form.
 - `sanitize [--repo <worktree>] [--max-chars <n>]`: stdin → stdout with local paths masked; secret-like strings, or
   more than `n` characters, are refused (exit 1). `rca` uses it for an RCA posted on a GitHub issue.
 - **Retired:** `find`, `ticket`, `render`, `verify` and `extract-plan` (with the Confluence route, tracker #2) and the
@@ -69,7 +87,9 @@ T28, and the script is in git history (`git show 4abf92e2:.claude/skills/ticket-
 | End of `execute` | `execute` | **one** `log Progress` summary; `status Implementation review` |
 | A `validate` run | `validate` | `log Validation` |
 | An owner decision or an escalation | whoever records it | `log "Findings and decisions"`; `status Escalated` |
-| The final commit, execution report and system review | `end-to-end-feature` / `implement-fix` | `log Progress "Committed <sha>"`, the two Findings and decisions entries, `status Committed <sha>` after the merge |
+| The implementation review's APPROVE | the review loop (`end-to-end-feature`, `implement-fix`) | `status Approved`; `conclude --pending` |
+| The final commit, execution report and system review | `end-to-end-feature` / `implement-fix` | `log Progress "Committed <sha>"`, the two Findings and decisions entries |
+| The merge | whoever handles it (`run-batches` Step 5, the coordinator, the session that saw it) | `conclude` (final: PR and merge commit), then `status Committed <merge sha>` |
 
 Per-task entries are not logged. Each call costs a fetch, a commit and a push (seconds), so log at milestones, not
 per step.
@@ -81,7 +101,7 @@ per step.
 | Tracker | `.claude/tracker.toml` in the main checkout: `owner`, `repo`, `project`, and the optional `[tracker.uetools]` table (`label`, `project`). Nothing else names it. An issue carrying that label (UETOOLS work, T252) is on the second Project: `create` reads its Tier and `status` sets its Status there, not on `project`; an issue with no label, or a config with `project = 0`, uses `project`. A labelled sub-issue of an epic is also auto-added to `project` (its "Auto-add sub-issues" workflow); its Status and Tier there are left as they are (owner, 2026-12-03). The file is read from the main checkout (the git common dir), never a worktree's copy, so a change to it takes effect once merged and pulled there |
 | Checkout | `<parent of the main checkout>/<repo>`, cloned on first use (`--tracker-dir` overrides) |
 | Layout | the tracker's `README.md`: `docs/T<E>-<slug>/{epic.md, breakdown.md, progress.md}`, `docs/T<E>-<slug>/T<N>-<slug>/{record.md, plan.md \| rca.md}`, `docs/no-epic/T<N>-<slug>/` |
-| Record | header table (Issue, Epic, Type / tier, Branch, PR, Status, Plan, Last update), the attribution line, `## Ticket`, `## Progress`, `## Validation`, `## Reviews`, `## Findings and decisions` |
+| Record | header table (Issue, Epic, Type / tier, Branch, PR, Status, Plan, Last update), the attribution line, `## Ticket`, `## Conclusion` (once `conclude` ran), `## Progress`, `## Validation`, `## Reviews`, `## Findings and decisions` |
 | Test | `.claude/skills/ticket-page/selftest.sh` (offline: fake `gh`, a bare repo as the remote); run it after changing the helper |
 
 ## Process
@@ -120,6 +140,9 @@ Mark **Owner** only when a source records it as the owner's, and cite it (an iss
 Short, dated, factual, with repo-relative paths and commit hashes; never just a pointer to a working file. Size caps
 (`.claude/context/process-tiers.md` → Report caps): a review round is the verdict, counts and one line per finding; a
 response is one line per finding; a validation entry is the verdicts and the failures verbatim, nothing else.
+A number or sha in an entry is copied from the output of the command run in the same step (a probe, `git log`,
+`run_mutations.py gates`), never typed from memory (T310: a fix sha and a minimum typed from earlier output were both
+wrong and needed corrections).
 
 ```text
 Progress:                execute: tasks 1-6 done (`ppp/ppp.v`, `ppp/omp_parallel.F90`), commits c95342e..a72694b.
@@ -139,5 +162,5 @@ why, plus a Progress entry saying so.
 ## Output
 
 One line for the caller: what was written (`record created|exists`, `<kind> published`, `<Section> entry added`,
-`status <S>`, `epic progress line added`) with the commit, or `skipped (<why>)`, plus any push or fetch failure and any
+`status <S>`, `conclusion posted [(pending merge)]`, `epic progress line added`) with the commit, or `skipped (<why>)`, plus any push or fetch failure and any
 error verbatim.
