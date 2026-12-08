@@ -1174,7 +1174,7 @@
     "/steady/variants/bbb.istglb=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.istglb=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.istglb=1/yldot/index": "f4573eff86af70e03197ecf047a6edc104d39e9d0018b4181e45ba05ac7aa095",
-    "/steady/variants/bbb.istglb=1/yldot/value": "7d4b106890ee4ac657e846934fdc5280ccd33f8afcd675ba65b724bf71f21ae8",
+    "/steady/variants/bbb.istglb=1/yldot/value": "44a346b037cc2b8732a92d7dd5ca54bdda95ed8b0c97a9d859f7f535abb62328",
     "/steady/variants/bbb.istglb=3/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.istglb=3/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.istglb=3/yldot/index": "f4573eff86af70e03197ecf047a6edc104d39e9d0018b4181e45ba05ac7aa095",
@@ -1238,7 +1238,7 @@
     "/steady/variants/bbb.istgwc=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.istgwc=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.istgwc=1/yldot/index": "12ecc8aebb47a44674c85cec57608b7716c5f092ffa89854597d336bfa0693ed",
-    "/steady/variants/bbb.istgwc=1/yldot/value": "e987e1a9d977fb22a9d5b5e024e281f247f66c85bb6cc13eb4e35a5f3e0e00cd",
+    "/steady/variants/bbb.istgwc=1/yldot/value": "febaadde26374e11f73ab269e2a37487c3eb6c3ab2d3b41474f6183c2929e6e9",
     "/steady/variants/bbb.istgwc=2/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.istgwc=2/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.istgwc=2/yldot/index": "12ecc8aebb47a44674c85cec57608b7716c5f092ffa89854597d336bfa0693ed",
@@ -1810,7 +1810,7 @@
     "/steady/variants/set:tg-pfcix5/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:tg-pfcix5/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:tg-pfcix5/yldot/index": "89ecd05b69f68fb2ba68f84d07dda673690415aa70936a5b3bee49f046e93237",
-    "/steady/variants/set:tg-pfcix5/yldot/value": "81f913630dbe5660e53659338bc5e2b44adecba8fec2d79fa137c23b08f45b6a",
+    "/steady/variants/set:tg-pfcix5/yldot/value": "72184bf01c9a264176003f95dfc2a2be7fa3c873ac8fb9ac46503d6d4e664d82",
     "/steady/variants/set:tg-plt0-tgwall/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:tg-plt0-tgwall/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:tg-plt0-tgwall/yldot/index": "e8d8f3ba6bfa69c81049dc36a9bbd8b936944d0b53e4df50847a9b994f27bf8f",
@@ -1910,11 +1910,11 @@
     "/steady/variants/set:tg-wcix/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:tg-wcix/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:tg-wcix/yldot/index": "a0a380203bb472185654fc911ccad0c8bdf3a23c0dad9e32c41dcafea7324c20",
-    "/steady/variants/set:tg-wcix/yldot/value": "75a627b01c0b49bbe3b1f45cebfcbbfae75e3927b51743c7e00b0ec41c54d414",
+    "/steady/variants/set:tg-wcix/yldot/value": "f078b158cf4eba4f843c16455fac818b65c469d805134e253cb95d850a21b667",
     "/steady/variants/set:tg-wcix5/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:tg-wcix5/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:tg-wcix5/yldot/index": "339fca0fad3f6e1effb5b806ad11eda6a8a0a1dbe82243ba5c5a4106644ddf6b",
-    "/steady/variants/set:tg-wcix5/yldot/value": "47f55cc33c76ad4ab665bf6d63e8a90a2994508aa3458ef890dd1c65943e2f8c",
+    "/steady/variants/set:tg-wcix5/yldot/value": "308083a34fe57acb8ad3ba69561ce86ae3bf70208ec8ed144902babba08f9e7b",
     "/timestep/default/diagnostics/edisse": "a27164b85ba255065cb80d174f3f401201f978f41dc231a763fef4a04261f90f",
     "/timestep/default/diagnostics/eiamoldiss": "7c144c66c943a44e0d367638361b4fc97c67595dab957917ae65af23dbf0fa88",
     "/timestep/default/diagnostics/emolia": "33854e72dca94ffc998f05463d4812fa48695f9c5633f7935200a8331fa8d14e",
@@ -2093,7 +2093,7 @@
   "external": {
     "references/d_mols_tg.h5": {
       "bytes": 2371042,
-      "sha256": "cb6ce2b08fbe0199db70bb6fc234cdbf4a3fbb68fd151ea943e2cd07814246f1"
+      "sha256": "6beab6b1577035532f3cc425cda006afe74c87be9b5ad574faae466f26e9ac8f"
     }
   },
   "family": "d_mols_tg",
@@ -7923,15 +7923,15 @@
     }
   },
   "provenance": {
-    "commit": "24ff14b8fde7bfd84db26a7211e78534887b35f8",
+    "commit": "64af0c02c2d66e04f8c1942d3333e6630bcfdf88",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-12-07T16:16:27+00:00",
+    "date": "2026-12-08T14:03:52+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v47",
+  "release": "yldot-data-v52",
   "schema": 1,
   "store": "full",
   "unguarded": {
@@ -23401,8 +23401,8 @@
         ]
       },
       "block_l2": {
-        "tg[1] guard": 10641569.045997342,
-        "tg[2] guard": 938437.0334940728
+        "tg[1] guard": 3319911.191469444,
+        "tg[2] guard": 940437.0739604736
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -23415,8 +23415,8 @@
       },
       "jflag_block_l2": {},
       "phase": "POST",
-      "reason": "max |diff|/tol = 1.01e+11",
-      "sha256": "314c559c0214ee2ba915073aca56291e09b1ccf95fc66ef811e406ceb369d0c4"
+      "reason": "max |diff|/tol = 3.05e+10",
+      "sha256": "c9458d3c833fb9032ac51f6ce7ba4b3446263e7b101dcb487a5d4d4245380797"
     },
     "bbb.istglb=3": {
       "applied": {
@@ -24021,8 +24021,8 @@
         ]
       },
       "block_l2": {
-        "tg[1] guard": 8776516.251130588,
-        "tg[2] guard": 1320203.023069445
+        "tg[1] guard": 11105646.453742081,
+        "tg[2] guard": 1325056.0815384064
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -24035,8 +24035,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "max |diff|/tol = 4.37e+11",
-      "sha256": "80b663325ba166e652477afb33c57787e6f04cade7b710db1a22f3fde3d9a16e"
+      "reason": "max |diff|/tol = 3.17e+11",
+      "sha256": "7b1c9d9706dd378e3fb6448846e83a134ad8107b02ef4b3018cfde08c79ee533"
     },
     "bbb.istgwc=2": {
       "applied": {
@@ -36041,8 +36041,8 @@
       },
       "base": null,
       "block_l2": {
-        "tg[1] guard": 16328644.946350915,
-        "tg[2] guard": 842277.4517920408
+        "tg[1] guard": 16333190.31968334,
+        "tg[2] guard": 20143778.833026785
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -36076,7 +36076,7 @@
       ],
       "phase": "POST",
       "reason": "max |diff|/tol = 3.86e+12",
-      "sha256": "cf5627b46d25905b52271e23936d49ae519bf36ed1133253ec874547ebdf2031"
+      "sha256": "4c28f747e0b8b53e73378668145f22a502e4274cc56847c14bb87fec9c650b49"
     },
     "set:tg-plt0": {
       "applied": {
@@ -37336,8 +37336,8 @@
       },
       "base": null,
       "block_l2": {
-        "tg[1] guard": 12703484.198442576,
-        "tg[2] guard": 1207553.6424528896
+        "tg[1] guard": 12697729.674688704,
+        "tg[2] guard": 1228104.5863705818
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -37363,7 +37363,7 @@
       ],
       "phase": "POST",
       "reason": "max |diff|/tol = 4.15e+11",
-      "sha256": "33fa541dee5de325a9e87aefe593def614b7186a5d0b43e87a464530027387f6"
+      "sha256": "1a3b0b2cfbb89b9124f4afee0573f2cc962d7f1294020e14bb23f233bb98a70c"
     },
     "set:tg-wcix5": {
       "applied": {
@@ -37390,8 +37390,8 @@
       },
       "base": null,
       "block_l2": {
-        "tg[1] guard": 3895122.608620648,
-        "tg[2] guard": 951935.9591260421
+        "tg[1] guard": 3952665.4167704703,
+        "tg[2] guard": 3752322.2077302244
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -37424,8 +37424,8 @@
         "bbb.istgwcix"
       ],
       "phase": "POST",
-      "reason": "max |diff|/tol = 1.19e+11",
-      "sha256": "bf406fa2842eade6f13db1ad6d5a3c84023664c07c3b981cfa5835c8ad4f9530"
+      "reason": "max |diff|/tol = 1.25e+11",
+      "sha256": "eb33910646e7021f1e8a52ebd59619dd716efdbf2593c53c92a45c700b40cca7"
     }
   }
 }
