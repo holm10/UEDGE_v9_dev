@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Test of the branch policy (change_kind.py) and its PreToolUse hook (pre_tool_use.py) in throwaway git repos:
 # working documents refused on every branch (deletions of tracked ones allowed), physics specs as product, renames,
-# paths with spaces, in-command file creation, here-documents, three-dot ranges, and the unchanged process rules.
+# paths with spaces, in-command file creation, here-documents, three-dot ranges, the unchanged process rules, and
+# commits that conclude a merge of origin/v9-develop (T404).
 # Usage: .claude/hooks/test_change_kind.sh [workdir]   (default: a new temporary directory). Exit 0 = all passed.
 set -u
 HOOKS="$(cd "$(dirname "$0")" && pwd)"; SRC="$(cd "$HOOKS/../.." && pwd)"
@@ -220,6 +221,54 @@ pre $'cd '"$O"$' && cat <<EOF > /dev/null\ncd '"$R"$'\nEOF\ngit commit -m x'; ok
 pre $'cd '"$O"$'\n  cd '"$R"$'\ngit commit -m x'; ok $? 2 "T10 an indented cd on a later line applies"
 pre $'cd '"$O"$' && \\\n  cd '"$R"$' && git commit -m x'; ok $? 2 "T10 a cd continued onto the next line with a backslash applies"
 pre $'cd '"$O"$' && echo a \\\ncd '"$R"$'\ngit commit -m x'; ok $? 0 "T10 a backslash-continued 'cd' is an argument of the line before, not a command"
+clean
+
+echo "== M. a commit that concludes a merge of origin/v9-develop is judged by its result against it (T404)"
+nc(){ git -C "$R" -c core.hooksPath=/dev/null commit -q "$@"; }
+mg(){ clean; git -C "$R" checkout -q "$1"; git -C "$R" merge -q --no-ff --no-commit "$2" >/dev/null 2>&1; }
+git -C "$R" checkout -q v9-develop; mkdir -p "$R/.claude/skills/m" "$R/.claude/context" "$R/bbb"
+git -C "$R" checkout -q -b feature/v9-T-11-merge; echo t > "$R/doc/t11.txt"; git -C "$R" add doc/t11.txt; nc -m "ticket: product"
+git -C "$R" checkout -q -b feature/v9-T-12-facts v9-develop; echo f > "$R/.claude/context/m.md"; git -C "$R" add -f .claude/context/m.md
+nc -m $'facts\n\nAI-layer: code-facts'
+git -C "$R" checkout -q -b feature/v9-T-13-plain v9-develop; echo t > "$R/doc/t13.txt"; git -C "$R" add doc/t13.txt; nc -m "ticket: product"
+git -C "$R" checkout -q -b feature/v9-ai-m-skill v9-develop; mkdir -p "$R/.claude/skills/m2"; echo s > "$R/.claude/skills/m2/SKILL.md"
+git -C "$R" add -f .claude/skills/m2/SKILL.md; nc -m "ai: skill"
+git -C "$R" checkout -q v9-develop; echo s1 > "$R/.claude/skills/m/SKILL.md"; echo p1 > "$R/bbb/m.m"
+git -C "$R" add -f .claude/skills/m/SKILL.md bbb/m.m; nc -m "v9-develop moves: a skill and a product file"
+git -C "$R" update-ref refs/remotes/origin/v9-develop v9-develop
+mg feature/v9-T-11-merge origin/v9-develop
+git -C "$R" diff --cached --name-only HEAD | grep -qx .claude/skills/m/SKILL.md; ok $? 0 "M1 control: the merge stages v9-develop's skill against HEAD"
+pre 'git commit --no-edit'; ok $? 0 "M1 a clean merge of origin/v9-develop into a ticket branch (result: product only) allowed"
+pre 'git commit -m "Merge origin/v9-develop"'; ok $? 0 "M1 the same with -m"
+pre 'git add -A && git commit --no-edit'; ok $? 0 "M1 git add -A does not re-add what the merge staged"
+ck --staged; ok $? 0 "M1 change_kind.py --staged agrees"
+grep -q '^merge of origin/v9-develop: checking its result' "$W/out.txt"; ok $? 0 "M1 --staged says it checked the merge result"
+echo x >> "$R/.claude/skills/m/SKILL.md"; git -C "$R" add -f .claude/skills/m/SKILL.md
+pre 'git commit --no-edit'; ok $? 2 "M2 a merge whose result changes a skill refused"
+grep -q 'skills, agents, hooks and settings.*\.claude/skills/m/SKILL.md' "$W/err.txt"; ok $? 0 "M2 the reason names the skill"
+mg feature/v9-T-11-merge origin/v9-develop; echo x >> "$R/.claude/skills/m/SKILL.md"
+pre 'git add .claude/skills/m/SKILL.md && git commit --no-edit'; ok $? 2 "M2 a skill added in the same command refused"
+mg feature/v9-T-12-facts origin/v9-develop
+pre 'git commit --no-edit'; ok $? 0 "M3 the branch's own code-facts context edit (trailer in its log) allowed"
+mg feature/v9-T-13-plain origin/v9-develop; mkdir -p "$R/.claude/context"; echo n > "$R/.claude/context/n.md"; git -C "$R" add -f .claude/context/n.md
+pre 'git commit --no-edit'; ok $? 2 "M3 a context edit made in the merge, no trailer anywhere: refused"
+pre $'git commit -m "Merge\n\nAI-layer: code-facts"'; ok $? 0 "M3 the same with the trailer in -m allowed"
+mg feature/v9-T-11-merge feature/v9-ai-m-skill
+pre 'git commit --no-edit'; ok $? 2 "M4 merging an AI branch (not in origin/v9-develop) into a ticket branch refused as before"
+mg feature/v9-T-12-facts origin/v9-develop; nc --no-edit
+mg feature/v9-T-11-merge feature/v9-T-12-facts
+pre 'git commit --no-edit'; ok $? 2 "M4 merging another ticket branch that carries v9-develop's skill refused as before (stacking)"
+mg feature/v9-ai-m-skill origin/v9-develop
+pre 'git commit --no-edit'; ok $? 0 "M5 an AI-layer branch merging origin/v9-develop (product brought in) allowed"
+git -C "$R" update-ref -d refs/remotes/origin/v9-develop; mg feature/v9-T-11-merge v9-develop
+pre 'git commit --no-edit'; ok $? 2 "M6 without an origin/v9-develop ref the staged set is checked, as before"
+git -C "$R" update-ref refs/remotes/origin/v9-develop v9-develop
+git -C "$R" worktree add -q "$W/wtm" feature/v9-T-13-plain; git -C "$W/wtm" merge -q --no-ff --no-commit origin/v9-develop >/dev/null 2>&1
+pre "cd $W/wtm && git commit --no-edit"; ok $? 0 "M7 the same merge in a linked worktree allowed (MERGE_HEAD found by --git-path)"
+git -C "$R" worktree remove --force "$W/wtm"
+mg feature/v9-T-11-merge origin/v9-develop; nc --no-edit
+stage .claude/skills/x/SKILL.md; pre 'git commit -m x'; ok $? 2 "M8 a normal commit after the merge: a skill refused (unchanged)"
+stage bbb/pandf.m; pre 'git commit -m x'; ok $? 0 "M8 a normal commit after the merge: product allowed (unchanged)"
 clean
 
 echo "RESULT: $PASS passed, $FAIL failed"
