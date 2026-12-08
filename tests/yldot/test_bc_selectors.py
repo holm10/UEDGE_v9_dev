@@ -4,7 +4,8 @@ A selector value that pandf_boundary.m does not handle wrote no equation for its
 later with "Jacobian row = 0 for eqn iv = N", which names no input. Since T122, ueinit's chkbcsel (bbb/odesetup.m)
 refuses such a value with xerrab, naming the variable, the cell or species and the allowed values, wherever its
 equation is on; istglb/istgrb = 4 is refused for a gas without isupgon = 1 (no tg plate row then). One case per check,
-and one gated-off case per kind of gate (the equation off, an inertial gas, the limiter off) that must run. Each case
+and one gated-off case per kind of gate (the equation off, an inertial gas, the limiter off, a core cell for a PF
+per-cell selector) that must run. Each case
 runs in a fresh process under a hard timeout (a Fortran loop never returns to Python): the family's input.py, the
 case's PRE settings, allocate, its value (a per-cell *ix array set alone needs ispfbcvsix or iswobcvsix = 1, else
 exmain's allocate copies the scalar over it, as in the yldot sets), then exmain from restart = 0 with ftol = 1e30.
