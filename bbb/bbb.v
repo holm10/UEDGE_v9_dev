@@ -621,6 +621,9 @@ ifluxni   integer  /1/       +input #flag for setting iy=0,ny+1 dens flux to 0 (
 ckinfl    real    /1./       +input #includes kinetic viscosity in energy bound. cond.
 isupss(nispmx) integer /nispmx*0/ +input
                              #=0, up=cs; =1, up>=1; =-1, dup/dx=0 at plates
+                             #=-2, extrapolation; =-3, soft Bohm: plate-face
+                             #up+ueb = harmonic mean of cs and up+ueb on the
+                             #interior face, flow toward the plate only
 isbohmms  integer /0/       +input  #=0 for single-species Bohm; =1 for multispecies B
 isnwconi(1:nispmx) integer /nispmx*0/ +input 
 		#switch for private-flux wall (iy=0) density B.C.

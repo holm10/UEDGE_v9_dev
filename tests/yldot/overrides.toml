@@ -393,7 +393,7 @@ reason = "right-plate Ti BC: 1 sheath transmission, 0 tipltr, 2 zero gradient (4
 values = [-3, -2, -1, 0, 1]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
 others = "same as 0: every value outside -3..1 leaves the Bohm value (3261-3277, 3985-4002)"
-reason = "plate up BC: 0 Bohm, 1 supersonic allowed, -1 slip, -2 extrapolation, -3 modified Bohm (3261, 3985; -3 asymmetry AIUE-275); AIUE-257 D2"
+reason = "plate up BC: 0 Bohm, 1 supersonic allowed, -1 slip, -2 extrapolation, -3 soft Bohm, the harmonic mean of cs and the interior face's velocity (3261, 3985; AIUE-275 fixed in T124); AIUE-257 D2"
 
 ["bbb.ikapmod"]
 values = [0, 1]

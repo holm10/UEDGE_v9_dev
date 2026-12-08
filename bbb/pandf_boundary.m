@@ -2955,7 +2955,8 @@ CCC   isnewpot*isphion=1000, so one can generally ignore this if section)
       integer iy, ifld, iv1, iv2, igsp, iv, jx, ixt, ixt1, ixt2, ixt3,
      .  nzsp_rt, jz, iimp, ihyd, igsp2
       real t1, vxn, flux_inc, ta0, vxa, t0, vyn, nbound, kfeix, sumb, 
-     .  ueb, vparn, vbound, lambdae, fqpsate, arglgphi, expkmx, kappa, 
+     .  ueb, uebi, vparn, vbound, wbohm, lambdae, fqpsate, arglgphi, expkmx,
+     .  kappa,
      .  isphion2, f_cgpld, faceel, faceel2, totfnex, totfnix,  
      .  hflux, zflux_chm, eng_sput, yld96, flx_incid, yld_chm,  
      .  t0p, tbound, fng_alb, cfalbe, zflux
@@ -3213,9 +3214,15 @@ c       Next, the momentum equations --
      .                   (up(ixt2,iy,ifld)-up(ixt1,iy,ifld))/gx(ixt1,iy) 
                 vbound = min(vbound, -ueb)   # forces uu & fnix =< 0
                 yldot(iv2) = nurlxu*(vbound - up(ixt,iy,ifld))/vpnorm
-              elseif (isupss(ifld)==-3) then # modified Bohm condition
-                vbound = -ueb -2*cs*uu(ixt1,iy,ifld)/(uu(ixt1,iy,ifld)-cs)
-                vbound = min(vbound, -ueb)   # forces uu & fnix =< 0
+              elseif (isupss(ifld)==-3) then # soft Bohm condition (T124):
+c               plate-face up+ueb = harmonic mean of cs and up+ueb on the
+c               interior face ixt1 (its own ueb; rbfbt of the cell beside
+c               the plate, as the plate-face ueb takes rbfbt(ixt)), flow
+c               toward the plate only (no pole, uu & fnix =< 0)
+                uebi = cfueb*( cf2ef*v2ce(ixt1,iy,ifld)*rbfbt(ixt1,iy) -
+     .                vytan(ixt1,iy,ifld) ) / rrv(ixt1,iy)
+                wbohm = max(-(up(ixt1,iy,ifld)+uebi), 0.)
+                vbound = -ueb - 2*cs*wbohm/(cs+wbohm)
                 yldot(iv2) = nurlxu * (vbound-up(ixt,iy,ifld))/vpnorm
               endif # end if-test on isupss
             endif # end if-test on isupgon
@@ -3658,7 +3665,8 @@ c ... End special coding for no divertor leg at ix = 0
       integer iy, ifld, iv1, iv2, igsp, iv, jx, ixt, ixt1, ixt2, ixt3,
      .  nzsp_rt, jz, iimp, ihyd, igsp2
       real t1, vxn, flux_inc, ta0, vxa, t0, vyn, nbound, kfeix, sumb, 
-     .  ueb, vparn, vbound, lambdae, fqpsate, arglgphi, expkmx, kappa, 
+     .  ueb, uebi, vparn, vbound, wbohm, lambdae, fqpsate, arglgphi, expkmx,
+     .  kappa,
      .  isphion2, f_cgpld, faceel, faceel2, totfnex, totfnix,  
      .  hflux, zflux_chm, eng_sput, yld96, flx_incid, yld_chm, 
      .  t0p, tbound, fng_alb, cfalbe, zflux
@@ -3940,10 +3948,15 @@ cc     .                             exp(-up(ixt,iy,ifld)/vgmomp)) )
      .                   (up(ixt3,iy,ifld)-up(ixt2,iy,ifld))/gx(ixt1,iy) 
                 vbound = max(vbound, -ueb)   # forces uu & fnix >= 0
                 yldot(iv2) = nurlxu*(vbound - up(ixt1,iy,ifld))/vpnorm
-              elseif (isupss(ifld)==-3) then # modified Bohm condition
-                vbound = -ueb +2*cs*uu(ixt2,iy,ifld)/
-     .                             (uu(ixt2,iy,ifld)+rrv(ixt,iy)*cs)
-                vbound = max(vbound, -ueb)   # forces uu & fnix >= 0
+              elseif (isupss(ifld)==-3) then # soft Bohm condition (T124):
+c               plate-face up+ueb = harmonic mean of cs and up+ueb on the
+c               interior face ixt2 (its own ueb; rbfbt of the cell beside
+c               the plate, as the plate-face ueb takes rbfbt(ixt)), flow
+c               toward the plate only (no pole, uu & fnix >= 0)
+                uebi = cfueb*( cf2ef*v2ce(ixt2,iy,ifld)*rbfbt(ixt1,iy) -
+     .                vytan(ixt2,iy,ifld) ) / rrv(ixt2,iy)
+                wbohm = max(up(ixt2,iy,ifld)+uebi, 0.)
+                vbound = -ueb + 2*cs*wbohm/(cs+wbohm)
                 yldot(iv2) = nurlxu * (vbound-up(ixt1,iy,ifld))/vpnorm
               endif # end if-test on isupss
 
