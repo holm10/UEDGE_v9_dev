@@ -66,7 +66,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   made once on a synthetic equilibrium (INGRID is not a suite dependency, T238 D5). Their reference states are
   sf105_imp6's state mapped onto each grid and accepted unrelaxed (T238 D2: `rundt` cannot take a first step), so
   every block misses the ratio rule and all 14 are accepted at sigma 0.05 (owner, T300 task 3; `accepted_ratio`).
-  Each grid's `fy search failure` faces (16-26, on the separatrix rows; `bbb/geometry.m:2400-2406`) take the
+  Each grid's `fy search failure` faces (16-26, on the separatrix rows; `bbb/geometry.m:2396-2402`) take the
   orthogonal y-stencil on the failed side, accepted (T300 D4, `family.toml` `grid_notes`); they store today's
   behaviour of the faults of epic T294 (T296: sf165_imp6's `ix_fl_bc`; T297: sf15_imp6's and sf15a_imp6's `ixmp` on
   the cut guard; T299: the isfniycbozero range). A child takes 0.26 s steady, about 350 CPU-s for the sweep on an M4
@@ -200,6 +200,28 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   INERT -> SENSITIVE and the default `yldot` moves only in the face-nx and cut-adjacent up rows (declared); the
   `--checkbounds` audit 0 findings, its 7 failures per family the 7 INVALID; generate 14.9 min (child wall 433 s and 470 s over
   1300 and 1311 evaluations).
+  `v47`-`v51` (from 24ff14b8, batch T107-B1: T112, T113, T126, T129, T114, T329, T117, T135, T120, T334, T125, T134,
+  T241, T291; mode sweep) re-sweep the families its wall, plate and core-potential rows move, each release a run of its own:
+  `v47` (run 47850756298) large_dd2c, dnull_imp2, d_c, d_mols, d_mols_tg, d_only, d_only_tg, limiter_d, ortho,
+  slab_fixlb1, slab_fixlb2 and slab_phi (the default moves in large_dd2c's ng[2], ng[3], ni[2] guard and phi[1] core
+  rows, dnull_imp2's phi[1] core row, d_c's ng[2] guard rows, d_mols' and d_mols_tg's ni[2] and ng[2] guard rows; the
+  other seven move only named sets and variants; classes as before except dnull_imp2 `bbb.istipfc` INVALID ->
+  SENSITIVE, d_only, ortho and slab_phi `bbb.istipfc=4` and `set:pfti4` INVALID -> SENSITIVE and `set:pfti4-bceiw`,
+  `set:pfti4-neut` EXCLUDED -> SENSITIVE (T134's `tg(ix,0,1)`), d_c `bbb.fngyi_use`, `bbb.fngyo_use` SENSITIVE ->
+  INERT (T129); generate 144 min on an AMD EPYC 9V45, child wall 7569 s dnull_imp2, 7480 s large_dd2c, 386-2833 s the
+  others); `v48` (run 47850606214) imp7 (1009 variants, every class as in v28; the default moves in 84 ng[2] guard
+  rows and the phi[1] core row; its locality patterns, which hold no te row, unchanged; generate 170 min on an AMD
+  EPYC 9V74, child wall 31186 s over 1406 evaluations); `v49` (run 47897996725) sf45_imp6, sf15_imp6, sf15a_imp6,
+  sf165_imp6 and sf75i_imp6 (48 ng[2] guard rows each and the phi[1] core row in sf45, sf165 and sf75i; sf15's and
+  sf15a's phi[1] does not move, accepted; generate 138 min on a Xeon 6975P-C, child wall 2454-4611 s over 1406-1411
+  evaluations); `v50` (run 47926748274) sf105_imp6 (112 ng[2] guard rows, the phi[1] core row; generate 129 min on
+  an AMD EPYC 7763, child wall 23470 s over 1410 evaluations); `v51` (run 47939572743) sf75_imp6 (112 ng[2] guard
+  rows, the phi[1] core row; generate 111 min on an AMD EPYC 9V74, child wall 20414 s over 1412 evaluations). In
+  the five snowflake families `bbb.fngyi_use` and `bbb.fngyo_use` go SENSITIVE -> INERT (T129), no other class
+  changes. T291 removes the te[1] plate-row locality entries (none added): large_dd2c's default pattern 184 -> 149,
+  sf105_imp6 326 -> 245, sf75_imp6 362 -> 315, the five INGRID snowflakes' to 0 (sf15a_imp6 2, ti(3,5)), and te[1]
+  entries of the `bbb.meth*` patterns and of `bbb.isimpon=6` in d_mols, d_mols_tg, d_only, d_only_tg, limiter_d and
+  ortho. Every `--checkbounds` audit 0 findings, its failures the INVALID set.
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -375,7 +397,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   unasserted band (owner, 2026-10-22, D3). `family.toml` `[locality]`: `delta_loc = 1e-6`, `m_loc = 100` (the only
   grid δ with no stored entry within 3× of M_loc), the calibration record and the causes. The isnonog = 1 families
   (d_only, d_mols, d_c) have a by-design default pattern, all in the band at 1e-6: the neutral-conductivity
-  4-point average in `feixy` (`bbb/pandf_plasma_energy.m:458-459,476-477`) reaches ix−1, one cell beyond `xrinc`
+  4-point average in `feixy` (`bbb/pandf_plasma_energy.m:459-460,477-478`) reaches ix−1, one cell beyond `xrinc`
   (owner, D2); ortho and slab_phi are bit-identical on every column. Every column of the five takes about 12 s.
   Nightly tier (PRD §7.5 "Columns and tiers"; AIUE-101): `Runner.evaluate(..., locality=δ, columns=...)` also runs
   with a variant and in the timestep configuration. `[locality]` adds `columns` (`"all"`, or `"special"` with
@@ -430,7 +452,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   (7dc61891), confirmed on the fitted ones (2ffd0521)). The
   two range mutations
   (AIUE-100) are `initialize_ranges`' `i5` bound (`bbb/pandf.m:73`) and the point-wise `vsoree` copy
-  (`bbb/pandf_plasma_energy.m:646`, a weak `te` self-coupling; owner, D1, after the `j5p` site proved window padding).
+  (`bbb/pandf_plasma_energy.m:647`, a weak `te` self-coupling; owner, D1, after the `j5p` site proved window padding).
   Drafting a mutation, list for each family in `Families` at least one interior cell (not a guard cell that another
   boundary writes) where the mutated expression changes value, under the defaults or, for a `Variant` mutation, the
   variant's stored `applied` values; do it before the run, so a header mismatch is not first seen as a miss
@@ -778,7 +800,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   multi-line `if`) on its continuation lines. T240's run of dnbot_d and sf105_imp6 without the locality tests (`-m
   "" -k "(dnbot_d or sf105_imp6) and not test_locality"`, 2013 passed in 21 min at `--jobs 10`, M4 Pro, coverage
   build of 87da103d; `../uedge-wt/data/T240/intakes/`) took every line T14's and T21's records list as taken and none
-  they list as untaken except `geometry.m:1125`, dnbot_d's `else` branch (T21's run had sf105_imp6 alone; the snowflake105 neighbour block T21
+  they list as untaken except dnbot_d's `else` branch of the `ix_last_core_cell` choice in `bbb/geometry.m` (removed by T241) (T21's run had sf105_imp6 alone; the snowflake105 neighbour block T21
   cites by its 99d67398 lines is at 2335-2369 at 87da103d, now `bbb/odesetup.m:2339-2373`). Facts it relies on
   (AIUE-107 probes, macOS arm64, gcov 15): harness children keep counts only under `YLDOT_START_METHOD=spawn`, which
   it sets (forkserver children leave none); concurrent processes merge `.gcda` counts exactly; it passes no pytest
@@ -806,17 +828,17 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   1 failed: slab_fixlb1's `bbb.icnucx`, the -O0 build against the -O3 macOS preview, that variant's FMA difference)
   take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup for isfixlb = 2 (since T301 one loop over
   both sides' closed cuts, `bbb/pandf_boundary.m:261`),
-  the ix = 0 block (`bbb/pandf_boundary.m:2956`, to its `endif` at 3062) for ni, up, te, ti and phi under isfixlb 1 and
+  the ix = 0 block (`bbb/pandf_boundary.m:2962`, to its `endif` at 3068) for ni, up, te, ti and phi under isfixlb 1 and
   2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
   through slab_fixlb2's three `set:isfixlb2-*` sets (owner, 2026-11-29, T16 Q5; at 2cff32ea, without them, those three
   branches were untaken). Untaken: the `ishymol` row (ngsp = 1 in these families).
   T236's mirrors (coverage build of 746db073, run at da2b8d71 on their host preview, both families' PR and nightly
   plans, 2048 tests, 12 min at 6 workers on an M4 Pro, 2026-11-30; `../uedge-wt/data/T236/coverage/`; 1 failed:
   slab_fixrb1's `bbb.thetar`, the -O0 build against the -O3 macOS preview) take the `isfixrb = 2` side of that setup
-  and the ix = nx+1 block (`bbb/pandf_boundary.m:3658`), except its `ishymol` row (ngsp = 1; line numbers of
+  and the ix = nx+1 block (`bbb/pandf_boundary.m:3663`), except its `ishymol` row (ngsp = 1; line numbers of
   that build). T301 (batch T107-B4) rewrote both blocks as mirrors and moved the closed cut's up rows to `bouncon`;
   its coverage run (`impact.py coverage` on the batch declaration) leaves the `ishymol` rows of both sides untaken,
-  deferred to T390 with T230's reworded backstop message in `set_indirect_address`. The `isfixrb` lines of `bbb/geometry.m` (1482-1488, 1547-1556, 2110-2117) run only
+  deferred to T390 with T230's reworded backstop message in `set_indirect_address`. The `isfixrb` lines of `bbb/geometry.m` (1478-1484, 1543-1552, 2106-2113) run only
   under `isnonog = 1`: the variant `com.isnonog=1` of slab_fixrb2 takes them, and slab_fixlb2's the `isfixlb` twins
   (gcov of the same build after one evaluation each, T236's `probes/nonog_cov.sh`; UEDGE remarks that `methg` is
   not 66, not fatal).
@@ -1106,7 +1128,7 @@ Builds and test matrices were the longest waits of epic AIUE-8 (one ticket 5.7 h
 
 Every commit before AIUE-109 (62ac2b1) passes `-fopenmp` to the C compiler, even with `--serial` (which `setup.py` has
 had since d32c88b, 2025-01), so Apple clang fails the link. With `CC=gcc-15`, gcc 15's C23 default makes the pointer
-assignments in `bbb/exmain.c:71,117` hard errors on every commit before AIUE-212. Build each bisect step with
+assignments in `bbb/exmain.c:71,71` hard errors on every commit before AIUE-212. Build each bisect step with
 
 ```bash
 CC=gcc-15 CFLAGS="-std=gnu17 -Wno-error=incompatible-pointer-types" OMP_NUM_THREADS=1 \

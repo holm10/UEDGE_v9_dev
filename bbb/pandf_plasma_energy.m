@@ -39,6 +39,7 @@ c!include "../sptodp.h"
       integer iy, ix, iy1, ix1, ix2, ix3, ix4, ix5, ix6, jx, jfld, jz, 
      .  igsp, iy_min, iy_max, j2pwr, j5pwr, i2pwr, i5pwr, ifld, nsm1, zn,
      .  znuc, zmax, iixt, iym1, iyp1, iyp2
+      integer jxregion
       real grdnv, fcd, t0, t1, vttn, vttp, isfe, l0, feexflr, feixflr, 
      .  ne_sgvi, dene, rdum, radmc, radz(0:1), erl1, erl2, 
      .  up1cc, upgcc, vycc, v2cc, tsimp, tick, emissbs, radneq,  
@@ -232,8 +233,8 @@ c ...       Make correction at walls to prevent recyc neutrals injecting pwr
                 floyi(ix,ny) = floyi(ix,ny) + 
      .                 cftiexclg*cfneut*cfneutsor_ei*2.5*(1.-cfloygwall)*fniy_recy
               endif
-              if (matwalli(ix) > 0 .and. recycwit(ix,1,1)>0.) then
-                fniy_recy = min(recycwit(ix,1,1)*fac2sp*fniy(ix,0,1), 0.)
+              if (matwalli(ix) > 0 .and. recycwit(ix,1,jxregion(ix))>0.) then
+                fniy_recy = min(recycwit(ix,1,jxregion(ix))*fac2sp*fniy(ix,0,1), 0.)
                 floyi(ix,0) = floyi(ix,0) +
      .                 cftiexclg*cfneut*cfneutsor_ei*2.5*(1.-cfloygwall)*fniy_recy
               endif

@@ -230,15 +230,15 @@
     "/steady/locality/dfull": "ede2412fbbcd2114391bc664e874d43eda12f098dc2cb4e2b60095f9b563e0ed",
     "/steady/locality/mismatch": "ede2412fbbcd2114391bc664e874d43eda12f098dc2cb4e2b60095f9b563e0ed",
     "/steady/locality/row": "c3e89389f923ce168840268d8f4ada7000a815438c80913f10cf577bcaa63c01",
-    "/steady/locality_variants/column": "9aa97bdacbb667533ab816a281e07cbfc84d8b32fdcd7e7312a70f7e9af42743",
-    "/steady/locality_variants/dfull": "28f1a1fa89c032ab71d6272b656b9022e2b53899550ad8e814e767ec7686635f",
+    "/steady/locality_variants/column": "5a3bdc86f68af1bd31fdaa5e046b2227e7685e9cfa0d51931753f76d2a8b71fe",
+    "/steady/locality_variants/dfull": "0cbaad4f1167eae4a2b448de561596577457b57738a2e8def0906ec2172469a0",
     "/steady/locality_variants/dropped_column": "8d05cd45bd0e68cfda6a41b7ce391b3fc8bdfc94908d99e250a9f5f466f6f590",
     "/steady/locality_variants/dropped_offsets": "eaa22f161ece145c31ef9657d7fbd203e23d6e03e34f6ac00eff9254dae1ebc4",
     "/steady/locality_variants/dropped_row": "ba6c0cc8314b0e2c1901d9f394b04e496f6366be0f439d75daa71a2a01a9c2b5",
     "/steady/locality_variants/ids": "a1648b057e5a3969bc1016bb128bac67e112633212e24a81cc6d2a5c386d7b0b",
-    "/steady/locality_variants/mismatch": "c209f65ddb54d43356d30266b7b649609f74896580f092ecbe7fca4036850735",
-    "/steady/locality_variants/offsets": "316ad46c7811f6a0c8cc8c7b84e288def95fd304fd8d0842ed4625784b074a51",
-    "/steady/locality_variants/row": "86e6e1375ced1b5514c69dbd775cdda861c5c538f68180f9a071e05308eef360",
+    "/steady/locality_variants/mismatch": "720c397a364327b762e4056c6f2c3626c4f8981b122e424b3e13012490027c9e",
+    "/steady/locality_variants/offsets": "717bc12e15f81db24727c325d006228681f6e9e0e4e07c443e9383578e5152a0",
+    "/steady/locality_variants/row": "e1990eba055327ebecc854e41d1ba6a72571766afffd3561303827def28b78fd",
     "/steady/variants/bbb.albdsi/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.albdsi/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.albdsi/yldot/index": "c7089be9424684a5bc001dc0914d6f496846b8fde7569282a8452da1bf54510d",
@@ -998,7 +998,7 @@
     "/steady/variants/bbb.isnewpot/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isnewpot/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isnewpot/yldot/index": "72ce2b0328f118cab928089e1abd364dfdb4aaaa5bedfd8f5a61d3ebd4e1d6ca",
-    "/steady/variants/bbb.isnewpot/yldot/value": "5589026c3359f6f207198ba9a26aca2e881c9ceff000a09c06660b7f96cbac0e",
+    "/steady/variants/bbb.isnewpot/yldot/value": "2775f545f088ecb7edfdb92b5f83944eb992ceaf2cafafc92e6ca4e2b813a41d",
     "/steady/variants/bbb.isnfmiy/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isnfmiy/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isnfmiy/yldot/index": "c64f5e911d9cbd0e6d7d62e86b3ffcbb94dd2257e486c904392890fe56eb9900",
@@ -1670,7 +1670,7 @@
     "/steady/variants/set:tg-pfc4-recycw/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:tg-pfc4-recycw/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:tg-pfc4-recycw/yldot/index": "ee619f26dbe36c48d92663ae8a7028233b80bd92b1e185eb429b66b0fc8bc2f8",
-    "/steady/variants/set:tg-pfc4-recycw/yldot/value": "e0593ceac08d12e89558753a6091b4b39b23c718345bd44c94d2405a67d2ad58",
+    "/steady/variants/set:tg-pfc4-recycw/yldot/value": "2ea9da9bc46497dff6216b90725586f9fc99ed0541e4579d95a064cff8062c1d",
     "/steady/variants/set:tg-pfc4-recycwe/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:tg-pfc4-recycwe/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:tg-pfc4-recycwe/yldot/index": "6a6da3880a5d689c1e72f0b71bf9597cd45820f6a2aea4d1c9239c52fcb47ec3",
@@ -1948,14 +1948,14 @@
   },
   "external": {
     "references/d_only_tg.h5": {
-      "bytes": 1302246,
-      "sha256": "ed20e97741420dcb4115a5de0f6888bdf19c785d4e3b88d784aadc30fd1f8b3e"
+      "bytes": 1301894,
+      "sha256": "ad6a401b4f87e155d5b60315c8845d32611b1b754bed19e5b7ede6b2d08a8651"
     }
   },
   "family": "d_only_tg",
   "guarded": {
     "locality/steady": "37a502860fb451c194579ea951f3195d2364a824d16c023884865e6730a8ba0a",
-    "locality_variants/steady": "8a84da2ac40464ac2a162d8145da5d8ea91b5c801fae05e6b97bf2fde1849b91",
+    "locality_variants/steady": "03ab26e1b2d74558702eee7d244876cc61645c420fbe3bbe4134fadca696e493",
     "locality_variants/timestep": "0e38adbc3f1c16192149409001ec9201912332c0e6498b01bccaf68b71a69abb",
     "steady/default": "b7b7e5f22b7a3b769de601e819007e55010328773d7928a615fe35ccae2bda6a",
     "steady/sigma": "3c6a5e922587077b63c123a1b873c0a24eaf18805b828c6e6345b6a1d88baa06",
@@ -4874,10 +4874,10 @@
       "sha256": "69f6cb3ca9e6a8af3737a9ee52683f61bca4a033936c9a7f039141c8bb76697d"
     },
     "bbb.isimpon=6": {
-      "added": 11,
+      "added": 0,
       "config": "steady",
       "dropped": 0,
-      "sha256": "c59bc7044c5d594edced99da33753f109c5ec1378cbeef3fb7c99547e56d1443"
+      "sha256": "69f6cb3ca9e6a8af3737a9ee52683f61bca4a033936c9a7f039141c8bb76697d"
     },
     "bbb.isimpwallsor": {
       "added": 0,
@@ -7773,15 +7773,15 @@
     }
   },
   "provenance": {
-    "commit": "fd950b6240fbfea2d73465e523b2ab5ff693fc2d",
+    "commit": "24ff14b8fde7bfd84db26a7211e78534887b35f8",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-11-27T20:29:56+00:00",
+    "date": "2026-12-07T16:35:43+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v31",
+  "release": "yldot-data-v47",
   "schema": 1,
   "store": "full",
   "unguarded": {
@@ -21138,7 +21138,7 @@
         "shape": []
       },
       "block_l2": {
-        "phi[1] core": 164270637.7129991,
+        "phi[1] core": 160572136.9109761,
         "phi[1] guard": 6224836.3316304395
       },
       "class": "SENSITIVE",
@@ -21151,7 +21151,7 @@
       "jflag_block_l2": {},
       "phase": "PRE",
       "reason": "max |diff|/tol = 3.76e+08",
-      "sha256": "be0521da3c1923527fdc481ccc9e84a385c968f53aee817b8b848ee6c0cbed6c"
+      "sha256": "2badbe5c767f24311485854fc36a67d9c4c63c73e638d5d984d53ca3d9b54e82"
     },
     "bbb.isnfmiy": {
       "applied": {
@@ -34667,7 +34667,7 @@
       },
       "base": null,
       "block_l2": {
-        "ni[2] guard": 2049908.582841537
+        "ni[2] guard": 1870402.8370740213
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -34693,8 +34693,8 @@
         "bbb.recycw"
       ],
       "phase": "PRE",
-      "reason": "max |diff|/tol = 1.57e+08",
-      "sha256": "652f47bd1f941db2bdcbe47c038c9b4dcb3bdf7fa6c4ee36fb0f466b91aa455a"
+      "reason": "max |diff|/tol = 1.23e+08",
+      "sha256": "8cd46b2285650e1ab7ade96aa757b6fce18100ee5c940acc4ecab9ad9fb418b6"
     },
     "set:tg-pfc4-recycwe": {
       "applied": {
