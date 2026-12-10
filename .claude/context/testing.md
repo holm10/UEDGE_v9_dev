@@ -102,7 +102,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   in the last digit, presumed, not probed). The gridue route keeps
   `ixmnbcl = ixmxbcl = 1`, so the SOL ends at sheath plates at ix = 0 and nx+1 with the limiter between them (the
   generator sets both to 0 for `mhdgeo = 2`, `bbb/odesetup.m:126-127`). Its reference state is UEDGE's `restart = 0`
-  profile, not relaxed (`make_limiter_family.py start`): no limiter time step converges (T249), and the suite needs
+  profile, not relaxed (`make_limiter_family.py start`): no time step from it converges (T249, T395), and the suite needs
   none. Five blocks miss the ratio rule, accepted (`accepted_ratio`); `[regions]` takes the `mhdgeo = 1` rule
   (`ixpt1 = 0`, `ixpt2 = nx`: no legs). `overrides.toml` lists every coded value of the limiter selectors
   (`islbcn`, `islbcu`, `islbce`, `islbci`, `islbcp`) and `recycml = -10` in `limiter_d` only (owner, 2026-11-29).
