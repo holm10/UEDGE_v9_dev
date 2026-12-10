@@ -102,7 +102,7 @@ reason = "plate atom zero gradient (recylb <= -2, 3163)"
 assign = { "bbb.recycp" = { value = -2.5, at = [1] } }
 families = ["d_mols"]
 issues = ["AIUE-260"]
-reason = "diffusive molecule gas at the plates with recylb <= -2 (3444); covers AIUE-260 as the code behaves today: the left plate writes yldot(iv1), the Te row, with an ion-density difference (3474-3475)"
+reason = "diffusive molecule gas at the plates with recylb <= -2: both plates write the gas zero-gradient row (3404, 4142); covers AIUE-260, fixed in T109 (the left plate wrote yldot(iv1), the Te row, with an ion-density difference past the end of ni)"
 
 ["set:plate-mol-ngfix"]
 assign = { "bbb.recycp" = { value = -1.5, at = [1] } }
@@ -468,12 +468,12 @@ reason = "coupling of the molecule source 2 from the inner to the outer wall: nc
 ["set:wallpuff"]
 assign = { "bbb.fngyi_use" = { cycle = [0.0, 1.0e20, 1.0e20, 0.0, 0.0, 0.0, 0.0, 1.0e20, 1.0e20, 0.0] }, "bbb.fngyo_use" = { cycle = [0.0, 1.0e20, 1.0e20, 1.0e20, 1.0e20, 1.0e20, 1.0e20, 1.0e20, 1.0e20, 0.0] } }
 families = ["d_mols", "d_only"]
-reason = "user wall gas puff fngyi_use/fngyo_use of 1e20 /s on every PF wall cell outside the core (ix 1, 2, 7, 8) and every outer wall cell, every gas species, 0.1-40 % of d_mols' wall flux in those cells (2.7e20-7e22 /s per cell, atoms and molecules): the puff term of the wall rows with the decks' own wall sources; d_mols (ishymol = 1, material PF and outer walls): inertial atoms (PF 1374-1382, outer 2434-2440) and diffusive molecules (PF 1967-1971, outer 2727-2732); d_only (ishymol = 0, one gas species, outer wall material, PF not): inertial atoms, outer 2442-2444 and PF non-material 1398-1401; the variants bbb.fngyi_use and bbb.fngyo_use (1 /s) are INERT since T129 (tracker T402)"
+reason = "user wall gas puff fngyi_use/fngyo_use of 1e20 /s on every PF wall cell outside the core (ix 1, 2, 7, 8) and every outer wall cell, every gas species, 0.1-40 % of d_mols' wall flux in those cells (2.7e20-7e22 /s per cell, atoms and molecules): the puff term of the wall rows with the decks' own wall sources; d_mols (ishymol = 1, material PF and outer walls): inertial atoms (PF 1375-1382, outer 2448-2454) and diffusive molecules (PF 1968-1972, outer 2741-2745); d_only (ishymol = 0, one gas species, outer wall material, PF not): inertial atoms, outer 2456-2458 and PF non-material 1398-1402; the variants bbb.fngyi_use and bbb.fngyo_use (1 /s) are INERT since T129 (tracker T402)"
 
 ["set:wallpuff-nomat"]
 assign = { "bbb.fngyi_use" = { cycle = [0.0, 1.0e20, 1.0e20, 0.0, 0.0, 0.0, 0.0, 1.0e20, 1.0e20, 0.0] }, "bbb.fngyo_use" = { cycle = [0.0, 1.0e20, 1.0e20, 1.0e20, 1.0e20, 1.0e20, 1.0e20, 1.0e20, 1.0e20, 0.0] }, "bbb.matwsi" = { value = 0, at = [1] }, "bbb.matwso" = 0, "bbb.albdsi" = { value = 0.5, at = [1] }, "bbb.albdso" = { value = 0.5, at = [1] } }
 families = ["d_mols"]
-reason = "set:wallpuff's puff on walls with no material source (matwalli = matwallo = 0) and source albedo below 1 for both gas species (wall source 2, at = [1], is d_mols' molecule source: igspsori/igspsoro = 2; albdsi/albdso 0.25 for the atom source 1, 0.5 for the molecule source 2): the puffed non-material rows keep the albedo and chemical-sputtering terms since T129, inertial atoms (PF 1398-1401, outer 2455-2459) and diffusive molecules (PF 1984-1990, outer 2744-2749) (tracker T386 item (i))"
+reason = "set:wallpuff's puff on walls with no material source (matwalli = matwallo = 0) and source albedo below 1 for both gas species (wall source 2, at = [1], is d_mols' molecule source: igspsori/igspsoro = 2; albdsi/albdso 0.25 for the atom source 1, 0.5 for the molecule source 2): the puffed non-material rows keep the albedo and chemical-sputtering terms since T129, inertial atoms (PF 1398-1402, outer 2469-2473) and diffusive molecules (PF 1984-1990, outer 2757-2762) (tracker T386 item (i))"
 
 # ================================================================ per-cell wall arrays (setwallbcarrays, odesetup.m:548)
 
@@ -504,7 +504,7 @@ reason = "nwalli in the cells where isnwconiix = 1, varied with the per-cell opt
 assign = { "bbb.ispfbcvsix" = 1, "bbb.isnwconiix" = { cycle = [0, 1, 0, 3] }, "bbb.nwalli" = { value = 1.0e18 }, "bbb.lyniix" = { cycle = [0.05], at = [0] }, "bbb.isupwiix" = { cycle = [1, 2, 3, 0] }, "bbb.lyupix" = { value = 0.05, at = [0] } }
 base = "set:pfvsix-n"
 issues = ["AIUE-270"]
-reason = "lyupix(1,,), which no routine reads (isupwiix = 3 reads the scalar lyup(1), 1633): expected INERT against its base, AIUE-270"
+reason = "lyupix(1,,), read by isupwiix = 3 since T119 (1570; before, the scalar lyup(1)): expected SENSITIVE against its base, AIUE-270"
 
 ["set:wovsix"]
 assign = { "bbb.iswobcvsix" = 1, "bbb.istewcix" = { cycle = [0, 1, 3] }, "bbb.istiwcix" = { cycle = [3, 0, 1] }, "bbb.tewallo" = { value = 5.0 }, "bbb.tiwallo" = { value = 5.0 }, "bbb.lyteix" = { cycle = [0.02, 0.05], at = [1] }, "bbb.lytiix" = { cycle = [0.05], at = [1] }, "bbb.isnwconoix" = { cycle = [0, 1, 3] }, "bbb.nwallo" = { value = 1.0e18 }, "bbb.lyniix" = { cycle = [0.05], at = [1] }, "bbb.isupwoix" = { cycle = [1, 2, 3, 0] } }
@@ -884,7 +884,7 @@ reason = "plate half-Maxwellian of the ion flux (recylb < -1, 3610)"
 assign = { "bbb.istglb" = { value = 4, at = [1] }, "bbb.istgrb" = { value = 4, at = [1] } }
 families = ["d_mols_tg"]
 issues = ["AIUE-273"]
-reason = "option 4 for the diffusive molecules, which acts only with isupgon = 1: no equation is written, yldot is 0 in their plate rows (3587, 4320)"
+reason = "option 4 for the diffusive molecules, which acts only with isupgon = 1: refused by ueinit (chkbcsel, T122; before, no equation was written and yldot was 0 in their plate rows)"
 
 ["set:tg-plt0"]
 assign = { "bbb.istglb" = 0, "bbb.istgrb" = 0 }

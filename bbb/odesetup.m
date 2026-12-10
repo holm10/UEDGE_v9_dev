@@ -1245,6 +1245,10 @@ c ... nphygeo, which sets ix_lim for a generated flux grid (setlimindex)
          enddo
       endif
 
+c ... Stop on a boundary-condition selector value that writes no
+c ... equation (T122); the per-cell wall arrays are final here
+      call chkbcsel
+
 c...  rescale magnetic field quantities with b0
       call s2scal (nx+2, ny+2, abs(b0/b0old), btot, 1, nx+2)
       call s2scal (nx+2, ny+2, sign(1.,b0/b0old), rbfbt, 1, nx+2)
@@ -2130,6 +2134,156 @@ c ... the plates (isph_sput) need isimpon 4..7 and so always have it.
          enddo
       endif
       return
+      end
+
+c----------------------------------------------------------------------c
+
+      subroutine chkbcsel
+
+c ... Stop if a boundary-condition selector holds a value for which the
+c ... pandf_boundary.m routines write no equation (the row keeps what
+c ... the interior evaluation left there, or the run stops later with
+c ... "Jacobian row = 0"), or, for ikapmod, do not set kappal/kappar
+c ... (T122). Called by ueinit, after allocate's setwallbcarrays and any
+c ... later user edit: the per-cell wall arrays are read as pandf reads
+c ... them, only where their equation is on and for the active species.
+c ... Not checked: selectors with a catch-all branch (isupwi, isupwo,
+c ... istgcore, iflcore, isupss, isbohmms, isphilbc, isphirbc,
+c ... inertial isngcore), selectors that stop by themselves (isnicore:
+c ... the ion core chain runs every ifld up to nisp; isupcore, iphibcc,
+c ... istglb/istgrb 2 and > 5, isngcore = 2 in allocate), and
+c ... isnwconi/isnwcono (not yet: checking them moves stored entries of
+c ... the owner families; T107). Option 5 of the per-cell istgpfcix and
+c ... istgwcix is accepted: T118 (T107 batch B2) reads it per cell.
+
+      implicit none
+      Use(Dim)      # nx,ny,nisp,nusp,ngsp,nxpt
+      Use(Share)    # islimon
+      Use(Comgeo)   # isixcore
+      Use(UEpar)    # isnion,isupon,isteon,istion,isngon,istgon,isphion,
+                    # isupgon,isteonxy,istionxy,istgonxy,isphionxy
+      Use(Bcond)    # the selectors
+      integer ix, igsp, jx
+
+c ... PF (iy = 0, not core) and outer (iy = ny+1) wall, per cell
+      do ix = 0, nx+1
+         if (isixcore(ix)==0 .and. isteonxy(ix,0)==1 .and.
+     .       (istepfcix(ix) < 0 .or. istepfcix(ix) > 4))
+     .      call bcselstop('istepfcix(ix)', istepfcix(ix),
+     .                     ' at ix = ', ix, 0, 1, '0 to 4')
+         if (isixcore(ix)==0 .and. istionxy(ix,0)==1 .and.
+     .       (istipfcix(ix) < 0 .or. istipfcix(ix) > 4))
+     .      call bcselstop('istipfcix(ix)', istipfcix(ix),
+     .                     ' at ix = ', ix, 0, 1, '0 to 4')
+         if (isteonxy(ix,ny+1)==1 .and.
+     .       (istewcix(ix) < 0 .or. istewcix(ix) > 4))
+     .      call bcselstop('istewcix(ix)', istewcix(ix),
+     .                     ' at ix = ', ix, 0, 1, '0 to 4')
+         if (istionxy(ix,ny+1)==1 .and.
+     .       (istiwcix(ix) < 0 .or. istiwcix(ix) > 4))
+     .      call bcselstop('istiwcix(ix)', istiwcix(ix),
+     .                     ' at ix = ', ix, 0, 1, '0 to 4')
+         if (isphionxy(ix,0)==1 .and. isphionxy(ix,1)==1 .and.
+     .       (isixcore(ix)==0 .or. isphicore0*isnewpot==1) .and.
+     .       iphibcwiix(ix) /= 0 .and.
+     .       iphibcwiix(ix) /= 1 .and. iphibcwiix(ix) /= 3 .and.
+     .       iphibcwiix(ix) /= 4)
+     .      call bcselstop('iphibcwiix(ix)', iphibcwiix(ix),
+     .                     ' at ix = ', ix, 0, 1, '0, 1, 3, 4')
+         if (isphionxy(ix,ny+1)==1 .and. iphibcwoix(ix) /= 0 .and.
+     .       iphibcwoix(ix) /= 1 .and. iphibcwoix(ix) /= 3 .and.
+     .       iphibcwoix(ix) /= 4)
+     .      call bcselstop('iphibcwoix(ix)', iphibcwoix(ix),
+     .                     ' at ix = ', ix, 0, 1, '0, 1, 3, 4')
+         do igsp = 1, ngsp
+            if (isixcore(ix)==0 .and. istgonxy(ix,0,igsp)==1 .and.
+     .          (istgpfcix(ix,igsp) < 0 .or. istgpfcix(ix,igsp) > 5))
+     .         call bcselstop('istgpfcix(ix,igsp)', istgpfcix(ix,igsp),
+     .                        ' at ix, igsp = ', ix, igsp, 2, '0 to 5')
+            if (istgonxy(ix,ny+1,igsp)==1 .and.
+     .          (istgwcix(ix,igsp) < 0 .or. istgwcix(ix,igsp) > 5))
+     .         call bcselstop('istgwcix(ix,igsp)', istgwcix(ix,igsp),
+     .                        ' at ix, igsp = ', ix, igsp, 2, '0 to 5')
+         enddo
+      enddo
+
+c ... core (diffusive gas), plates, plate gas temperature
+      do igsp = 1, ngsp
+         if (isngon(igsp)==1 .and. (isngcore(igsp) < 0 .or.
+     .       isngcore(igsp) > 4 .or. isngcore(igsp)==2))
+     .      call bcselstop('isngcore(igsp)', isngcore(igsp),
+     .                     ' at igsp = ', igsp, 0, 1, '0, 1, 3, 4')
+         if (istgon(igsp)==1 .and. isupgon(igsp) /= 1 .and.
+     .       istglb(igsp)==4)
+     .      call bcselstop('istglb(igsp)', istglb(igsp),
+     .                     ' at igsp = ', igsp, 0, 1,
+     .           '0, 1, 3, 5, and 4 with isupgon(igsp) = 1')
+         if (istgon(igsp)==1 .and. isupgon(igsp) /= 1 .and.
+     .       istgrb(igsp)==4)
+     .      call bcselstop('istgrb(igsp)', istgrb(igsp),
+     .                     ' at igsp = ', igsp, 0, 1,
+     .           '0, 1, 3, 5, and 4 with isupgon(igsp) = 1')
+      enddo
+      if (isteon==1 .and. (ibctepl < 0 .or. ibctepl > 2))
+     .   call bcselstop('ibctepl', ibctepl, '', 0, 0, 0, '0, 1, 2')
+      if (isteon==1 .and. (ibctepr < 0 .or. ibctepr > 2))
+     .   call bcselstop('ibctepr', ibctepr, '', 0, 0, 0, '0, 1, 2')
+      if (istion==1 .and. (ibctipl < 0 .or. ibctipl > 2))
+     .   call bcselstop('ibctipl', ibctipl, '', 0, 0, 0, '0, 1, 2')
+      if (istion==1 .and. (ibctipr < 0 .or. ibctipr > 2))
+     .   call bcselstop('ibctipr', ibctipr, '', 0, 0, 0, '0, 1, 2')
+      if (ikapmod < 0 .or. ikapmod > 1)
+     .   call bcselstop('ikapmod', ikapmod, '', 0, 0, 0, '0, 1')
+      do jx = 1, nxpt
+         if (isfixlb(jx) < 0 .or. isfixlb(jx) > 2)
+     .      call bcselstop('isfixlb(jx)', isfixlb(jx),
+     .                     ' at jx = ', jx, 0, 1, '0, 1, 2')
+         if (isfixrb(jx) < 0 .or. isfixrb(jx) > 2)
+     .      call bcselstop('isfixrb(jx)', isfixrb(jx),
+     .                     ' at jx = ', jx, 0, 1, '0, 1, 2')
+      enddo
+
+c ... limiter (limiter_patch, closed field lines), per equation that is on
+      if (islimon /= 0) then
+         if (maxval(isnion(1:nisp))==1 .and.
+     .       (islbcn < 0 .or. islbcn > 2))
+     .      call bcselstop('islbcn', islbcn, '', 0, 0, 0, '0, 1, 2')
+         if (maxval(isupon(1:nusp))==1 .and.
+     .       (islbcu < 0 .or. islbcu > 6))
+     .      call bcselstop('islbcu', islbcu, '', 0, 0, 0, '0 to 6')
+         if (isteon==1 .and. (islbce < 0 .or. islbce > 2))
+     .      call bcselstop('islbce', islbce, '', 0, 0, 0, '0, 1, 2')
+         if (istion==1 .and. (islbci < 0 .or. islbci > 2))
+     .      call bcselstop('islbci', islbci, '', 0, 0, 0, '0, 1, 2')
+         if (maxval(isngon(1:ngsp))==1 .and.
+     .       (islbcg < 0 .or. islbcg > 2))
+     .      call bcselstop('islbcg', islbcg, '', 0, 0, 0, '0, 1, 2')
+         if (isphion==1 .and. (islbcp < 0 .or. islbcp > 2))
+     .      call bcselstop('islbcp', islbcp, '', 0, 0, 0, '0, 1, 2')
+      endif
+      return
+      end
+
+c----------------------------------------------------------------------c
+
+      subroutine bcselstop(var, ival, at, i1, i2, nidx, allowed)
+
+c ... chkbcsel's stop: '<var> = <ival><at><i1>[, <i2>]; allowed: ...'
+c ... (nidx of i1, i2 written), one statement each so that the one run
+c ... that stops here covers every line (T122)
+
+      implicit none
+      character*(*) var, at, allowed
+      integer ival, i1, i2, nidx
+      integer idx(2), k
+      character*256 xerrloc
+
+      idx(1) = i1
+      idx(2) = i2
+      write (xerrloc,'(a,i0,a,*(i0,:,", "))') ' = ', ival, at,
+     .   (idx(k), k = 1, nidx)
+      call xerrab('Error in subroutine ueinit: '//var//
+     .   trim(xerrloc)//' is not a valid option; allowed: '//allowed)
       end
 
 c----------------------------------------------------------------------c
