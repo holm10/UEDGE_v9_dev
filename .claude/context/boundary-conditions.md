@@ -151,7 +151,8 @@ Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. 
 
 1. AIUE-260: **fixed** (T109, T107-B3; it writes the gas zero gradient now): `bbb/pandf_boundary.m:3405` at 8d2f2ea9: the left plate, gas `recylb ≤ −2`, wrote `yldot(iv1)` (the Te row) with an ion-density difference; the gas
    row was unwritten. The right plate (`bbb/pandf_boundary.m:4194`) is correct. The stale `ifld` is 3 in d_mols (`nisp = 2`):
-   the `--checkbounds` audit stops there (AIUE-257, run 43355786083; AIUE-260 comment 10364).
+   the `--checkbounds` audit stopped there (AIUE-257, run 43355786083; AIUE-260 comment 10364), so d_mols
+   `set:plate-mol-zerograd` was stored INVALID until yldot-data-v56.
 2. AIUE-261: **fixed** (T110, T107-B2): impurity core `isnicore=3` wrote the stale `yldot(iv1)`, with the opposite sign to the hydrogen version; it showed only in local evaluations with `isjaccorall = 0` (d_c's locality pattern).
 3. AIUE-262: **fixed** (T111, T107-B2): impurity core `isnicore=5` wrote a zero gradient into the stale `iv1`, normalised by `n0(ifld)`; it now writes the documented `lynicore`/`ncoremin` rows into its own row.
 4. AIUE-263: **fixed** (T112, T107-B1): `bbb/pandf_boundary.m:2452` outer wall, `ishymol` atoms used `sy(ix,0)` where `sy(ix,ny)` is meant.

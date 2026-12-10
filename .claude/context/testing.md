@@ -235,6 +235,19 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   and the 19 stored locality patterns). Every other entry, every default and every other stored locality pattern
   bit-identical; no other class changes (d_c's `bbb.isupwi=3` and `set:pfup3` stay MARGINAL on Linux); every
   `--checkbounds` audit 0 findings and no failure (mode only audits the dispatched ids).
+  `v56` and `v57` (from 1658448f, batch T107-B3: T109, T119, T122, T123, T124; mode sweep) re-sweep the twelve small
+  families: `v56` (run 48208884198) all but slab_fixlb2, `v57` (run 48575479836) slab_fixlb2, which the first dispatch
+  left out. One default row moves: d_mols' phi[1] guard row (7,0), by 1 ulp (T123). `bbb.iphibcwi=1` and `=4` INERT ->
+  SENSITIVE in the eleven `isphion = 1` families (phi[1] PF guard rows, T123); `set:pfvsix-lyupix` INERT -> SENSITIVE
+  (up[1], up[2], T119) and `bbb.isupss=-3` SENSITIVE with new up[1] plate rows (T124) in d_c, d_mols, d_only, ortho and
+  slab_phi; d_mols `set:plate-mol-zerograd` INVALID -> SENSITIVE (ng[2], T109); d_mols_tg `bbb.istglb=4`,
+  `bbb.istgrb=4`, `bbb.isupgon` and `set:tg-plt4mol`, and d_only_tg `bbb.isupgon`, SENSITIVE -> INVALID (T122's
+  refusals in `ueinit`; the first two lose their stored locality patterns). d_mols `bbb.iphibcwi=3` goes INERT ->
+  MARGINAL (it keeps the old row, 1 ulp from the new default; accepted by the owner, 2026-12-10). Besides, only
+  texts (INVALID reasons of `set:tg-pfc6` and `set:tg-wc6`, EXCLUDED reasons of the `others` values) and the ulp in
+  d_mols' `bbb.isnewpot=1` and `bbb.isbcwdt`. Every `--checkbounds` audit 0 findings, its failures the INVALID set;
+  generate 68 min and 10 min, both on a Xeon 6975P-C (child wall 459-2624 s over 1302-2788 evaluations, and 705 s
+  over 1309).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
