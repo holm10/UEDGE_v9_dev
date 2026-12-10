@@ -402,7 +402,6 @@ subrules = [
    [r'\blynix\b','bbb.lynix'],
    [r'\blynicore\b','bbb.lynicore'],
    [r'\blyup\b','bbb.lyup'],
-   [r'\bisulyupx\b','bbb.isulyupx'],
    [r'\blyupx\b','bbb.lyupx'],
    [r'\bnwsor\b','bbb.nwsor'],
    [r'\bigasi\b','bbb.igasi'],

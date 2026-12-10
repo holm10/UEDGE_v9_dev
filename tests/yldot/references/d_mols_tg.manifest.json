@@ -237,11 +237,11 @@
     "/steady/locality_variants/column": "ffcaefedff372038438c424d9d995a12230ca32508ae400cd4948102764eed2b",
     "/steady/locality_variants/dfull": "b040abea21428cf0782468e59702fa9449330e6b9147181153ddedffa3f88875",
     "/steady/locality_variants/dropped_column": "067c3b11228ed47a8225ea8f5972a9d430a3ec68b2d1cc115e606d1a2cecfd6a",
-    "/steady/locality_variants/dropped_offsets": "bfd95a825acf60f25a1b0f7bc7be6b4e448127ae984708c470461758941c6a98",
+    "/steady/locality_variants/dropped_offsets": "d645c3b67bf1daa226cc997d6ccfc20772cfb26f10611777a2484580938a7bf3",
     "/steady/locality_variants/dropped_row": "4bb414922d858f8df74592f57d9e4fc587b09cafa119aa09bf662b356546bc89",
-    "/steady/locality_variants/ids": "61a0291983b18779559b65db0b81323378320b9814cfb11fc621efbd9abe1be2",
+    "/steady/locality_variants/ids": "69e26ae7293bacfc01fc25a7c4ca0abd67b642afaebed6ab065cf9bb964ab544",
     "/steady/locality_variants/mismatch": "682694bf223ed8977b15381aa6a1dafa14b6d42d0e9be046771a1e64268821be",
-    "/steady/locality_variants/offsets": "56409934be776ac1bb1bf870ad59d2513b6372e3b495af3b5740c7fcb3051cac",
+    "/steady/locality_variants/offsets": "c54c3703d8304446d21a0d16e64c2d9da4adbf5e43b7b4528ac53fadfec4c6ac",
     "/steady/locality_variants/row": "c603db0349b656553d9b1ea7aaf7ea849f7146b96f546fe9914d7d9e4e63b547",
     "/steady/variants/bbb.albdsi/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.albdsi/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
@@ -951,6 +951,14 @@
     "/steady/variants/bbb.ingb/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.ingb/yldot/index": "93926a274393f525f4bb61cdb4339afd3d7c9f776eff18d41c2a713776bf0344",
     "/steady/variants/bbb.ingb/yldot/value": "904f60c8190c0053ee81353550214cab046d2534596708cffbbb387714942578",
+    "/steady/variants/bbb.iphibcwi=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/bbb.iphibcwi=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/bbb.iphibcwi=1/yldot/index": "b322be712079c067bfae847ac888078c6516e0b844eb892ebdaaa7d83e28fa8e",
+    "/steady/variants/bbb.iphibcwi=1/yldot/value": "a920ec3a621a2e6e9a3e81e93ba6c6ad702db1ba9b02aeffe3bddb3074fcba42",
+    "/steady/variants/bbb.iphibcwi=4/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/bbb.iphibcwi=4/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/bbb.iphibcwi=4/yldot/index": "b322be712079c067bfae847ac888078c6516e0b844eb892ebdaaa7d83e28fa8e",
+    "/steady/variants/bbb.iphibcwi=4/yldot/value": "18d14a5f6e8024a2af9234afadd33a2f3ba67f95797bc117fd9c20925b550c32",
     "/steady/variants/bbb.iphibcwo=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.iphibcwo=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.iphibcwo=1/yldot/index": "e7e89c524fcb2b67c9a893b6842b956b9e4fed47fff52f6fc53fec6958c9cb18",
@@ -1179,10 +1187,6 @@
     "/steady/variants/bbb.istglb=3/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.istglb=3/yldot/index": "f4573eff86af70e03197ecf047a6edc104d39e9d0018b4181e45ba05ac7aa095",
     "/steady/variants/bbb.istglb=3/yldot/value": "727b50544c1766e02687d1d5b2fa9a937d8fccdacad8015f6602aa1911749527",
-    "/steady/variants/bbb.istglb=4/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
-    "/steady/variants/bbb.istglb=4/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
-    "/steady/variants/bbb.istglb=4/yldot/index": "35aaf6ea8490e09b852df22d6bf5443e75356e65d4523ac824bad9b53fa14071",
-    "/steady/variants/bbb.istglb=4/yldot/value": "2be6b485389f1b0c3ecda043cc1fae9a5d0d585cb7763ca93a43ae5bd2532441",
     "/steady/variants/bbb.istglb=5/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.istglb=5/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.istglb=5/yldot/index": "f4573eff86af70e03197ecf047a6edc104d39e9d0018b4181e45ba05ac7aa095",
@@ -1223,10 +1227,6 @@
     "/steady/variants/bbb.istgrb=3/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.istgrb=3/yldot/index": "204a2effca2592a63aaeef3564000160600234d0e6af64a796db677ca41693d4",
     "/steady/variants/bbb.istgrb=3/yldot/value": "f2f6dedbabba6bcc19548b155c60ac3f8c222114aa1922aa671efeca0e432d56",
-    "/steady/variants/bbb.istgrb=4/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
-    "/steady/variants/bbb.istgrb=4/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
-    "/steady/variants/bbb.istgrb=4/yldot/index": "8b5971c803c273ac962bc6b03af5acec239ab9ef65c131cddc5687698766913f",
-    "/steady/variants/bbb.istgrb=4/yldot/value": "2be6b485389f1b0c3ecda043cc1fae9a5d0d585cb7763ca93a43ae5bd2532441",
     "/steady/variants/bbb.istgrb=5/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.istgrb=5/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.istgrb=5/yldot/index": "204a2effca2592a63aaeef3564000160600234d0e6af64a796db677ca41693d4",
@@ -1279,10 +1279,6 @@
     "/steady/variants/bbb.isupdrag/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isupdrag/yldot/index": "293eb543a8b25ba34345c85218b2405ed9d41efd21607589c8230e94456e2444",
     "/steady/variants/bbb.isupdrag/yldot/value": "5d849455a56a37087bbeb0e5b3ac462097a5278fd9a6a21c64cf8c63e1ee7174",
-    "/steady/variants/bbb.isupgon/jflag/index": "debd36bc4009ecaa112ad0a9dc0d0fcbfcdc75dc0756b75d51f5272bbcfd0af2",
-    "/steady/variants/bbb.isupgon/jflag/value": "e975b79718c166940004fb910ade8839d986eb1cb0e11839eee8f04f3c5a959d",
-    "/steady/variants/bbb.isupgon/yldot/index": "6dd465c9d926a6b3a6065cb9be39befeb8d9812011e86a37d0eae56aa6910164",
-    "/steady/variants/bbb.isupgon/yldot/value": "9668d8207437f5e6357e131872ef0471835209305f24080e1dcee695d47dfd38",
     "/steady/variants/bbb.isupss/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isupss/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isupss/yldot/index": "c80f4f88edc095c61ed72fc3c31d81eda0610d9e113f0bc1924aaa79c5583166",
@@ -1843,10 +1839,6 @@
     "/steady/variants/set:tg-plt4-recyce/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:tg-plt4-recyce/yldot/index": "dde4f4b29935c237cba826dce490357da14bc77fa247ad4c85c7493aaebb9254",
     "/steady/variants/set:tg-plt4-recyce/yldot/value": "ec44ca65755f6bb3f3b3519dd5c3b7e9adac10189d26ee6cb12e9ea1746543c8",
-    "/steady/variants/set:tg-plt4mol/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
-    "/steady/variants/set:tg-plt4mol/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
-    "/steady/variants/set:tg-plt4mol/yldot/index": "0b1c58eb6cfa69841647b93eb6cd433197bc9d67ee7b847304282f553c5121a9",
-    "/steady/variants/set:tg-plt4mol/yldot/value": "ea731e4a3d6b19114c451dac89b46d1c9362aaba4552475fcd1d476773bae374",
     "/steady/variants/set:tg-plt5-cf/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:tg-plt5-cf/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:tg-plt5-cf/yldot/index": "5c388670f5a48903865b2432b41449190593b4965f702e73927cbde2f3c0ed52",
@@ -2092,14 +2084,14 @@
   },
   "external": {
     "references/d_mols_tg.h5": {
-      "bytes": 2371042,
-      "sha256": "6beab6b1577035532f3cc425cda006afe74c87be9b5ad574faae466f26e9ac8f"
+      "bytes": 2362157,
+      "sha256": "5fbf14e552efa8adf8c15aee39d8aed2d6f0ae8036bd7fd0c57a31156c1ac231"
     }
   },
   "family": "d_mols_tg",
   "guarded": {
     "locality/steady": "e05a94d3954afc006702aa4df6ca2956146abdba228a5402ec4295484a3c626a",
-    "locality_variants/steady": "5b3fda800fa684063dd884624c85c47dbce4f10c147ac9c9a7a6c8f877de7936",
+    "locality_variants/steady": "a952feacc4c2f4ee2c23fa7fce50d17967ab1bb6eec4a0e1962e2685d85ff476",
     "locality_variants/timestep": "586aaa0068d5d5a1af8843a2abaebd74b938292fca550fa4ca4bdcea3f993f87",
     "steady/default": "d7598d130055a04d88a4fcc8b5002caa4042f017ab9acd6a03c9c4b1d6940167",
     "steady/sigma": "cd4c9bd525c790a98298bf5becfdcdc2c6d9afa060517d6effdc19445c186532",
@@ -5419,12 +5411,6 @@
       "dropped": 0,
       "sha256": "69f6cb3ca9e6a8af3737a9ee52683f61bca4a033936c9a7f039141c8bb76697d"
     },
-    "bbb.istglb=4": {
-      "added": 0,
-      "config": "steady",
-      "dropped": 0,
-      "sha256": "69f6cb3ca9e6a8af3737a9ee52683f61bca4a033936c9a7f039141c8bb76697d"
-    },
     "bbb.istglb=5": {
       "added": 0,
       "config": "steady",
@@ -5486,12 +5472,6 @@
       "sha256": "69f6cb3ca9e6a8af3737a9ee52683f61bca4a033936c9a7f039141c8bb76697d"
     },
     "bbb.istgrb=3": {
-      "added": 0,
-      "config": "steady",
-      "dropped": 0,
-      "sha256": "69f6cb3ca9e6a8af3737a9ee52683f61bca4a033936c9a7f039141c8bb76697d"
-    },
-    "bbb.istgrb=4": {
       "added": 0,
       "config": "steady",
       "dropped": 0,
@@ -7923,15 +7903,15 @@
     }
   },
   "provenance": {
-    "commit": "64af0c02c2d66e04f8c1942d3333e6630bcfdf88",
+    "commit": "1658448f1dba5b85eb085e9c7c7717d00e56bc55",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-12-08T14:03:52+00:00",
+    "date": "2026-12-09T02:36:38+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v52",
+  "release": "yldot-data-v56",
   "schema": 1,
   "store": "full",
   "unguarded": {
@@ -19677,8 +19657,10 @@
         "dtype": "int64",
         "shape": []
       },
-      "block_l2": {},
-      "class": "INERT",
+      "block_l2": {
+        "phi[1] guard": 33643051.42404793
+      },
+      "class": "SENSITIVE",
       "config": "steady",
       "d": {
         "data": [0],
@@ -19687,8 +19669,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "",
-      "sha256": null
+      "reason": "max |diff|/tol = 7.69e+08",
+      "sha256": "d00de78a07ab41495ab7d3e482f21fecd5f439988d853b80027fd4afb96bfe0f"
     },
     "bbb.iphibcwi=3": {
       "applied": {
@@ -19715,8 +19697,10 @@
         "dtype": "int64",
         "shape": []
       },
-      "block_l2": {},
-      "class": "INERT",
+      "block_l2": {
+        "phi[1] guard": 55946557.549230896
+      },
+      "class": "SENSITIVE",
       "config": "steady",
       "d": {
         "data": [0],
@@ -19725,8 +19709,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "",
-      "sha256": null
+      "reason": "max |diff|/tol = 9.3e+08",
+      "sha256": "c0f61727a8cad02ee3021fb02949521233a983e44fdcddebffaa649a0a42801a"
     },
     "bbb.iphibcwiix=0": {
       "applied": {
@@ -23445,29 +23429,15 @@
       "sha256": "c4ccef85c2a4d9f2eebad89fd67d928f2c7a9fb0e688c9c27023d01addd77ecd"
     },
     "bbb.istglb=4": {
-      "applied": {
-        "dtype": "int64",
-        "runs": [[4, 6]],
-        "shape": [
-          6
-        ]
-      },
-      "block_l2": {
-        "tg[2] guard": 927460.7507719568
-      },
-      "class": "SENSITIVE",
+      "applied": null,
+      "block_l2": {},
+      "class": "INVALID",
       "config": "steady",
-      "d": {
-        "dtype": "int64",
-        "runs": [[4, 1], [0, 5]],
-        "shape": [
-          6
-        ]
-      },
+      "d": null,
       "jflag_block_l2": {},
       "phase": "POST",
-      "reason": "max |diff|/tol = 1.08e+08",
-      "sha256": "07c15187f73f19441493801df28e01c128ea25197b920c7c5e46f0d835efb702"
+      "reason": "error: RuntimeError: Error in subroutine ueinit: istglb(igsp) = 4 at igsp = 2 is not a valid option; allowed: 0, 1, 3, 5, and 4 with isupgon(igsp) = 1",
+      "sha256": null
     },
     "bbb.istglb=5": {
       "applied": {
@@ -23820,7 +23790,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: > 5 stops with xerrab, < 0 writes no equation (PF Tg, 2061-2107; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, > 5 stopped in the PF Tg chain and < 0 wrote no equation (AIUE-273)",
       "sha256": null
     },
     "bbb.istgpfcix": {
@@ -23926,29 +23896,15 @@
       "sha256": "59611185fd94547826c3efb8661908eb409f12438095d9a5b267c1511447f082"
     },
     "bbb.istgrb=4": {
-      "applied": {
-        "dtype": "int64",
-        "runs": [[4, 6]],
-        "shape": [
-          6
-        ]
-      },
-      "block_l2": {
-        "tg[2] guard": 963937.3279825482
-      },
-      "class": "SENSITIVE",
+      "applied": null,
+      "block_l2": {},
+      "class": "INVALID",
       "config": "steady",
-      "d": {
-        "dtype": "int64",
-        "runs": [[4, 1], [0, 5]],
-        "shape": [
-          6
-        ]
-      },
+      "d": null,
       "jflag_block_l2": {},
       "phase": "POST",
-      "reason": "max |diff|/tol = 1.08e+08",
-      "sha256": "11da8838c2ff6ec4cca757c6dd7bb23ae3baf09a3d0cfcd18dc9124d7b318d21"
+      "reason": "error: RuntimeError: Error in subroutine ueinit: istgrb(igsp) = 4 at igsp = 2 is not a valid option; allowed: 0, 1, 3, 5, and 4 with isupgon(igsp) = 1",
+      "sha256": null
     },
     "bbb.istgrb=5": {
       "applied": {
@@ -24149,7 +24105,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: > 5 stops with xerrab, < 0 writes no equation (outer Tg, 2786-2830; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, > 5 stopped in the outer Tg chain and < 0 wrote no equation (AIUE-273)",
       "sha256": null
     },
     "bbb.istgwcix": {
@@ -24504,89 +24460,15 @@
       "sha256": "8596e7a189c6bc9614f1768f15a79a54cfbd1951f7010fa89f9b503718bb06c4"
     },
     "bbb.isupgon": {
-      "applied": {
-        "dtype": "int64",
-        "runs": [[0, 1], [1, 5]],
-        "shape": [
-          6
-        ]
-      },
-      "block_l2": {
-        "ng[2] core": 1317.795762789118,
-        "ng[2] guard": 26946809.414543483,
-        "ng[2] inner_leg": 2463.5336646478822,
-        "ng[2] outer_leg": 29421.890552687993,
-        "ng[2] pf": 8646.676199319585,
-        "ng[2] sol": 4518.277279921962,
-        "ni[1] core": 1346532.2450333883,
-        "ni[1] inner_leg": 17895.171298382153,
-        "ni[1] outer_leg": 373329.1872290188,
-        "ni[1] pf": 70501.07835870377,
-        "ni[1] sol": 217056.57354365627,
-        "ni[2] core": 405.65278550297893,
-        "ni[2] guard": 19171673.85224898,
-        "ni[2] inner_leg": 2250.6717887573623,
-        "ni[2] outer_leg": 3285.3072328718963,
-        "ni[2] pf": 519.5901231975242,
-        "ni[2] sol": 246.99766649345926,
-        "phi[1] core": 488.11283018063875,
-        "phi[1] inner_leg": 5.3528604700949405,
-        "phi[1] outer_leg": 23.06766023596207,
-        "phi[1] pf": 18.489265911699015,
-        "phi[1] sol": 564.4313400220735,
-        "te[1] core": 8046190.815175421,
-        "te[1] inner_leg": 86730.23328202609,
-        "te[1] outer_leg": 2271317.6833649874,
-        "te[1] pf": 1322562.9874618854,
-        "te[1] sol": 2297469.006972726,
-        "tg[1] core": 27241834.786446646,
-        "tg[1] guard": 523620.1267907529,
-        "tg[1] inner_leg": 239740.07525148784,
-        "tg[1] outer_leg": 859579.5463376213,
-        "tg[1] pf": 43522820.133584656,
-        "tg[1] sol": 28394679.63506459,
-        "tg[2] core": 23563.986677023036,
-        "tg[2] inner_leg": 9681.042932615583,
-        "tg[2] outer_leg": 92444.76900916941,
-        "tg[2] pf": 82157.8323532942,
-        "tg[2] sol": 75361.8929748755,
-        "ti[1] core": 5495032.57566159,
-        "ti[1] guard": 875391.5566627685,
-        "ti[1] inner_leg": 58113.06143626576,
-        "ti[1] outer_leg": 688131.0452728575,
-        "ti[1] pf": 1589925.3810004145,
-        "ti[1] sol": 2071559.0038506861,
-        "up[1] core": 473665.95486467483,
-        "up[1] inner_leg": 138426.5040109429,
-        "up[1] outer_leg": 2656655.1977963573,
-        "up[1] pf": 2170727.679905984,
-        "up[1] sol": 1321334.0047195253,
-        "up[2] core": 20524357.577179886,
-        "up[2] guard": 13271168.135223204,
-        "up[2] inner_leg": 774058.8576911496,
-        "up[2] outer_leg": 13282906.404655755,
-        "up[2] pf": 2257776.7584504485,
-        "up[2] sol": 13769409.573359026
-      },
-      "class": "SENSITIVE",
+      "applied": null,
+      "block_l2": {},
+      "class": "INVALID",
       "config": "steady",
-      "d": {
-        "dtype": "int64",
-        "runs": [[1, 1], [0, 5]],
-        "shape": [
-          6
-        ]
-      },
-      "jflag_block_l2": {
-        "up[2] core": 52.52537244374963,
-        "up[2] inner_leg": 3680.86466515003,
-        "up[2] outer_leg": 12328.8446043291,
-        "up[2] pf": 4814.129402266732,
-        "up[2] sol": 246.01508579970886
-      },
+      "d": null,
+      "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "max |diff|/tol = 5.92e+11",
-      "sha256": "afa1c71798bb37f5402e13e4c3a3fb893632981b91bcb14ee8951a022b684177"
+      "reason": "error: RuntimeError: Error in subroutine ueinit: istglb(igsp) = 4 at igsp = 1 is not a valid option; allowed: 0, 1, 3, 5, and 4 with isupgon(igsp) = 1",
+      "sha256": null
     },
     "bbb.isupimpap": {
       "applied": {
@@ -35966,7 +35848,7 @@
         "bbb.istgpfc"
       ],
       "phase": "PRE",
-      "reason": "error: RuntimeError: ***Input error: invalid istgpfc ***",
+      "reason": "error: RuntimeError: Error in subroutine ueinit: istgpfcix(ix,igsp) = 6 at ix, igsp = 0, 1 is not a valid option; allowed: 0 to 5",
       "sha256": null
     },
     "set:tg-pfcix": {
@@ -36437,52 +36319,20 @@
       "sha256": "47e392ad8effafa73ccddddcf939bc9e0a61ac0c7e4cf56805654039fb5ff0dd"
     },
     "set:tg-plt4mol": {
-      "applied": {
-        "bbb.istglb": {
-          "dtype": "int64",
-          "runs": [[4, 2], [0, 4]],
-          "shape": [
-            6
-          ]
-        },
-        "bbb.istgrb": {
-          "dtype": "int64",
-          "runs": [[4, 2], [0, 4]],
-          "shape": [
-            6
-          ]
-        }
-      },
+      "applied": null,
       "base": null,
-      "block_l2": {
-        "tg[2] guard": 1337669.0982827614
-      },
-      "class": "SENSITIVE",
+      "block_l2": {},
+      "class": "INVALID",
       "config": "steady",
-      "d": {
-        "bbb.istglb": {
-          "dtype": "int64",
-          "runs": [[4, 1], [0, 5]],
-          "shape": [
-            6
-          ]
-        },
-        "bbb.istgrb": {
-          "dtype": "int64",
-          "runs": [[4, 1], [0, 5]],
-          "shape": [
-            6
-          ]
-        }
-      },
+      "d": null,
       "jflag_block_l2": {},
       "keys": [
         "bbb.istglb",
         "bbb.istgrb"
       ],
       "phase": "POST",
-      "reason": "max |diff|/tol = 1.08e+08",
-      "sha256": "30927e02e413188f50d051472426f64005ff4d0dfab67a5e853d4cd0ff126493"
+      "reason": "error: RuntimeError: Error in subroutine ueinit: istglb(igsp) = 4 at igsp = 2 is not a valid option; allowed: 0, 1, 3, 5, and 4 with isupgon(igsp) = 1",
+      "sha256": null
     },
     "set:tg-plt5": {
       "applied": {
@@ -37315,7 +37165,7 @@
         "bbb.istgwc"
       ],
       "phase": "PRE",
-      "reason": "error: RuntimeError: ***Input error: invalid istgwc ***",
+      "reason": "error: RuntimeError: Error in subroutine ueinit: istgwcix(ix,igsp) = 6 at ix, igsp = 0, 1 is not a valid option; allowed: 0 to 5",
       "sha256": null
     },
     "set:tg-wcix": {

@@ -102,7 +102,7 @@ reason = "plate atom zero gradient (recylb <= -2, 3163)"
 assign = { "bbb.recycp" = { value = -2.5, at = [1] } }
 families = ["d_mols"]
 issues = ["AIUE-260"]
-reason = "diffusive molecule gas at the plates with recylb <= -2 (3444); covers AIUE-260 as the code behaves today: the left plate writes yldot(iv1), the Te row, with an ion-density difference (3474-3475)"
+reason = "diffusive molecule gas at the plates with recylb <= -2: both plates write the gas zero-gradient row (3404, 4142); covers AIUE-260, fixed in T109 (the left plate wrote yldot(iv1), the Te row, with an ion-density difference past the end of ni)"
 
 ["set:plate-mol-ngfix"]
 assign = { "bbb.recycp" = { value = -1.5, at = [1] } }
@@ -494,7 +494,7 @@ reason = "nwalli in the cells where isnwconiix = 1, varied with the per-cell opt
 assign = { "bbb.ispfbcvsix" = 1, "bbb.isnwconiix" = { cycle = [0, 1, 0, 3] }, "bbb.nwalli" = { value = 1.0e18 }, "bbb.lyniix" = { cycle = [0.05], at = [0] }, "bbb.isupwiix" = { cycle = [1, 2, 3, 0] }, "bbb.lyupix" = { value = 0.05, at = [0] } }
 base = "set:pfvsix-n"
 issues = ["AIUE-270"]
-reason = "lyupix(1,,), which no routine reads (isupwiix = 3 reads the scalar lyup(1), 1633): expected INERT against its base, AIUE-270"
+reason = "lyupix(1,,), read by isupwiix = 3 since T119 (1570; before, the scalar lyup(1)): expected SENSITIVE against its base, AIUE-270"
 
 ["set:wovsix"]
 assign = { "bbb.iswobcvsix" = 1, "bbb.istewcix" = { cycle = [0, 1, 3] }, "bbb.istiwcix" = { cycle = [3, 0, 1] }, "bbb.tewallo" = { value = 5.0 }, "bbb.tiwallo" = { value = 5.0 }, "bbb.lyteix" = { cycle = [0.02, 0.05], at = [1] }, "bbb.lytiix" = { cycle = [0.05], at = [1] }, "bbb.isnwconoix" = { cycle = [0, 1, 3] }, "bbb.nwallo" = { value = 1.0e18 }, "bbb.lyniix" = { cycle = [0.05], at = [1] }, "bbb.isupwoix" = { cycle = [1, 2, 3, 0] } }
@@ -874,7 +874,7 @@ reason = "plate half-Maxwellian of the ion flux (recylb < -1, 3610)"
 assign = { "bbb.istglb" = { value = 4, at = [1] }, "bbb.istgrb" = { value = 4, at = [1] } }
 families = ["d_mols_tg"]
 issues = ["AIUE-273"]
-reason = "option 4 for the diffusive molecules, which acts only with isupgon = 1: no equation is written, yldot is 0 in their plate rows (3587, 4320)"
+reason = "option 4 for the diffusive molecules, which acts only with isupgon = 1: refused by ueinit (chkbcsel, T122; before, no equation was written and yldot was 0 in their plate rows)"
 
 ["set:tg-plt0"]
 assign = { "bbb.istglb" = 0, "bbb.istgrb" = 0 }
