@@ -102,7 +102,7 @@ reason = "plate atom zero gradient (recylb <= -2, 3163)"
 assign = { "bbb.recycp" = { value = -2.5, at = [1] } }
 families = ["d_mols"]
 issues = ["AIUE-260"]
-reason = "diffusive molecule gas at the plates with recylb <= -2 (3444); covers AIUE-260 as the code behaves today: the left plate writes yldot(iv1), the Te row, with an ion-density difference (3474-3475)"
+reason = "diffusive molecule gas at the plates with recylb <= -2: both plates write the gas zero-gradient row (3404, 4142); covers AIUE-260, fixed in T109 (the left plate wrote yldot(iv1), the Te row, with an ion-density difference past the end of ni)"
 
 ["set:plate-mol-ngfix"]
 assign = { "bbb.recycp" = { value = -1.5, at = [1] } }
@@ -494,7 +494,7 @@ reason = "nwalli in the cells where isnwconiix = 1, varied with the per-cell opt
 assign = { "bbb.ispfbcvsix" = 1, "bbb.isnwconiix" = { cycle = [0, 1, 0, 3] }, "bbb.nwalli" = { value = 1.0e18 }, "bbb.lyniix" = { cycle = [0.05], at = [0] }, "bbb.isupwiix" = { cycle = [1, 2, 3, 0] }, "bbb.lyupix" = { value = 0.05, at = [0] } }
 base = "set:pfvsix-n"
 issues = ["AIUE-270"]
-reason = "lyupix(1,,), which no routine reads (isupwiix = 3 reads the scalar lyup(1), 1633): expected INERT against its base, AIUE-270"
+reason = "lyupix(1,,), read by isupwiix = 3 since T119 (1570; before, the scalar lyup(1)): expected SENSITIVE against its base, AIUE-270"
 
 ["set:wovsix"]
 assign = { "bbb.iswobcvsix" = 1, "bbb.istewcix" = { cycle = [0, 1, 3] }, "bbb.istiwcix" = { cycle = [3, 0, 1] }, "bbb.tewallo" = { value = 5.0 }, "bbb.tiwallo" = { value = 5.0 }, "bbb.lyteix" = { cycle = [0.02, 0.05], at = [1] }, "bbb.lytiix" = { cycle = [0.05], at = [1] }, "bbb.isnwconoix" = { cycle = [0, 1, 3] }, "bbb.nwallo" = { value = 1.0e18 }, "bbb.lyniix" = { cycle = [0.05], at = [1] }, "bbb.isupwoix" = { cycle = [1, 2, 3, 0] } }
@@ -631,38 +631,38 @@ reason = "core diffusive-gas zero gradient (isngcore(2) = 4, 1910)"
 assign = { "bbb.isnicore" = { value = 0, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-292"]
-reason = "impurity core flux curcore on the top C charge state (isnicore = 0; the nisp loop 1469 and the impurity loop 1656 both write the row, AIUE-292)"
+reason = "impurity core flux curcore on the top C charge state (isnicore = 0; written by the impurity loop of iwall_boundary alone since T133, AIUE-292)"
 
 ["set:core-imp-nicore1"]
 assign = { "bbb.isnicore" = { value = 1, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-292"]
-reason = "impurity core density fixed at ncore on the top C charge state (isnicore = 1; 1466 and 1653, AIUE-292)"
+reason = "impurity core density fixed at ncore on the top C charge state (isnicore = 1; the impurity loop of iwall_boundary, AIUE-292, T133)"
 
 ["set:core-imp-nicore2"]
 assign = { "bbb.isnicore" = { value = 2, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-292"]
-reason = "impurity core flux plus ncore over a range on the top C charge state (isnicore = 2; 1474 and 1661, AIUE-292)"
+reason = "impurity core flux plus ncore over a range on the top C charge state (isnicore = 2; the impurity loop of iwall_boundary, AIUE-292, T133)"
 
 ["set:core-imp-nicore2-range"]
 assign = { "bbb.isnicore" = { value = 2, at = [7] }, "bbb.ixfixnc" = 6, "bbb.incixc" = 1 }
 base = "set:core-imp-nicore2"
 families = ["d_c"]
 issues = ["AIUE-292"]
-reason = "the fixed-density range ixfixnc/incixc of the impurity core condition (isnicore = 2 on the top C charge state, 1667-1669) inside d_c's core cells 5-12: ix 6-7"
+reason = "the fixed-density range ixfixnc/incixc of the impurity core condition (isnicore = 2 on the top C charge state, the impurity loop of iwall_boundary) inside d_c's core cells 5-12: ix 6-7"
 
 ["set:core-imp-nicore4"]
 assign = { "bbb.isnicore" = { value = 4, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-292"]
-reason = "impurity core ni flux fnzysi (isnicore = 4 on the top C charge state, slot 8; impurity-only option, 1684); covers AIUE-292 as the code behaves today: the first core loop over all nisp ions (1369) refuses 4 (1515)"
+reason = "impurity core ni flux fnzysi (isnicore = 4 on the top C charge state, slot 8; impurity-only option, the impurity loop of iwall_boundary); reachable since T133: the hydrogen loop skips the impurity slots (AIUE-292)"
 
 ["set:core-imp-nicore5"]
 assign = { "bbb.isnicore" = { value = 5, at = [7] } }
 families = ["d_c"]
 issues = ["AIUE-262", "AIUE-292"]
-reason = "impurity core dni/dy = 0 on the top C charge state (isnicore = 5); covers AIUE-262 as the code behaves today: the impurity loop writes the stale yldot(iv1) normalised by n0(ifld) (1688-1690); d_c's own isnicore = 3 there covers AIUE-261"
+reason = "impurity core ni constant poloidally with d(ni)/dy = -ni/lynicore at ixmp (isnicore = 5, the lynicore/ncoremin rows) on the top C charge state, written by the impurity loop of iwall_boundary into its own row (AIUE-262, T111); d_c's own isnicore = 3 there covers AIUE-261"
 
 # ================================================================ gas temperature (T22; families d_mols_tg, d_only_tg)
 
@@ -836,7 +836,7 @@ reason = "per-cell istgpfcix on the interior PF cells ix = 1, 2, 7, 8: options 0
 assign = { "bbb.ispfbcvsix" = 1, "bbb.istgpfc" = 0, "bbb.istgpfcix" = { cycle = [2, 2, 5, 0, 0, 0, 0, 2, 0, 0] } }
 families = ["d_mols_tg", "d_only_tg"]
 issues = ["AIUE-269"]
-reason = "per-cell istgpfcix = 5 with the scalar istgpfc = 0: option 5 tests the scalar, so cell ix = 2 writes no equation (2103)"
+reason = "per-cell istgpfcix = 5 on cell ix = 2 with the scalar istgpfc = 0: tg = ti*cftgtipfc there (option 5 reads the per-cell array since T118)"
 
 ["set:tg-wcix"]
 assign = { "bbb.iswobcvsix" = 1, "bbb.istgwcix" = { cycle = [0, 1, 2, 3, 4] } }
@@ -847,7 +847,7 @@ reason = "per-cell istgwcix on the outer wall: options 0 to 4 (2786)"
 assign = { "bbb.iswobcvsix" = 1, "bbb.istgwc" = 0, "bbb.istgwcix" = { cycle = [0, 5] } }
 families = ["d_mols_tg", "d_only_tg"]
 issues = ["AIUE-269"]
-reason = "per-cell istgwcix = 5 with the scalar istgwc = 0: option 5 tests the scalar (2827)"
+reason = "per-cell istgwcix = 5 on every second outer-wall cell with the scalar istgwc = 0: tg = ti*cftgtiwc there (option 5 reads the per-cell array since T118)"
 
 ["set:tg-plt4-cfdiss"]
 assign = { "bbb.cfdiss" = 0.5 }
@@ -874,7 +874,7 @@ reason = "plate half-Maxwellian of the ion flux (recylb < -1, 3610)"
 assign = { "bbb.istglb" = { value = 4, at = [1] }, "bbb.istgrb" = { value = 4, at = [1] } }
 families = ["d_mols_tg"]
 issues = ["AIUE-273"]
-reason = "option 4 for the diffusive molecules, which acts only with isupgon = 1: no equation is written, yldot is 0 in their plate rows (3587, 4320)"
+reason = "option 4 for the diffusive molecules, which acts only with isupgon = 1: refused by ueinit (chkbcsel, T122; before, no equation was written and yldot was 0 in their plate rows)"
 
 ["set:tg-plt0"]
 assign = { "bbb.istglb" = 0, "bbb.istgrb" = 0 }

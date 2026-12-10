@@ -1271,7 +1271,8 @@ c----------------------------------------------------------------------c
       real wsmo, vyn, fng_chem, flx_incid, nharmave, fng_alb, 
      .  albe, fniy_recy, nbound, tbound, fngyw, eng_sput, yld96, 
      .  yld_chm, cfalbe, vxn, flux_inc, ta0, vxa, feeytotc,
-     .  feiytotc, fmiytotc, fngytotc, fniytotc, fqytotc, sytotc, 
+     .  feiytotc, fmiytotc, fngytotc, fngmtotc, fniytotc, fqytotc,
+     .  sytotc, 
      .  sfeeytotc, sfeiytotc, lengg, uztotc, uztotc1, uztotc2,
      .  upbdry1, upbdry2, upbdry, r_major, xtotc, zflux, ut0
       real ave, t0,t1
@@ -1303,6 +1304,9 @@ c  Note: j3 is local range index for iy passed from pandf in oderhs.m
               # this is a very large if-loop; check for 'j3 index' to find end
 
       do ifld = 1, nisp
+c...  Impurity ion species (slots nhsp+1..nisp) get their iy = 0 rows,
+c...  corners included, from the impurity loop below (T133)
+         if (ifld > nhsp .and. isimpon >= 3 .and. isimpon <= 7) cycle
          do ix = i4+1-ixmnbcl, i8-1+ixmxbcl # ix-loop over ion dens
            if (isnionxy(ix,0,ifld)==1) then
              iv1 = idxn(ix,0,ifld)
@@ -1417,24 +1421,35 @@ c
                         yldot(iv1) = nurlxn*(ncore(ifld)-ni(ix,0,ifld))/
      .                                                           n0(ifld)
                      endif                       
-		  elseif (isnicore(ifld) .eq. 3) then # const ni; flux set to
-                                                      # curcore-recycc*fngy
+		  elseif (isnicore(ifld) .eq. 3) then # const ni; ion outflux =
+                                    # curcore/qe + recycc*neutral influx
                      yldot(iv1) = -nurlxn*( ni(ix,0,ifld) -
      .                                ni(ixp1(ix,0),0,ifld) ) / n0(ifld)
                      if (ix.eq.ix_fl_bc) then
                         ii=ixc1
                         fniytotc=fniy(ii,0,ifld)-fniycbo(ii,ifld)
-                        fngytotc = fngy(ii,0,1)  # needs generalization
+                        fngytotc = fngy(ii,0,1)  # atoms (gas 1)
+                        fngmtotc = 0.            # molecules (gas 2)
+                        if (ishymol == 1) fngmtotc = fngy(ii,0,2)
                         do
                           ii=ixp1(ii,0)
                           fniytotc = fniytotc + fniy(ii,0,ifld) -
      .                                          fniycbo(ii,ifld)
-                          fngytotc = fngytotc + fngy(ii,0,1) #generalize
+                          fngytotc = fngytotc + fngy(ii,0,1)
+                          if (ishymol == 1) fngmtotc = fngmtotc +
+     .                                                 fngy(ii,0,2)
                           if (ii==ix_fl_bc) break
                         enddo
-			if (ifld > 1) fngytotc = 0.  # crude fix for imp.
+c...  Every hydrogen nucleus entering the core as a neutral returns as
+c...  an ion, times recycc: atoms, and two per molecule (ishymol = 1;
+c...  T331). A second hydrogenic ion (ifld > 1) has no neutral term.
+			if (ifld > 1) then
+                           fngytotc = 0.
+                           fngmtotc = 0.
+                        endif
                         yldot(iv1)= -nurlxn*(qe*fniytotc +
-     .                                       qe*recycc(1)*fngytotc -
+     .                                       qe*recycc(1)*fngytotc +
+     .                                       qe*2.*recycc(2)*fngmtotc -
      .                               curcore(ifld))/(qe*vpnorm*n0(ifld))
                      endif
                   elseif (isnicore(ifld)==5) then # set dni/dy=-ni/lynicore
@@ -1567,8 +1582,8 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
                elseif (isupwiix(ix,ifld)==3) then   # PF bdry
                   yldot(iv2) = -nurlxu * nm(ix,0,ifld) / fnorm(ifld) *
      .                         ( up(ix,0,ifld) - up(ix,1,ifld)*
-     .                            (2*gyf(ix,0)*lyup(1)-1)/
-     .                                     (2*gyf(ix,0)*lyup(1)+1) )
+     .                            (2*gyf(ix,0)*lyupix(1,ix,ifld)-1)/
+     .                                     (2*gyf(ix,0)*lyupix(1,ix,ifld)+1) )
                else                          # PF bdry
                   yldot(iv2) = nurlxu * nm(ix,0,ifld) / fnorm(ifld) *
      .                                      (0. - up(ix,0,ifld))
@@ -1604,8 +1619,9 @@ c     the adjacent cells.
                         yldot(iv) = nurlxn*(ncore(iimp)-ni(ix,0,iimp))/
      .                                                         n0(iimp)
                      endif
-                  elseif (isnicore(iimp) .eq. 3) then # set integr. flux, const ni 
-                     yldot(iv1) = nurlxn*( ni(ix,0,iimp) -
+                  elseif (isnicore(iimp) .eq. 3) then # const ni; ion outflux
+                                      # = curcore/qe, no neutral term (T331)
+                     yldot(iv) = -nurlxn*( ni(ix,0,iimp) -
      .                                 ni(ixp1(ix,0),0,iimp) ) / n0(iimp)
                      if (ix.eq.ix_fl_bc) then
                         ii=ixc1
@@ -1615,16 +1631,26 @@ c     the adjacent cells.
                           fniytotc=fniytotc+fniy(ii,0,iimp)-fniycbo(ii,iimp)
                           if (ii==ix_fl_bc) break
                         enddo
-                        yldot(iv1)= -nurlxn*(qe*fniytotc-
+                        yldot(iv)= -nurlxn*(qe*fniytotc-
      .                               curcore(iimp))/(qe*vpnorm*n0(iimp))
                      endif
                   elseif (isnicore(iimp) .eq. 4) then  # use bndry impur source
                      yldot(iv) = -nurlxn *
      .                           (fniy(ix,0,iimp) - fnzysi(ix,ifld)) /
      .                           (sy(ix,0) * n0(iimp) * vpnorm)
-                  elseif (isnicore(iimp) == 5) then # set dni/dy=0
-                     yldot(iv1) = nurlxn*( ni(ix,1,iimp) -
-     .                                       ni(ix,0,iimp) ) / n0(ifld)
+                  elseif (isnicore(iimp) == 5) then # ni const poloidally,
+                                       # d(ni)/dy=-ni/lynicore at ixmp
+                     if (ix .ne. ixmp) then  #  flux func for ni
+                       yldot(iv) = -nurlxn*( ni(ix,0,iimp) -
+     .                                 ni(ixp1(ix,0),0,iimp) ) / n0(iimp)
+                     else  # close by setting midp gradient 1/lynicore
+                       yldot(iv)=-nurlxn*( ni(ix,0,iimp) - ni(ix,1,iimp)*
+     .                                 (2*gyf(ixmp,0)*lynicore(iimp)+1)/
+     .                                 (2*gyf(ixmp,0)*lynicore(iimp)-1)- 
+     .                                     ncoremin(iimp) ) / n0(iimp)
+                     endif
+                  else
+                     call xerrab ('** isnicore value not valid option **')
                   endif
                else   # ix is not part of the core boundary:
                   if (isnwconiix(ix,iimp) .eq. 0) then
@@ -2039,11 +2065,11 @@ c... BC for neutral gas temperature/energy at iy=0
      .                                     /(vpnorm*ennorm*sy(ix,0))
                   endif
                 endif
-              elseif (istgpfc(igsp) == 5) then   # tg=ti*cftgtipfc
+              elseif (istgpfcix(ix,igsp) == 5) then   # tg=ti*cftgtipfc
                 yldot(iv) = nurlxg*(ti(ix,0)*cftgtipfc(igsp)
      .                                        -tg(ix,0,igsp))/
      .                                                      (temp0*ev)
-              elseif (istgpfc(igsp) > 5)
+              elseif (istgpfcix(ix,igsp) > 5)
                  call xerrab("***Input error: invalid istgpfc ***")
               endif
 
@@ -2060,6 +2086,19 @@ ccc  - - - - - - - - - - - - - -
             yldot(iv3) = nurlxp*( (phi(ix,1) - phi(ix,0)) -
      .                             0.5*(phi(ix,1) + phi(ix,0))/
      .                              (gyf(ix,0)*lyphiix(1,ix)) )/temp0
+c           PF cells take iphibcwi for every isnewpot, as the outer wall
+c           takes iphibcwo (T123); with isnewpot=1 the block below sets
+c           the same rows again (same gate: phi on at iy = 0 and 1)
+            if (isixcore(ix)==0 .and. isphionxy(ix,1)==1) then
+               if (iphibcwiix(ix) == 0) then
+                  yldot(iv3) = nurlxp*( phi(ix,1) - phi(ix,0) )/temp0
+               elseif (iphibcwiix(ix) == 1) then
+                  yldot(iv3) = nurlxp*
+     .                     (phintewi*te(ix,0)/ev - phi(ix,0))/temp0
+               elseif (iphibcwiix(ix) == 4) then
+                  yldot(iv3) = nurlxp*(phiwi(ix) - phi(ix,0))/temp0
+               endif   # iphibcwiix = 3 is the lyphiix row above
+            endif
             if (isnewpot==-1) then
                if (isixcore(ix)==1) then   # ix is part of the core boundary:
                   ix4 = ixm1(ix,0)
@@ -2495,11 +2534,11 @@ c...  Do the parallel velocity BC along iy = ny+1
                elseif (isupwoix(ix,ifld)==2) then  #  d(up)/dy = 0
                   yldot(iv2) = nurlxu * nm(ix,ny,ifld) / fnorm(ifld) *
      .                           (up(ix,ny,ifld) - up(ix,ny+1,ifld))
-               elseif (isupwoix(ix,ifld)==3) then  # d(up)/dy = up/lyup
+               elseif (isupwoix(ix,ifld)==3) then  # d(up)/dy = up/lyupix
                   yldot(iv2) = -nurlxu * nm(ix,ny,ifld) / fnorm(ifld) *
      .                             ( up(ix,ny+1,ifld) - up(ix,ny,ifld)*
-     .                                (2*gyf(ix,ny)*lyup(2)-1)/
-     .                                      (2*gyf(ix,ny)*lyup(2)+1) )
+     .                                (2*gyf(ix,ny)*lyupix(2,ix,ifld)-1)/
+     .                                      (2*gyf(ix,ny)*lyupix(2,ix,ifld)+1) )
                else
                   yldot(iv2) = nurlxu * nm(ix,ny,ifld) / fnorm(ifld) *
      .                                      (0. - up(ix,ny+1,ifld))
@@ -2730,7 +2769,7 @@ c... BC for neutral gas temperature/energy at iy=ny+1
               yldot(iv) = nurlxg*(tgwall(igsp)*ev-tg(ix,ny+1,igsp))/
      .                                                    (temp0*ev)
             elseif (istgwcix(ix,igsp) == 1)    # extrapolation
-              tbound = tg(ix,ny,igsp) + gyf(ix,ny)*
+              tbound = tg(ix,ny,igsp) + gyf(ix,ny-1)*
      .                     (tg(ix,ny,igsp)-tg(ix,ny-1,igsp))/gyf(ix,ny)
               tbound = max(tbound, 0.25*tbmin*ev)  #tbmin=.1 eV
               yldot(iv) = nurlxg *(tbound - tg(ix,ny+1,igsp))/(temp0*ev)
@@ -2767,7 +2806,7 @@ c... BC for neutral gas temperature/energy at iy=ny+1
      .                                     /(vpnorm*ennorm*sy(ix,ny))
                 endif
               endif
-	          elseif (istgwc(igsp) == 5) then    # set tg=ti*cftgtiwc
+            elseif (istgwcix(ix,igsp) == 5) then    # set tg=ti*cftgtiwc
               yldot(iv) = nurlxg*(ti(ix,ny+1)*cftgtiwc(igsp) -
      .                                   tg(ix,ny+1,igsp))/(temp0*ev)
             elseif (istgwcix(ix,igsp) > 5)
@@ -2942,7 +2981,8 @@ CCC   isnewpot*isphion=1000, so one can generally ignore this if section)
       integer iy, ifld, iv1, iv2, igsp, iv, jx, ixt, ixt1, ixt2, ixt3,
      .  nzsp_rt, jz, iimp, ihyd, igsp2
       real t1, vxn, flux_inc, ta0, vxa, t0, vyn, nbound, kfeix, sumb, 
-     .  ueb, vparn, vbound, lambdae, fqpsate, arglgphi, expkmx, kappa, 
+     .  ueb, uebi, vparn, vbound, wbohm, lambdae, fqpsate, arglgphi, expkmx,
+     .  kappa,
      .  isphion2, f_cgpld, faceel, faceel2, totfnex, totfnix,  
      .  hflux, zflux_chm, eng_sput, yld96, flx_incid, yld_chm,  
      .  t0p, tbound, fng_alb, cfalbe, zflux
@@ -3200,9 +3240,15 @@ c       Next, the momentum equations --
      .                   (up(ixt2,iy,ifld)-up(ixt1,iy,ifld))/gx(ixt1,iy) 
                 vbound = min(vbound, -ueb)   # forces uu & fnix =< 0
                 yldot(iv2) = nurlxu*(vbound - up(ixt,iy,ifld))/vpnorm
-              elseif (isupss(ifld)==-3) then # modified Bohm condition
-                vbound = -ueb -2*cs*uu(ixt1,iy,ifld)/(uu(ixt1,iy,ifld)-cs)
-                vbound = min(vbound, -ueb)   # forces uu & fnix =< 0
+              elseif (isupss(ifld)==-3) then # soft Bohm condition (T124):
+c               plate-face up+ueb = harmonic mean of cs and up+ueb on the
+c               interior face ixt1 (its own ueb; rbfbt of the cell beside
+c               the plate, as the plate-face ueb takes rbfbt(ixt)), flow
+c               toward the plate only (no pole, uu & fnix =< 0)
+                uebi = cfueb*( cf2ef*v2ce(ixt1,iy,ifld)*rbfbt(ixt1,iy) -
+     .                vytan(ixt1,iy,ifld) ) / rrv(ixt1,iy)
+                wbohm = max(-(up(ixt1,iy,ifld)+uebi), 0.)
+                vbound = -ueb - 2*cs*wbohm/(cs+wbohm)
                 yldot(iv2) = nurlxu * (vbound-up(ixt,iy,ifld))/vpnorm
               endif # end if-test on isupss
             endif # end if-test on isupgon
@@ -3402,8 +3448,8 @@ c       Do hydrogenic gas equations --
      .               recylb(iy,igsp,jx) > -2.) then  #fix density nglfix
                yldot(iv)=nurlxg*(nglfix - ng(ixt,iy,igsp))/n0g(igsp)
              elseif (recylb(iy,igsp,jx) <= -2.) then #zero gradient
-               yldot(iv1) = nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
-     .                                                         n0g(ifld)
+               yldot(iv) = nurlxg*(ng(ixt1,iy,igsp) -
+     .                                      ng(ixt,iy,igsp))/n0g(igsp)
              endif
              if (is1D_gbx.eq.1) yldot(iv) = nurlxg*(ng(ixt1,iy,igsp) -
      .                                      ng(ixt,iy,igsp))/n0g(igsp)
@@ -3501,7 +3547,7 @@ c ... Neutral temperature - test if tg eqn is on, then set BC
               yldot(iv) = nurlxg*(tgwall(igsp)*ev -
      .                                    tg(ixt,iy,igsp))/(temp0*ev)
             elseif (istglb(igsp) == 1)  #extrap. tg from interior cells
-              tbound = tg(ixt1,iy,igsp) - gyf(ixt1,iy)*
+              tbound = tg(ixt1,iy,igsp) - gxf(ixt1,iy)*
      .                   (tg(ixt2,iy,igsp)-tg(ixt1,iy,igsp))/gxf(ixt,iy)
               tbound = max(tbound,0.5*temin*ev)
               yldot(iv) = nurlxg*(tbound - tg(ixt,iy,igsp))/(temp0*ev)
@@ -3645,7 +3691,8 @@ c ... End special coding for no divertor leg at ix = 0
       integer iy, ifld, iv1, iv2, igsp, iv, jx, ixt, ixt1, ixt2, ixt3,
      .  nzsp_rt, jz, iimp, ihyd, igsp2
       real t1, vxn, flux_inc, ta0, vxa, t0, vyn, nbound, kfeix, sumb, 
-     .  ueb, vparn, vbound, lambdae, fqpsate, arglgphi, expkmx, kappa, 
+     .  ueb, uebi, vparn, vbound, wbohm, lambdae, fqpsate, arglgphi, expkmx,
+     .  kappa,
      .  isphion2, f_cgpld, faceel, faceel2, totfnex, totfnix,  
      .  hflux, zflux_chm, eng_sput, yld96, flx_incid, yld_chm, 
      .  t0p, tbound, fng_alb, cfalbe, zflux
@@ -3927,10 +3974,15 @@ cc     .                             exp(-up(ixt,iy,ifld)/vgmomp)) )
      .                   (up(ixt3,iy,ifld)-up(ixt2,iy,ifld))/gx(ixt1,iy) 
                 vbound = max(vbound, -ueb)   # forces uu & fnix >= 0
                 yldot(iv2) = nurlxu*(vbound - up(ixt1,iy,ifld))/vpnorm
-              elseif (isupss(ifld)==-3) then # modified Bohm condition
-                vbound = -ueb +2*cs*uu(ixt2,iy,ifld)/
-     .                             (uu(ixt2,iy,ifld)+rrv(ixt,iy)*cs)
-                vbound = max(vbound, -ueb)   # forces uu & fnix >= 0
+              elseif (isupss(ifld)==-3) then # soft Bohm condition (T124):
+c               plate-face up+ueb = harmonic mean of cs and up+ueb on the
+c               interior face ixt2 (its own ueb; rbfbt of the cell beside
+c               the plate, as the plate-face ueb takes rbfbt(ixt)), flow
+c               toward the plate only (no pole, uu & fnix >= 0)
+                uebi = cfueb*( cf2ef*v2ce(ixt2,iy,ifld)*rbfbt(ixt1,iy) -
+     .                vytan(ixt2,iy,ifld) ) / rrv(ixt2,iy)
+                wbohm = max(up(ixt2,iy,ifld)+uebi, 0.)
+                vbound = -ueb + 2*cs*wbohm/(cs+wbohm)
                 yldot(iv2) = nurlxu * (vbound-up(ixt1,iy,ifld))/vpnorm
               endif # end if-test on isupss
 

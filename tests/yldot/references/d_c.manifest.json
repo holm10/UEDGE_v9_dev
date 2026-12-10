@@ -259,15 +259,15 @@
     "/steady/locality/dfull": "a321a6b50fa272807f6749c710bc55a178b187368d5d8b5780be2643f6c11856",
     "/steady/locality/mismatch": "a321a6b50fa272807f6749c710bc55a178b187368d5d8b5780be2643f6c11856",
     "/steady/locality/row": "bef71f65d35d28f0de2675f20eb36bb09b96c5c9b6043dd1db8fb2277ca0c4fb",
-    "/steady/locality_variants/column": "a1b75719e802a7ea43fe1e7db566d6c87cd1574d3b38c06d9929461913c35eb5",
-    "/steady/locality_variants/dfull": "3b28de62efdb90bb1ad7a451ea92ff4e8b7a6773c8907f1ba53981ab3e9d5a31",
+    "/steady/locality_variants/column": "c2e0d12712279f9c985b4d93baa42c709101b6f6397726becdc97a582ab4ae1a",
+    "/steady/locality_variants/dfull": "a1959001b994e286c617bcf4c29b007b3a48362c68189a29fd42f3b354568e05",
     "/steady/locality_variants/dropped_column": "1ce83d35b58b76c2076979982e30a2b7d4bbb03655e453847ca6effe0d0b85e5",
     "/steady/locality_variants/dropped_offsets": "b8025545309bf85053c87354b3dd4e87f000bba2194938de8dd85fd162dcdedb",
     "/steady/locality_variants/dropped_row": "38ae7e28bfc35c8e67fd33ead25c2d2ea8c1a0dc4f002380072a09eaa24aff12",
     "/steady/locality_variants/ids": "92d178af557b7f11c4d1674c2f1fad218cff1358faa6d23574b840d7be92e4e4",
-    "/steady/locality_variants/mismatch": "24ad733aee216487c0fe9359d811ec1ce57f6a37ab1a462584d7a79b2987f804",
-    "/steady/locality_variants/offsets": "34394d5175285c08b57c90139e44bb0acf0747967e66422b76bb71724cfcab95",
-    "/steady/locality_variants/row": "5dcfe9744ecf6190c7b3bc2b009b9f0c3af4bdacee8414c9304d4e3f893e5455",
+    "/steady/locality_variants/mismatch": "a2c54a27cd0e5efe6b38a12219f3a9af23e75b6ad16340114596b43bdbf96a0d",
+    "/steady/locality_variants/offsets": "078bbc3b6d8b22d99a5f29cca18716a2a9588801d077264672abf89e7ffee9a9",
+    "/steady/locality_variants/row": "bbdeb85bfa2d6c8e1e8a379f34da0a83774c622215bddaf46f144ed9e5c49c14",
     "/steady/variants/bbb.albdsi/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.albdsi/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.albdsi/yldot/index": "8676fe854b2ac058d65889072a55e0a6e3d2f77e1eda56cf282b42e282c3f1c5",
@@ -1323,7 +1323,7 @@
     "/steady/variants/bbb.isupss=-3/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isupss=-3/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isupss=-3/yldot/index": "31b074e7d8c738066d7e6e197c653585f598aedd7168541cd1872782fcf9e5d3",
-    "/steady/variants/bbb.isupss=-3/yldot/value": "b111bee0bb68b0e993260fab6c9ad9d551e535bc3043adf5f67e52ccb2e26024",
+    "/steady/variants/bbb.isupss=-3/yldot/value": "451fb7799a122e09b8db66f883d886abeaef502de139a9d912ea02be31f47366",
     "/steady/variants/bbb.isupwi=0/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isupwi=0/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isupwi=0/yldot/index": "e52c0a758751410b437de89bad223f40edba56664fc5b6d7f320e84049d79cdd",
@@ -1892,6 +1892,10 @@
     "/steady/variants/set:core-imp-nicore2/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:core-imp-nicore2/yldot/index": "b421791c853c528f4a3e4f1dd52d2fe0b3cd8fb418e43b55308d0c30cca7a368",
     "/steady/variants/set:core-imp-nicore2/yldot/value": "a924599a92098a222ca34c9325c36c5d21942543affa035b41d2982d5fe51310",
+    "/steady/variants/set:core-imp-nicore4/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/set:core-imp-nicore4/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/set:core-imp-nicore4/yldot/index": "b421791c853c528f4a3e4f1dd52d2fe0b3cd8fb418e43b55308d0c30cca7a368",
+    "/steady/variants/set:core-imp-nicore4/yldot/value": "91a43969cca4295e450862f2a48535faff6cd20f91c43c4173cee6056cc8e8a8",
     "/steady/variants/set:core-imp-nicore5/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:core-imp-nicore5/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:core-imp-nicore5/yldot/index": "85fbc4d3a9b63318614f2675775f41e9c533556b87e449f9741c4251b5cc29a5",
@@ -2140,6 +2144,10 @@
     "/steady/variants/set:pfvsix-lyteix/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:pfvsix-lyteix/yldot/index": "134badaa92aa6f3172b1f1a342c4bbd25b25f4d2cc1b407ba72d77dafe35c101",
     "/steady/variants/set:pfvsix-lyteix/yldot/value": "dc568fe480ec314aa03a918d8e2d558daeabd34c1f11455a7bfe014de11d926b",
+    "/steady/variants/set:pfvsix-lyupix/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/set:pfvsix-lyupix/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/set:pfvsix-lyupix/yldot/index": "673f47dbec9a617263862bf7cd1ac2ca0e78e85afbf5c2717f397430dd9c4464",
+    "/steady/variants/set:pfvsix-lyupix/yldot/value": "38028e1c90cdf49beb64e44b50d7113dca892021e2ad70f7ea32821c717aeebd",
     "/steady/variants/set:pfvsix-n-nwalli/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:pfvsix-n-nwalli/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:pfvsix-n-nwalli/yldot/index": "ba2cb972bea397d006172c56c0567df050a384281beb68c080e2bc4757f784cb",
@@ -2492,14 +2500,14 @@
   },
   "external": {
     "references/d_c.h5": {
-      "bytes": 4291272,
-      "sha256": "af65b57a199607efd2c87a716756aa97dc3873e242f7d5a81575844ec5beb5db"
+      "bytes": 4292585,
+      "sha256": "4dea390491599d045cc11a9bfa457f0e2919a71011893d62f0a058955732570d"
     }
   },
   "family": "d_c",
   "guarded": {
     "locality/steady": "708aa0be35fb92e14b30bbc295df4066292f1cab7b91024218b7b1f4c1c607d9",
-    "locality_variants/steady": "8657b67d20f79289acfd91c56b5b4b8722ef1cab1e95ad9b242a27c95f135ffe",
+    "locality_variants/steady": "4b5a5cb7350c4225701b2b574fbab58e7288702b18142e39e08c22bf0dd602cb",
     "steady/default": "4b154e9a034aa6aeedb403a2b7af8ceffb22c32899fb0fc4efc907abc84c9da4",
     "steady/sigma": "af5bf389ff296689c88a0cacd9d83828af766d062946c407585f301cda215002",
     "timestep/default": "21906d7f2d2c54412255f40fb24d32b26b70c89cbbe36744f86b3cef503b2b6c",
@@ -2513,10 +2521,10 @@
       "sha256": "69f6cb3ca9e6a8af3737a9ee52683f61bca4a033936c9a7f039141c8bb76697d"
     },
     "bbb.isjaccorall": {
-      "added": 82,
+      "added": 4,
       "config": "steady",
       "dropped": 0,
-      "sha256": "0a2c5003764892a17905536302f1227c0c30534ca0db224695aef7d54db6b022"
+      "sha256": "6b3a7964366c864dba9943dfb05df7f0d3d4ed186e9d555b5866d235bc45548a"
     },
     "bbb.isturbcons": {
       "added": 0,
@@ -2658,15 +2666,15 @@
     }
   },
   "provenance": {
-    "commit": "24ff14b8fde7bfd84db26a7211e78534887b35f8",
+    "commit": "1658448f1dba5b85eb085e9c7c7717d00e56bc55",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-12-07T15:49:42+00:00",
+    "date": "2026-12-09T02:29:22+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v47",
+  "release": "yldot-data-v56",
   "schema": 1,
   "store": "full",
   "unguarded": {
@@ -14176,7 +14184,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (left-plate Te, 3362-3387; Jacobian row = 0, probe AIUE-257)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no left-plate Te equation (Jacobian row = 0, probe AIUE-257)",
       "sha256": null
     },
     "bbb.ibctepr=0": {
@@ -14248,7 +14256,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (right-plate Te, 4090-4120; AIUE-273)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no right-plate Te equation (AIUE-273)",
       "sha256": null
     },
     "bbb.ibctipl=0": {
@@ -14320,7 +14328,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (left-plate Ti, 3393-3437; AIUE-273)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no left-plate Ti equation (AIUE-273)",
       "sha256": null
     },
     "bbb.ibctipr=0": {
@@ -14392,7 +14400,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (right-plate Ti, 4126-4172; AIUE-273)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no right-plate Ti equation (AIUE-273)",
       "sha256": null
     },
     "bbb.icnucx": {
@@ -15000,7 +15008,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1]: not a coded option: leaves kappal unchanged (3305-3324, 4033-4052; AIUE-273)",
+      "reason": "values other than [0, 1]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, kappal and kappar were left unchanged (AIUE-273)",
       "sha256": null
     },
     "bbb.inbpdif": {
@@ -18229,7 +18237,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation for the diffusive gas (1910), zero gradient for inertial atoms (1380; AIUE-273, AIUE-285)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab for a diffusive gas (chkbcsel, T122; before, no equation, AIUE-273), zero gradient for inertial atoms (1380; AIUE-285)",
       "sha256": null
     },
     "bbb.isnglf": {
@@ -18510,7 +18518,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 5]: not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab (hydrogen) or write no equation (impurities) (1465; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 5]: not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab in the ion core chain, which runs every slot (1465; AIUE-273)",
       "sha256": null
     },
     "bbb.isnioffxy": {
@@ -20294,7 +20302,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (PF Te, istepfcix has no else, 1808-1826; Jacobian row = 0, probe AIUE-257)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no PF Te equation (istepfcix has no else; Jacobian row = 0, probe AIUE-257)",
       "sha256": null
     },
     "bbb.istewc=0": {
@@ -20408,7 +20416,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (outer Te, istewcix has no else, 2630; Jacobian row = 0, probe AIUE-257)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no outer Te equation (istewcix has no else; Jacobian row = 0, probe AIUE-257)",
       "sha256": null
     },
     "bbb.istewcix": {
@@ -20881,7 +20889,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: > 5 stops with xerrab, < 0 writes no equation (PF Tg, 2061-2107; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, > 5 stopped in the PF Tg chain and < 0 wrote no equation (AIUE-273)",
       "sha256": null
     },
     "bbb.istgpfcix": {
@@ -21181,7 +21189,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: > 5 stops with xerrab, < 0 writes no equation (outer Tg, 2786-2830; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, > 5 stopped in the outer Tg chain and < 0 wrote no equation (AIUE-273)",
       "sha256": null
     },
     "bbb.istgwcix": {
@@ -21402,7 +21410,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (PF Ti, istipfcix has no else, 1861; Jacobian row = 0, AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no PF Ti equation (istipfcix has no else; Jacobian row = 0, AIUE-273)",
       "sha256": null
     },
     "bbb.istipfcix": {
@@ -21539,7 +21547,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (outer Ti, istiwcix has no else, 2653; Jacobian row = 0, AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no outer Ti equation (istiwcix has no else; Jacobian row = 0, AIUE-273)",
       "sha256": null
     },
     "bbb.istiwcix": {
@@ -22142,9 +22150,9 @@
         ]
       },
       "block_l2": {
-        "up[1] guard": 75746152.75935344,
-        "up[1] outer_leg": 19447061.157627635,
-        "up[1] pf": 14708896.432227267
+        "up[1] guard": 30918626.98905775,
+        "up[1] outer_leg": 18919526.636737682,
+        "up[1] pf": 14113838.366259713
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -22157,8 +22165,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "max |diff|/tol = 1.36e+10",
-      "sha256": "5f332f0eb4f8c0b2f2572222404dbf0c6ac4df0995bdc9bc234c19f8fa52f9a6"
+      "reason": "max |diff|/tol = 1.32e+10",
+      "sha256": "2e396a33523f06678ff5662371a9435baca086c34ee05a997e704b8c82f8f149"
     },
     "bbb.isupss=0": {
       "applied": {
@@ -34410,19 +34418,37 @@
       "sha256": "b3358df330e35c788b4453ce67ebeaa1ebc39ea1167b132b21718d486035c80b"
     },
     "set:core-imp-nicore4": {
-      "applied": null,
+      "applied": {
+        "bbb.isnicore": {
+          "dtype": "int64",
+          "runs": [[1, 1], [0, 6], [4, 1], [0, 23]],
+          "shape": [
+            31
+          ]
+        }
+      },
       "base": null,
-      "block_l2": {},
-      "class": "INVALID",
+      "block_l2": {
+        "ni[8] guard": 7244773.938658736
+      },
+      "class": "SENSITIVE",
       "config": "steady",
-      "d": null,
+      "d": {
+        "bbb.isnicore": {
+          "dtype": "int64",
+          "runs": [[1, 1], [0, 6], [3, 1], [0, 23]],
+          "shape": [
+            31
+          ]
+        }
+      },
       "jflag_block_l2": {},
       "keys": [
         "bbb.isnicore"
       ],
       "phase": "PRE",
-      "reason": "error: RuntimeError: ** isnicore value not valid option **",
-      "sha256": null
+      "reason": "max |diff|/tol = 3.31e+07",
+      "sha256": "0af26cc190eff8bda5cecc98ed9b8da6c73d3571cab092fc199bf97d4a6327f7"
     },
     "set:core-imp-nicore5": {
       "applied": {
@@ -37869,8 +37895,11 @@
         }
       },
       "base": "set:pfvsix-n",
-      "block_l2": {},
-      "class": "INERT",
+      "block_l2": {
+        "up[1] guard": 177187.7110345943,
+        "up[2] guard": 3888.6497154352164
+      },
+      "class": "SENSITIVE",
       "config": "steady",
       "d": {
         "bbb.isnwconiix": {
@@ -37930,8 +37959,8 @@
         "bbb.lyupix"
       ],
       "phase": "POST",
-      "reason": "",
-      "sha256": null
+      "reason": "max |diff|/tol = 5.2e+07 against base set set:pfvsix-n",
+      "sha256": "8fa0ec792d18f264ddbd5eed5937880e348a8b302b1d2ac578699a54ad6c59a8"
     },
     "set:pfvsix-n": {
       "applied": {

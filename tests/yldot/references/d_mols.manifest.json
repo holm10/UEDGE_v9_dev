@@ -169,7 +169,7 @@
     "/steady/default/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/default/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/default/sigma": "9e23b3804fabc4a2d2a63b31a6351813ae053e12db112b7cfe34e8ed59d4a869",
-    "/steady/default/yldot": "3bb97d1b1999492b6ab3a243338051134499b72d3f9db2f15878c40c990f8161",
+    "/steady/default/yldot": "087f2eb3da59f07978f3e052a716b296cc65175247bf9f9880567084e8e9c2c9",
     "/steady/eqset/bbb.isngoffxy/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/eqset/bbb.isngoffxy/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/eqset/bbb.isngoffxy/yldot/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
@@ -978,6 +978,14 @@
     "/steady/variants/bbb.ingb/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.ingb/yldot/index": "62aafb06f8338b6eb971326a8ba96c87bc51404dcd184ab6fbab5e9f1f1dcb62",
     "/steady/variants/bbb.ingb/yldot/value": "21a0aaec5d34546b2598b9de002d4947b3c13936eba872b72424286dadbde072",
+    "/steady/variants/bbb.iphibcwi=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/bbb.iphibcwi=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/bbb.iphibcwi=1/yldot/index": "43ec814068df49a93ee4775249eefdca7e7fb0ab63b835a2481584671591e0c5",
+    "/steady/variants/bbb.iphibcwi=1/yldot/value": "dbb5be7e9676bfca5c12ec41b67bea8ca75342e15fefa6d12cb835660ff470a0",
+    "/steady/variants/bbb.iphibcwi=4/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/bbb.iphibcwi=4/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/bbb.iphibcwi=4/yldot/index": "43ec814068df49a93ee4775249eefdca7e7fb0ab63b835a2481584671591e0c5",
+    "/steady/variants/bbb.iphibcwi=4/yldot/value": "55f35309a22a40f3eb83c242e44d3fa3c1d9797117aa35e39fd4e7059d47c307",
     "/steady/variants/bbb.iphibcwo=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.iphibcwo=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.iphibcwo=1/yldot/index": "5b0a63e666f3a4188ac6a8c2e39ea39199744d7b05a044f4bc3f107540b7f3d7",
@@ -1116,8 +1124,8 @@
     "/steady/variants/bbb.isnewpot=-2/yldot/value": "5f727ff1a1816ec1852e4e36eff8619f3c266182ae0cc2e4efc6b925e3f3dc7c",
     "/steady/variants/bbb.isnewpot=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isnewpot=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
-    "/steady/variants/bbb.isnewpot=1/yldot/index": "7f0ed6ea3d4d2a326844254ab89eb554e1e19fa64d484c675afa41f8ee5a712a",
-    "/steady/variants/bbb.isnewpot=1/yldot/value": "362a4b73573c74f4ec30ba15f9add7340d2e04100df731a3e93bc746985b9d6e",
+    "/steady/variants/bbb.isnewpot=1/yldot/index": "72ce2b0328f118cab928089e1abd364dfdb4aaaa5bedfd8f5a61d3ebd4e1d6ca",
+    "/steady/variants/bbb.isnewpot=1/yldot/value": "905433c96da777318a359c14bdcf5778dcb02e1282cf9dbe1880f68c201ff42e",
     "/steady/variants/bbb.isnfmiy/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isnfmiy/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isnfmiy/yldot/index": "c64f5e911d9cbd0e6d7d62e86b3ffcbb94dd2257e486c904392890fe56eb9900",
@@ -1153,7 +1161,7 @@
     "/steady/variants/bbb.isnicore=3/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isnicore=3/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isnicore=3/yldot/index": "402a74a1ddd5ad6f134c8b13bd15f73272aad5deedb253a54867bae65fdfa04f",
-    "/steady/variants/bbb.isnicore=3/yldot/value": "444237213231bff4c102b4d5714bb51ea6505ffde25ff78180d85a773edde939",
+    "/steady/variants/bbb.isnicore=3/yldot/value": "105bbb88d7f45933607fe1149900702eae87a1a9a39969ed0a622602ed094d7a",
     "/steady/variants/bbb.isnicore=5/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isnicore=5/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isnicore=5/yldot/index": "402a74a1ddd5ad6f134c8b13bd15f73272aad5deedb253a54867bae65fdfa04f",
@@ -1353,7 +1361,7 @@
     "/steady/variants/bbb.isupss=-3/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isupss=-3/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isupss=-3/yldot/index": "56d2a36d2b13f3821ce6fed7abf75b9ba11d1c66f35752276210da33ee69dcc3",
-    "/steady/variants/bbb.isupss=-3/yldot/value": "d45ccf7e402bf8a6ffb2e3939bb89b8f8954393ccc6673e2047a892763de3287",
+    "/steady/variants/bbb.isupss=-3/yldot/value": "9ed1dd8aca93ce31b3786f176c17e86613edd39086f7f78089c6c6e773e89e8b",
     "/steady/variants/bbb.isupss=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isupss=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isupss=1/yldot/index": "78ebbb8005a06104f8bd1cc82a0a2858acdd64f80ab7a0a8b883754f0d9b9b2f",
@@ -1925,11 +1933,11 @@
     "/steady/variants/set:core-nicore3-recycc/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:core-nicore3-recycc/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:core-nicore3-recycc/yldot/index": "402a74a1ddd5ad6f134c8b13bd15f73272aad5deedb253a54867bae65fdfa04f",
-    "/steady/variants/set:core-nicore3-recycc/yldot/value": "ad69501736a155e6e50fcb53cad7826b3a32a62b1254add23aef6d43d4ca4597",
+    "/steady/variants/set:core-nicore3-recycc/yldot/value": "ba896c7838257f33ed2f1e3bd3eac5c64037a00ebdb7b3ab7c62609d5a2de08e",
     "/steady/variants/set:core-nicore3/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:core-nicore3/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:core-nicore3/yldot/index": "402a74a1ddd5ad6f134c8b13bd15f73272aad5deedb253a54867bae65fdfa04f",
-    "/steady/variants/set:core-nicore3/yldot/value": "444237213231bff4c102b4d5714bb51ea6505ffde25ff78180d85a773edde939",
+    "/steady/variants/set:core-nicore3/yldot/value": "105bbb88d7f45933607fe1149900702eae87a1a9a39969ed0a622602ed094d7a",
     "/steady/variants/set:core-nicore5-lynicore/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:core-nicore5-lynicore/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:core-nicore5-lynicore/yldot/index": "402a74a1ddd5ad6f134c8b13bd15f73272aad5deedb253a54867bae65fdfa04f",
@@ -2102,6 +2110,10 @@
     "/steady/variants/set:pfvsix-lyteix/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:pfvsix-lyteix/yldot/index": "4cc54bb94cf32e92a0aebdbb2501681f5fa66010c8633debd8c20456a6e72f5c",
     "/steady/variants/set:pfvsix-lyteix/yldot/value": "44b7079d7e1a0771afa5204eaaabfd32e52630643abaced3eaf2f3ba9415530a",
+    "/steady/variants/set:pfvsix-lyupix/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/set:pfvsix-lyupix/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/set:pfvsix-lyupix/yldot/index": "c3697e7d9c9fefdc8e9f99bfe906898801c8881a2fad2abc722a42533339fb27",
+    "/steady/variants/set:pfvsix-lyupix/yldot/value": "1cc09a823e43732a13cc96a7430783ae71db2eb44dfb4ef98ee7af69c5c1af98",
     "/steady/variants/set:pfvsix-n-nwalli/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:pfvsix-n-nwalli/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:pfvsix-n-nwalli/yldot/index": "b69e81e80b5cde0e4e95ed34214bea79d8a28f9fdd7b37cc150ad7b6b97d34b2",
@@ -2134,6 +2146,10 @@
     "/steady/variants/set:plate-mol-ngfix/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:plate-mol-ngfix/yldot/index": "ae647cd60235c059c4bcae2b1a023a34662f5b8dfa6fc45303d5c7cb29ff8788",
     "/steady/variants/set:plate-mol-ngfix/yldot/value": "bbe8a5a81e6580b7f102608add05213f332c5bf24c6f6cf68acb86ffc3c1a70b",
+    "/steady/variants/set:plate-mol-zerograd/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/set:plate-mol-zerograd/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/set:plate-mol-zerograd/yldot/index": "ae647cd60235c059c4bcae2b1a023a34662f5b8dfa6fc45303d5c7cb29ff8788",
+    "/steady/variants/set:plate-mol-zerograd/yldot/value": "8785f4851b3d101b5d0d9ce7c5bc8d1e98ddb65c7f3f657b3b559827ae211640",
     "/steady/variants/set:plate-mom-thermal-cgmompl/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:plate-mom-thermal-cgmompl/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:plate-mom-thermal-cgmompl/yldot/index": "18a68c57987f8d3c876825ecab13e27cb1d1a70d6a6758471f225976d9af7aa0",
@@ -2422,7 +2438,7 @@
     "/timestep/default/jflag/index": "62aafb06f8338b6eb971326a8ba96c87bc51404dcd184ab6fbab5e9f1f1dcb62",
     "/timestep/default/jflag/value": "0eee4f56011e2dd8f434c1a431df07e23d2998dac8fd9bfae532d5dc2a11a0c6",
     "/timestep/default/sigma": "95a75a25e5cdb23ba3886302bfe0f066e2d44b4d00c068ad7741a40d3d7f4c2a",
-    "/timestep/default/yldot": "2a1cd7617d9b42e8a6522a5eba74f4b4bd7b0b11c33249154515831da1cdc3f7",
+    "/timestep/default/yldot": "ffba79a3a8dd0a43d84a9f8fe7d526efe143627e78e6f084cae3610a5c042dd1",
     "/timestep/locality_variants/column": "b9644a95361d87a447a4fd63aa94487c33794e1337661fd42e8c4e6d1d7fbc7e",
     "/timestep/locality_variants/dfull": "908fbe33e72421ef8db22894bf0d963572952ef2866dca980feb261461ae960d",
     "/timestep/locality_variants/dropped_column": "35ac2ae976be983e5ed66a537de1edc647c6aa071830437f448f22374c26801a",
@@ -2457,14 +2473,14 @@
     "/timestep/variants/bbb.fdtupxy/yldot/index": "df1bab490a65763065686e7e31aab9477d84acfe2d08b2b3abf0f5b2fc23fd7d",
     "/timestep/variants/bbb.fdtupxy/yldot/value": "591d9c106fa9fef984e69b734d0f7d0930cdc403bf83821a7eee93879ba01386",
     "/timestep/variants/bbb.isbcwdt/jflag/index": "a982901e44a41078bedfafbc8ebbd11da15a1cccd230fbcb30d980aca3741d89",
-    "/timestep/variants/bbb.isbcwdt/jflag/value": "48f6cb513cc94ded815f49ee9540c851317b595763bbe893b861cdccd2f10a69",
+    "/timestep/variants/bbb.isbcwdt/jflag/value": "945b5cc4e96e4e1f7e712ad4c30263d5dd5e2f0d718ceec4ca6771d2e7b9522e",
     "/timestep/variants/bbb.isbcwdt/yldot/index": "4de468f91789a768e458ee79bd88b0f0c586c91c69062d5e642166836905082a",
-    "/timestep/variants/bbb.isbcwdt/yldot/value": "3b275fc3e481315089f389f8783ec51edd1d4dd670ee7e38f85e5a939b5ce473"
+    "/timestep/variants/bbb.isbcwdt/yldot/value": "c38e5b93395047da55903d65bcaf2f4ff4119267f33b4543f00d6308bc22cc95"
   },
   "external": {
     "references/d_mols.h5": {
-      "bytes": 2071406,
-      "sha256": "ee5e45b40573a43b4e67746cae2d5de66f9c42e200f640c3715aa8d2b716b2c7"
+      "bytes": 2080170,
+      "sha256": "9d6d0a8bbe5c613f70fedb86f8d43addbc26fb871fecada4ac71fcdaa669af55"
     }
   },
   "family": "d_mols",
@@ -2472,9 +2488,9 @@
     "locality/steady": "d77d558561c89157ca6d1b0470570d01adfe5a3ec866c6de1869cc137faead74",
     "locality_variants/steady": "8313d93edcc37c82d05c00216fef7fdd2597f3cde7c2f01c22ac5bfc14b1d958",
     "locality_variants/timestep": "e57824395c1586da1a525cf350c0d620c55fddb6d40835b5fc9aab4f258d9f11",
-    "steady/default": "1876674e1f08e8c9b6bc59e1a72a255f2c0a767ca2d0d0fca45132dc976adcc6",
+    "steady/default": "74262493560b74f3b5d35b649aee663299bb5b57e3b6cc96c3b3200e3c85b239",
     "steady/sigma": "1dbf303d13dc75b8df0bb3839e144a0f42aaca12f5574f20fe85e3fb2eb7d523",
-    "timestep/default": "10142afb71ffdcb190412cd90565b249a1fa33cdebc3289fe5878192aea2e6b8",
+    "timestep/default": "5a0d335fddc0f43a3350a4dee7e4b7b293cbe307d04c5a67f4b35d1b80c0f5e1",
     "timestep/sigma": "3c39b4d1dacd9b7b9408984b5d847936f0412174d4a24d365c81ae758692c02f"
   },
   "locality_variants": {
@@ -8684,15 +8700,15 @@
     }
   },
   "provenance": {
-    "commit": "24ff14b8fde7bfd84db26a7211e78534887b35f8",
+    "commit": "1658448f1dba5b85eb085e9c7c7717d00e56bc55",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-12-07T16:02:48+00:00",
+    "date": "2026-12-09T02:34:18+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v47",
+  "release": "yldot-data-v56",
   "schema": 1,
   "store": "full",
   "unguarded": {
@@ -19138,7 +19154,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (left-plate Te, 3362-3387; Jacobian row = 0, probe AIUE-257)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no left-plate Te equation (Jacobian row = 0, probe AIUE-257)",
       "sha256": null
     },
     "bbb.ibctepr=0": {
@@ -19210,7 +19226,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (right-plate Te, 4090-4120; AIUE-273)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no right-plate Te equation (AIUE-273)",
       "sha256": null
     },
     "bbb.ibctipl=0": {
@@ -19282,7 +19298,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (left-plate Ti, 3393-3437; AIUE-273)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no left-plate Ti equation (AIUE-273)",
       "sha256": null
     },
     "bbb.ibctipr=0": {
@@ -19354,7 +19370,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (right-plate Ti, 4126-4172; AIUE-273)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no right-plate Ti equation (AIUE-273)",
       "sha256": null
     },
     "bbb.icnucx": {
@@ -19972,7 +19988,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1]: not a coded option: leaves kappal unchanged (3305-3324, 4033-4052; AIUE-273)",
+      "reason": "values other than [0, 1]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, kappal and kappar were left unchanged (AIUE-273)",
       "sha256": null
     },
     "bbb.inbpdif": {
@@ -20414,8 +20430,10 @@
         "dtype": "int64",
         "shape": []
       },
-      "block_l2": {},
-      "class": "INERT",
+      "block_l2": {
+        "phi[1] guard": 32466212.48779319
+      },
+      "class": "SENSITIVE",
       "config": "steady",
       "d": {
         "data": [0],
@@ -20424,8 +20442,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "",
-      "sha256": null
+      "reason": "max |diff|/tol = 3.47e+08",
+      "sha256": "3931b60fa4d7c8ea4fd78906ca4ff785adc783681f540e9df15fe8c1cd7ae771"
     },
     "bbb.iphibcwi=3": {
       "applied": {
@@ -20433,8 +20451,10 @@
         "dtype": "int64",
         "shape": []
       },
-      "block_l2": {},
-      "class": "INERT",
+      "block_l2": {
+        "phi[1] guard": 7.105427357601002e-15
+      },
+      "class": "MARGINAL",
       "config": "steady",
       "d": {
         "data": [0],
@@ -20443,7 +20463,7 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "",
+      "reason": "max |diff|/tol = 1.22e-13 <= M_cls = 100: treated as EXCLUDED until an override gives a larger value (PRD 7.2)",
       "sha256": null
     },
     "bbb.iphibcwi=4": {
@@ -20452,8 +20472,10 @@
         "dtype": "int64",
         "shape": []
       },
-      "block_l2": {},
-      "class": "INERT",
+      "block_l2": {
+        "phi[1] guard": 56503459.591168515
+      },
+      "class": "SENSITIVE",
       "config": "steady",
       "d": {
         "data": [0],
@@ -20462,8 +20484,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "",
-      "sha256": null
+      "reason": "max |diff|/tol = 4.29e+08",
+      "sha256": "3214fa0ca12b8876573cc7f4afff5fcfbdeb347a395e10899f4b3864c39fd87c"
     },
     "bbb.iphibcwiix=0": {
       "applied": {
@@ -20894,7 +20916,7 @@
       },
       "phase": "PRE",
       "reason": "max |diff|/tol = 5.1e+09",
-      "sha256": "1fc79ac0911329209923848eed4a46c7f960fe5490dbc9d522504ab510e90e47"
+      "sha256": "2b17565598f92fa110d91c26bdd512fd93a73cd22560d5c0f19538c4c4253032"
     },
     "bbb.isbetaicalc": {
       "applied": {
@@ -22717,7 +22739,7 @@
       "jflag_block_l2": {},
       "phase": "PRE",
       "reason": "max |diff|/tol = 1.9e+08",
-      "sha256": "04d0ab0a77224dbd54cd6b8ea04dc6d75f766ce02cddc2efbfd7e06c0b7f40fb"
+      "sha256": "41a78586c1f6304e6d2edc25192ad23b89c58c072a6cc24de400c9ff3e4c41b6"
     },
     "bbb.isnewpot=other": {
       "applied": null,
@@ -22878,7 +22900,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation for the diffusive gas (1910), zero gradient for inertial atoms (1380; AIUE-273, AIUE-285)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab for a diffusive gas (chkbcsel, T122; before, no equation, AIUE-273), zero gradient for inertial atoms (1380; AIUE-285)",
       "sha256": null
     },
     "bbb.isnglf": {
@@ -23084,7 +23106,7 @@
         ]
       },
       "block_l2": {
-        "ni[1] guard": 3054767.224599265
+        "ni[1] guard": 2928311.1097008274
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -23098,7 +23120,7 @@
       "jflag_block_l2": {},
       "phase": "PRE",
       "reason": "max |diff|/tol = 2.86e+08",
-      "sha256": "76bf2e83484414d9591d533ed50751f967e0a447002fa3c9a31def21b11bf273"
+      "sha256": "24c26c2081ee94b1c9f67109e688d7be09cbccc68f4e9ff73c252dec1c2d5647"
     },
     "bbb.isnicore=5": {
       "applied": {
@@ -23133,7 +23155,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 5]: not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab (hydrogen) or write no equation (impurities) (1465; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 5]: not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab in the ion core chain, which runs every slot (1465; AIUE-273)",
       "sha256": null
     },
     "bbb.isnioffxy": {
@@ -24727,7 +24749,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (PF Te, istepfcix has no else, 1808-1826; Jacobian row = 0, probe AIUE-257)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no PF Te equation (istepfcix has no else; Jacobian row = 0, probe AIUE-257)",
       "sha256": null
     },
     "bbb.istewc=0": {
@@ -24841,7 +24863,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (outer Te, istewcix has no else, 2630; Jacobian row = 0, probe AIUE-257)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no outer Te equation (istewcix has no else; Jacobian row = 0, probe AIUE-257)",
       "sha256": null
     },
     "bbb.istewcix": {
@@ -25314,7 +25336,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: > 5 stops with xerrab, < 0 writes no equation (PF Tg, 2061-2107; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, > 5 stopped in the PF Tg chain and < 0 wrote no equation (AIUE-273)",
       "sha256": null
     },
     "bbb.istgpfcix": {
@@ -25614,7 +25636,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: > 5 stops with xerrab, < 0 writes no equation (outer Tg, 2786-2830; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, > 5 stopped in the outer Tg chain and < 0 wrote no equation (AIUE-273)",
       "sha256": null
     },
     "bbb.istgwcix": {
@@ -25825,7 +25847,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (PF Ti, istipfcix has no else, 1861; Jacobian row = 0, AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no PF Ti equation (istipfcix has no else; Jacobian row = 0, AIUE-273)",
       "sha256": null
     },
     "bbb.istipfcix": {
@@ -25962,7 +25984,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (outer Ti, istiwcix has no else, 2653; Jacobian row = 0, AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no outer Ti equation (istiwcix has no else; Jacobian row = 0, AIUE-273)",
       "sha256": null
     },
     "bbb.istiwcix": {
@@ -26510,9 +26532,9 @@
         ]
       },
       "block_l2": {
-        "up[1] guard": 72027973.28034492,
-        "up[1] outer_leg": 3681571.1235876023,
-        "up[1] pf": 4869295.025810621
+        "up[1] guard": 13587014.254731147,
+        "up[1] outer_leg": 2283111.941425971,
+        "up[1] pf": 3946046.6580189234
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -26525,8 +26547,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "max |diff|/tol = 2.26e+10",
-      "sha256": "529e3b77e16e37aa1f4092460bda50c5f1401a95e7d1148fd3398c0078aed8c5"
+      "reason": "max |diff|/tol = 7.35e+09",
+      "sha256": "af680e70fb44f08738f8f1138aac0fff1bf1d0505a9657af956905b9115e20fd"
     },
     "bbb.isupss=0": {
       "applied": {
@@ -38046,7 +38068,7 @@
       },
       "base": null,
       "block_l2": {
-        "ni[1] guard": 3054767.224599265
+        "ni[1] guard": 2928311.1097008274
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -38065,7 +38087,7 @@
       ],
       "phase": "PRE",
       "reason": "max |diff|/tol = 2.86e+08",
-      "sha256": "2707f6cbc78a383f063324def9662402d1c111d0f2c712b8d741b96e7918b12b"
+      "sha256": "14b1c0d5bdac99b29a809cbcd35e0a25e55fc26e2f6a3921bc4e2485c1d43564"
     },
     "set:core-nicore3-recycc": {
       "applied": {
@@ -38086,7 +38108,7 @@
       },
       "base": "set:core-nicore3",
       "block_l2": {
-        "ni[1] guard": 11987.96545566246
+        "ni[1] guard": 11987.965455662343
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -38113,7 +38135,7 @@
       ],
       "phase": "PRE",
       "reason": "max |diff|/tol = 1.45e+05 against base set set:core-nicore3",
-      "sha256": "5f28a9f9fe478a7227bf7b9ac2145d3eb24baac8442b53b0f4ab2a533ac72bb9"
+      "sha256": "71e4fa9bdd80010c3470b17bbe09c3af2b4ab4c680791ba9f8eedbe15cdc3fdb"
     },
     "set:core-nicore5": {
       "applied": {
@@ -40776,8 +40798,11 @@
         }
       },
       "base": "set:pfvsix-n",
-      "block_l2": {},
-      "class": "INERT",
+      "block_l2": {
+        "up[1] guard": 52684.27671175635,
+        "up[2] guard": 14878.712824614457
+      },
+      "class": "SENSITIVE",
       "config": "steady",
       "d": {
         "bbb.isnwconiix": {
@@ -40837,8 +40862,8 @@
         "bbb.lyupix"
       ],
       "phase": "POST",
-      "reason": "",
-      "sha256": null
+      "reason": "max |diff|/tol = 1.73e+08 against base set set:pfvsix-n",
+      "sha256": "e929208c00ead5b208544990b2525295439c369ff04b3827931adfb67bf6d703"
     },
     "set:pfvsix-n": {
       "applied": {
@@ -41324,8 +41349,10 @@
         }
       },
       "base": null,
-      "block_l2": {},
-      "class": "INVALID",
+      "block_l2": {
+        "ng[2] guard": 39444430.61465746
+      },
+      "class": "SENSITIVE",
       "config": "steady",
       "d": {
         "bbb.recycp": {
@@ -41341,8 +41368,8 @@
         "bbb.recycp"
       ],
       "phase": "PRE",
-      "reason": "bounds-check: bbb/pandf_boundary.F:3369: Index '3' of dimension 3 of array 'ni' above upper bound of 2 (serial build: SENSITIVE)",
-      "sha256": null
+      "reason": "max |diff|/tol = 2.87e+07",
+      "sha256": "d3ba9d5a10dd0ac54de5063cf54c81625de552054c5c33079910d234ae73e2d5"
     },
     "set:plate-mom-thermal": {
       "applied": {

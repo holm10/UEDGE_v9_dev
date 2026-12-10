@@ -272,25 +272,25 @@ reason = "selects the potential wall BC: 0, 1, 3, 4 (bbb/bbb.v:451-460); owner 2
 ["bbb.istepfc"]
 values = [0, 1, 2, 3, 4]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option: no equation (PF Te, istepfcix has no else, 1808-1826; Jacobian row = 0, probe AIUE-257)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no PF Te equation (istepfcix has no else; Jacobian row = 0, probe AIUE-257)"
 reason = "PF-wall Te BC: 0 zero flux, 1 tewalli, 2 extrapolation, 3 lyteix, 4 bceew (1808); AIUE-257 D2"
 
 ["bbb.istipfc"]
 values = [0, 1, 2, 3, 4]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option: no equation (PF Ti, istipfcix has no else, 1861; Jacobian row = 0, AIUE-273)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no PF Ti equation (istipfcix has no else; Jacobian row = 0, AIUE-273)"
 reason = "PF-wall Ti BC: 0 zero flux, 1 tiwalli, 2 extrapolation, 3 lytiix, 4 bceiw + ion flux (1861); AIUE-257 D2"
 
 ["bbb.istewc"]
 values = [0, 1, 2, 3, 4]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option: no equation (outer Te, istewcix has no else, 2630; Jacobian row = 0, probe AIUE-257)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no outer Te equation (istewcix has no else; Jacobian row = 0, probe AIUE-257)"
 reason = "outer-wall Te BC: 0 zero flux, 1 tewallo, 2 extrapolation, 3 lyteix, 4 bceew (2630); AIUE-257 D2"
 
 ["bbb.istiwc"]
 values = [0, 1, 2, 3, 4]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option: no equation (outer Ti, istiwcix has no else, 2653; Jacobian row = 0, AIUE-273)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no outer Ti equation (istiwcix has no else; Jacobian row = 0, AIUE-273)"
 reason = "outer-wall Ti BC: 0 zero flux, 1 tiwallo, 2 extrapolation, 3 lytiix, 4 bceiw + electron flux (2653); AIUE-257 D2"
 
 ["bbb.isnwconi"]
@@ -320,13 +320,13 @@ reason = "outer-wall up BC: 1 fmiy = 0, 2 dup/dy = 0, 3 lyup(2), else (0) up = 0
 ["bbb.istgpfc"]
 values = [0, 1, 2, 3, 4, 5]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi", "d_mols_tg", "d_only_tg"]
-others = "not a coded option: > 5 stops with xerrab, < 0 writes no equation (PF Tg, 2061-2107; AIUE-273)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, > 5 stopped in the PF Tg chain and < 0 wrote no equation (AIUE-273)"
 reason = "PF-wall Tg BC: 0 tgwall, 1 extrapolation, 2 lytg, 3 Maxwellian, 4 half-Maxwellian, 5 cftgtipfc (2061; option 5 tests the scalar, AIUE-269); AIUE-257 D2"
 
 ["bbb.istgwc"]
 values = [0, 1, 2, 3, 4, 5]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi", "d_mols_tg", "d_only_tg"]
-others = "not a coded option: > 5 stops with xerrab, < 0 writes no equation (outer Tg, 2786-2830; AIUE-273)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, > 5 stopped in the outer Tg chain and < 0 wrote no equation (AIUE-273)"
 reason = "outer-wall Tg BC: 0 tgwall, 1 extrapolation (AIUE-266), 2 lytg, 3 Maxwellian, 4 half-Maxwellian, 5 cftgtiwc (2786; option 5 tests the scalar, AIUE-269); AIUE-257 D2"
 
 ["bbb.istgcore"]
@@ -338,13 +338,13 @@ reason = "core Tg BC: 0 ti*cftgticore, 1 tgcore, 2 cfalbedo flux, else (3) zero 
 ["bbb.isngcore"]
 values = [0, 1, 2, 3, 4]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option: no equation for the diffusive gas (1910), zero gradient for inertial atoms (1380; AIUE-273, AIUE-285)"
+others = "not a coded option: ueinit stops with xerrab for a diffusive gas (chkbcsel, T122; before, no equation, AIUE-273), zero gradient for inertial atoms (1380; AIUE-285)"
 reason = "core ng BC: 0 albedoc, 1 ngcore, 2 gradient length (diffusive gas; xerrab for inertial atoms, AIUE-272), 3 extrapolation, 4 zero gradient (1380, 1910); AIUE-257 D2"
 
 ["bbb.isnicore"]
 values = [0, 1, 2, 3, 5]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab (hydrogen) or write no equation (impurities) (1465; AIUE-273)"
+others = "not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab in the ion core chain, which runs every slot (1465; AIUE-273)"
 reason = "core ni BC: 1 ncore, 0 curcore flux, 2 flux + ncore on ixfixnc..+incixc, 3 const ni + integral flux, 5 lynicore/ncoremin (1465; impurity 3 and 5 are AIUE-261, AIUE-262); AIUE-257 D2"
 
 ["bbb.isupcore"]
@@ -368,50 +368,50 @@ reason = "core phi BC at iy = 1 when isnewpot = 1: 1 d2ey/dy2 = 0, 2 te const, 3
 ["bbb.ibctepl"]
 values = [0, 1, 2]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option: no equation (left-plate Te, 3362-3387; Jacobian row = 0, probe AIUE-257)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no left-plate Te equation (Jacobian row = 0, probe AIUE-257)"
 reason = "left-plate Te BC: 1 sheath transmission, 0 tepltl, 2 zero gradient (3362); AIUE-257 D2"
 
 ["bbb.ibctipl"]
 values = [0, 1, 2]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option: no equation (left-plate Ti, 3393-3437; AIUE-273)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no left-plate Ti equation (AIUE-273)"
 reason = "left-plate Ti BC: 1 sheath transmission, 0 tipltl, 2 zero gradient (3393); AIUE-257 D2"
 
 ["bbb.ibctepr"]
 values = [0, 1, 2]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option: no equation (right-plate Te, 4090-4120; AIUE-273)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no right-plate Te equation (AIUE-273)"
 reason = "right-plate Te BC: 1 sheath transmission, 0 tepltr, 2 zero gradient (4090); AIUE-257 D2"
 
 ["bbb.ibctipr"]
 values = [0, 1, 2]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option: no equation (right-plate Ti, 4126-4172; AIUE-273)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no right-plate Ti equation (AIUE-273)"
 reason = "right-plate Ti BC: 1 sheath transmission, 0 tipltr, 2 zero gradient (4126); AIUE-257 D2"
 
 ["bbb.isupss"]
 values = [-3, -2, -1, 0, 1]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
 others = "same as 0: every value outside -3..1 leaves the Bohm value (3261-3277, 3985-4002)"
-reason = "plate up BC: 0 Bohm, 1 supersonic allowed, -1 slip, -2 extrapolation, -3 modified Bohm (3261, 3985; -3 asymmetry AIUE-275); AIUE-257 D2"
+reason = "plate up BC: 0 Bohm, 1 supersonic allowed, -1 slip, -2 extrapolation, -3 soft Bohm, the harmonic mean of cs and the interior face's velocity (3261, 3985; AIUE-275 fixed in T124); AIUE-257 D2"
 
 ["bbb.ikapmod"]
 values = [0, 1]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option: leaves kappal unchanged (3305-3324, 4033-4052; AIUE-273)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, kappal and kappar were left unchanged (AIUE-273)"
 reason = "sheath kappa: 0 log form with expkmx, 1 kappa() (3305, 4033); AIUE-257 D2"
 
 ["bbb.istglb"]
 values = [0, 1, 3, 4, 5]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi", "d_mols_tg", "d_only_tg"]
 others = "not a coded option: 2 is an xerrab placeholder and > 5 stops with xerrab (3570)"
-reason = "left-plate Tg BC: 0 tgwall, 1 extrapolation (AIUE-267), 3 Maxwellian, 4 half-Maxwellian (needs isupgon, else no equation), 5 ti*cftgtipltl (3570); AIUE-257 D2"
+reason = "left-plate Tg BC: 0 tgwall, 1 extrapolation (AIUE-267), 3 Maxwellian, 4 half-Maxwellian (needs isupgon, else refused by ueinit, T122), 5 ti*cftgtipltl (3570); AIUE-257 D2"
 
 ["bbb.istgrb"]
 values = [0, 1, 3, 4, 5]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi", "d_mols_tg", "d_only_tg"]
 others = "not a coded option: 2 is an xerrab placeholder and > 5 stops with xerrab (4303)"
-reason = "right-plate Tg BC: 0 tgwall, 1 extrapolation, 3 Maxwellian, 4 half-Maxwellian (needs isupgon, else no equation), 5 ti*cftgtipltr (4303); AIUE-257 D2"
+reason = "right-plate Tg BC: 0 tgwall, 1 extrapolation, 3 Maxwellian, 4 half-Maxwellian (needs isupgon, else refused by ueinit, T122), 5 ti*cftgtipltr (4303); AIUE-257 D2"
 
 ["bbb.isph_sput"]
 values = [0, 1, 2, 3]
@@ -426,31 +426,31 @@ reason = "plate impurity-gas sputtering: 1 physical, 2 + chemical from ions, 3 +
 ["bbb.islbcn"]
 values = [0, 1, 3]
 families = ["limiter_d"]
-others = "not a coded option: limiter_patch's if-chain has no else, so the closed-field-line limiter rows get no equation (T15; as the wall selectors, AIUE-257 D2)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
 reason = "limiter ni BC: 0, 1 ni in 2 cells, 2 (default) ni in 1 cell and fnix at the interface, 3 ni in 1 cell (copy), merged-pair balance with time term, tip face closed (T249); T15"
 
 ["bbb.islbcu"]
 values = [0, 1, 2, 3, 4, 6]
 families = ["limiter_d"]
-others = "not a coded option: limiter_patch's if-chain has no else, so the closed-field-line limiter rows get no equation (T15; as the wall selectors, AIUE-257 D2)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
 reason = "limiter up BC: 0, 1 up in 3 cells, 2 up in 2 cells and fmix, 3, 4, 6 fmix at the interface, 5 (default) fmix-fmixy (4641); T15"
 
 ["bbb.islbce"]
 values = [0, 1]
 families = ["limiter_d"]
-others = "not a coded option: limiter_patch's if-chain has no else, so the closed-field-line limiter rows get no equation (T15; as the wall selectors, AIUE-257 D2)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
 reason = "limiter te BC: 0, 1 te in 2 cells, 2 (default) te in 1 cell and feex at the interface (4699); T15"
 
 ["bbb.islbci"]
 values = [0, 1]
 families = ["limiter_d"]
-others = "not a coded option: limiter_patch's if-chain has no else, so the closed-field-line limiter rows get no equation (T15; as the wall selectors, AIUE-257 D2)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
 reason = "limiter ti BC: 0, 1 ti in 2 cells, 2 (default) ti in 1 cell and feix at the interface (4730); T15"
 
 ["bbb.islbcp"]
 values = [0, 1]
 families = ["limiter_d"]
-others = "not a coded option: limiter_patch's if-chain has no else, so the closed-field-line limiter rows get no equation (T15; as the wall selectors, AIUE-257 D2)"
+others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
 reason = "limiter phi BC: 0, 1 phi in 2 cells, 2 (default) phi in 1 cell and fqx at the interface (4799); T15"
 
 ["bbb.recycml"]

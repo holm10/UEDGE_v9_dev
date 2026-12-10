@@ -222,6 +222,32 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   sf105_imp6 326 -> 245, sf75_imp6 362 -> 315, the five INGRID snowflakes' to 0 (sf15a_imp6 2, ti(3,5)), and te[1]
   entries of the `bbb.meth*` patterns and of `bbb.isimpon=6` in d_mols, d_mols_tg, d_only, d_only_tg, limiter_d and
   ortho. Every `--checkbounds` audit 0 findings, its failures the INVALID set.
+  `v52`-`v55` (from 64af0c02, batch T107-B2: T110, T133, T331, T115, T116, T118; mode only, each release a run of its
+  own; no default moves): `v52` (run 48074440438) d_mols_tg and d_only_tg (`bbb.istgwc=1`, `set:tg-wcix`,
+  `bbb.istglb=1`, `set:tg-pfcix5`, `set:tg-wcix5`: tg[1] guard rows, and tg[2] in d_mols_tg; T115, T116, T118;
+  generate 13 min on a Xeon 6975P-C, child wall 438 s and 288 s over 981 and 980 evaluations); `v53` (run
+  48080846522) d_mols (`bbb.isnicore=3`, `set:core-nicore3`, `set:core-nicore3-recycc`: the ni[1] guard row at (6,0),
+  T331; generate 11 min on an AMD EPYC 7763, child wall 960 s over 1042 evaluations); `v54` (run 48085068768) d_c
+  (`set:core-imp-nicore4` INVALID -> SENSITIVE, T133; `bbb.isjaccorall`'s locality pattern loses its 78 `ni[8]`
+  entries, 400 -> 322, T110; generate 8 min on a Xeon 6975P-C, child wall 347 s over 30 evaluations); `v55` (run
+  48074423385) large_dd2c (`bbb.isnicore` INVALID -> SENSITIVE, T133; `bbb.istgwc` and `bbb.istglb` in their tg[2]
+  guard rows, T115, T116; generate 74 min on an AMD EPYC 7763, child wall 13802 s over 27 evaluations, the defaults
+  and the 19 stored locality patterns). Every other entry, every default and every other stored locality pattern
+  bit-identical; no other class changes (d_c's `bbb.isupwi=3` and `set:pfup3` stay MARGINAL on Linux); every
+  `--checkbounds` audit 0 findings and no failure (mode only audits the dispatched ids).
+  `v56` and `v57` (from 1658448f, batch T107-B3: T109, T119, T122, T123, T124; mode sweep) re-sweep the twelve small
+  families: `v56` (run 48208884198) all but slab_fixlb2, `v57` (run 48575479836) slab_fixlb2, which the first dispatch
+  left out. One default row moves: d_mols' phi[1] guard row (7,0), by 1 ulp (T123). `bbb.iphibcwi=1` and `=4` INERT ->
+  SENSITIVE in the eleven `isphion = 1` families (phi[1] PF guard rows, T123); `set:pfvsix-lyupix` INERT -> SENSITIVE
+  (up[1], up[2], T119) and `bbb.isupss=-3` SENSITIVE with new up[1] plate rows (T124) in d_c, d_mols, d_only, ortho and
+  slab_phi; d_mols `set:plate-mol-zerograd` INVALID -> SENSITIVE (ng[2], T109); d_mols_tg `bbb.istglb=4`,
+  `bbb.istgrb=4`, `bbb.isupgon` and `set:tg-plt4mol`, and d_only_tg `bbb.isupgon`, SENSITIVE -> INVALID (T122's
+  refusals in `ueinit`; the first two lose their stored locality patterns). d_mols `bbb.iphibcwi=3` goes INERT ->
+  MARGINAL (it keeps the old row, 1 ulp from the new default; accepted by the owner, 2026-12-10). Besides, only
+  texts (INVALID reasons of `set:tg-pfc6` and `set:tg-wc6`, EXCLUDED reasons of the `others` values) and the ulp in
+  d_mols' `bbb.isnewpot=1` and `bbb.isbcwdt`. Every `--checkbounds` audit 0 findings, its failures the INVALID set;
+  generate 68 min and 10 min, both on a Xeon 6975P-C (child wall 459-2624 s over 1302-2788 evaluations, and 705 s
+  over 1309).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -272,7 +298,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   iysptrx2 per mesh half; guard also at the cut, ix = ixrb(1)+1 and ixlb(2); regions pf_upper, pf_lower,
   sol_between and four legs; owner, 2026-10-21, AIUE-91), or snowflake105 (the double-null keys plus `rule =
   "snowflake105"`, which that rule refuses since iysptrx2(1) > iysptrx1(1): six poloidal segments from the cut map of
-  `bbb/odesetup.m:2339-2373`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21), or snowflake75
+  `bbb/odesetup.m:2493-2527`, regions core, pf_a, pf_b, between and sol; owner, 2026-11-28, T21), or snowflake75
   (the same keys with `rule = "snowflake75"`: the same segments and regions in the mirrored order, the core between
   ixpt1(1) and ixpt2(1) and the one-cell segment in pf_a; owner, 2026-11-30, T237; `compare.py` `SNOWFLAKE`), or
   snowflake45 (snowflake75's segments with the outer separatrix in half 2, where pf_b reaches it), snowflake15 and
@@ -339,8 +365,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   sets of AIUE-257, T23 and T17, 63 of them based (98-123 per small family; seven in large_dd2c for the `isnewpot = 1`
   potential branches, nightly; `load_sets`, T23), plus 56 gas-temperature sets that run in `d_mols_tg` (49 of them in `d_only_tg`) only (T22:
   the Tg selectors 0-6, `lytg`, `cgengmw`, `cfdiss`, `recyce`, `recycwe`, `cfalbedo`, the per-cell Tg arrays, the drift
-  heating). The Tg value lists in `overrides.toml` also run in these two, elementwise; `bbb.istglb=4` leaves the
-  molecule rows unwritten there (yldot 0; AIUE-273). Six `set:eqoff-*` sets (T24, 21 set and family pairs, small
+  heating). The Tg value lists in `overrides.toml` also run in these two, elementwise; `bbb.istglb=4` for the
+  molecules (no `isupgon`) is refused by `ueinit` there since T122 (it left their rows unwritten, AIUE-273), and
+  `tests/yldot/test_bc_selectors.py` tests every `chkbcsel` refusal (T122). Six `set:eqoff-*` sets (T24, 21 set and family pairs, small
   families) turn te, ti, phi or ng[2] off in part of the grid through `is*offxy`; none turns ni or up off in single
   cells, where the code reads array index 0 (T195; owner, 2026-11-24). T20 adds two sets in the five small families
   for branches only the retired suite took: `set:pfpuff-narrow` (based on `set:pfpuff`, `wgasi(1)` = 0.2 m: the
@@ -801,7 +828,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   "" -k "(dnbot_d or sf105_imp6) and not test_locality"`, 2013 passed in 21 min at `--jobs 10`, M4 Pro, coverage
   build of 87da103d; `../uedge-wt/data/T240/intakes/`) took every line T14's and T21's records list as taken and none
   they list as untaken except dnbot_d's `else` branch of the `ix_last_core_cell` choice in `bbb/geometry.m` (removed by T241) (T21's run had sf105_imp6 alone; the snowflake105 neighbour block T21
-  cites by its 99d67398 lines is at 2335-2369 at 87da103d, now `bbb/odesetup.m:2339-2373`). Facts it relies on
+  cites by its 99d67398 lines is at 2335-2369 at 87da103d, now `bbb/odesetup.m:2493-2527`). Facts it relies on
   (AIUE-107 probes, macOS arm64, gcov 15): harness children keep counts only under `YLDOT_START_METHOD=spawn`, which
   it sets (forkserver children leave none); concurrent processes merge `.gcda` counts exactly; it passes no pytest
   `--timeout`, but a harness child timeout still kills a child, which then writes no counts (listed, exit 1);
@@ -828,14 +855,14 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   1 failed: slab_fixlb1's `bbb.icnucx`, the -O0 build against the -O3 macOS preview, that variant's FMA difference)
   take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup for isfixlb = 2 (since T301 one loop over
   both sides' closed cuts, `bbb/pandf_boundary.m:261`),
-  the ix = 0 block (`bbb/pandf_boundary.m:2962`, to its `endif` at 3068) for ni, up, te, ti and phi under isfixlb 1 and
+  the ix = 0 block (`bbb/pandf_boundary.m:3002`, to its `endif` at 3108) for ni, up, te, ti and phi under isfixlb 1 and
   2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
   through slab_fixlb2's three `set:isfixlb2-*` sets (owner, 2026-11-29, T16 Q5; at 2cff32ea, without them, those three
   branches were untaken). Untaken: the `ishymol` row (ngsp = 1 in these families).
   T236's mirrors (coverage build of 746db073, run at da2b8d71 on their host preview, both families' PR and nightly
   plans, 2048 tests, 12 min at 6 workers on an M4 Pro, 2026-11-30; `../uedge-wt/data/T236/coverage/`; 1 failed:
   slab_fixrb1's `bbb.thetar`, the -O0 build against the -O3 macOS preview) take the `isfixrb = 2` side of that setup
-  and the ix = nx+1 block (`bbb/pandf_boundary.m:3663`), except its `ishymol` row (ngsp = 1; line numbers of
+  and the ix = nx+1 block (`bbb/pandf_boundary.m:3710`), except its `ishymol` row (ngsp = 1; line numbers of
   that build). T301 (batch T107-B4) rewrote both blocks as mirrors and moved the closed cut's up rows to `bouncon`;
   its coverage run (`impact.py coverage` on the batch declaration) leaves the `ishymol` rows of both sides untaken,
   deferred to T390 with T230's reworded backstop message in `set_indirect_address`. The `isfixrb` lines of `bbb/geometry.m` (1478-1484, 1543-1552, 2106-2113) run only
@@ -972,7 +999,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   its stored reference (`variant_tolerances.check_sensitive`), EQSET replayed against its index truth, row order, masks,
   stored layout and reference, and its unmoved blocks against the live default (`check_eqset`; only a finite mismatch with
   the stored reference counts as a macOS FMA limit; T24), INERT replayed against the live default within the
-  default's tol_i, INVALID re-run with the rules and still INVALID for the same kind of reason (`classify`; a `bounds-check:` entry instead pins its `serial build:` outcome, the class and for INVALID the reason kind, `invalid_problem`, owner D5; an entry in `NOT_REPRODUCIBLE`, whose serial outcome follows the heap layout, accepts each outcome listed there: d_mols `set:plate-mol-zerograd` SENSITIVE or INVALID `error`, until T109's fix, `test_not_reproducible` enforcing the removal; owner, 2026-11-27, T192, CI probe run 45867784394); an owner
+  default's tol_i, INVALID re-run with the rules and still INVALID for the same kind of reason (`classify`; a `bounds-check:` entry instead pins its `serial build:` outcome, the class and for INVALID the reason kind, `invalid_problem`, owner D5; an entry in `NOT_REPRODUCIBLE`, whose serial outcome follows the heap layout, accepts each outcome listed there, `test_not_reproducible` failing once one no longer pins them; empty since T109 fixed its one entry, d_mols `set:plate-mol-zerograd`; owner, 2026-11-27, T192, CI probe run 45867784394); an owner
   family's are `nightly` (the variant locality tests are `nightly` for every family, `test_locality.py`); plus `tests/yldot/harness/build.py`'s FMA rule and the installed record (7,849 tests in
   the PR tier, 119 of them `test_eqset`; the whole PR tier, 9,421 tests, took 7 min at `-n 7` on macOS arm64 with
   yldot-data-v31, T17, and T25's `test_intake.py` adds 23, about 3 s; on macOS `-O3` six `BuildLimitWarning`s (seven before T306), d_c `bbb.mvolcur`, slab_phi `bbb.icnucx`,

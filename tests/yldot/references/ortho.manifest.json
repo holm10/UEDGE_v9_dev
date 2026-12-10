@@ -930,6 +930,14 @@
     "/steady/variants/bbb.ingb/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.ingb/yldot/index": "aeafd06fdef7474c7d624ffa1e402d14fbdcfe4a1be98d347b1066dd8a58e3b3",
     "/steady/variants/bbb.ingb/yldot/value": "a34ac883db679ee5c6d8fc6d2ba6f4b7c0aa2620c1eedaab7f5eb7c741307df4",
+    "/steady/variants/bbb.iphibcwi=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/bbb.iphibcwi=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/bbb.iphibcwi=1/yldot/index": "fcde689841f2bde45972cf29c86a3e0325a7247581834498db212e5749b765d2",
+    "/steady/variants/bbb.iphibcwi=1/yldot/value": "3925296a06dafbd3eadd142d7d80da5f3f21b4516d01e7e40ec12f565b3670cf",
+    "/steady/variants/bbb.iphibcwi=4/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/bbb.iphibcwi=4/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/bbb.iphibcwi=4/yldot/index": "fcde689841f2bde45972cf29c86a3e0325a7247581834498db212e5749b765d2",
+    "/steady/variants/bbb.iphibcwi=4/yldot/value": "e545df696b5e57a5a669ef0f4bfbc95f5010f54f1d653359d16ef3d7d8efd426",
     "/steady/variants/bbb.iphibcwo=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.iphibcwo=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.iphibcwo=1/yldot/index": "7d30fc172cac38a1f864ec32a0a5aa74105c6fc1dfa944e40028713d1e6f7d26",
@@ -1253,7 +1261,7 @@
     "/steady/variants/bbb.isupss=-3/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isupss=-3/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isupss=-3/yldot/index": "5fbff9c3d9ec2fd0c9837b312e33497a67af3c6066c15a5fd685dad84fa8a0df",
-    "/steady/variants/bbb.isupss=-3/yldot/value": "e3e52f5dcaa825ca0815e9172b330e54a8c965c5e131686dd9e554cd2edf741f",
+    "/steady/variants/bbb.isupss=-3/yldot/value": "e60d54dba50ffe07b36dda96cd66f16b9ad6ce6dda591a327b2e3359de063a77",
     "/steady/variants/bbb.isupss=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/bbb.isupss=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/bbb.isupss=1/yldot/index": "af51e575df53668241e4e63fa95b5949bdd9829e60f20cc7680be7e7f3b888f1",
@@ -1934,6 +1942,10 @@
     "/steady/variants/set:pfvsix-lyteix/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:pfvsix-lyteix/yldot/index": "ee819d2b95eba2c5a13b81a9f83812c10a25dc81ca49d7ac8da4788511a6f375",
     "/steady/variants/set:pfvsix-lyteix/yldot/value": "6e9278a80a61f22f0be19b54bbcd9fc701d4a76974c8cdd6f871fb8e66a5b6df",
+    "/steady/variants/set:pfvsix-lyupix/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
+    "/steady/variants/set:pfvsix-lyupix/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
+    "/steady/variants/set:pfvsix-lyupix/yldot/index": "6c1e7cd22afbfaba9543bad383dcafe738765cba3ab8daaaa1e1c950d60356ed",
+    "/steady/variants/set:pfvsix-lyupix/yldot/value": "51781c5ccfc4ee42494feded2f08433b2d0267dbdc0b76058bfb015cb243d6ca",
     "/steady/variants/set:pfvsix-n-nwalli/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/set:pfvsix-n-nwalli/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/set:pfvsix-n-nwalli/yldot/index": "88020c8a66a43142a06ef5353d4a44c49e5e4c193abae64c21a7f7e57f304839",
@@ -2271,8 +2283,8 @@
   },
   "external": {
     "references/ortho.h5": {
-      "bytes": 1383744,
-      "sha256": "c9bc722ea915f90251029f24e8695abbe1feeb07858c1b055053b9264258e543"
+      "bytes": 1388136,
+      "sha256": "41d58b684686bd1a6c12932fc58d6e601c6e6ca09749c72e12b7734a5b1fade5"
     }
   },
   "family": "ortho",
@@ -8474,15 +8486,15 @@
     }
   },
   "provenance": {
-    "commit": "24ff14b8fde7bfd84db26a7211e78534887b35f8",
+    "commit": "1658448f1dba5b85eb085e9c7c7717d00e56bc55",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-12-07T16:42:51+00:00",
+    "date": "2026-12-09T02:45:06+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v47",
+  "release": "yldot-data-v56",
   "schema": 1,
   "store": "full",
   "unguarded": {
@@ -18745,7 +18757,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (left-plate Te, 3362-3387; Jacobian row = 0, probe AIUE-257)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no left-plate Te equation (Jacobian row = 0, probe AIUE-257)",
       "sha256": null
     },
     "bbb.ibctepr=0": {
@@ -18817,7 +18829,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (right-plate Te, 4090-4120; AIUE-273)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no right-plate Te equation (AIUE-273)",
       "sha256": null
     },
     "bbb.ibctipl=0": {
@@ -18889,7 +18901,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (left-plate Ti, 3393-3437; AIUE-273)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no left-plate Ti equation (AIUE-273)",
       "sha256": null
     },
     "bbb.ibctipr=0": {
@@ -18961,7 +18973,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2]: not a coded option: no equation (right-plate Ti, 4126-4172; AIUE-273)",
+      "reason": "values other than [0, 1, 2]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no right-plate Ti equation (AIUE-273)",
       "sha256": null
     },
     "bbb.icnucx": {
@@ -19570,7 +19582,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1]: not a coded option: leaves kappal unchanged (3305-3324, 4033-4052; AIUE-273)",
+      "reason": "values other than [0, 1]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, kappal and kappar were left unchanged (AIUE-273)",
       "sha256": null
     },
     "bbb.inbpdif": {
@@ -19982,8 +19994,10 @@
         "dtype": "int64",
         "shape": []
       },
-      "block_l2": {},
-      "class": "INERT",
+      "block_l2": {
+        "phi[1] guard": 7696261.406257981
+      },
+      "class": "SENSITIVE",
       "config": "steady",
       "d": {
         "data": [0],
@@ -19992,8 +20006,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "",
-      "sha256": null
+      "reason": "max |diff|/tol = 1.94e+11",
+      "sha256": "1b008dcf65638970b14d3e8fc97a575d5758b03a7c746aeb039cf602031a8ff1"
     },
     "bbb.iphibcwi=3": {
       "applied": {
@@ -20020,8 +20034,10 @@
         "dtype": "int64",
         "shape": []
       },
-      "block_l2": {},
-      "class": "INERT",
+      "block_l2": {
+        "phi[1] guard": 12793330.879151173
+      },
+      "class": "SENSITIVE",
       "config": "steady",
       "d": {
         "data": [0],
@@ -20030,8 +20046,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "",
-      "sha256": null
+      "reason": "max |diff|/tol = 2.3e+11",
+      "sha256": "5765187e2e287ab98819b1c49d4662df90d5b4617748ec4c5b3c231a7c4752c9"
     },
     "bbb.iphibcwiix=0": {
       "applied": {
@@ -22387,7 +22403,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation for the diffusive gas (1910), zero gradient for inertial atoms (1380; AIUE-273, AIUE-285)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab for a diffusive gas (chkbcsel, T122; before, no equation, AIUE-273), zero gradient for inertial atoms (1380; AIUE-285)",
       "sha256": null
     },
     "bbb.isnglf": {
@@ -22624,7 +22640,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 5]: not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab (hydrogen) or write no equation (impurities) (1465; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 5]: not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab in the ion core chain, which runs every slot (1465; AIUE-273)",
       "sha256": null
     },
     "bbb.isnioffxy": {
@@ -24202,7 +24218,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (PF Te, istepfcix has no else, 1808-1826; Jacobian row = 0, probe AIUE-257)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no PF Te equation (istepfcix has no else; Jacobian row = 0, probe AIUE-257)",
       "sha256": null
     },
     "bbb.istewc=0": {
@@ -24316,7 +24332,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (outer Te, istewcix has no else, 2630; Jacobian row = 0, probe AIUE-257)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no outer Te equation (istewcix has no else; Jacobian row = 0, probe AIUE-257)",
       "sha256": null
     },
     "bbb.istewcix": {
@@ -24782,7 +24798,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: > 5 stops with xerrab, < 0 writes no equation (PF Tg, 2061-2107; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, > 5 stopped in the PF Tg chain and < 0 wrote no equation (AIUE-273)",
       "sha256": null
     },
     "bbb.istgpfcix": {
@@ -25082,7 +25098,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: > 5 stops with xerrab, < 0 writes no equation (outer Tg, 2786-2830; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4, 5]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, > 5 stopped in the outer Tg chain and < 0 wrote no equation (AIUE-273)",
       "sha256": null
     },
     "bbb.istgwcix": {
@@ -25291,7 +25307,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (PF Ti, istipfcix has no else, 1861; Jacobian row = 0, AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no PF Ti equation (istipfcix has no else; Jacobian row = 0, AIUE-273)",
       "sha256": null
     },
     "bbb.istipfcix": {
@@ -25428,7 +25444,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: no equation (outer Ti, istiwcix has no else, 2653; Jacobian row = 0, AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 4]: not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, no outer Ti equation (istiwcix has no else; Jacobian row = 0, AIUE-273)",
       "sha256": null
     },
     "bbb.istiwcix": {
@@ -25958,9 +25974,9 @@
         ]
       },
       "block_l2": {
-        "up[1] guard": 35401029.46042424,
-        "up[1] outer_leg": 3588273.6158292186,
-        "up[1] pf": 2130392.1711399825
+        "up[1] guard": 5133929.273078593,
+        "up[1] outer_leg": 3649206.278337492,
+        "up[1] pf": 1665530.6890101095
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -25973,8 +25989,8 @@
       },
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "max |diff|/tol = 2.28e+10",
-      "sha256": "07a75f71847271c815a7f483d1b8c9264e846327db95545ed6ed8d587bcf82c2"
+      "reason": "max |diff|/tol = 1.76e+09",
+      "sha256": "37efd1dc3835bb18a9c9afea84ec99a9484bcf43123bf4a9f93bba54bd64288f"
     },
     "bbb.isupss=0": {
       "applied": {
@@ -39461,8 +39477,11 @@
         }
       },
       "base": "set:pfvsix-n",
-      "block_l2": {},
-      "class": "INERT",
+      "block_l2": {
+        "up[1] guard": 15338.534433491084,
+        "up[2] guard": 22138.288398061708
+      },
+      "class": "SENSITIVE",
       "config": "steady",
       "d": {
         "bbb.isnwconiix": {
@@ -39522,8 +39541,8 @@
         "bbb.lyupix"
       ],
       "phase": "POST",
-      "reason": "",
-      "sha256": null
+      "reason": "max |diff|/tol = 9.62e+08 against base set set:pfvsix-n",
+      "sha256": "f814039829f38db53739c12359571cff7eb85e3fbc1ffc1a308403015fedc75a"
     },
     "set:pfvsix-n": {
       "applied": {
