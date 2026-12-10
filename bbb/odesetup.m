@@ -2246,8 +2246,8 @@ c ... core (diffusive gas), plates, plate gas temperature
 c ... limiter (limiter_patch, closed field lines), per equation that is on
       if (islimon /= 0) then
          if (maxval(isnion(1:nisp))==1 .and.
-     .       (islbcn < 0 .or. islbcn > 2))
-     .      call bcselstop('islbcn', islbcn, '', 0, 0, 0, '0, 1, 2')
+     .       (islbcn < 0 .or. islbcn > 3))
+     .      call bcselstop('islbcn', islbcn, '', 0, 0, 0, '0, 1, 2, 3')
          if (maxval(isupon(1:nusp))==1 .and.
      .       (islbcu < 0 .or. islbcu > 6))
      .      call bcselstop('islbcu', islbcu, '', 0, 0, 0, '0 to 6')
