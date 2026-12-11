@@ -1502,7 +1502,7 @@ c ----- things than for the ions. Note third index=iigsp is neutral species
 c ----- The inertial neutrals coeff. are flux-limited and add to total here
          do iy = j1omp1, j6omp
             iy1 = min(iy,ny)   #dont use j5 because hcx also in loop (not imp.)
-            do ix = i1momp, i6omp
+            do ix = i1momp, i6pomp   #feixy reads hcyn(ixp1), so one cell past an OpenMP chunk (T53, T415)
                ix1 = ixp1(ix,iy)
                tgavex = max(0.5*(tg(ix,iy,1) + tg(ix1,iy,1)), temin*ev)
                tgavey= max(0.5*(tgy0(ix,iy,1)+tgy1(ix,iy,1)), temin*ev)
@@ -1524,7 +1524,7 @@ c IJ 2016/10/10	add cfneutsor_ei multiplier to control fraction of neutral energ
                qshx = cshx * (tg(ix,iy,1)-tg(ix1,iy,1)) * gxf(ix,iy)
 	       hcxn(ix,iy) = cshx  / 
      .                      (1 + (abs(qshx/qflx))**flgamtg)**(1./flgamtg)
-               hcxi(ix,iy) = hcxi(ix,iy) + 
+               if (ix .le. i6omp) hcxi(ix,iy) = hcxi(ix,iy) + 
      .                          cftiexclg*cfneut*cfneutsor_ei*hcxn(ix,iy)
 c          Now for the radial flux limit - good for nonorthog grid too
                qfly = flalftgya(iy) * sqrt(tgavey/mi(iigsp)) * noavey *
@@ -1535,7 +1535,7 @@ c          Now for the radial flux limit - good for nonorthog grid too
                qshy = cshy * (tgy0(ix,iy1,1)-tgy1(ix,iy1,1))/dynog(ix,iy)
                hcyn(ix,iy) = cshy / 
      .                      (1 + (abs(qshy/qfly))**flgamtg)**(1./flgamtg)
-               hcyi(ix,iy) = hcyi(ix,iy) + 
+               if (ix .le. i6omp) hcyi(ix,iy) = hcyi(ix,iy) + 
      .                          cftiexclg*cfneut*cfneutsor_ei*hcyn(ix,iy)
 c     
           end do

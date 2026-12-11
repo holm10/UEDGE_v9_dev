@@ -6,7 +6,8 @@
 # Expects an installed OpenMP build of UEDGE (`pip install -v .`) in $PYTHON (default: python).
 # Steps: harness and CI unit tests, import smoke test, the common-block check (ci/common_check.py, when
 # OMP_CI_GEN_DIR is set), the AIUE-52 test flow (`harness/cli.py flow`) for the selected set, the C1 bound on
-# every flow (ci/jac_bound.py), then ci/report.py (combined summary, first mismatch, the job's exit code).
+# every flow (ci/jac_bound.py), then ci/report.py (combined summary, first mismatch, the job's exit code), then
+# ci/limiter_chunks.py (report only, T415: printed and added to the step summary, never in the exit code).
 #
 # Sets (each entry is one flow: name|configurations|threads|repeats K|arms|itermx|ppp JSON):
 #   pr       tebox1: Te box at 2,4 threads K=3, Jacobian arm, ONE EVALUATION (its post-exmain Jacobian is in
@@ -194,4 +195,18 @@ WALL=$(( $(date +%s) - START ))
     --bound-codes "$BCODES" ${COMMONARGS[@]+"${COMMONARGS[@]}"} --wall "$WALL" --codes "$CODES" "${DIRS[@]}"
 rc=$?
 echo "== OpenMP CI done: exit $rc, wall $WALL s (unit tests, smoke test, checks and flows; build not included)"
+
+# 7. report only (T415): the OpenMP RHS next to the limiter in every chunk layout; never changes the exit code. It
+# keeps its own limits (60 s per run, 3 min in all). Once it is stable on Linux its code can join rc (owner, 2026-12-10)
+echo "== limiter chunks (report only): $PY -I $HERE/limiter_chunks.py"
+"$PY" -I "$HERE/limiter_chunks.py" --jobs "$(( CORES > 1 ? CORES / 2 : 1 ))" > "$OUT/limiter_chunks.log" 2>&1
+lrc=$?
+cat "$OUT/limiter_chunks.log"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    { echo; echo "## OpenMP RHS of a limiter case (report only, T415): exit $lrc"; echo; echo '```'
+      cat "$OUT/limiter_chunks.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+fi
+if [ "$lrc" -ne 0 ]; then
+    echo "::warning title=OpenMP RHS of a limiter case (report only)::$(tail -n 1 "$OUT/limiter_chunks.log")"
+fi
 exit $rc

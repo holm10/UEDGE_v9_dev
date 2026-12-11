@@ -2666,15 +2666,15 @@
     }
   },
   "provenance": {
-    "commit": "1658448f1dba5b85eb085e9c7c7717d00e56bc55",
+    "commit": "e11670990270ebcaebfbf792f4a4d9bd4f47a17b",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-12-09T02:29:22+00:00",
+    "date": "2026-12-11T19:47:59+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v56",
+  "release": "yldot-data-v61",
   "schema": 1,
   "store": "full",
   "unguarded": {
@@ -18518,7 +18518,7 @@
       "d": null,
       "jflag_block_l2": {},
       "phase": "PRE",
-      "reason": "values other than [0, 1, 2, 3, 5]: not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab in the ion core chain, which runs every slot (1465; AIUE-273)",
+      "reason": "values other than [0, 1, 2, 3, 5]: not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot (1467); other values stop with xerrab in the hydrogen core chain (1467) and, for the impurity slots (isimpon 3-7), in the impurity core chain since T133 (1653) (AIUE-273)",
       "sha256": null
     },
     "bbb.isnioffxy": {

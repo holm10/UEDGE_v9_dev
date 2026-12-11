@@ -3856,7 +3856,13 @@ c     First, the density equations --
 	    if (isnionxy(ixt,iy,ifld)==1) then
               iv1 = idxn(ixt,iy,ifld)
               if (isupgon(1)==1 .and. zi(ifld)==0.0) then   ## neutrals
-                if (recyrb(iy,1,jx) .gt. 0.) then           # recycling
+                if (recyrb(iy,1,jx) .gt. 0. .and.
+     .                         ixp1(ixt1,iy) .ne. ixt) then
+c...              periodic core (ixp1(nx) = 1): no plate, and no flux reads
+c...              the guard cell, so zero gradient as recyrb <= -2 (T395)
+                  yldot(iv1) = nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
+     .                                                          n0(ifld)
+                elseif (recyrb(iy,1,jx) .gt. 0.) then       # recycling
                   t0 = max(tg(ixt1,iy,1),tgmin*ev) 
                   vxn = 0.25 * sqrt( 8*t0/(pi*mi(ifld)) )
                   areapl = isoldalbarea*sx(ixt1,iy) + (1-isoldalbarea)*sxnp(ixt1,iy)

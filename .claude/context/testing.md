@@ -252,6 +252,18 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   locality pattern), `set:limiter-islbcn3-dt`, `-bcwdt` and `-ineudif3` (timestep), all SENSITIVE, and
   `bbb.islbcn=other`'s new EXCLUDED reason; no other entry moves (`/steady/locality_variants/*` gains the new pattern);
   audit 0 findings; generate 21 min on an AMD EPYC 9V74 (child wall 3732 s over 973 evaluations).
+  `v59` (run 48719554898 from 75627a6f, T428, `--only com.isnonog`) moves slab_fixlb2's and slab_fixrb2's
+  `com.isnonog=1` (steady; the symmetry face's own `dxnog`); no entry added or removed, no default moves; audit 0
+  findings; generate 16 min on an AMD EPYC 7763 (child wall 500 s and 503 s over 27 evaluations each).
+  `v60` and `v61` (from e1167099, batch T107-B8: T395, T389, T402, T386 (i)), each release a run of its own: `v60` (run
+  48726089926, sweep) limiter_d and slab_fixlb1: limiter_d's default and its variants move in `ni[2]` at (17, iy =
+  1..4) only, the right guard-cell atom rows of the periodic core (T395); slab_fixlb1 gains `com.isnonog=1` (T389;
+  slab_fixrb1 not, until T323) and moves nothing else; the `--checkbounds` audit 0 findings, its failures the INVALID
+  set; generate 42 min on a Xeon 6975P-C (child wall 2099 s over 2292 evaluations, and 432 s over 1305). `v61` (run
+  48859773971, `--only set:wallpuff set:wallpuff-nomat bbb.isnicore`) adds d_mols' `set:wallpuff` and
+  `set:wallpuff-nomat` and d_only's `set:wallpuff`, all SENSITIVE (T402, T386 (i)), and `bbb.isnicore=other`'s new
+  EXCLUDED reason in d_c, d_mols, d_only, ortho and slab_phi; no stored dataset, class or locality pattern moves; audit
+  0 findings and no failure; generate 18 min on a Xeon 6975P-C (child wall 290-549 s per family).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -339,7 +351,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   since AIUE-99) are EXCLUDED as family-level and are covered only by families of their own (owner, 2026-10-23,
   AIUE-159); one exception, `com.isnonog = 1` in the half slabs slab_fixlb2 and slab_fixrb2, whose half-space
   resets of the non-orthogonal stencil only it reaches (`rest_exclude` keeps the other families' entry; owner,
-  2026-11-30, T236). `isoutwall`, `isch_sput` and `ipsputt_s` are EXCLUDED until their build-dependent results are fixed
+  2026-11-30, T236), and in slab_fixlb1 (`iysptrx = 0`), whose X-point reset in `nonorthg` only it
+  reaches (owner, 2026-12-08, T389; slab_fixrb1 is left out until T323, its `com.isnonog=1` failing `--noopt` at 5.03 x tol: owner, 2026-12-10). `isoutwall`, `isch_sput` and `ipsputt_s` are EXCLUDED until their build-dependent results are fixed
   (bug AIUE-195; owner, 2026-10-24, AIUE-99). `bbb.ziin` (the ion
   charge, integers only: `chkziin` in `allocate` and `ueinit` refuses any other) takes the `charge` rule, d+1 on the
   hydrogenic ion slots (`ziin > 0` among the first `com.nhsp`, read live), atoms and impurity charge states
@@ -371,7 +384,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   the Tg selectors 0-6, `lytg`, `cgengmw`, `cfdiss`, `recyce`, `recycwe`, `cfalbedo`, the per-cell Tg arrays, the drift
   heating). The Tg value lists in `overrides.toml` also run in these two, elementwise; `bbb.istglb=4` for the
   molecules (no `isupgon`) is refused by `ueinit` there since T122 (it left their rows unwritten, AIUE-273), and
-  `tests/yldot/test_bc_selectors.py` tests every `chkbcsel` refusal (T122). Six `set:eqoff-*` sets (T24, 21 set and family pairs, small
+  `tests/yldot/test_bc_selectors.py` tests every `chkbcsel` refusal, its whole message (T122, T418). Six `set:eqoff-*` sets (T24, 21 set and family pairs, small
   families) turn te, ti, phi or ng[2] off in part of the grid through `is*offxy`; none turns ni or up off in single
   cells, where the code reads array index 0 (T195; owner, 2026-11-24). T20 adds two sets in the five small families
   for branches only the retired suite took: `set:pfpuff-narrow` (based on `set:pfpuff`, `wgasi(1)` = 0.2 m: the
@@ -1068,7 +1081,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `tests/yldot/test_limiter_family_unit.py` `make_limiter_family.py`'s deck rules (T15),
   `tests/yldot/test_limiter_setup.py` the limiter (`islimon = 1`) setup on a generated toroidal annulus: it passes
   `sfsetnk` (the `iy = ny` closure), stops in `ueinit` with `tg` evolved at the limiter, and passes `ueinit` with `tg`
-  off at `ix_lim`; each case a fresh process under a hard timeout, about 2 s (T225).
+  off at `ix_lim`; each case a fresh process under a hard timeout, about 2 s (T225),
+  `tests/yldot/test_model_dt.py` the time step `dtuse` of every row for `model_dt` 4-6, which no stored entry sets
+  (T414, T425), and `tests/yldot/test_python_routines.py` calls `bbb.bouncon`, `bbb.resid` and `ppp.EvalDumpJac` from
+  Python, whose `.v` declarations nothing else checks (T420); both in fresh processes.
 
 ## Serial old-vs-new bitwise check (required for Fortran, `.v` and `ppp/` changes)
 
@@ -1280,7 +1296,8 @@ such a name updates those tests with it. `test_the_behaviour_changed_entries` pi
 `reason`, `Default results: changed` in its `yldot`, its id in `dev.json`'s `entries` (T107-B4, T107 decision #28), so
 a new entry needs no test edit (until T107-B4 it pinned the whole kind: T107-B0 met it only at validate, about 25 min
 of history rewrite and rebuilds). Other pins still hold a whole kind: `test_the_owner_answers_leave_no_unknown_field`
-expects exactly the `model-removed` entries of `bbb.pandf1` and `bbb.rundt` (`tests/compat/test_changes.py:124-125`),
+expects exactly the `model-removed` entries of `bbb.pandf1`, `bbb.poteneq`, `bbb.rundt` and `ppp.Make2DChunks`
+(`tests/compat/test_changes.py:124-125`), each with `owner T256` in its `source`,
 so a new `model-removed` entry fails it. A plan that adds change-log entries of a kind greps `tests/compat` for the
 kind's name (`grep -n '"<kind>"' tests/compat/*.py`, which also finds the tuple and dict forms), reads the hits that
 test the committed `changes.json` (the `data` fixture; the rest are synthetic fixtures), and plans their update in the
@@ -1508,7 +1525,8 @@ worktree with the PR description in a file, as step 3 runs the reference guard; 
   `up1` (4 threads, K=3, `jac`, one evaluation) and `full` (2, 4 threads, K=2, `jac`, `--itermx 3`); nightly:
   `--all` one evaluation K=2, Te box 25 chunks at 2/4/8 threads, and `--all` `--itermx 3` K=3. Gate: the `jac` arm,
   bitwise, plus the C1 bound on the scaled `post_exmain` Jacobian and the common-block check; `jacrhs` is
-  report-only (epic AIUE-70). `OMP_CI_JAC_TOLERANCE` (≤ 1e-6, empty in the workflow) is a tolerance mode for macOS
+  report-only (epic AIUE-70), and so is the last step, `tests/deterministic_omp/ci/limiter_chunks.py` (T415: the
+  OpenMP RHS of a limiter case; never in the exit code). `OMP_CI_JAC_TOLERANCE` (≤ 1e-6, empty in the workflow) is a tolerance mode for macOS
   replays. Merges with or after `bugfix/v9-openmp-determinism-fix`, once its first native PR run is green within
   20 min. Same steps locally: `PYTHON=<omp venv python> tests/deterministic_omp/ci/run_omp_ci.sh pr`; in the Ubuntu
   image: `tests/deterministic_omp/linux/run_ci_replay.sh`.

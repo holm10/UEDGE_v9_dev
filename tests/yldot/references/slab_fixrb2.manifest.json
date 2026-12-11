@@ -1373,8 +1373,8 @@
     "/steady/variants/bbb.znuclin/yldot/value": "61dfe69892ff700493da96e149ad3120ac0ed979b04e8c32c185ae644947d536",
     "/steady/variants/com.isnonog=1/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/com.isnonog=1/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
-    "/steady/variants/com.isnonog=1/yldot/index": "86c5f90bfb4f6e289c4c1122d85ac74756dfefa1423411e3090eb70bf59ee091",
-    "/steady/variants/com.isnonog=1/yldot/value": "9c0bdd6058b5b35422a57af9ab66f1d76845a6f143c11b969e736709ae9382b1",
+    "/steady/variants/com.isnonog=1/yldot/index": "824cecd6a48c2a0ffce8c223a64f2b8fc781064bd4052f199a3f768e72161605",
+    "/steady/variants/com.isnonog=1/yldot/value": "dd0a0df15fcb40e6ed14b2683afc9bfcda500575430e7fbaf513440bb6868e35",
     "/steady/variants/com.istabon/jflag/index": "cb33f66143f5483f2eb759a435b3414f5a9b417482442b129a7ac445f70d9d03",
     "/steady/variants/com.istabon/jflag/value": "6c3ee8d1d6272b82bccc563099079b55234698defc0d73b7b7ba18e4350e099d",
     "/steady/variants/com.istabon/yldot/index": "a32766e50802bda53e825818282c9a815075399e28c7799a68e6fd17ea69f9e9",
@@ -1539,8 +1539,8 @@
   },
   "external": {
     "references/slab_fixrb2.h5": {
-      "bytes": 6867669,
-      "sha256": "a788e6357a392114bd2ff714f82b75f3403d54268d114db26ce76a1bace70297"
+      "bytes": 6867441,
+      "sha256": "97045b515807c5bd7f5e721b19dd0727db53ac33b915060219606d06e4ec2766"
     }
   },
   "family": "slab_fixrb2",
@@ -1693,15 +1693,15 @@
     }
   },
   "provenance": {
-    "commit": "1658448f1dba5b85eb085e9c7c7717d00e56bc55",
+    "commit": "75627a6fdd9244dc3da1568b2ec6e7e15a8b8133",
     "compiler": "GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "date": "2026-12-09T02:20:26+00:00",
+    "date": "2026-12-11T05:33:32+00:00",
     "flags": "--serial",
     "h5py": "3.16.0",
     "numpy": "2.5.4",
     "runner_image": "yldot-linux:24.04 sha256:2f833938356ea6ff6419467e99087103d2a32123d2e4a9bf0beab1145d20cf51 (ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55)"
   },
-  "release": "yldot-data-v56",
+  "release": "yldot-data-v59",
   "schema": 1,
   "store": "full",
   "unguarded": {
@@ -25662,39 +25662,39 @@
         "shape": []
       },
       "block_l2": {
-        "ni[1] core": 0.16104263014802683,
+        "ni[1] core": 1.03406210378698e-06,
         "ni[1] guard": 0.0013115079518616886,
         "ni[1] outer_leg": 0.0011775181969692153,
         "ni[1] pf": 0.008342138114849311,
-        "ni[1] sol": 0.7001622767161068,
-        "ni[2] core": 0.04574648575995256,
+        "ni[1] sol": 4.250381341184284e-07,
+        "ni[2] core": 2.826092743183978e-07,
         "ni[2] guard": 0.011124844736587904,
         "ni[2] outer_leg": 0.0011699174021047778,
         "ni[2] pf": 0.0015071551675112417,
-        "ni[2] sol": 0.6710922709627254,
+        "ni[2] sol": 5.905767895232303e-08,
         "phi[1] core": 0.0012340342746806707,
         "phi[1] outer_leg": 0.0013193720740987945,
         "phi[1] pf": 0.00038059402326658077,
         "phi[1] sol": 0.0008436972817124493,
-        "te[1] core": 0.6381752436621299,
+        "te[1] core": 1.411645125932404e-05,
         "te[1] guard": 0.00023341786358246883,
         "te[1] outer_leg": 6.31050704396219e-06,
         "te[1] pf": 7.656278688632666e-06,
-        "te[1] sol": 2.90399112610601,
-        "ti[1] core": 2.22996433810416,
+        "te[1] sol": 6.6007854075958645e-06,
+        "ti[1] core": 2.0482092477822646e-05,
         "ti[1] guard": 0.0009488121697817342,
         "ti[1] outer_leg": 0.00031545014186994136,
         "ti[1] pf": 4.343095144567789e-05,
-        "ti[1] sol": 12.393360446382324,
-        "up[1] core": 0.7981540700820182,
+        "ti[1] sol": 6.089093621523551e-06,
+        "up[1] core": 5.7288272158953,
         "up[1] guard": 0.0055608423238120725,
         "up[1] outer_leg": 123844.41909361118,
         "up[1] pf": 27430.373998524345,
-        "up[1] sol": 1.4875574221667793,
-        "up[2] core": 19813.881512001943,
+        "up[1] sol": 6.499845501006535,
+        "up[2] core": 159041.6914584743,
         "up[2] outer_leg": 11732077.719293818,
         "up[2] pf": 86966.10026566555,
-        "up[2] sol": 25783.259073222373
+        "up[2] sol": 136195.8687428109
       },
       "class": "SENSITIVE",
       "config": "steady",
@@ -25706,7 +25706,7 @@
       "jflag_block_l2": {},
       "phase": "PRE",
       "reason": "max |diff|/tol = 2.09e+08",
-      "sha256": "76085a6a43ea31238f941a924b01d30d7ae053e657ee2ccd15af161e61e462be"
+      "sha256": "01e63570ad8d71274aee312862791b5210c8790003430d78457197f9ab1c9b39"
     },
     "com.ispradextrap": {
       "applied": {
