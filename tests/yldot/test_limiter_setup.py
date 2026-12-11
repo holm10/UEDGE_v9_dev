@@ -89,3 +89,157 @@ def test_limiter_tg_off_at_limiter_not_refused(tmp_path):
     assert REFUSAL not in out, out[-2000:]
     assert "Error in subroutine ueinit" not in out, out[-2000:]
     assert p.returncode == 0 or "Error in subroutine sfsetnk" in out, out[-2000:]  # got past ueinit
+
+
+# islbcn = 3, the merged-pair particle balance of the limiter pair on closed field lines (tracker T249;
+# docs/physics_specs/T249-limiter-conservative-pair-bc.md, 8.2 V2, V5 (i), V8, V11 and V14). The T249 reproducer:
+# d_only's deck and reference_state.h5 with the limiter on (ix_lim = 4), run in the family directory, whose rate-file
+# paths are relative to it. With the default islbcn = 2 its first step fails (the RCA); islbcn = 3 takes it. Each
+# exmain starts from the restored reference state.
+PAIR_DECK = '''import json, os, sys
+job = json.loads(sys.argv[1])
+os.chdir(job["family_dir"])
+import numpy as np
+from uedge import bbb, com
+from uedge.hdf5 import hdf5_restore
+com.iprint = 0
+exec(open("input.py").read(), {})
+com.islimon = 1
+bbb.allocate()
+com.ix_lim = 4
+com.iy_lims = job["iy_lims"]
+bbb.islbcn = job["islbcn"]
+ilim, nisp, ny = int(com.ix_lim), int(com.nisp), int(com.ny)
+rows = [(iy, s) for iy in range(1, min(ny, int(com.iy_lims) - 1) + 1) for s in range(nisp)]
+
+
+def start(dtreal, ftol, **kw):
+    hdf5_restore("reference_state.h5")
+    bbb.restart = 1
+    bbb.dtreal = dtreal
+    bbb.ftol = ftol                     # 1e50: exmain sets yl, ylodt, sfscal and dtuse (set_dt), no Newton step
+    for k, v in kw.items():
+        setattr(bbb, k, v)
+    bbb.exmain()
+    return int(bbb.neq)
+
+
+def merged():
+    iv = [int(bbb.idxn[ilim, iy, s]) - 1 for iy, s in rows]
+    iv2 = [int(bbb.idxn[ilim + 1, iy, s]) - 1 for iy, s in rows]
+    return iv, iv2
+
+
+if job["mode"] == "step":               # V2 (i), (iii): the first step
+    start(1e-10, 1e-5, isdtsfscal=job["isdtsfscal"])
+    out = {"iterm": int(bbb.iterm), "nni": int(bbb.iwork[9])}
+elif job["mode"] == "scale":            # V2 (ii): T enters sfsetnk as a differential row's 1/dt does
+    neq = start(1e-10, 1e50)
+    sf_dt = np.array(bbb.sfscal[:neq])
+    start(1e20, 1e50)
+    sf_inf = np.array(bbb.sfscal[:neq])
+    out = {"merged": merged()[0], "sf_dt": sf_dt.tolist(), "sf_inf": sf_inf.tolist()}
+elif job["mode"] == "dtuse":            # V14: the step rule after exmain (set_dt)
+    neq = start(1e-6, 1e50, model_dt=0, isbcwdt=0)
+    iv, iv2 = merged()
+    out = {"merged": iv, "copy": iv2, "dtreal": float(bbb.dtreal), "dtuse": np.array(bbb.dtuse[:neq]).tolist(),
+           "alg": [int(x) for x in np.nonzero(np.asarray(bbb.iseqalg[:neq]) == 1)[0]]}
+else:                                   # "rows", V8 and V5 (i): dtreal 1e-6, yl != ylodt, ylodt(iv2) = ylodt(iv)
+    out = {}
+    for isbcwdt in (0, 1):
+        neq = start(1e-6, 1e50, model_dt=job["model_dt"], isbcwdt=isbcwdt)
+        y0 = np.array(bbb.yl[:neq])
+        yold = y0.copy()
+        ynew = y0.copy()
+        for iy, s in rows:
+            iv, iv2 = int(bbb.idxn[ilim, iy, s]) - 1, int(bbb.idxn[ilim + 1, iy, s]) - 1
+            yold[iv2] = yold[iv]
+            ynew[iv] *= 1.01
+            ynew[iv2] = ynew[iv]
+        bbb.ylodt[:neq] = yold
+        yl = bbb.yl
+        yl[:neq] = ynew
+        yl[neq] = -1.0                  # the nksol evaluation: add_timestep runs
+        yl[neq + 1] = 0.0
+        bbb.pandf(-1, -1, neq, 0.0, yl, bbb.yldot)
+        n0, vol = bbb.n0, com.vol
+        for iy, s in rows:
+            iv = int(bbb.idxn[ilim, iy, s]) - 1
+            dtuse = float(bbb.dtuse[iv])
+            tip = iy == int(com.iy_lims) - 1 and int(com.iy_lims) <= ny
+            w = float(bbb.cfneutdiv * bbb.cfneutdiv_fng) if bbb.zi[s] == 0 else 1.0
+            flux = w * float(bbb.fluxfacy) * (bbb.fniy[ilim, iy, s] + bbb.fniy[ilim + 1, iy, s]) if tip else 0.0
+            vp = vol[ilim, iy] + vol[ilim + 1, iy]
+            p = (bbb.resco[ilim, iy, s] + bbb.resco[ilim + 1, iy, s] + flux) / (vp * n0[s])
+            t = (bbb.ni[ilim, iy, s] - yold[iv] * n0[s]) / (n0[s] * dtuse)
+            scale = max(abs(bbb.resco[ilim, iy, s]), abs(bbb.resco[ilim + 1, iy, s]), abs(flux)) / (vp * n0[s])
+            out["{},{},{}".format(isbcwdt, iy, s)] = {"row": float(bbb.yldot[iv]), "p": float(p), "t": float(t),
+                                                      "dtuse": dtuse, "scale": float(max(scale, abs(t)))}
+print("RESULT " + json.dumps(out), flush=True)
+'''
+
+
+def run_pair(tmp_path, mode, iy_lims, islbcn=3, **kw):
+    job = dict(family_dir=str(SUITE / "families" / "d_only"), mode=mode, iy_lims=iy_lims, islbcn=islbcn, **kw)
+    try:
+        p = subprocess.run([sys.executable, "-I", "-c", PAIR_DECK, json.dumps(job)], cwd=tmp_path,
+                           capture_output=True, text=True, errors="replace", timeout=TIMEOUT_S,
+                           env=dict(os.environ, HOME=str(tmp_path), UEDGE_BANNER="0", OMP_NUM_THREADS="1"))
+    except subprocess.TimeoutExpired:
+        pytest.fail("{}: no result after {} s".format(job, TIMEOUT_S))
+    out = p.stdout + p.stderr
+    assert p.returncode == 0, out[-2000:]
+    line = next((x for x in p.stdout.splitlines() if x.startswith("RESULT ")), None)
+    assert line is not None, out[-2000:]
+    return json.loads(line[len("RESULT "):])
+
+
+@pytest.mark.parametrize("isdtsfscal", [0, 1])
+def test_limiter_islbcn3_first_step(isdtsfscal, tmp_path):
+    """V11, V2 (i) and (iii): the T249 reproducer at iy_lims 9999 takes its first step (dtreal 1e-10, ftol 1e-5, the
+    deck's ILUT and default itermx) with islbcn = 3, at the default isdtsfscal = 0 and at 1."""
+    r = run_pair(tmp_path, "step", 9999, isdtsfscal=isdtsfscal)
+    assert r["iterm"] == 1, r
+
+
+def test_limiter_islbcn3_scaling(tmp_path):
+    """V2 (ii): at isdtsfscal = 0 the merged rows' sfscal leaves their time term out, as every differential row's
+    leaves its 1/dt out: an exmain at dtreal 1e-10 gives every row the sfscal of one at dtreal 1e20 (T off)."""
+    r = run_pair(tmp_path, "scale", 9999)
+    a, b = r["sf_dt"], r["sf_inf"]
+    assert r["merged"]
+    bad = [(i, a[i], b[i]) for i in range(len(a)) if abs(a[i] - b[i]) > 1e-12 * abs(b[i])]
+    assert not bad, bad[:10]
+
+
+@pytest.mark.parametrize("iy_lims", [2, 9999])
+@pytest.mark.parametrize("model_dt", [0, 1])
+def test_limiter_islbcn3_rows(model_dt, iy_lims, tmp_path):
+    """V8 and V5 (i): the islbcn = 3 ix_lim row is P - T of the spec (3.1, T with the row's dtuse), the tip face closed
+    at iy_lims-1; the row's dtuse is the same with isbcwdt = 0 and 1, and with isbcwdt = 1 (add_timestep's time term)
+    the row equals the row with isbcwdt = 0 (its own), to round-off."""
+    r = run_pair(tmp_path, "rows", iy_lims, model_dt=model_dt)
+    keys = sorted(k for k in r if k.startswith("0,"))
+    assert keys, r
+    for k in keys:
+        a, b = r[k], r["1," + k[2:]]
+        tol = 1e-12 * max(a["scale"], b["scale"])
+        assert a["dtuse"] < 1e15, (k, a)                                        # a differential row's step
+        assert a["dtuse"] == pytest.approx(b["dtuse"], rel=1e-12), (k, a, b)    # one step, either isbcwdt
+        assert abs(a["t"]) > 1e3 * tol, (k, a)                                  # the time term is there
+        assert abs(a["row"] - (a["p"] - a["t"])) <= tol, (k, a)                 # isbcwdt = 0: the row's own T
+        assert abs(b["row"] - (b["p"] - b["t"])) <= tol, (k, b)                 # isbcwdt = 1: add_timestep's
+        assert abs(a["row"] - b["row"]) <= tol, (k, a, b)                       # counted once either way
+
+
+@pytest.mark.parametrize("iy_lims", [2, 9999])
+@pytest.mark.parametrize("islbcn", [2, 3])
+def test_limiter_islbcn3_dtuse(islbcn, iy_lims, tmp_path):
+    """V14: after exmain (nksol, isbcwdt = 0, dtreal 1e-6, model_dt = 0) the algebraic rows' dtuse is 1e20, the
+    ix_lim + 1 copy rows included, except with islbcn = 3 the merged ix_lim rows, which keep dtreal (set_dt)."""
+    r = run_pair(tmp_path, "dtuse", iy_lims, islbcn=islbcn)
+    alg, merged, dtuse = set(r["alg"]), set(r["merged"]), r["dtuse"]
+    assert merged and merged <= alg and set(r["copy"]) <= alg
+    kept = merged if islbcn == 3 else set()
+    assert all(dtuse[i] == r["dtreal"] for i in kept)
+    assert all(dtuse[i] == 1e20 for i in alg - kept)

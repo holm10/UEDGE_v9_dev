@@ -102,7 +102,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   in the last digit, presumed, not probed). The gridue route keeps
   `ixmnbcl = ixmxbcl = 1`, so the SOL ends at sheath plates at ix = 0 and nx+1 with the limiter between them (the
   generator sets both to 0 for `mhdgeo = 2`, `bbb/odesetup.m:126-127`). Its reference state is UEDGE's `restart = 0`
-  profile, not relaxed (`make_limiter_family.py start`): no limiter time step converges (T249), and the suite needs
+  profile, not relaxed (`make_limiter_family.py start`): no time step from it converges (T249, T395), and the suite needs
   none. Five blocks miss the ratio rule, accepted (`accepted_ratio`); `[regions]` takes the `mhdgeo = 1` rule
   (`ixpt1 = 0`, `ixpt2 = nx`: no legs). `overrides.toml` lists every coded value of the limiter selectors
   (`islbcn`, `islbcu`, `islbce`, `islbci`, `islbcp`) and `recycml = -10` in `limiter_d` only (owner, 2026-11-29).
@@ -248,6 +248,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   d_mols' `bbb.isnewpot=1` and `bbb.isbcwdt`. Every `--checkbounds` audit 0 findings, its failures the INVALID set;
   generate 68 min and 10 min, both on a Xeon 6975P-C (child wall 459-2624 s over 1302-2788 evaluations, and 705 s
   over 1309).
+  `v58` (run 48702295527 from 6d7da5d5, T249, `--only`) adds limiter_d's `bbb.islbcn=3` (steady; an empty stored
+  locality pattern), `set:limiter-islbcn3-dt`, `-bcwdt` and `-ineudif3` (timestep), all SENSITIVE, and
+  `bbb.islbcn=other`'s new EXCLUDED reason; no other entry moves (`/steady/locality_variants/*` gains the new pattern);
+  audit 0 findings; generate 21 min on an AMD EPYC 9V74 (child wall 3732 s over 973 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
