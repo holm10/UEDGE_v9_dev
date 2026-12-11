@@ -371,7 +371,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   the Tg selectors 0-6, `lytg`, `cgengmw`, `cfdiss`, `recyce`, `recycwe`, `cfalbedo`, the per-cell Tg arrays, the drift
   heating). The Tg value lists in `overrides.toml` also run in these two, elementwise; `bbb.istglb=4` for the
   molecules (no `isupgon`) is refused by `ueinit` there since T122 (it left their rows unwritten, AIUE-273), and
-  `tests/yldot/test_bc_selectors.py` tests every `chkbcsel` refusal (T122). Six `set:eqoff-*` sets (T24, 21 set and family pairs, small
+  `tests/yldot/test_bc_selectors.py` tests every `chkbcsel` refusal, its whole message (T122, T418). Six `set:eqoff-*` sets (T24, 21 set and family pairs, small
   families) turn te, ti, phi or ng[2] off in part of the grid through `is*offxy`; none turns ni or up off in single
   cells, where the code reads array index 0 (T195; owner, 2026-11-24). T20 adds two sets in the five small families
   for branches only the retired suite took: `set:pfpuff-narrow` (based on `set:pfpuff`, `wgasi(1)` = 0.2 m: the
@@ -1068,7 +1068,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `tests/yldot/test_limiter_family_unit.py` `make_limiter_family.py`'s deck rules (T15),
   `tests/yldot/test_limiter_setup.py` the limiter (`islimon = 1`) setup on a generated toroidal annulus: it passes
   `sfsetnk` (the `iy = ny` closure), stops in `ueinit` with `tg` evolved at the limiter, and passes `ueinit` with `tg`
-  off at `ix_lim`; each case a fresh process under a hard timeout, about 2 s (T225).
+  off at `ix_lim`; each case a fresh process under a hard timeout, about 2 s (T225),
+  `tests/yldot/test_model_dt.py` the time step `dtuse` of every row for `model_dt` 4-6, which no stored entry sets
+  (T414, T425), and `tests/yldot/test_python_routines.py` calls `bbb.bouncon`, `bbb.resid` and `ppp.EvalDumpJac` from
+  Python, whose `.v` declarations nothing else checks (T420); both in fresh processes.
 
 ## Serial old-vs-new bitwise check (required for Fortran, `.v` and `ppp/` changes)
 
@@ -1280,7 +1283,8 @@ such a name updates those tests with it. `test_the_behaviour_changed_entries` pi
 `reason`, `Default results: changed` in its `yldot`, its id in `dev.json`'s `entries` (T107-B4, T107 decision #28), so
 a new entry needs no test edit (until T107-B4 it pinned the whole kind: T107-B0 met it only at validate, about 25 min
 of history rewrite and rebuilds). Other pins still hold a whole kind: `test_the_owner_answers_leave_no_unknown_field`
-expects exactly the `model-removed` entries of `bbb.pandf1` and `bbb.rundt` (`tests/compat/test_changes.py:124-125`),
+expects exactly the `model-removed` entries of `bbb.pandf1`, `bbb.poteneq`, `bbb.rundt` and `ppp.Make2DChunks`
+(`tests/compat/test_changes.py:124-125`), each with `owner T256` in its `source`,
 so a new `model-removed` entry fails it. A plan that adds change-log entries of a kind greps `tests/compat` for the
 kind's name (`grep -n '"<kind>"' tests/compat/*.py`, which also finds the tuple and dict forms), reads the hits that
 test the committed `changes.json` (the `data` fixture; the rest are synthetic fixtures), and plans their update in the
@@ -1508,7 +1512,8 @@ worktree with the PR description in a file, as step 3 runs the reference guard; 
   `up1` (4 threads, K=3, `jac`, one evaluation) and `full` (2, 4 threads, K=2, `jac`, `--itermx 3`); nightly:
   `--all` one evaluation K=2, Te box 25 chunks at 2/4/8 threads, and `--all` `--itermx 3` K=3. Gate: the `jac` arm,
   bitwise, plus the C1 bound on the scaled `post_exmain` Jacobian and the common-block check; `jacrhs` is
-  report-only (epic AIUE-70). `OMP_CI_JAC_TOLERANCE` (≤ 1e-6, empty in the workflow) is a tolerance mode for macOS
+  report-only (epic AIUE-70), and so is the last step, `tests/deterministic_omp/ci/limiter_chunks.py` (T415: the
+  OpenMP RHS next to the limiter; never in the exit code). `OMP_CI_JAC_TOLERANCE` (≤ 1e-6, empty in the workflow) is a tolerance mode for macOS
   replays. Merges with or after `bugfix/v9-openmp-determinism-fix`, once its first native PR run is green within
   20 min. Same steps locally: `PYTHON=<omp venv python> tests/deterministic_omp/ci/run_omp_ci.sh pr`; in the Ubuntu
   image: `tests/deterministic_omp/linux/run_ci_replay.sh`.
