@@ -4567,7 +4567,7 @@ c...  Do boundary condition for impurities along ix=nxc
       Use(Imprad)
       Use(Phyvar)
       Use(Coefeq)
-      Use(Rhsides)        # resco (islbcn = 3, T249)
+      Use(Rhsides)        # resco (islbcn = 3, T249); resee,resei,resng (T400)
       Use(Time_dep_nwt)   # dtreal, ylodt, dtuse (islbcn = 3, T249)
       Use(Comtra)         # fluxfacy (islbcn = 3, T249)
       Use(MCN_sources)    # cfneutdiv, cfneutdiv_fng (islbcn = 3, T249)
@@ -4575,7 +4575,7 @@ c...  Do boundary condition for impurities along ix=nxc
      .  nzsp_rt, ixtr, ixtr1, igsp2, ihyd, iimp, nzsp_rt
       real csfac, totfeex, totfeix, hflux, zflux_chm, eng_sput,
      .  yld96, flx_incid, yld_chm, t0p, t0, vxn, zflux
-      real vpair, ppair, wdiv, nold     # islbcn = 3 (T249)
+      real vpair, ppair, wdiv, nold, tipon, epair, gpair, wgas, dpair, wpair  # islbcn, islbce, islbci = 3 (T249, T400)
 
 cc    if (islimon .ne. 0) call subroutine limterbc  #to-be-done subroutine
 cc                                                  #to replace next
@@ -4741,6 +4741,48 @@ ccc islbce=2:
                 yldot(iv2) = nurlxe * (-te(ix_lim+1,iy)
      .                                   +te(ix_lim,iy))
      .                                 *1.5*ne(ix_lim+1,iy)/ennorm
+              elseif (islbce .eq. 3) then
+ccc islbce=3: merged-pair electron energy balance with its time term, tip face
+ccc closed (T400; docs/physics_specs/T400-limiter-pair-energy-gas-balance.md,
+ccc section 3.1). The pair ix_lim, ix_lim+1 is one control volume V_p:
+ccc epair = R_e [W] = resee(ix_lim)+resee(ix_lim+1), in which feex(ix_lim)
+ccc cancels; gpair = G_e, the pair's net rate of electrons [1/(m**3 s)], as
+ccc rscalf's nbedot, from resco. tipon = 1 at iy = iy_lims-1 (iy_lims <= ny)
+ccc adds back the radial fluxes to the limiter's SOL guard cells, which res*
+ccc subtract (section 2.4). The row stays algebraic, so calc_rhs, rscalf and
+ccc (isbcwdt = 0) add_timestep skip it: the rescaling to a te equation and the
+ccc time term are written here, the latter with the dtuse that set_dt keeps
+ccc on the row (set_dt_algebraic, section 3.2). wpair = n_W*1.5*te is the
+ccc energy content whose normalised old value is ylodt(iv); the solution
+ccc vector yl is not read. One-line logical IFs: section 3.3.
+                vpair = vol(ix_lim,iy) + vol(ix_lim+1,iy)
+                tipon = 0.
+                if (iy.eq.iy_lims-1 .and. iy_lims.le.ny) tipon = 1.
+                epair = resee(ix_lim,iy) + resee(ix_lim+1,iy) +
+     .               tipon*fluxfacy*(feey(ix_lim,iy) + feey(ix_lim+1,iy))
+                gpair = 0.
+                do ifld = 1, nisp
+                  ppair = resco(ix_lim,iy,ifld) + resco(ix_lim+1,iy,ifld) +
+     .                    tipon*fluxfacy*
+     .                      (fniy(ix_lim,iy,ifld) + fniy(ix_lim+1,iy,ifld))
+                  if (isnionxy(ix_lim,iy,ifld)*isnionxy(ix_lim+1,iy,ifld)
+     .                .eq.1) gpair = gpair + zi(ifld)*ppair/vpair
+                enddo
+                if (isflxvar.eq.0 .and. isrscalf.eq.1) then
+                  yldot(iv) = (epair/vpair - 1.5*te(ix_lim,iy)*gpair)*
+     .                                      nnorm/(ne(ix_lim,iy)*ennorm)
+                else
+                  yldot(iv) = epair/(vpair*ennorm)
+                endif
+                if (isbcwdt.eq.0 .and. dtreal.lt.1.e15 .and.
+     .              (svrpkg.eq.'nksol' .or. svrpkg.eq.'petsc')) then
+                  wpair = 1.5*ne(ix_lim,iy)*te(ix_lim,iy)
+                  if (isflxvar.eq.0) wpair = 1.5*nnorm*te(ix_lim,iy)
+                  yldot(iv) = yldot(iv) - (wpair/ennorm - ylodt(iv))/dtuse(iv)
+                endif
+                yldot(iv2) = nurlxe * (-te(ix_lim+1,iy)
+     .                                   +te(ix_lim,iy))
+     .                                 *1.5*ne(ix_lim+1,iy)/ennorm
               endif
             endif
 c...............................
@@ -4769,6 +4811,55 @@ ccc islbci=2:
                 yldot(iv) = nurlxi * (-feix(ix_lim-1,iy)
      .                                  +feix(ix_lim+1,iy))/
      .                              (sx(ix_lim-1,iy)*vpnorm*ennorm)
+                yldot(iv2) = nurlxi * (-ti(ix_lim+1,iy)
+     .                                   +ti(ix_lim,iy))
+     .                                 *1.5*ne(ix_lim+1,iy)/ennorm
+              elseif (islbci .eq. 3) then
+ccc islbci=3: merged-pair ion energy balance with its time term, tip face
+ccc closed (T400; docs/physics_specs/T400-limiter-pair-energy-gas-balance.md,
+ccc section 3.1), as islbce=3: epair = R_i, and gpair = G_i, the pair's net
+ccc rate of ions and atoms with rscalf's weights (isupgon(1) = 1: the atoms'
+ccc by cftiexclg; else the gas' by cngtgx(1)); dpair is rscalf's density.
+                vpair = vol(ix_lim,iy) + vol(ix_lim+1,iy)
+                tipon = 0.
+                if (iy.eq.iy_lims-1 .and. iy_lims.le.ny) tipon = 1.
+                epair = resei(ix_lim,iy) + resei(ix_lim+1,iy) +
+     .               tipon*fluxfacy*(feiy(ix_lim,iy) + feiy(ix_lim+1,iy))
+                gpair = 0.
+                do ifld = 1, nisp
+                  wdiv = 1.
+                  if (zi(ifld).eq.0.) wdiv = cfneutdiv*cfneutdiv_fng
+                  wgas = 1.
+                  if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) wgas = cftiexclg
+                  ppair = resco(ix_lim,iy,ifld) + resco(ix_lim+1,iy,ifld) +
+     .                    tipon*wdiv*fluxfacy*
+     .                      (fniy(ix_lim,iy,ifld) + fniy(ix_lim+1,iy,ifld))
+                  if (isnionxy(ix_lim,iy,ifld)*isnionxy(ix_lim+1,iy,ifld)
+     .                .eq.1) gpair = gpair + wgas*ppair/vpair
+                enddo
+                if (isupgon(1) .eq. 1) then
+                  dpair = nit(ix_lim,iy) + cftiexclg*ni(ix_lim,iy,2)
+                else
+                  ppair = resng(ix_lim,iy,1) + resng(ix_lim+1,iy,1) +
+     .                    tipon*cfneutdiv*cfneutdiv_fng*fluxfacy*
+     .                      (fngy(ix_lim,iy,1) + fngy(ix_lim+1,iy,1))
+                  if (isngonxy(ix_lim,iy,1)*isngonxy(ix_lim+1,iy,1) .eq. 1)
+     .              gpair = gpair + cngtgx(1)*ppair/vpair
+                  dpair = nit(ix_lim,iy) + cngtgx(1)*ng(ix_lim,iy,1)
+                endif
+                if (isflxvar.eq.0 .and. isrscalf.eq.1) then
+                  yldot(iv) = (epair/vpair - 1.5*ti(ix_lim,iy)*gpair)*
+     .                                              nnorm/(dpair*ennorm)
+                else
+                  yldot(iv) = epair/(vpair*ennorm)
+                endif
+                if (isbcwdt.eq.0 .and. dtreal.lt.1.e15 .and.
+     .              (svrpkg.eq.'nksol' .or. svrpkg.eq.'petsc')) then
+                  wpair = 1.5*(nit(ix_lim,iy) + cngtgx(1)*ng(ix_lim,iy,1))*
+     .                                                     ti(ix_lim,iy)
+                  if (isflxvar.eq.0) wpair = 1.5*nnorm*ti(ix_lim,iy)
+                  yldot(iv) = yldot(iv) - (wpair/ennorm - ylodt(iv))/dtuse(iv)
+                endif
                 yldot(iv2) = nurlxi * (-ti(ix_lim+1,iy)
      .                                   +ti(ix_lim,iy))
      .                                 *1.5*ne(ix_lim+1,iy)/ennorm
