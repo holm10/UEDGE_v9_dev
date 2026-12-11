@@ -339,8 +339,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   since AIUE-99) are EXCLUDED as family-level and are covered only by families of their own (owner, 2026-10-23,
   AIUE-159); one exception, `com.isnonog = 1` in the half slabs slab_fixlb2 and slab_fixrb2, whose half-space
   resets of the non-orthogonal stencil only it reaches (`rest_exclude` keeps the other families' entry; owner,
-  2026-11-30, T236), and in slab_fixlb1 and slab_fixrb1 (`iysptrx = 0`), whose X-point reset in `nonorthg` only it
-  reaches (owner, 2026-12-08, T389). `isoutwall`, `isch_sput` and `ipsputt_s` are EXCLUDED until their build-dependent results are fixed
+  2026-11-30, T236), and in slab_fixlb1 (`iysptrx = 0`), whose X-point reset in `nonorthg` only it
+  reaches (owner, 2026-12-08, T389; slab_fixrb1 is left out until T323, its `com.isnonog=1` failing `--noopt` at 5.03 x tol: owner, 2026-12-10). `isoutwall`, `isch_sput` and `ipsputt_s` are EXCLUDED until their build-dependent results are fixed
   (bug AIUE-195; owner, 2026-10-24, AIUE-99). `bbb.ziin` (the ion
   charge, integers only: `chkziin` in `allocate` and `ueinit` refuses any other) takes the `charge` rule, d+1 on the
   hydrogenic ion slots (`ziin > 0` among the first `com.nhsp`, read live), atoms and impurity charge states
