@@ -5,10 +5,11 @@ later with "Jacobian row = 0 for eqn iv = N", which names no input. Since T122, 
 refuses such a value with xerrab, naming the variable, the cell or species and the allowed values, wherever its
 equation is on; istglb/istgrb = 4 is refused for a gas without isupgon = 1 (no tg plate row then). One case per check,
 and one gated-off case per kind of gate (the equation off, an inertial gas, the limiter off, a core cell for a PF
-per-cell selector) that must run. Each case
-runs in a fresh process under a hard timeout (a Fortran loop never returns to Python): the family's input.py, the
-case's PRE settings, allocate, its value (a per-cell *ix array set alone needs ispfbcvsix or iswobcvsix = 1, else
-exmain's allocate copies the scalar over it, as in the yldot sets), then exmain from restart = 0 with ftol = 1e30.
+per-cell selector) that must run. A refusal's whole message is compared, so a wrong variable, index, value or list of
+allowed values fails (T418). Each case runs in a fresh process under a hard timeout (a Fortran loop never returns to
+Python): the family's input.py, the case's PRE settings, allocate, its value (a per-cell *ix array set alone needs
+ispfbcvsix or iswobcvsix = 1, else exmain's allocate copies the scalar over it, as in the yldot sets), then exmain
+from restart = 0 with ftol = 1e30.
 HOME in tmp_path (no .uedgerc.py), the synthetic rate files of tests/yldot/data.
 """
 import json
@@ -28,38 +29,42 @@ PER_CELL = {"istepfcix": "ispfbcvsix", "istipfcix": "ispfbcvsix", "iphibcwiix": 
             "istgpfcix": "ispfbcvsix", "istewcix": "iswobcvsix", "istiwcix": "iswobcvsix",
             "iphibcwoix": "iswobcvsix", "istgwcix": "iswobcvsix"}
 
-# (family, variable, index or None (numpy, 0-based), value, PRE settings {name: value}, expected message text or
-# None for a case that must run)
+# (family, variable, index or None (numpy, 0-based), value, PRE settings {name: value}, the whole message after
+# "Error in subroutine ueinit: " or None for a case that must run)
 CASES = [
     ("d_only", "istepfc", None, 7, {}, "istepfcix(ix) = 7 at ix = 0 is not a valid option; allowed: 0 to 4"),
     ("d_only", "istepfcix", (1,), 7, {}, "istepfcix(ix) = 7 at ix = 1 is not a valid option; allowed: 0 to 4"),
-    ("d_only", "istipfcix", (1,), -1, {}, "istipfcix(ix) = -1 at ix = 1"),
-    ("d_only", "istewcix", (1,), 5, {}, "istewcix(ix) = 5 at ix = 1"),
-    ("d_only", "istiwcix", (1,), 9, {}, "istiwcix(ix) = 9 at ix = 1"),
+    ("d_only", "istipfcix", (1,), -1, {}, "istipfcix(ix) = -1 at ix = 1 is not a valid option; allowed: 0 to 4"),
+    ("d_only", "istewcix", (1,), 5, {}, "istewcix(ix) = 5 at ix = 1 is not a valid option; allowed: 0 to 4"),
+    ("d_only", "istiwcix", (1,), 9, {}, "istiwcix(ix) = 9 at ix = 1 is not a valid option; allowed: 0 to 4"),
     ("d_only", "iphibcwiix", (1,), 2, {}, "iphibcwiix(ix) = 2 at ix = 1 is not a valid option; allowed: 0, 1, 3, 4"),
     ("d_only", "iphibcwo", None, 2, {}, "iphibcwoix(ix) = 2 at ix = 0 is not a valid option; allowed: 0, 1, 3, 4"),
-    ("d_only", "iphibcwoix", (1,), -1, {}, "iphibcwoix(ix) = -1 at ix = 1"),
+    ("d_only", "iphibcwoix", (1,), -1, {}, "iphibcwoix(ix) = -1 at ix = 1 is not a valid option; "
+                                          "allowed: 0, 1, 3, 4"),
     ("d_only", "ibctepl", None, 3, {}, "ibctepl = 3 is not a valid option; allowed: 0, 1, 2"),
-    ("d_only", "ibctipl", None, -1, {}, "ibctipl = -1"),
-    ("d_only", "ibctepr", None, 3, {}, "ibctepr = 3"),
-    ("d_only", "ibctipr", None, 3, {}, "ibctipr = 3"),
+    ("d_only", "ibctipl", None, -1, {}, "ibctipl = -1 is not a valid option; allowed: 0, 1, 2"),
+    ("d_only", "ibctepr", None, 3, {}, "ibctepr = 3 is not a valid option; allowed: 0, 1, 2"),
+    ("d_only", "ibctipr", None, 3, {}, "ibctipr = 3 is not a valid option; allowed: 0, 1, 2"),
     ("d_only", "ikapmod", None, 2, {}, "ikapmod = 2 is not a valid option; allowed: 0, 1"),
     ("d_only", "isfixlb", (0,), -1, {}, "isfixlb(jx) = -1 at jx = 1 is not a valid option; allowed: 0, 1, 2"),
-    ("d_only", "isfixrb", (0,), 3, {}, "isfixrb(jx) = 3 at jx = 1"),
+    ("d_only", "isfixrb", (0,), 3, {}, "isfixrb(jx) = 3 at jx = 1 is not a valid option; allowed: 0, 1, 2"),
     ("d_mols", "isngcore", (1,), 5, {}, "isngcore(igsp) = 5 at igsp = 2 is not a valid option; allowed: 0, 1, 3, 4"),
     ("d_mols_tg", "istglb", (1,), 4, {}, "istglb(igsp) = 4 at igsp = 2 is not a valid option; allowed: 0, 1, 3, 5, "
                                          "and 4 with isupgon(igsp) = 1"),
-    ("d_mols_tg", "istgrb", (1,), 4, {}, "istgrb(igsp) = 4 at igsp = 2"),
+    ("d_mols_tg", "istgrb", (1,), 4, {}, "istgrb(igsp) = 4 at igsp = 2 is not a valid option; allowed: 0, 1, 3, 5, "
+                                         "and 4 with isupgon(igsp) = 1"),
     ("d_mols_tg", "istgpfcix", (1, 0), 6, {}, "istgpfcix(ix,igsp) = 6 at ix, igsp = 1, 1 is not a valid option; "
                                               "allowed: 0 to 5"),
-    ("d_mols_tg", "istgpfc", (0,), -1, {}, "istgpfcix(ix,igsp) = -1 at ix, igsp = 0, 1"),
-    ("d_mols_tg", "istgwcix", (1, 1), -1, {}, "istgwcix(ix,igsp) = -1 at ix, igsp = 1, 2"),
+    ("d_mols_tg", "istgpfc", (0,), -1, {}, "istgpfcix(ix,igsp) = -1 at ix, igsp = 0, 1 is not a valid option; "
+                                          "allowed: 0 to 5"),
+    ("d_mols_tg", "istgwcix", (1, 1), -1, {}, "istgwcix(ix,igsp) = -1 at ix, igsp = 1, 2 is not a valid option; "
+                                              "allowed: 0 to 5"),
     ("limiter_d", "islbcn", None, 4, {}, "islbcn = 4 is not a valid option; allowed: 0, 1, 2, 3"),
     ("limiter_d", "islbcu", None, 7, {}, "islbcu = 7 is not a valid option; allowed: 0 to 6"),
-    ("limiter_d", "islbce", None, 3, {}, "islbce = 3"),
-    ("limiter_d", "islbci", None, 3, {}, "islbci = 3"),
-    ("limiter_d", "islbcp", None, 3, {}, "islbcp = 3"),
-    ("limiter_d", "islbcg", None, 3, {"isngon": 1}, "islbcg = 3"),
+    ("limiter_d", "islbce", None, 3, {}, "islbce = 3 is not a valid option; allowed: 0, 1, 2"),
+    ("limiter_d", "islbci", None, 3, {}, "islbci = 3 is not a valid option; allowed: 0, 1, 2"),
+    ("limiter_d", "islbcp", None, 3, {}, "islbcp = 3 is not a valid option; allowed: 0, 1, 2"),
+    ("limiter_d", "islbcg", None, 3, {"isngon": 1}, "islbcg = 3 is not a valid option; allowed: 0, 1, 2"),
     # gated off: the equation is off, the gas is inertial, no gas equation at the limiter, the limiter is off, a core
     # cell (d_only's isixcore = 1 at ix 3-6) for a PF per-cell selector (isnewpot = 0, so iphibcwiix too)
     ("d_only", "ibctepl", None, 3, {"isteon": 0}, None),
@@ -120,4 +125,4 @@ def test_bc_selector(tmp_path, family, name, idx, value, pre, text):
     else:
         assert p.returncode == 3, out[-2000:]
         line = next(x for x in p.stdout.splitlines() if x.startswith("REFUSED "))
-        assert "Error in subroutine ueinit: " in line and text in line, line
+        assert line == "REFUSED Error in subroutine ueinit: " + text

@@ -122,7 +122,7 @@ def test_the_owner_answers_leave_no_unknown_field(seed, data):
     changes, _ = data
     assert seed.unknown_list(changes) == []
     mr = {e["routines"][0]: e for e in changes["entries"] if e["kind"] == "model-removed"}
-    assert sorted(mr) == ["bbb.pandf1", "bbb.rundt"]
+    assert sorted(mr) == ["bbb.pandf1", "bbb.poteneq", "bbb.rundt", "ppp.Make2DChunks"]
     assert all(e["selected_by"] == [] and "owner T256" in e["source"] for e in mr.values())
     # the history's evidence against the neutral presumption (T256 neutral check)
     ism = [e for e in changes["entries"] if e.get("var") == "bbb.ismolcrm"]

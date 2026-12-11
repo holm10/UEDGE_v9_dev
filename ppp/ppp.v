@@ -155,11 +155,14 @@ SerialTime      real    /0./
 #OMPTotTimeBuild    real  /0./ # time to calculate elements of jacobian in jac_calc_omp
 
 ***** JacDebug:
-EvalDumpJac(FileName:string) subroutine # Dumps jacobian to file for further processing
+EvalDumpJac(FileName:string,neq:integer,yl:real,yldot00:real) subroutine # Dumps jacobian to file for further processing
+	# Evaluates the Jacobian serially and writes one line per entry: row, start of the row, column, value.
+	# Stores neq**2 entries: for small cases only
+	# in    FileName       file to write
+	# in    neq            number of equations
+	# inout yl(neq+2)      variables
+	# in    yldot00(neq+2) right-hand sides evaluated at yl
 
-
-***** Subs:
-Make2DChunks(i,j)                           subroutine
 
 ***** PandfCopies:
 up_cp(0:nx+1,0:ny+1,1:nisp)                    _real
