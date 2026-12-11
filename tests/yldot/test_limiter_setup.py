@@ -414,9 +414,13 @@ def run_pair(tmp_path, mode, iy_lims, islbcn=3, energy=2, own_y=False, family="d
 @pytest.mark.parametrize("isdtsfscal", [0, 1])
 def test_limiter_islbcn3_first_step(isdtsfscal, energy, tmp_path):
     """V11, V2 (i) and (iii): the T249 reproducer at iy_lims 9999 takes its first step (dtreal 1e-10, ftol 1e-5, the
-    deck's ILUT and default itermx) with islbcn = 3, at the default isdtsfscal = 0 and at 1, and with the energy
-    selectors at 2 (T249) and at 3 (T400)."""
-    r = run_pair(tmp_path, "step", 9999, energy=energy, isdtsfscal=isdtsfscal)
+    default itermx 30) with islbcn = 3, and with the energy selectors at 2 (T249) and at 3 (T400).
+
+    The preconditioner is the deck's ILUT. At the default isdtsfscal = 0 (V2 (i)) its drop tolerance is 1e-7 instead
+    of the deck's 1e-3 (owner, 2026-12-11; T400 spec 8.2): at 1e-3 the step fails from 5 (energy 2) and 7 (energy 3)
+    of 21 starts that differ by 1e-6, the stored one among the 7; at 1e-7 from none. isdtsfscal = 1 (V2 (iii)) keeps
+    the deck's."""
+    r = run_pair(tmp_path, "step", 9999, energy=energy, isdtsfscal=isdtsfscal, pre={} if isdtsfscal else {"tolilut": 1e-7})
     assert r["iterm"] == 1, r
 
 

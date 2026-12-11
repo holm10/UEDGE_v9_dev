@@ -1,13 +1,13 @@
 # T400: conservative merged-pair rows for the limiter pair's electron and ion energy (`islbce = 3`, `islbci = 3`)
 
-Tracker T400 (epic T107, batch B7). Written by `uedge-physics`; **revision 5, 2026-12-11, DRAFT: the owner
-has not accepted it. Revision 4 (2026-12-10) is the approved text**, and the code at df19580e follows revision 4.
-**Why revision 5:** review finding I1-B1. Revision 4 closes the limiter's tip face for the fluxes, but keeps the work
-and the viscous heating of the flow through that face. Revision 5 takes these out of the two merged rows (option B of
-`.claude/work/T107-B7/tip-terms-proposal.md`). Passages marked **[rev 5]** are new or changed. **[proposed, owner
-decides]** marks a changed criterion; the approved one stands beside it. Scope: `islbce` and
+Tracker T400 (epic T107, batch B7). Written by `uedge-physics`; **revision 5, adopted by the owner on 2026-12-11**
+(their answers are in 9).
+**Why revision 5:** review finding I1-B1. Revision 4 (2026-12-10) closes the limiter's tip face for the fluxes, but
+keeps the work and the viscous heating of the flow through that face. Revision 5 takes these out of the two merged rows
+(option B of the tip-terms proposal). Passages marked **[rev 5]** are new or changed. Section 8.2 lists the criteria
+that changed with it, what each one replaced, and which changes are loosenings. Scope: `islbce` and
 `islbci`. `islbcg = 3` is deferred to T419 (Appendix A), `islbcp` by the owner's choice Q8. This spec extends T249's
-`islbcn = 3` (`docs/physics_specs/T249-limiter-conservative-pair-bc.md`, revision 3, in the T107-B6 worktree) to the
+`islbcn = 3` (`docs/physics_specs/T249-limiter-conservative-pair-bc.md`, revision 3) to the
 pair's energy, and copies its tip-face rule and its time-term design.
 
 **Code base.** Line references are to batch B6 at 58718874 (T249's `islbcn = 3` and `set_dt_algebraic`), and for T122's
@@ -47,7 +47,8 @@ and it carries volume sources. The value-2 row ignores them, so the pair creates
   by up to 84 % and 99 % (8.1).
 
 **What is added [derived].** One new value, 3, of each selector. The `ix_lim` row becomes the energy balance of the
-pair as one control volume `V_p = vol(ix_lim) + vol(ix_lim+1)`, with its own time term and the tip face closed; the
+pair as one control volume `V_p = vol(ix_lim) + vol(ix_lim+1)`, with its own time term and the tip face closed (no
+flux through it and, **[rev 5]**, no work done at it); the
 `ix_lim+1` row stays value 2's copy row. In plasma quantities the electron row says (3.1):
 
 ```
@@ -164,7 +165,7 @@ tip row the pair's balance also loses that face's part of
 
 - the electrons' and ions' v·∇p, and the term that moves the ions' radial work from `resee` to `resei`;
 - the inertial atoms' v·∇p (`isupgon(1) = 1`);
-- the radial part of the viscous heating `wvh` (Q2).
+- the radial part of the viscous heating `wvh` (owner, Q2).
 
 3.1 gives them as W_e and W_i [W].
 
@@ -172,7 +173,8 @@ tip row the pair's balance also loses that face's part of
   −75.7 MW and the radial viscous heating +5.1 MW, in an ion row whose other terms sum to 0.6 MW. The guard atoms jump
   to 1e20 m⁻³ in that step and the flow is T249's fictitious 2.2e25 s⁻¹ (T249 2.5). The pair's `ti` falls from 94 eV
   to the 0.03 eV floor in 2.4e-6 s. With W_e and W_i removed the run reaches 1.60e-5 s, as with `islbce = islbci = 2`,
-  and then stops on T249's SOL-limiter mode.
+  and then stops as that run does: `te(0..4,2)`, the electron energy of the first open flux tube, leads both, and the
+  closed pair is quiet [review].
 - **Precedent** [code]. The symmetry plane `nxc` zeroes the flux and the velocity, so its work vanishes too
   (`bbb/pandf_plasma_continuity.m:1163-1173`); a half-slab cut does so for the gas
   (`bbb/pandf_gas_continuity.m:1790-1798`). The proposal found no balanced cell in UEDGE that keeps the work of a face
@@ -200,7 +202,7 @@ the same with the pair's own particle balance, `G_e = Σ zi·R_n/V_p` (3.1). So:
 **Regime of validity.** The same fluid model as the rest of UEDGE. Some volume terms (`wvh`, the pressure work) read the
 internal face through `upi(ix_lim)` and `up(ix_lim)`; they are the pair's real interior work and do not cancel.
 **[rev 5]** At the tip these stay in the rows: the φ·J face terms of the Joule
-heating (`jhswitch = 1`, default 0; accepted, Q-D; see Q4); the Monte-Carlo terms (`fegy_ue`,
+heating (`jhswitch = 1`, default 0; accepted, Q-D; its size today: T436); the Monte-Carlo terms (`fegy_ue`,
 `bbb/pandf_plasma_energy.m:564`; accepted, Q-J); the drift heating by the gas's radial velocities; and the source
 averaging of `ishosor` and `iseesorave` (default 0), which smooths every cell. The first two are revision 4's list; the
 others are added here. The drift heating is off by default and sits in three places:
@@ -252,7 +254,7 @@ dy        = wvh's radial derivative dupdy, by its isxpty and isvhyha cases      
 |---|---|---|
 | 0 (default) | ½·cvgp·vygp(c,iy,s)·gpiy(c,iy,s) | t_e(s) |
 | 1 | −½·vy(c,iy,s)·gpey(c,iy) | t_e(s) |
-| 2 | −½·vy(c,iy,s)·gpey(c,iy) | **0** (Q6) |
+| 2 | −½·vy(c,iy,s)·gpey(c,iy) | **0** (T437) |
 | any other | 0 | 0 |
 
 - **Where each term comes from** [code, checked line by line]. The two `vey` terms:
@@ -268,24 +270,26 @@ dy        = wvh's radial derivative dupdy, by its isxpty and isvhyha cases      
   never computed (`bbb/pandf_plasma_momentum.m:1510`) and is 0, so slot 2 adds nothing. `nisp = 1` stays supported
   (`nusp` is then 1, and slot 2 is read only under `isupgon(1) = 1`).
 - **`isgpye = 2`.** `calc_srcmod` sets t1 there, so `seec` holds it, but never assigns t2, so `seic` gets an undefined
-  value. Measured: −6.0219e3 W m⁻³ in four cells, the same at `isgpye` 2 and 3. That looks like a defect of its own.
-  W_e removes the part that is really there; W_i has no ion term, as there is no defined value to remove (Q6). For any
-  other value the code leaves t1 undefined as well, and nothing is removed.
-- **Choice 1, Q2 [owner].** All of the tip row's radial viscous heating goes, the bottom face's half included; wvh's
-  poloidal part (dx²) stays. Two reasons:
+  value. Measured: −6.0219e3 W m⁻³ in four cells, the same at `isgpye` 2 and 3. That looks like a defect of its own. W_e
+  removes the part that is really there; W_i has no ion term, as there is no defined value to remove (owner; T437). For
+  any other value the code leaves t1 undefined as well, and nothing is removed.
+- **Choice 1 (owner, 2026-12-11, Q2).** All of the tip row's radial viscous heating goes, the bottom face's half
+  included; wvh's poloidal part (dx²) stays. Two reasons:
   - The bottom half is small: at most 0.2 % (reproducer) or 1.3 % (limiter_d) of the row in the proposal, at most 0.1 %
     in the review's runs.
   - The atoms' `visy(ix,iy)` averages the cells ix, ix+1 at iy and iy+1 (`bbb/pandf_plasma_momentum.m:1548-1591`), so it
     reads the guard cells' density even for the bottom half. The ions' `visy` is cell-centred.
 
-  **An inconsistency, for the owner.** The proposal gives a third reason: the pair's velocities come from `islbcu`'s
-  conditions and not from a momentum balance. That applies just as much to the poloidal heating, which this draft
-  keeps. And the kept part is the large one: 4.6e4 W in limiter_d, more than the whole row (3.0e4 W), where the
-  radial part dropped is −45 W [review]. So this reason cannot support dropping one part and keeping the other.
-- **Choice 2, Q3 [owner].** The code multiplies the *lower* face's `gpey` by the *upper* face's `vey`
+  **An inconsistency, put to the owner with Q2.** The proposal gives a third reason: the pair's velocities come from
+  `islbcu`'s conditions and not from a momentum balance. That applies just as much to the poloidal heating, which is
+  kept. And the kept part is the large one: 4.6e4 W in limiter_d, more than the whole row (3.0e4 W), where the radial
+  part dropped is −45 W [review]. So this reason does not support dropping one part and keeping the other; the two
+  above do.
+- **Choice 2 (owner, 2026-12-11, Q3).** The code multiplies the *lower* face's `gpey` by the *upper* face's `vey`
   (`bbb/pandf_plasma_continuity.m:876-877`). W_e replaces that by the lower face's own work, vey(c,iy-1)·g(iy-1),
   because that face is open. `vey(c,iy)` is on cell c's upper face: the heat flux uses it there
-  (`bbb/pandf_plasma_energy.m:213-215`). With this choice the bottom face's flux and work have one velocity.
+  (`bbb/pandf_plasma_energy.m:213-215`). With this choice the bottom face's flux and work have one velocity. The code
+  line itself is T435.
 - **Not `wvh`, `seec` or `seic` themselves.** Every `pandf`, a local one included, zeroes these three arrays and refills
   only its own range, while `resee` and `resei` keep their values outside it. A row that reads them has wrong Jacobian
   entries (3.3, V18).
@@ -500,11 +504,11 @@ c ... too. Reads no seec, seic or wvh: each pandf zeroes them outside its range.
   ```
 
   - The conditions are one-line logical IFs, so that limiter_d's sets (tip row iy 4) should cover every statement
-    [derived; coverage not run]. Coverage counts such a line even when its condition is false, so it does not show that
+    [derived]. Coverage counts such a line even when its condition is false, so it does not show that
     the `isxpty` 0 and −1 forms ran; V5 (i) runs them (8.2). `zi(2)` sits in a nested IF, because Fortran's `.and.`
     need not short-circuit.
   - **Keep in sync.** It repeats formulas of `calc_srcmod` and of the `wvh` loop. The implementer adds a comment at both
-    places that points here. A fix of Q3, Q6 or T421 there changes this routine too.
+    places that points here. A fix of T435, T437 or T421 there changes this routine too.
   - **Jacobian locality** [probe]. It must not read `seec`, `seic` or `wvh` (3.1). With the form above, all 216 (60)
     local evaluations of limiter_d (the reproducer) leave the merged rows exactly at the full evaluation's value. A
     first form, and the proposal's own prototype, read `wvh`: the local `ti` row was then off by up to 79 %
@@ -623,14 +627,13 @@ again, and the refusal committed again. The check runs before the regeneration c
 references). The final code's own evidence is V1, V10, V15 and the coverage run at HEAD (V12). This is a departure
 from "built from HEAD" in `physics-change.md` (step 7), approved by the owner.
 
-**[rev 5] What option B does to the check.** It is a code change after the run, which `physics-change.md` allows with an
-unchanged declaration (Exit 3, outcome 1). Its commit goes before the refusal 88de58e3, which is not pushed, so the
-commits are reordered as above. Then, in this order: `serial_check`, `impact.py switch` on the new refusal's parent,
-coverage, the tests and the preview are run again. **Until then the regeneration dispatch is held:** all eight of 8.3's
-sets change. W_i moves `ti` (8,4) in the seven with `islbci = 3`, and W_e moves `te` (8,4) in the seven with
-`islbce = 3`.
+**[rev 5] What option B did to the check.** It is a code change after the first run, which `physics-change.md` allows with
+an unchanged declaration (Exit 3, outcome 1). Nothing was pushed, so the commits were reordered as above: the impact
+commit is d651f373 and the refusal, the last code commit, e8e2072f. `impact.py switch` on d651f373: exit 0 (trial,
+2026-12-11). The regeneration stores all eight of 8.3's sets with revision 5's rows: W_i moves `ti` (8,4) in the seven
+with `islbci = 3`, and W_e moves `te` (8,4) in the seven with `islbce = 3`.
 
-Why the declaration still holds [derived, probe; `impact.py` itself not run on the prototype]: only row (8,4) changes,
+Why the declaration still holds [derived, probe; and that run]: only row (8,4) changes,
 inside `Cells`; the flag differences at the base state equal the ones printed above, in both configurations, and are 0
 at `ishosor = 0`; the new routine writes no module array and only the merged rows read its result, so there is no
 coupled block.
@@ -753,7 +756,8 @@ shares this with the rows of today:
   derivative; a smooth floor in `convsr_vo1` would, for every row (Q-M). V16 checks the table on the built code.
 
 **Jacobian locality: inside the window [code, derived].** The rows read `resee`/`resei`, `resco` of both cells, the
-tip faces' fluxes those `res*` already contain, and `te`, `ti`, `ne`, `nit`, `ni` at `ix_lim`. `resee(c)` depends on
+tip faces' fluxes those `res*` already contain, and `te`, `ti`, `ne`, `nit`, `ni` at `ix_lim`; **[rev 5]** at the tip
+also what W_e and W_i read (3.1), which every local evaluation fills there (V18). `resee(c)` depends on
 columns `c-1..c+1` and rows `iy-1..iy+1`, as `resco(c)`; with `isnonog = 1` the non-orthogonal corner terms can reach
 `c-2` (`jacobian-locality.md`, catalogue 1). `bouncon` calls `limiter_patch` for xc in `ix_lim-2..ix_lim+3`, and `resee`
 and `resei` are computed on `xc-2..xc+1` (`bbb/pandf.m:224-225`), so every value a perturbed column can change is fresh,
@@ -764,7 +768,7 @@ interior `ti` row. limiter_d's stored default locality pattern is empty, so no n
 The time term's diagonal is −1/dtuse, as a differential row's; the divisions by `ne` and `n_i` are `rscalf`'s.
 Prototype: the first step takes 2 iterations (value 2: 10), 24 steps run without a failure, the steady solve takes 7
 (value 2: 14). At `iy_lims = 9999` the smallest singular values are the same in every mode (3.4e-3 apart from the
-core-potential mode). At `iy_lims = 2` every route stalls in the SOL limiter's atoms mode, as T249's does (8.1).
+core-potential mode). At `iy_lims = 2` no route gets through (8.1).
 
 **`ishosor = 1`** makes the full-RHS evaluation differ from the Jacobian's; the merged rows inherit this, as every
 interior row has it.
@@ -799,8 +803,10 @@ others 2; e3 = `islbcn` 3 with the merged rows; e3a = e3 without the time term (
 
 - e3 and e3a reach the same steady state (`te` 1.4e-5, `ti` 2.6e-5 relative). e2 and e3 differ by up to 84 % in `te` and
   99 % in `ti`.
-- At `iy_lims = 2` e2 and e3 both stall on the SOL limiter's atoms mode, as T249's own runs do; the merged energy rows
-  neither cause nor cure it. Acceptance there stays the owner's T249 question.
+- At `iy_lims = 2` e2 and e3 both stall. Corrected after the review of the built code (2026-12-11): e3 here has revision
+  2's rows, which stall first because of the tip's work (2.4). Revision 5's rows and value 2 both end at 1.60e-5 s,
+  shrink the step alike, and are led by `te(0..4,2)`, the electron energy of the first open flux tube (not by the
+  atoms). Acceptance there stays the owner's T249 question.
 
 ### 8.2 Acceptance criteria and tests (implementation stage)
 
@@ -811,23 +817,23 @@ selectors set after `allocate`; "all three" means `islbcn = islbce = islbci = 3`
 | ID | Test | Acceptance |
 |---|---|---|
 | V1 | Guards off: `serial_check.py` and the yldot PR tier | `RESULT: AGREE`. After 8.3's edits `test_inventory` reports the new sets `missing:` and the changed `=other` reasons until the release. Nothing else fails |
-| V2 | Reproducer, `iy_lims` 9999, all three, deck defaults, dtreal 1e-10, ftol 1e-5, one `exmain` | (i) `iterm 1` at itermx 30 (prototype 2 iterations). (ii) The merged rows' `sfscal` equals, to 1e-12 relative, the one at the same state with `dtreal = 1e20`; every other row's is the same in both. (iii) With `isdtsfscal = 1`: `iterm 1` |
+| V2 | Reproducer, `iy_lims` 9999, all three, deck defaults, dtreal 1e-10, ftol 1e-5, one `exmain` | (i) `iterm 1` at itermx 30, for `islbce = islbci` = 2 and 3, **with `bbb.tolilut = 1e-7`** [rev 5] (prototype 2 iterations). (ii) The merged rows' `sfscal` equals, to 1e-12 relative, the one at the same state with `dtreal = 1e20`; every other row's is the same in both. (iii) With `isdtsfscal = 1` and the deck's `tolilut`: `iterm 1` |
 | V3 | Reproducer, `iy_lims` 2, all three | itermx 100: `iterm 1` *assumed* (prototype 47 iterations, as with value 2). Reported, not judged, beyond that |
-| V4 | `UeRun().converge` (rundt) from dtreal 1e-10 to t_stop 1e-3, `iy_lims` 9999, all three | rundt reaches t_stop (time-step cuts allowed and reported). Then a steady solve (dtreal 1e20) converges |
-| V5 | Conservation | (i) **The rows.** At a state with `ylodt ≠ yl` (dtreal 1e-6): the merged rows equal an independent Python recomputation of 3.1 from the plasma arrays, `ylodt` and `dtuse`, to 1e-12 of the row's largest term, on limiter_d and the reproducer, for `isflxvar` 0, 1, 2, `isrscalf` 0, 1 and `isupgon(1)` 0, 1; once more on limiter_d with diffusive atoms, set before `allocate` (`isupgon(1) = 0`, `isngon(1) = 1`, `cngtgx(1) = 1`, `ineudif` 2 and 3), which covers `R_g`; start from `round4/rows_r4.py`. (ii) **The pair's discrete balance, built independently.** On every converged step of V4 and at its steady state, per iy, assemble `R_e` from `feex(il-1) − feex(il+1)`, the radial faces (the top one left out at the tip row) and the volume terms read from their arrays (not the `resee` sum), and `V_p·G_e` likewise from `fnix`, `fniy` and the particle sources. Check 2.4's relation: `isflxvar = 0`: `R_e = 1.5·te¹·V_p·G_e + 1.5·ne¹·V_p·(te¹ − te⁰)/dt`; `isflxvar = 1`: `R_e = 1.5·V_p·(ne¹te¹ − ne⁰te⁰)/dt`. Tolerance: the converged row's residual in W, `\|yldot(iv)\|·ne¹·ennorm·V_p/nnorm` (`·ennorm·V_p` for `isflxvar = 1`), plus 1e-10 of the largest term. Likewise for `ti`. Report, not judge, the `isflxvar = 0` defect `R_e − ΔE_p/dt`, which must equal `1.5·V_p·Δn·ΔT/dt`. Negative control: the relation fails with `islbce = islbci = 2` (prototype: 56-132 % of the largest term). (iii) **Nothing reads the module `yl`.** Call `bbb.pandf(-1, -1, neq, 0., y2, yldot)` with a separate array `y2` (1.01 times `yl` on the `te` and `ti` rows, flag −1) while `bbb.yl` keeps `yl`: the merged rows equal (i)'s recomputation at `y2` |
-| V6 | Jacobian | `jac_calc` (via `bbb.jaccapture`) against a centred difference of `pandf(-1,-1)` with the time terms, reproducer at `iy_lims` 9999 and 2: largest scaled difference ≤ 1e-3 of the row maximum, apart from catalogue-1 entries that interior rows show as well. The locality patterns stored for 8.3's sets: no entry above `m_loc` = 100 |
+| V4 | `UeRun().converge` (rundt) from dtreal 1e-10 to t_stop 1e-3, all three, **the deck's ILUT with `bbb.tolilut = 1e-7`, at `iy_lims` 9999 (itermx 30) and 4 (itermx 100)** [rev 5]. The itermx is the first step's: `converge` then sets its own 7 | rundt reaches t_stop (time-step cuts allowed and reported). Then a steady solve (dtreal 1e20) converges |
+| V5 | Conservation | (i) **The rows.** At a state with `ylodt ≠ yl` (dtreal 1e-6): the merged rows equal an independent Python recomputation of 3.1 from the plasma arrays, `ylodt` and `dtuse`, to 1e-12 of the row's largest term, on limiter_d and the reproducer, for `isflxvar` 0, 1, 2, `isrscalf` 0, 1 and `isupgon(1)` 0, 1; once more on limiter_d with diffusive atoms, set before `allocate` (`isupgon(1) = 0`, `isngon(1) = 1`, `cngtgx(1) = 1`, `ineudif` 2 and 3), which covers `R_g`; start from `round4/rows_r4.py`. (ii) **The pair's discrete balance, built independently.** On every converged step of V4 and at its steady state, per iy, assemble `R_e` from `feex(il-1) − feex(il+1)`, the radial faces (the top one left out at the tip row) and the volume terms read from their arrays (not the `resee` sum), and `V_p·G_e` likewise from `fnix`, `fniy` and the particle sources. Check 2.4's relation: `isflxvar = 0`: `R_e = 1.5·te¹·V_p·G_e + 1.5·ne¹·V_p·(te¹ − te⁰)/dt`; `isflxvar = 1`: `R_e = 1.5·V_p·(ne¹te¹ − ne⁰te⁰)/dt`. Tolerance: the converged row's residual in W, `\|yldot(iv)\|·ne¹·ennorm·V_p/nnorm` (`·ennorm·V_p` for `isflxvar = 1`), plus 1e-10 of the largest term, **plus 2·ε·1.5·n·T·V_p/dtuse** (not at the steady state) [rev 5; ε and n below]. **In the tip row `seec`, `seic` and `wvh` are replaced by the open-face sums below** [rev 5]. Likewise for `ti`. Report, not judge, the `isflxvar = 0` defect `R_e − ΔE_p/dt`, which must equal `1.5·V_p·Δn·ΔT/dt`. Negative control: the relation fails with `islbce = islbci = 2` (prototype: 56-132 % of the largest term). (iii) **Nothing reads the module `yl`.** Call `bbb.pandf(-1, -1, neq, 0., y2, yldot)` with a separate array `y2` (1.01 times `yl` on the `te` and `ti` rows, flag −1) while `bbb.yl` keeps `yl`: the merged rows equal (i)'s recomputation at `y2` |
+| V6 | Jacobian | `jac_calc` (via `bbb.jaccapture`) against a centred difference of `pandf(-1,-1)` with the time terms, reproducer at `iy_lims` 9999, 4 [rev 5] and 2: largest scaled difference ≤ 1e-3 of the row maximum, apart from catalogue-1 entries that interior rows show as well. The locality patterns stored for 8.3's sets: no entry above `m_loc` = 100 |
 | V7 | Conditioning | Reproducer, dt 1e-10, `iy_lims` 9999: smallest singular value apart from the core-potential mode ≥ 1e-3 (prototype 3.4e-3). \|S dx\| does not grow as 1/dt from 1e-10 to 1e-6 |
 | V8 | `isbcwdt` | At a state above the `temin` floor with `ylodt ≠ yl` and the copy rows holding in `ylodt`, dtreal 1e-6, `model_dt` 0 and 1, `isyloext = 0`: each merged row and its `dtuse` are the same with `isbcwdt` 0 and 1, to round-off |
 | V9 | OpenMP | Reproducer, all three, 4 threads, `ppp.CheckJac = 1` and `ppp.CheckPandf1 = 1`, `OMPJacMinChunkLen` small: no mismatch beyond the known C2 round-off. `CheckJac` also fails if a row reads the module `yl`: the OpenMP Jacobian perturbs per-thread copies. Then once with `ppp.Nxchunks` chosen so that a chunk ends at `ix_lim`, `CheckPandf1` only: reported, not judged (T415) |
-| V10 | yldot sets (8.3) | Stored by B7's regeneration, all SENSITIVE: `te[1] core` moves in each set with `islbce = 3`, `ti[1] core` in each with `islbci = 3`, besides `islbcn = 3`'s `ni` rows |
+| V10 | yldot sets (8.3) | Stored by B7's regeneration, all **SENSITIVE or EQSET** [rev 5]: `te[1] core` moves in each set with `islbce = 3`, `ti[1] core` in each with `islbci = 3`, besides `islbcn = 3`'s `ni` rows |
 | V11 | Regression test | `tests/yldot/test_limiter_setup.py`: the reproducer at `iy_lims` 9999, all three: V2 (i) and (ii), V5 (iii), V8 and V14 |
 | V12 | Impact and coverage | `impact.py switch --declaration <spec> --variants all` on the impact commit, the parent of the refusal commit (6): exit 0. `impact.py coverage` at HEAD, after the regeneration: exit 0. At HEAD the guard-on passes stop in `ueinit`, so the counts come from 8.3's stored sets: the tip statements (iy 4), the rescaled and the plain form, both `isupgon(1)` forms, the time term and the `isbcwdt = 1` path. `set_dt_algebraic`'s new statements run in the harness's exmain. (CI's coverage check exits 3 until the regeneration is on the branch.) T400 changes no statement of `get_fnrm` |
-| V13 | Tip face closed | At `iy_lims` 2 and in limiter_d (iy 4): the merged rows at `iy_lims-1` have no Jacobian entry above 1e-6 of the row's largest in the columns of `(ix_lim..ix_lim+1, iy_lims)`. Where the non-orthogonal stencil gives a larger real coupling (T249 measured 1.1e-4 for ions), report it with its source rather than fail |
+| V13 | Tip face closed | **At dtreal 1e-6** [rev 5], at `iy_lims` 2: the merged rows at `iy_lims-1` have no Jacobian entry above 1e-6 of the row's largest in the columns of `(ix_lim..ix_lim+1, iy_lims)`. **In limiter_d (iy 4) the same entries are reported, not judged** [rev 5]. Where the non-orthogonal stencil gives a larger real coupling (T249 measured 1.1e-4 for ions), report it with its source rather than fail |
 | V14 | Step rule | After exmain (nksol, `isbcwdt = 0`, dtreal 1e-6, `model_dt = 0`) on the reproducer at `iy_lims` 9999 and 2, and after `get_fnrm(1e-4)` on `tests/yldot/test_get_fnrm_timestep.py`'s annulus: for each selector at 3 its merged rows' `dtuse` is `dtreal` (`dtreal_try`); every other algebraic row's, the copies included, is 1e20. With all selectors at 2, everything is as today |
 | V15 | The refusal (3.4) | The cases below, in `tests/yldot/test_bc_selectors.py` |
 | V16 | The `temin` floor (7) | Reproducer, `jaccapture` at a state whose `yl` is half the floor in `te`, then `ti`, at iy 2, in `ix_lim`, then in both cells: the zero rows and columns with `islbce = islbci = 3` are those with 2. Seconds to run; no exmain |
 
-**[rev 5] New tests.** Both belong in `tests/yldot/test_limiter_setup.py` (V11), as new modes of `PAIR_DECK`.
+**[rev 5] New tests.** Both are in `tests/yldot/test_limiter_setup.py` (V11), as modes of `PAIR_DECK`.
 
 **V17, a closed tip.** The merged `te` and `ti` rows at `iy_lims-1` must not depend on the state above the tip.
 
@@ -846,7 +852,7 @@ selectors set after `allocate`; "all three" means `islbcn = islbce = islbci = 3`
 Measured on limiter_d too (`iy_lims` 5, atoms × 10); there it is reported, not a test, because the closed `te` flux
 hardly changes.
 
-| \|Δrow\|/S | `te` today | `te` rev 5 | `ti` today | `ti` rev 5 |
+| \|Δrow\|/S | `te` rev 4 | `te` rev 5 | `ti` rev 4 | `ti` rev 5 |
 |---|---|---|---|---|
 | **The test** (reproducer, `iy_lims` 2) | 1.45e-1 | 0 | 1.91e2 | 9.9e-14 |
 | The same with `isgpye = 1` | 4.39e-1 | 0 | 1.92e2 | 1.7e-13 |
@@ -854,7 +860,7 @@ hardly changes.
 | with `iy_lims` 4 | 6.4e-2 | 1.1e-16 | 1.18e2 | 1.8e-13 |
 | limiter_d | 2.6e-5 | 8.8e-16 | 1.09e-1 | 2.5e-16 |
 
-So the limit is 1000 times the new rows' error, and today's rows fail the test by 1e9 or more. The closed flux changes
+So the limit is 1000 times the new rows' error, and revision 4's rows fail the test by 1e9 or more. The closed flux changes
 by 1.6·S (`te`) and 920·S (`ti`). `oldseec = 1` and `isgpye = 2` pass as well.
 
 **V18, the local evaluation.** limiter_d's deck and state with all three selectors at 3 (`iy_lims` 5), `dtreal` 1e-6,
@@ -883,11 +889,10 @@ the reproducer gives 1.7e-9, `ti` (4,3) against the atoms' `ni` at (2,4): two ce
 | V17 | Too little removed: a row that still depends on the state above the tip | Too much removed: the bottom face's work, the poloidal heating, or any other term that reads nothing above the tip. Q3's choice of velocity. A missing or wrong sin θ term: `isnonog = 0` makes sin θ = 0. A wrong weight, where the weight is 1 in the deck |
 | V18 | A row that reads what a local evaluation zeroes or leaves stale | Any wrong W that the full and the local evaluation compute alike |
 
-**What catches both directions: `test_limiter_energy3_rows`** (`tests/yldot/test_limiter_setup.py:271`), V5 (i) in the
-suite. It compares each merged row with a Python recomputation, `energy_row`, so removing too much fails as removing too
-little does. `energy_row` still holds revision 4's formula. **So under revision 5 the test's four `iy_lims` 2 cases
-(`model_dt` 0 and 1, `own_y` off and on) go red until it is changed**, and V1's "nothing else fails" holds only after
-that. The review measured 1957 in the `te` row against a limit of 1e-6. The change:
+**What catches both directions: `test_limiter_energy3_rows`**, V5 (i) in the suite
+(`tests/yldot/test_limiter_setup.py`). It compares each merged row with a Python recomputation, `energy_row`, so removing
+too much fails as removing too little does. With revision 4's formula its `iy_lims` 2 cases fail on revision 5's rows
+(the review measured 1957 in the `te` row against a limit of 1e-6), so it was changed:
 
 1. In the tip row, `energy_row` subtracts W_e (`te`) or W_i (`ti`) from its pair sum `r`, and includes |W|·`fs` in
    `scale`.
@@ -898,26 +903,27 @@ that. The review measured 1957 in the `te` row against a limit of 1e-6. The chan
 3. The sin θ term is included, and the deck's `isnonog = 1` stays, so θ is not 0.
 4. The test must bite, as it already requires of the time term: in the tip row W_e, W_i and W_i's sin θ part are each
    above 1000 times the tolerance. W_e is −2.1e5 W and W_i −3.4e5 W there, against a tolerance of about 1e-4 W
-   [derived from the probe's `out/rows.txt`]; the sin θ part alone was not measured.
+   [derived from the probe's `out/rows.txt`].
 5. Three more cases at `iy_lims` 2 (`model_dt` 0, `own_y` off): `cftiexclg` 0.5, `fluxfacy` 0.7 and `cfvisy` 0.6
    together; `isxpty` 0; and `isxpty` −1, as in V5 (i) below.
 
-None of this has been run. It recomputes 3.1, so it cannot see an error in 3.1 itself; V5 (ii) at the tip can.
+It recomputes 3.1, so it cannot see an error in 3.1 itself. V5 (ii) at the tip can, but it is a probe, not a test of
+the suite (review I2-m3); the review read 3.1 against the code's lines and found no difference.
 
-**[rev 5] V5's companions.** The approved V5 stays as it is in the table; at the tip row it reads as follows.
+**[rev 5] V5 at the tip row.**
 
 - **(i), the rows.** The recomputation of 3.1 includes W_e and W_i, built in Python from the velocities, gradients,
   viscosity and metric factors (not from the Fortran routine's output), at the approved 1e-12 of the largest term (the
   W's included in "largest"). Cases: the approved `isflxvar` × `isrscalf` × `isupgon(1)`, and at the defaults one at a
   time `isgpye` 1 and 2; `isgpye` 1 with `isupgon(1)` 0; `oldseec` 1; `cvgp` 0; `cvgp` 0 with `isgpye` 1; `cfvgpx(2)`
   0; `cfvgpy(1)`, `cfvgpy(2)`, `cfvcsy(2)` 0.5; `isvhyha` 1; and limiter_d's diffusive atoms. Measured: ≤ 1.8e-16 in
-  all 48 × 2 rows; today's rows fail in all but `te` at `cvgp = 0`, `isgpye = 0` (W_e = 0 there).
-  **Added after the review (S5-m5), not run yet:** `cftiexclg`, `fluxfacy` and `cfvisy` 0.5, one at a time, since a wrong
+  all 48 × 2 rows; revision 4's rows fail in all but `te` at `cvgp = 0`, `isgpye = 0` (W_e = 0 there).
+  **Added after the review (S5-m5):** `cftiexclg`, `fluxfacy` and `cfvisy` 0.5, one at a time, since a wrong
   weight passes where it is 1; and `isxpty` 0 and −1 at the two tip cells, set by hand after `exmain` (the geometry
   fills it, `bbb/geometry.m:1675-1713`), since no case so far reaches those forms [review].
-- **(ii), the pair's discrete balance.** As approved, (ii) takes `seec`, `seic` and `wvh` as given. So it passes
-  today's tip rows, whatever those arrays hold (I1-M2), and fails revision 5's at every step. Proposed [owner
-  decides]: at the tip row only, replace the three arrays in each cell c by the sum over its open faces, for the
+- **(ii), the pair's discrete balance.** As approved in revision 4, (ii) takes `seec`, `seic` and `wvh` as given. So it
+  passes revision 4's tip rows, whatever those arrays hold (I1-M2), and fails revision 5's at every step. Instead (owner,
+  2026-12-11): at the tip row only, replace the three arrays in each cell c by the sum over its open faces, for the
   deck's switches (`isgpye` 0, `oldseec` 0, `isupgon(1)` 1), with X(f, n) = ave(gx(c), gx(n))·gpix(f,s)/gxf(f), cm =
   ixm1(c), cp = ixp1(c):
 
@@ -933,28 +939,29 @@ None of this has been run. It recomputes 3.1, so it cannot see an error in 3.1 i
   wvh  → its poloidal part: cfvcsx·cfvisx·cos θ·visx·dx²
   ```
 
-  Measured (banded, `itermx` 100), tip rows outside the tolerance (approved, plus the round-off term below):
+  Measured in the trial (banded, `itermx` 100), tip rows outside the tolerance (with the round-off term):
 
-  | Run | Rows, `te` and `ti` each | Rev 5 | Today |
+  | Run | Rows, `te` and `ti` each | Rev 5 | Rev 4 |
   |---|---|---|---|
-  | `iy_lims` 2 | 81 (rev 5), 62 (today) | 0, 0 | 62, 62; least error/tolerance 9.3 (`te`), 7.6e4 (`ti`) |
+  | `iy_lims` 2 | 81 (rev 5), 62 (rev 4) | 0, 0 | 62, 62; least error/tolerance 9.3 (`te`), 7.6e4 (`ti`) |
   | `iy_lims` 4 | 74 | 0, 0 | 74, 74; least 4.9e2, 12 |
 
-**[rev 5] Criteria proposed, owner decides.** The table above holds the approved text. **Until the owner decides,
-the approved text rules and the red test, `test_limiter_islbcn3_first_step[0-3]`, stays red**.
+**[rev 5] Criteria that changed (owner, 2026-12-11).** The table at the head of 8.2 holds the criteria in force; this one
+says what each replaced and why. **V2 (i)'s and V4's solver setting and V5 (ii)'s round-off allowance were chosen after
+the data:** the runs had failed the approved criterion, and the criterion was then changed. The others were not fitted
+to results.
 
-The fourth column says whether the change loosens the criterion, and whether it was fitted to results (the review's
-judgement; the review would accept them all).
-
-| ID | Approved (revision 4) | Proposed | A loosening? | Reason and measurement |
+| ID | Approved in revision 4 | Now | A loosening? | Reason and measurement |
 |---|---|---|---|---|
-| V2 (i) | Deck defaults (ILUT), dtreal 1e-10: "`iterm 1` at itermx 30" | `premeth = 'banded'`, itermx 30: `iterm 1` within 15 iterations for `islbce = islbci` = 2, and within 5 for 3. ILUT with `isdtsfscal` 0 is reported, not judged; (iii), ILUT with `isdtsfscal = 1`, stays | **Yes, and fitted to results:** the test fails with the deck's solver, so the solver is changed. A user with ILUT at dtreal 1e-10 will still fail | The failure is the preconditioner's: ILUT fails from 4 of 7 starts, banded takes 10 (value 2) and 3 (value 3) iterations, ILUT with `isdtsfscal = 1` takes 2 [the proposal and the review; not measured again]. Not itermx 60: that count is chance |
-| V4 | rundt to 1e-3 s at `iy_lims` 9999, then the steady solve; no solver named | The same with `premeth = 'banded'`; and once more at `iy_lims` 4 with itermx 100 | **Banded: yes, the same loosening** as V2 (i). `iy_lims` 4: no, an addition, but revision 4's rows pass it too | Rev 5 at 9999 (itermx 30): 74 exmain, 0 failed, steady solve in 6 iterations. At 4 (a tip without a gradient): 74, 0 failed, 8 iterations (today 25; 2/2 fails there). At 2 no form reaches 1e-3 s: rev 5 1.60e-5 s, 2/2 the same, today 2.44e-6 s |
-| V5 (ii) tolerance | "the converged row's residual in W … plus 1e-10 of the largest term" | The same plus 2·ε·1.5·n·T·V_p/dtuse, ε = 2.22e-16, n = ne or nit + cftiexclg·ni(,,2); not at the steady state | **Yes.** Round-off justifies the term, but the factor 2 was chosen after the data (worst case 0.81) | I1-m3: the time term is a difference of two contents, rounded to about ε each. At 9999, 8 of 592 rows exceed the approved tolerance, by at most 0.32 of ε·content/dt; at the tips of `iy_lims` 2 and 4 15 of 310 (each `te` or `ti`), by at most 0.81. The factor 2 leaves a margin of 2.5 |
-| V5 (ii) tip | `seec`, `seic`, `wvh` "read from their arrays" | The open-face sums above | No: a tightening | I1-M2 |
-| V6 | Reproducer at `iy_lims` 9999 and 2 | And at 4 | No: a tightening | `iy_lims` 2 cannot see the `wvh` fault (9.5e3 of the row maximum at 4). Rev 5: merged rows ≤ 9.5e-7 at 2, 4 and 9999 |
-| V10 | "all SENSITIVE" | "SENSITIVE or EQSET"; the rows must still move | One more verdict passes, but it is not fitted: it removes a contradiction between V10 and 8.3 | I1-m2: `-isupgon0` and `-diffgas` change the equation set (8.3 prescribes it), so the harness must call them EQSET; they are stored and compared all the same |
-| V13 | No dt named | At dtreal 1e-6. **It then judges `iy_lims` 2 only;** in limiter_d it reports | Tighter at `iy_lims` 2; in limiter_d it can no longer fail | At 1e-10 the 1/dt diagonal hides the coupling. `iy_lims` 2, rev 5: `te` 1.8e-8, `ti` 1.2e-7. **limiter_d, rev 5: `ti` (8,4) 6.8e-2 against the limit 1e-6** [review] (revision 4: 7.7e-2); `te` 9.1e-7. The 6.8e-2 comes from the open faces: their non-orthogonal stencil reads the cells above the tip, and V17's check with `isnonog = 0` gives 2.5e-16 in limiter_d. The approved text has V13 report such a coupling rather than fail. (`iy_lims` 4, not in V13: `te` 1.2e-7, `ti` 2.6e-6, the same cause [inferred]; today 4.1e-5 and 1.1e-4) |
+| V2 (i) | The deck's defaults (ILUT, `tolilut` 1e-3), dtreal 1e-10: `iterm 1` at itermx 30 | `tolilut` 1e-7; otherwise as approved, and for `islbce = islbci` = 2 as well as 3. (iii), `isdtsfscal = 1`, keeps the deck's `tolilut` | **Yes, and chosen after the data:** the test failed at the deck's setting (`iterm 4`, 30 iterations). A user with the deck's ILUT at dtreal 1e-10 can still fail | The failure is the preconditioner's: banded takes 3 iterations, and ILUT with `isdtsfscal = 1` takes 2. Over 21 starts that differ by 1e-6, the deck's 1e-3 passes 14 (value 3) and 16 (value 2); 1e-7 passes all, in 3 and 10 iterations. Below 1e-3 it is not monotonic (value 2 passes 7 of 21 at 1e-6, 20 at 3e-7); at 2e-7 and below none of the tested values fails. The fill is not the limit: `lfililut` up to 400 changes nothing, nor does `lenpfac` up to 200 (the deck's 60 is below the 9·`numvar` = 63 that the code uses at least) |
+| V4 | rundt to 1e-3 s at `iy_lims` 9999, then the steady solve; no solver named | ILUT with `tolilut` 1e-7, at 9999 (itermx 30), and once more at `iy_lims` 4 (itermx 100) | **`tolilut`: yes, as V2 (i).** `iy_lims` 4: no, an addition, but revision 4's rows pass it too, so it does not guard the tip | With the deck's ILUT the run stops at its first step. With 1e-7, on these rows: 74 exmain, 0 failed at 9999 and at 4; steady solve in 6 and 8 iterations. At `iy_lims` 2 no form reaches 1e-3 s: rev 5 1.60e-5 s, value 2 the same, rev 4 2.44e-6 s |
+| V5 (ii) tolerance | The converged row's residual in W plus 1e-10 of the largest term | The same plus 2·ε·1.5·n·T·V_p/dtuse, ε = 2.22e-16, n = ne or nit + cftiexclg·ni(,,2); not at the steady state | **Yes, and its factor was chosen after the data** | I1-m3: the time term is a difference of two contents, each rounded to about ε. Excess over the approved tolerance, in units of ε·content/dt: at most 0.81 in the trial (banded; `iy_lims` 2, 4, 9999), when the factor was chosen; at most 1.00 in V4's runs with `tolilut` 1e-7 (7 of 592 rows at 9999, 8 of 444 at 4). So the factor 2 leaves a margin of 2 |
+| V5 (ii) tip | `seec`, `seic`, `wvh` read from their arrays | The open-face sums above | No: a tightening | I1-M2. For the deck's switches only |
+| V6 | `iy_lims` 9999 and 2 | And 4 | No: a tightening | `iy_lims` 2 cannot see the `wvh` fault (9.5e3 of the row maximum at 4). Rev 5: merged rows ≤ 9.5e-7 at 2, 4 and 9999 |
+| V10 | All SENSITIVE | SENSITIVE or EQSET; the rows must still move | One more verdict passes, but it is not fitted: it removes a contradiction between V10 and 8.3 | I1-m2: `-isupgon0` and `-diffgas` change the equation set (8.3 prescribes it), so the harness must call them EQSET; they are stored and compared all the same |
+| V13 | No dt named; limiter_d judged too | dtreal 1e-6; `iy_lims` 2 is judged, limiter_d reported | Tighter at `iy_lims` 2; in limiter_d it can no longer fail | At 1e-10 the 1/dt diagonal hides the coupling. `iy_lims` 2, rev 5: `te` 1.8e-8, `ti` 1.2e-7. **limiter_d, rev 5: `ti` (8,4) 6.8e-2 against 1e-6** [review] (revision 4: 7.7e-2); `te` 9.1e-7. The 6.8e-2 comes from the open faces: their non-orthogonal stencil reads the cells above the tip, and V17's check with `isnonog = 0` gives 2.5e-16 in limiter_d. (`iy_lims` 4, not in V13: `te` 1.2e-7, `ti` 2.6e-6, the same cause [inferred]) |
+
+An earlier draft proposed the banded preconditioner for V2 (i) and V4; the owner kept the deck's ILUT instead.
 
 **V15's cases**, added to `CASES` of `tests/yldot/test_bc_selectors.py` (B3), all in its format (family, selector,
 value, settings before `allocate`, expected text):
@@ -967,8 +974,9 @@ value, settings before `allocate`, expected text):
 | limiter_d, `islbce` 3, `islbcn` 3; limiter_d, `islbci` 3, `islbcn` 3; limiter_d, `islbci` 3, `islbcn` 3 and `islbce` 3 | Runs: each alone, and both |
 | limiter_d, `islbce` 3, `isteon` 0; limiter_d, `islbci` 3, `istion` 0; d_only, `islbce` 3 | Runs: the equation, or the limiter, is off |
 
-And one new test in the same file: limiter_d with all three selectors at 3 runs; then, in the same process with
-`restart = 1`, `islbcn = 2` stops the next `exmain` with the same text; then `islbcn = 3` runs again.
+And one test in the same file, `test_limiter_energy3_restart`: limiter_d with all three selectors at 3 runs; then, in
+the same process with `restart = 1`, `islbcn = 2` stops the next `exmain` with the same text; then `islbcn = 3` runs
+again.
 
 ### 8.3 yldot test plan
 
@@ -981,7 +989,7 @@ And one new test in the same file: limiter_d with all three selectors at 3 runs;
 
 | Set | Assigns besides `islbcn = 3` | Config | Reaches |
 |---|---|---|---|
-| `set:limiter-pair3` | `islbce`, `islbci` = 3 | steady | Both rows, rescaled form, tip row |
+| `set:limiter-pair3` | `islbce`, `islbci` = 3 | steady | Both rows, rescaled form, tip row (`limiter_tip_work`, in every set) |
 | `set:limiter-pair3-te` | `islbce` = 3 | steady | The `te` row alone |
 | `set:limiter-pair3-ti` | `islbci` = 3 | steady | The `ti` row alone |
 | `set:limiter-pair3-dt` | `islbce`, `islbci` = 3 | timestep | The time term |
@@ -1000,10 +1008,11 @@ And one new test in the same file: limiter_d with all three selectors at 3 runs;
 
 ### 8.4 Documentation on the branch
 
-- `boundary-conditions.md` (`AI-layer: code-facts`): in the limiter bullet, after T249's `islbcn = 3` entry, value 3 of
-  `islbce` and `islbci` (the merged pair's energy rows, their time term and the closed tip face, `jhswitch = 1`'s Joule
-  term kept); in "Values outside an option list", their range 0-3 with 3 refused unless `islbcn = 3`; in the time-term
-  paragraph, `set_dt_algebraic`'s two new exceptions. `physics-models.md`: the row of section 1.
+- `boundary-conditions.md` (`AI-layer: code-facts`): in the limiter bullet, after T249's `islbcn = 3` entry, value 3
+  of `islbce` and `islbci` (the merged pair's energy rows, their time term and the closed tip face, whose work and
+  radial viscous heating `limiter_tip_work` takes out; `jhswitch = 1`'s Joule term kept); in "Values outside an option
+  list", their range 0-3 with 3 refused unless `islbcn = 3`; in the time-term paragraph, `set_dt_algebraic`'s two new
+  exceptions. `physics-models.md`: the row of section 1.
 - **No compat entry:** no default, type or name changes, and no input that ran stops, since T122 refuses `islbce = 3`
   and `islbci = 3` with the limiter on already (C0281); C0281 itself stays as published. `Models removed: none`.
 
@@ -1043,27 +1052,28 @@ in `convsr_vo1`).
 **Decided by the owner, Q-N (2026-12-10):** the impact check runs on the commit just before the refusal (6), not on the
 final code; extending `impact.py` first (T411) was the alternative. (Revision 4: nothing is open.)
 
-**[rev 5] Open, for the owner. Nothing below is decided.**
+**[rev 5] Decided by the owner, 2026-12-11.** Nothing is open.
 
-| # | Question | Recommendation |
+| # | Question | Answer |
 |---|---|---|
-| **Q1** | The closed tip's work and viscous heating: **A** leave and document; **B** take them out of the merged rows (this draft); **C** the same in `calc_srcmod` and the `wvh` loop | **B**, before the regeneration. Without it, value 3 drives the pair's `ti` to 0.03 eV in the reproducer with a tip (`iy_lims` 2). B's cost: one routine that repeats existing formulas |
-| **Q2** | The tip row's radial viscous heating: drop all of it, or keep the bottom face's half? And is it right to keep the poloidal part, 4.6e4 W in limiter_d, when the argument that the pair's velocities come from `islbcu` applies to it just as much (3.1, choice 1)? | Drop all of the radial part. No recommendation on the poloidal part, which the draft keeps |
-| **Q3** | `bbb/pandf_plasma_continuity.m:876-877` multiplies the lower face's `gpey` by the *upper* face's `vey(ix,iy)`; the poloidal lines use each face's own velocity. Intended? (183178bd, 2023-09-22.) And may the tip row use the lower face's own `vey` meanwhile (3.1, choice 2)? | Own ticket for the code line, which is in every cell of every run; yes for the tip row |
-| **Q4** | `bbb/pandf_plasma_energy.m:1154-1155` divides the Joule heating by 1 + cfwjdotelim·(te/tebg)^iteb with `te` in J and `tebg` in eV, so `jhswitch = 1` gives almost none. Intended? | Own ticket. It bears on Q-D only: the kept tip term is nil today |
-| **Q5** | V2 (i)'s and V4's solver and iteration limit (8.2): a loosening fitted to results | Banded; V2 (i) within 15 iterations for value 2 and 5 for value 3 |
-| **Q6** | `isgpye = 2`: is it right that `calc_srcmod` never assigns t2, so that `seic` gets an undefined value? And W_i without an ion term there (3.1)? | Own ticket; yes meanwhile |
-| **Q7** | V10's wording, and V13's dtreal, with which V13 judges `iy_lims` 2 only (8.2) | "SENSITIVE or EQSET"; 1e-6 |
-| **Q8** | V5 (ii)'s round-off term (8.2): a loosening, its factor chosen after the data | 2·ε·content/dt |
+| **Q1** | The closed tip's work and viscous heating: **A** leave and document; **B** take them out of the merged rows; **C** the same in `calc_srcmod` and the `wvh` loop | **B**: revision 5 is adopted |
+| **Q2** | The tip row's radial viscous heating: drop all of it, or keep the bottom face's half? | Drop all of the radial part and keep the poloidal part (3.1, choice 1) |
+| **Q3** | `bbb/pandf_plasma_continuity.m:876-877` multiplies the lower face's `gpey` by the *upper* face's `vey(ix,iy)`; intended? (183178bd, 2023-09-22) And may the tip row use the lower face's own `vey`? | The tip row uses the lower face's own `vey` (3.1, choice 2). The code line is ticket T435 |
+| **Q4** | `bbb/pandf_plasma_energy.m:1154-1155` divides the Joule heating by 1 + cfwjdotelim·(te/tebg)^iteb with `te` in J and `tebg` in eV, so `jhswitch = 1` gives almost none; intended? | Ticket T436. It bears on Q-D only: the kept tip term is nil today |
+| **Q5** | V2 (i)'s and V4's solver (8.2) | The deck's ILUT stays, with `tolilut` 1e-7 (not the banded preconditioner); V2 (i) is otherwise as approved; the `isdtsfscal = 1` cases keep the deck's `tolilut` |
+| **Q6** | `isgpye = 2`: `calc_srcmod` never assigns t2, so `seic` gets an undefined value; intended? | Ticket T437; meanwhile W_i has no ion term there, as built |
+| **Q7** | V10's wording, and V13's dtreal | "SENSITIVE or EQSET"; V13 at dtreal 1e-6, judging `iy_lims` 2 only and reporting limiter_d |
+| **Q8** | V5 (ii)'s tip form and round-off term | The open-face sums, and 2·ε·content/dt |
 
 **Risks:**
 
 - limiter_d's stored state is not converged (T15): section 6's numbers are sizes, not balances.
 - Catalogue-1 locality (7); V6 checks it.
-- **[rev 5]** Not verified on the revision 5 form: the OpenMP RHS, the yldot suite, `impact.py`, coverage,
-  `serial_check`, the Monte-Carlo terms. No converged steady state with a real tip gradient exists for any form.
-- **[rev 5]** With `isflxvar = 1` every form stalls early on the reproducer with a tip: at `iy_lims` 2 the first step
-  fails (today's rows too); at 4 revision 5 reaches 1.4e-5 s and today's 1.2e-5 s.
+- **[rev 5]** Not verified on the revision 5 form: the OpenMP RHS (V9's `CheckPandf1` half fails on the base code as well)
+  and the Monte-Carlo terms. No converged steady state with a real tip gradient exists for any form.
+- **[rev 5]** At `iy_lims` 2 the reproducer still stops at 1.6e-5 s, as with value 2 (8.1).
+- **[rev 5]** With `isflxvar = 1` every form stalls early on the reproducer with a tip [review]: at `iy_lims` 2 the first
+  step fails; at 4 revision 5 reaches 1.3e-5 s, revision 4 1.27e-5 s and value 2 1.6e-6 s.
 
 ## 10. References
 
@@ -1157,37 +1167,32 @@ The owner's answers on Q-C, Q-D and Q-L, and the response to review round 3:
 `uedge-reviewer`, verification: APPROVE, 0/0/3. R4-m1: 8.3's reason for having no `R_g` set was wrong (T422); the set is
 added. R4-m2: the `Description` sentences reworded. R4-m3: the impact commit is now an ancestor on the branch (6).
 
-### Revision, round 5 (2026-12-11): DRAFT, not accepted by the owner
+### Revision, round 5 (2026-12-11)
 
-Written while the owner is away. Nothing here is adopted until they say so: revision 4 stays the approved text, and the
-frozen declaration is unchanged (blocks sha256 828a12b3…, the Parse record's). It answers `review-impl-1.md`:
+Written as a draft while the owner was away, tried on a separate branch, and adopted by the owner the same day (9). The
+frozen declaration is unchanged (blocks sha256 828a12b3…, the Parse record's). It answers the implementation review,
+round 1:
 
-| Finding | What the draft does |
+| Finding | What revision 5 does |
 |---|---|
-| I1-B1 (the closed tip still does work) | Option B: 2.4, 3.1 (W_e, W_i), 3.3 (`limiter_tip_work`), 6 (order of work, `Description` phrases). Owner: Q1, Q2, Q3, Q6 |
+| I1-B1 (the closed tip still does work) | Option B: 2.4, 3.1 (W_e, W_i), 3.3 (`limiter_tip_work`), 6 (order of work, `Description` phrases). Owner: Q1, Q2, Q3, Q6, decided as built |
 | I1-M2 (no test sees it) | V17, V18 and V5's companions (8.2) |
-| I1-B2 (V2 (i) red) | Proposed criterion beside the approved one (8.2, Q5). The test stays red |
-| I1-m2 (V10) | Proposed wording (8.2, Q7) |
-| I1-m3 (V5 (ii)'s round-off) | Proposed term (8.2, Q8) |
-
-Not part of this revision: I1-M1, I1-m1, I1-m4 and I1-m5. Left as they are although option B makes them incomplete: 1
-(Summary: "the tip face closed"), 7 ("Jacobian locality: The rows read …"), 8.3 (what the sets reach) and 8.4 (the
-`boundary-conditions.md` text should say that the tip face's work is left out too); to be updated if the owner
-accepts.
+| I1-B2 (V2 (i) red) | The draft proposed the banded preconditioner; the owner chose ILUT with `tolilut` 1e-7 (8.2, Q5) |
+| I1-m2 (V10) | New wording (8.2, Q7) |
+| I1-m3 (V5 (ii)'s round-off) | New term (8.2, Q8) |
 
 **Differences from the proposal:** the rows read `visy` instead of `wvh`, whose use made the Jacobian wrong (3.3);
 `isgpye = 2` removes the term from W_e only (3.1); the atoms' viscous weight is the code's `zi = 0 and s = iigsp`;
 V17's scale S is the open-face fluxes alone, so its numbers differ from the proposal's.
 
-**Probes** (serial build, native): `/private/tmp/claude-501/s/655863314770/scratchpad/b7rev5/` (temporary), files
-`patch5.py`, `patch5b.py`, `tipwork.py`, `v17.py`, `win.py`, `rows5.py`, `base5.py`, `probes/v5ii.py`,
-`probes/v6_jac.py`, `out/`. Copy it to `../uedge-wt/data/T107-B7/` to keep it.
+**Probes** (serial build, native): `../uedge-wt/data/T107-B7/b7rev5/`, files `patch5.py`, `patch5b.py`, `tipwork.py`,
+`v17.py`, `win.py`, `rows5.py`, `base5.py`, `probes/v5ii.py`, `probes/v6_jac.py`, `out/`.
 
 ### Review of revision 5, round 1 (2026-12-11)
 
 `uedge-reviewer`, `review-spec5-1.md`: **REVISE, 0/2/7**. It found the physics, the equations and the Jacobian claim
 right. The answer changes text only: the rows, W_e, W_i, the subroutine and the three `impact` blocks are as they were,
-and nothing was run. Still a draft; every criterion stays "proposed, owner decides".
+and nothing was run.
 
 | Finding | Disposition |
 |---|---|
@@ -1195,15 +1200,20 @@ and nothing was run. Still a draft; every criterion stays "proposed, owner decid
 | S5-M2 (V13 in limiter_d) | Fixed, 8.2's V13 row: 6.8e-2, its cause, and that V13 then judges `iy_lims` 2 only |
 | S5-m1 (`nusp`) | Fixed, 3.1, Switches |
 | S5-m2 (drift heating) | Fixed, 2.4. The review's `bbb/pandf_plasma_energy.m:1083-1093` is the `isupgon(1) = 0` branch, which has no radial velocity; the term is at 1058-1082. The dissociation terms also need `cfnidhdis`, default 0 |
-| S5-m3 (choice 1's reason) | Stated as an inconsistency in 3.1 and in Q2; not decided |
+| S5-m3 (choice 1's reason) | Stated as an inconsistency in 3.1; the owner then decided Q2 |
 | S5-m4 (V18 perturbs nothing) | Fixed: V18 has a second, perturbed part |
 | S5-m5 (V5 (i)'s cases) | Fixed: `cftiexclg`, `fluxfacy`, `cfvisy` and `isxpty` added; 3.3 says what coverage does not show |
 | S5-m6 ("seven of eight sets") | Fixed, 6: all eight |
 | S5-m7 ("incomplete") | Fixed, 6: "false". The blocks are not declared again |
 
-The review's table of what the owner must decide is in 8.2's proposals, with its bounds for V2 (i) (15 and 5).
-
 **Not taken:** the review's simpler form, one line in the `wvh` loop. It is not a finding. It would change `wvh` itself,
 against the frozen "no module array", and add a test to that loop in every run.
 
 **Also changed:** 3.3 and 9 now say that the review's OpenMP build gave identical serial and parallel Jacobians.
+
+### Implementation review, round 2 (2026-12-11)
+
+`uedge-reviewer`, on the trial of revision 5 (55d2310c): REVISE, 1/1/4, no finding on the Fortran. I2-B1 (V2 (i) red):
+Q5. I2-M1 (the PR text): the PR description. I2-m1 (what leads at `iy_lims` 2): corrected in 2.4, 7 and 8.1. I2-m2
+(value 2's half of V2 (i) is luck too): Q5. I2-m3 (V5 (ii) at the tip is only a probe): said in 8.2 and the PR. I2-m4
+(documentation): done on the branch.

@@ -5,7 +5,7 @@ later with "Jacobian row = 0 for eqn iv = N", which names no input. Since T122, 
 refuses such a value with xerrab, naming the variable, the cell or species and the allowed values, wherever its
 equation is on; istglb/istgrb = 4 is refused for a gas without isupgon = 1 (no tg plate row then). One case per check,
 and one gated-off case per kind of gate (the equation off, an inertial gas, the limiter off, a core cell for a PF
-per-cell selector) that must run. Each case
+per-cell selector) that must run; and one sequence of three runs in a process (T400). Each case
 runs in a fresh process under a hard timeout (a Fortran loop never returns to Python): the family's input.py, the
 case's PRE settings, allocate, its value (a per-cell *ix array set alone needs ispfbcvsix or iswobcvsix = 1, else
 exmain's allocate copies the scalar over it, as in the yldot sets), then exmain from restart = 0 with ftol = 1e30.
@@ -83,7 +83,7 @@ CASES = [
     ("d_only", "iphibcwiix", (4,), 2, {}, None),
 ]
 
-DECK = '''import json, os, sys
+SETUP = '''import json, os, sys
 job = json.loads(sys.argv[1])
 os.chdir("fam")
 exec(compile(open("input.py").read(), "input.py", "exec"), {"__name__": "__family_input__"})
@@ -95,7 +95,9 @@ for k, v in job["pre"].items():
 bbb.restart = 0
 bbb.ftol = 1e30
 bbb.allocate()
-if job["switch"]:
+'''
+
+DECK = SETUP + '''if job["switch"]:
     setattr(bbb, job["switch"], 1)
 if job["idx"] is None:
     setattr(bbb, job["name"], job["value"])
@@ -109,24 +111,40 @@ except RuntimeError as e:
 print("RAN", flush=True)
 '''
 
+# (restart, islbcn) of each exmain, in one process
+RESTART_DECK = SETUP + '''for restart, islbcn in ((0, 3), (1, 2), (1, 3)):
+    bbb.restart, bbb.islbcn = restart, islbcn
+    try:
+        bbb.exmain()
+    except RuntimeError as e:
+        print("REFUSED " + str(e).replace("\\n", " "), flush=True)
+    else:
+        print("RAN", flush=True)
+'''
+
 
 def case_id(c):
     return "{}-{}{}{}".format(c[0], c[1], "" if c[2] is None else list(c[2]), "-gated" if c[5] is None else "")
 
 
-@pytest.mark.parametrize("family, name, idx, value, pre, text", CASES, ids=[case_id(c) for c in CASES])
-def test_bc_selector(tmp_path, family, name, idx, value, pre, text):
+def run_deck(tmp_path, family, deck, job):
+    """The deck in a fresh process, with the family's input.py and gridue in tmp_path/fam."""
     (tmp_path / "fam").mkdir()
     for f in ("input.py", "gridue"):
         shutil.copy(SUITE / "families" / family / f, tmp_path / "fam" / f)
-    job = {"data": str(DATA), "name": name, "idx": list(idx) if idx else None, "value": value, "pre": pre,
-           "switch": PER_CELL.get(name)}
     try:
-        p = subprocess.run([sys.executable, "-I", "-c", DECK, json.dumps(job)], cwd=tmp_path, capture_output=True,
-                           text=True, errors="replace", timeout=TIMEOUT_S,
-                           env=dict(os.environ, HOME=str(tmp_path), UEDGE_BANNER="0", OMP_NUM_THREADS="1"))
+        return subprocess.run([sys.executable, "-I", "-c", deck, json.dumps(job)], cwd=tmp_path, capture_output=True,
+                              text=True, errors="replace", timeout=TIMEOUT_S,
+                              env=dict(os.environ, HOME=str(tmp_path), UEDGE_BANNER="0", OMP_NUM_THREADS="1"))
     except subprocess.TimeoutExpired:
         pytest.fail("{}: no result after {} s".format(job, TIMEOUT_S))
+
+
+@pytest.mark.parametrize("family, name, idx, value, pre, text", CASES, ids=[case_id(c) for c in CASES])
+def test_bc_selector(tmp_path, family, name, idx, value, pre, text):
+    job = {"data": str(DATA), "name": name, "idx": list(idx) if idx else None, "value": value, "pre": pre,
+           "switch": PER_CELL.get(name)}
+    p = run_deck(tmp_path, family, DECK, job)
     out = p.stdout + p.stderr
     if text is None:
         assert p.returncode == 0 and "RAN" in p.stdout.splitlines(), out[-2000:]
@@ -134,3 +152,14 @@ def test_bc_selector(tmp_path, family, name, idx, value, pre, text):
         assert p.returncode == 3, out[-2000:]
         line = next(x for x in p.stdout.splitlines() if x.startswith("REFUSED "))
         assert "Error in subroutine ueinit: " in line and text in line, line
+
+
+def test_limiter_energy3_restart(tmp_path):
+    """T400 (spec 8.2, V15): ueinit checks the selectors at every exmain, not only the first. limiter_d with islbcn =
+    islbce = islbci = 3 runs; islbcn = 2 then stops the next exmain (restart = 1); with islbcn = 3 again it runs."""
+    p = run_deck(tmp_path, "limiter_d", RESTART_DECK, {"data": str(DATA), "pre": {"islbce": 3, "islbci": 3}})
+    out = p.stdout + p.stderr
+    assert p.returncode == 0, out[-2000:]
+    got = [x for x in p.stdout.splitlines() if x.startswith(("RAN", "REFUSED "))]
+    assert len(got) == 3 and got[0] == got[2] == "RAN", (got, out[-2000:])
+    assert "Error in subroutine ueinit: islbce = 3" + ENERGY in got[1], got
