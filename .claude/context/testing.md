@@ -252,6 +252,9 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   locality pattern), `set:limiter-islbcn3-dt`, `-bcwdt` and `-ineudif3` (timestep), all SENSITIVE, and
   `bbb.islbcn=other`'s new EXCLUDED reason; no other entry moves (`/steady/locality_variants/*` gains the new pattern);
   audit 0 findings; generate 21 min on an AMD EPYC 9V74 (child wall 3732 s over 973 evaluations).
+  `v59` (run 48719554898 from 75627a6f, T428, `--only com.isnonog`) moves slab_fixlb2's and slab_fixrb2's
+  `com.isnonog=1` (steady; the symmetry face's own `dxnog`); no entry added or removed, no default moves; audit 0
+  findings; generate 16 min on an AMD EPYC 7763 (child wall 500 s and 503 s over 27 evaluations each).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
