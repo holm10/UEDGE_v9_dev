@@ -252,6 +252,15 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   locality pattern), `set:limiter-islbcn3-dt`, `-bcwdt` and `-ineudif3` (timestep), all SENSITIVE, and
   `bbb.islbcn=other`'s new EXCLUDED reason; no other entry moves (`/steady/locality_variants/*` gains the new pattern);
   audit 0 findings; generate 21 min on an AMD EPYC 9V74 (child wall 3732 s over 973 evaluations).
+  `v60` and `v61` (from e1167099, batch T107-B8: T395, T389, T402, T386 (i)), each release a run of its own: `v60` (run
+  48726089926, sweep) limiter_d and slab_fixlb1: limiter_d's default and its variants move in `ni[2]` at (17, iy =
+  1..4) only, the right guard-cell atom rows of the periodic core (T395); slab_fixlb1 gains `com.isnonog=1` (T389;
+  slab_fixrb1 not, until T323) and moves nothing else; the `--checkbounds` audit 0 findings, its failures the INVALID
+  set; generate 42 min on a Xeon 6975P-C (child wall 2099 s over 2292 evaluations, and 432 s over 1305). `v61` (run
+  48859773971, `--only set:wallpuff set:wallpuff-nomat bbb.isnicore`) adds d_mols' `set:wallpuff` and
+  `set:wallpuff-nomat` and d_only's `set:wallpuff`, all SENSITIVE (T402, T386 (i)), and `bbb.isnicore=other`'s new
+  EXCLUDED reason in d_c, d_mols, d_only, ortho and slab_phi; no stored dataset, class or locality pattern moves; audit
+  0 findings and no failure; generate 18 min on a Xeon 6975P-C (child wall 290-549 s per family).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
