@@ -438,13 +438,13 @@ reason = "limiter up BC: 0, 1 up in 3 cells, 2 up in 2 cells and fmix, 3, 4, 6 f
 ["bbb.islbce"]
 values = [0, 1]
 families = ["limiter_d"]
-others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
+others = "value 3 runs only with islbcn = 3 (T400; ueinit stops otherwise) and is in the sets set:limiter-pair3*; any other value is not a coded option: ueinit stops with xerrab (chkbcsel, T122)"
 reason = "limiter te BC: 0, 1 te in 2 cells, 2 (default) te in 1 cell and feex at the interface (4699); T15"
 
 ["bbb.islbci"]
 values = [0, 1]
 families = ["limiter_d"]
-others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
+others = "value 3 runs only with islbcn = 3 (T400; ueinit stops otherwise) and is in the sets set:limiter-pair3*; any other value is not a coded option: ueinit stops with xerrab (chkbcsel, T122)"
 reason = "limiter ti BC: 0, 1 ti in 2 cells, 2 (default) ti in 1 cell and feix at the interface (4730); T15"
 
 ["bbb.islbcp"]

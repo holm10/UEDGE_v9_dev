@@ -95,7 +95,9 @@ def test_limiter_tg_off_at_limiter_not_refused(tmp_path):
 # docs/physics_specs/T249-limiter-conservative-pair-bc.md, 8.2 V2, V5 (i), V8, V11 and V14). The T249 reproducer:
 # d_only's deck and reference_state.h5 with the limiter on (ix_lim = 4), run in the family directory, whose rate-file
 # paths are relative to it. With the default islbcn = 2 its first step fails (the RCA); islbcn = 3 takes it. Each
-# exmain starts from the restored reference state.
+# exmain starts from the restored reference state. islbce = islbci = 3, the pair's energy balances (tracker T400;
+# docs/physics_specs/T400-limiter-pair-energy-gas-balance.md, 8.2 V2, V5 (i) and (iii), V8, V11 and V14), run in the
+# same deck with islbcn = 3.
 PAIR_DECK = '''import json, os, sys
 job = json.loads(sys.argv[1])
 os.chdir(job["family_dir"])
@@ -108,7 +110,7 @@ com.islimon = 1
 bbb.allocate()
 com.ix_lim = 4
 com.iy_lims = job["iy_lims"]
-bbb.islbcn = job["islbcn"]
+bbb.islbcn, bbb.islbce, bbb.islbci = job["islbcn"], job["islbce"], job["islbci"]
 ilim, nisp, ny = int(com.ix_lim), int(com.nisp), int(com.ny)
 rows = [(iy, s) for iy in range(1, min(ny, int(com.iy_lims) - 1) + 1) for s in range(nisp)]
 
@@ -124,10 +126,41 @@ def start(dtreal, ftol, **kw):
     return int(bbb.neq)
 
 
+def pairs():
+    """(key, iv, iv2) of the ix_lim and ix_lim + 1 rows (0-based): ni, and te, ti when their selector is 3."""
+    iys = sorted({iy for iy, s in rows})
+    out = [("{},{}".format(iy, s), bbb.idxn[ilim, iy, s], bbb.idxn[ilim + 1, iy, s]) for iy, s in rows]
+    if bbb.islbce == 3:
+        out += [("{},te".format(iy), bbb.idxte[ilim, iy], bbb.idxte[ilim + 1, iy]) for iy in iys]
+    if bbb.islbci == 3:
+        out += [("{},ti".format(iy), bbb.idxti[ilim, iy], bbb.idxti[ilim + 1, iy]) for iy in iys]
+    return [(k, int(iv) - 1, int(iv2) - 1) for k, iv, iv2 in out]
+
+
 def merged():
-    iv = [int(bbb.idxn[ilim, iy, s]) - 1 for iy, s in rows]
-    iv2 = [int(bbb.idxn[ilim + 1, iy, s]) - 1 for iy, s in rows]
-    return iv, iv2
+    return [iv for k, iv, iv2 in pairs()], [iv2 for k, iv, iv2 in pairs()]
+
+
+def energy_row(kind, iy, yold, dtuse):
+    """(P, T, scale) of T400's merged te or ti row (spec 3.1, isupgon(1) = 1, isflxvar = 0, isrscalf = 1), from the
+    arrays the last pandf left: balance part P, time term T, the row's largest term."""
+    c, d = ilim, ilim + 1
+    tip = 1.0 if iy == int(com.iy_lims) - 1 and int(com.iy_lims) <= ny else 0.0
+    vp, fac = com.vol[c, iy] + com.vol[d, iy], tip * float(bbb.fluxfacy)
+    e = kind == "te"
+    res, fl, t, dens = ((bbb.resee, bbb.feey, bbb.te, bbb.ne[c, iy]) if e else
+                        (bbb.resei, bbb.feiy, bbb.ti, bbb.nit[c, iy] + bbb.cftiexclg * bbb.ni[c, iy, 1]))
+    r = res[c, iy] + res[d, iy] + fac * (fl[c, iy] + fl[d, iy])
+    g = 0.0
+    for s in range(nisp):
+        w = 1.0 if bbb.zi[s] != 0 else float(bbb.cfneutdiv * bbb.cfneutdiv_fng)
+        rn = bbb.resco[c, iy, s] + bbb.resco[d, iy, s] + w * fac * (bbb.fniy[c, iy, s] + bbb.fniy[d, iy, s])
+        g += (bbb.zi[s] if e else 1.0 if bbb.zi[s] != 0 else bbb.cftiexclg) * rn
+    fs = bbb.nnorm / (dens * vp * bbb.ennorm)
+    new = 1.5 * bbb.nnorm * t[c, iy] / bbb.ennorm
+    p = (r - 1.5 * t[c, iy] * g) * fs
+    scale = max(abs(res[c, iy]) * fs, abs(res[d, iy]) * fs, abs(1.5 * t[c, iy] * g) * fs, abs(new / dtuse))
+    return float(p), float((new - yold) / dtuse), float(scale)
 
 
 if job["mode"] == "step":               # V2 (i), (iii): the first step
@@ -142,7 +175,7 @@ elif job["mode"] == "scale":            # V2 (ii): T enters sfsetnk as a differe
 elif job["mode"] == "dtuse":            # V14: the step rule after exmain (set_dt)
     neq = start(1e-6, 1e50, model_dt=0, isbcwdt=0)
     iv, iv2 = merged()
-    out = {"merged": iv, "copy": iv2, "dtreal": float(bbb.dtreal), "dtuse": np.array(bbb.dtuse[:neq]).tolist(),
+    out = {"merged": iv, "copy": iv2, "nisp": nisp, "nrows": len(rows) // nisp, "dtreal": float(bbb.dtreal), "dtuse": np.array(bbb.dtuse[:neq]).tolist(),
            "alg": [int(x) for x in np.nonzero(np.asarray(bbb.iseqalg[:neq]) == 1)[0]]}
 else:                                   # "rows", V8 and V5 (i): dtreal 1e-6, yl != ylodt, ylodt(iv2) = ylodt(iv)
     out = {}
@@ -151,17 +184,23 @@ else:                                   # "rows", V8 and V5 (i): dtreal 1e-6, yl
         y0 = np.array(bbb.yl[:neq])
         yold = y0.copy()
         ynew = y0.copy()
-        for iy, s in rows:
-            iv, iv2 = int(bbb.idxn[ilim, iy, s]) - 1, int(bbb.idxn[ilim + 1, iy, s]) - 1
+        for key, iv, iv2 in pairs():
             yold[iv2] = yold[iv]
             ynew[iv] *= 1.01
             ynew[iv2] = ynew[iv]
         bbb.ylodt[:neq] = yold
-        yl = bbb.yl
+        yl = bbb.yl.copy() if job["own_y"] else bbb.yl      # own_y, V5 (iii): pandf's argument is not the module yl
         yl[:neq] = ynew
         yl[neq] = -1.0                  # the nksol evaluation: add_timestep runs
         yl[neq + 1] = 0.0
         bbb.pandf(-1, -1, neq, 0.0, yl, bbb.yldot)
+        assert not job["own_y"] or np.array_equal(bbb.yl[:neq], y0)
+        for key, iv, iv2 in pairs():
+            if key[-2:] in ("te", "ti"):
+                dtuse = float(bbb.dtuse[iv])
+                p, t, scale = energy_row(key[-2:], int(key[:-3]), yold[iv], dtuse)
+                out["{},{}".format(isbcwdt, key)] = {"row": float(bbb.yldot[iv]), "p": p, "t": t, "dtuse": dtuse,
+                                                     "scale": scale}
         n0, vol = bbb.n0, com.vol
         for iy, s in rows:
             iv = int(bbb.idxn[ilim, iy, s]) - 1
@@ -179,8 +218,10 @@ print("RESULT " + json.dumps(out), flush=True)
 '''
 
 
-def run_pair(tmp_path, mode, iy_lims, islbcn=3, **kw):
-    job = dict(family_dir=str(SUITE / "families" / "d_only"), mode=mode, iy_lims=iy_lims, islbcn=islbcn, **kw)
+def run_pair(tmp_path, mode, iy_lims, islbcn=3, energy=2, own_y=False, **kw):
+    """energy: islbce and islbci (T400); own_y: the rows mode evaluates pandf at an array that is not bbb.yl."""
+    job = dict(family_dir=str(SUITE / "families" / "d_only"), mode=mode, iy_lims=iy_lims, islbcn=islbcn,
+               islbce=energy, islbci=energy, own_y=own_y, **kw)
     try:
         p = subprocess.run([sys.executable, "-I", "-c", PAIR_DECK, json.dumps(job)], cwd=tmp_path,
                            capture_output=True, text=True, errors="replace", timeout=TIMEOUT_S,
@@ -194,18 +235,21 @@ def run_pair(tmp_path, mode, iy_lims, islbcn=3, **kw):
     return json.loads(line[len("RESULT "):])
 
 
+@pytest.mark.parametrize("energy", [2, 3])
 @pytest.mark.parametrize("isdtsfscal", [0, 1])
-def test_limiter_islbcn3_first_step(isdtsfscal, tmp_path):
+def test_limiter_islbcn3_first_step(isdtsfscal, energy, tmp_path):
     """V11, V2 (i) and (iii): the T249 reproducer at iy_lims 9999 takes its first step (dtreal 1e-10, ftol 1e-5, the
-    deck's ILUT and default itermx) with islbcn = 3, at the default isdtsfscal = 0 and at 1."""
-    r = run_pair(tmp_path, "step", 9999, isdtsfscal=isdtsfscal)
+    deck's ILUT and default itermx) with islbcn = 3, at the default isdtsfscal = 0 and at 1, and with the energy
+    selectors at 2 (T249) and at 3 (T400)."""
+    r = run_pair(tmp_path, "step", 9999, energy=energy, isdtsfscal=isdtsfscal)
     assert r["iterm"] == 1, r
 
 
-def test_limiter_islbcn3_scaling(tmp_path):
+@pytest.mark.parametrize("energy", [2, 3])
+def test_limiter_islbcn3_scaling(energy, tmp_path):
     """V2 (ii): at isdtsfscal = 0 the merged rows' sfscal leaves their time term out, as every differential row's
     leaves its 1/dt out: an exmain at dtreal 1e-10 gives every row the sfscal of one at dtreal 1e20 (T off)."""
-    r = run_pair(tmp_path, "scale", 9999)
+    r = run_pair(tmp_path, "scale", 9999, energy=energy)
     a, b = r["sf_dt"], r["sf_inf"]
     assert r["merged"]
     bad = [(i, a[i], b[i]) for i in range(len(a)) if abs(a[i] - b[i]) > 1e-12 * abs(b[i])]
@@ -218,7 +262,22 @@ def test_limiter_islbcn3_rows(model_dt, iy_lims, tmp_path):
     """V8 and V5 (i): the islbcn = 3 ix_lim row is P - T of the spec (3.1, T with the row's dtuse), the tip face closed
     at iy_lims-1; the row's dtuse is the same with isbcwdt = 0 and 1, and with isbcwdt = 1 (add_timestep's time term)
     the row equals the row with isbcwdt = 0 (its own), to round-off."""
-    r = run_pair(tmp_path, "rows", iy_lims, model_dt=model_dt)
+    check_rows(run_pair(tmp_path, "rows", iy_lims, model_dt=model_dt))
+
+
+@pytest.mark.parametrize("own_y", [False, True])
+@pytest.mark.parametrize("iy_lims", [2, 9999])
+@pytest.mark.parametrize("model_dt", [0, 1])
+def test_limiter_energy3_rows(model_dt, iy_lims, own_y, tmp_path):
+    """V8, V5 (i) and (iii) of T400: the same for the islbce = islbci = 3 te and ti rows (with islbcn = 3), P and T
+    recomputed from the plasma arrays; own_y: pandf is evaluated at an array that is not the module's yl, which keeps
+    the state before, so a row that read the module's yl would differ."""
+    r = run_pair(tmp_path, "rows", iy_lims, energy=3, own_y=own_y, model_dt=model_dt)
+    assert sum(k.endswith(",te") for k in r) == sum(k.endswith(",ti") for k in r) > 0, r
+    check_rows(r)
+
+
+def check_rows(r):
     keys = sorted(k for k in r if k.startswith("0,"))
     assert keys, r
     for k in keys:
@@ -233,13 +292,15 @@ def test_limiter_islbcn3_rows(model_dt, iy_lims, tmp_path):
 
 
 @pytest.mark.parametrize("iy_lims", [2, 9999])
-@pytest.mark.parametrize("islbcn", [2, 3])
-def test_limiter_islbcn3_dtuse(islbcn, iy_lims, tmp_path):
+@pytest.mark.parametrize("islbcn, energy", [(2, 2), (3, 2), (3, 3)])
+def test_limiter_islbcn3_dtuse(islbcn, energy, iy_lims, tmp_path):
     """V14: after exmain (nksol, isbcwdt = 0, dtreal 1e-6, model_dt = 0) the algebraic rows' dtuse is 1e20, the
-    ix_lim + 1 copy rows included, except with islbcn = 3 the merged ix_lim rows, which keep dtreal (set_dt)."""
-    r = run_pair(tmp_path, "dtuse", iy_lims, islbcn=islbcn)
+    ix_lim + 1 copy rows included, except the merged ix_lim rows, which keep dtreal (set_dt): ni with islbcn = 3, te
+    and ti with islbce = islbci = 3 (T400)."""
+    r = run_pair(tmp_path, "dtuse", iy_lims, islbcn=islbcn, energy=energy)
     alg, merged, dtuse = set(r["alg"]), set(r["merged"]), r["dtuse"]
     assert merged and merged <= alg and set(r["copy"]) <= alg
+    assert len(merged) == r["nrows"] * (r["nisp"] + (2 if energy == 3 else 0))
     kept = merged if islbcn == 3 else set()
     assert all(dtuse[i] == r["dtreal"] for i in kept)
     assert all(dtuse[i] == 1e20 for i in alg - kept)

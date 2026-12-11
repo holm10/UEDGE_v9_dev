@@ -13,7 +13,8 @@ judged yldot run: the coverage check defers get_fnrm's lines to tracker T385.
 
 T249 (docs/physics_specs/T249-limiter-conservative-pair-bc.md, 3.2, 8.2 V14): set_dt's rule, shared by set_dt and
 get_fnrm, keeps dtuse = dt on the islbcn = 3 merged limiter-pair ni rows (ix_lim, iy < iy_lims), which carry their
-own time term.
+own time term; T400 (docs/physics_specs/T400-limiter-pair-energy-gas-balance.md, 3.2, 8.2 V14) does the same for the
+islbce = 3 te and islbci = 3 ti rows.
 """
 import json
 import os
@@ -51,6 +52,7 @@ bbb.allocate()
 com.ix_lim = job["ix_lim"]
 com.iy_lims = 5
 bbb.islbcn = job["islbcn"]
+bbb.islbce = bbb.islbci = job["energy"]
 bbb.exmain()
 neq = int(bbb.neq)
 bbb.isbcwdt = job["isbcwdt"]
@@ -67,9 +69,16 @@ sfscal = np.array(bbb.sfscal[:neq])
 iv = {name: int(bbb.idxte[ix, iy]) - 1 for name, (ix, iy) in job["cells"].items()}
 ilim, nisp = int(com.ix_lim), int(com.nisp)
 pair = [(iy, s) for iy in range(1, min(int(com.ny), int(com.iy_lims) - 1) + 1) for s in range(nisp)]
+def pair_rows(ix):
+    iv = [bbb.idxn[ix, iy, s] for iy, s in pair]
+    if job["energy"] == 3:
+        iv += [i[ix, iy] for i in (bbb.idxte, bbb.idxti) for iy in sorted({iy for iy, s in pair})]
+    return [int(i) - 1 for i in iv]
+
+
 out = {
-    "merged": [int(bbb.idxn[ilim, iy, s]) - 1 for iy, s in pair],
-    "copy": [int(bbb.idxn[ilim + 1, iy, s]) - 1 for iy, s in pair],
+    "merged": pair_rows(ilim),
+    "copy": pair_rows(ilim + 1),
     "neq": neq,
     "alg": [int(x) for x in np.nonzero(np.asarray(bbb.iseqalg[:neq]) == 1)[0]],
     "iv": iv,
@@ -82,9 +91,9 @@ print("RESULT " + json.dumps(out), flush=True)
 '''
 
 
-def run_case(tmp_path, isbcwdt=0, fdttexy=None, islbcn=2):
+def run_case(tmp_path, isbcwdt=0, fdttexy=None, islbcn=2, energy=2):
     job = {"data": str(DATA), "ix_lim": IX_LIM, "isbcwdt": isbcwdt, "dt": DT, "fdttexy": fdttexy or {},
-           "islbcn": islbcn,
+           "islbcn": islbcn, "energy": energy,
            "cells": {"bc": [IX_LIM, IY], "bc1": [IX_LIM + 1, IY], "phys": [IX_PHYS, IY]}}
     try:
         p = subprocess.run([sys.executable, "-I", "-c", DECK, json.dumps(job)], cwd=tmp_path, capture_output=True,
@@ -132,17 +141,20 @@ def test_get_fnrm_algebraic_rows_isbcwdt1(tmp_path):
     assert r["yd_dt"][ib] == pytest.approx(0.5*r["yd_inf"][ib] - r["dterm"][ib], rel=1e-12)
 
 
-def test_get_fnrm_merged_rows_islbcn3(tmp_path):
-    """V14 (T249): with islbcn = 3 get_fnrm keeps dtuse = dt on the merged limiter-pair ni rows, whose own time term
+@pytest.mark.parametrize("energy, nrows", [(2, 8), (3, 16)])        # iy = 1..4: ni[1], ni[2], and te, ti
+def test_get_fnrm_merged_rows_islbcn3(energy, nrows, tmp_path):
+    """V14 (T249; the energy rows with islbce = islbci = 3, T400): with islbcn = 3 get_fnrm keeps dtuse = dt on the
+    merged limiter-pair ni rows (and te, ti rows), whose own time term
     then enters the norm; every other algebraic row, the ix_lim + 1 copy rows included, keeps 1e20 and is untouched.
     With islbcn = 2 every algebraic row's is 1e20 (test_get_fnrm_algebraic_rows_isbcwdt0)."""
-    r = run_case(tmp_path, islbcn=3)
+    r = run_case(tmp_path, islbcn=3, energy=energy)
     alg, merged = set(r["alg"]), set(r["merged"])
+    assert len(merged) == nrows
     assert merged and merged <= alg and set(r["copy"]) <= alg
     assert all(r["dtuse"][i] == DT for i in merged)
     assert all(r["dtuse"][i] == 1e20 for i in alg - merged)
     assert all(r["dtuse"][i] == DT for i in range(r["neq"]) if i not in alg)
-    for i in merged:                                                       # T = (ni - n_old)/(n0*dt)
+    for i in merged:                                  # T = (ni - n_old)/(n0*dt), (1.5*nnorm*te/ennorm - ylodt)/dt
         assert r["dterm"][i] != 0.0
         assert r["yd_dt"][i] == pytest.approx(r["yd_inf"][i] - r["dterm"][i], rel=1e-12,
                                               abs=1e-12 * abs(r["dterm"][i]))
