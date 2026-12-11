@@ -34,7 +34,7 @@ CONTAINS
     INTEGER, ALLOCATABLE, DIMENSION(:,:), INTENT(OUT)::  rangechunk
     INTEGER, ALLOCATABLE, DIMENSION(:,:):: xlims(:,:), ylims(:,:)
     INTEGER, DIMENSION(nxpt,nx+2,2):: xlims_loc
-    INTEGER:: ix, iy, ixpt, Nxchunks_loc(nxpt)
+    INTEGER:: ix, iy, ixpt, Nxchunks_loc(nxpt), Nxmade
 
     if (nxpt.eq.2) then
         Nxchunks_loc(1) = int(Nxchunks * (ixrb(1)+1) / (nx + 1))
@@ -47,19 +47,27 @@ CONTAINS
         call MakeXChunks(Nxchunks_loc(ixpt), xlims_loc(ixpt,:,:), ixrb(ixpt)-ixlb(ixpt)) 
     end do
     Nxchunks = SUM(Nxchunks_loc)
-    ALLOCATE( xlims(Nxchunks, 2))
+    ! The limiter pair and ix_lim-1 stay in one chunk (T415). Two cells would do for the rows of the pair; the third is
+    ! for the up rows: that of ix_lim-1 reads up(ix_lim+2) (islbcu 0, 1), that of ix_lim reads fmix(ix_lim-1) (3, 4)
+    if (islimon .ne. 0) then
+        do ixpt = 1, nxpt
+            call KeepInOneChunk(Nxchunks_loc(ixpt), xlims_loc(ixpt,:,:), ixrb(ixpt)-ixlb(ixpt), &
+            &       ix_lim-1-ixlb(ixpt), ix_lim+1-ixlb(ixpt))
+        end do
+    endif
+    ! Nxchunks stays the user's number: InitOMPPandf1 rechunks when it changes. Fewer chunks may have been made
+    Nxmade = SUM(Nxchunks_loc)
+    ALLOCATE( xlims(Nxmade, 2))
     do ixpt = 1, nxpt
         xlims((ixpt-1)*Nxchunks_loc(1)+1:Nxchunks_loc(ixpt), :) = &
         &       xlims_loc(ixpt, 1:Nxchunks_loc(ixpt), :) + ixlb(ixpt)
     end do     
-    ! The limiter rows of ix_lim and ix_lim+1 read up to ix_lim-1 and ix_lim+2, so ix_lim-1..ix_lim+1 stay together
-    if (islimon .ne. 0) call KeepInOneChunk(Nxchunks, xlims, ix_lim-1, ix_lim+1)
 
     ! Chunk in Y-direction
     call MakeYChunks(Nychunks, ylims, ny)
 
     ! Calculate the number of chunks needed maximum
-    N = Nxchunks * Nychunks + 3*nxpt
+    N = Nxmade * Nychunks + 3*nxpt
     ! 3*nxpt accounts for special inner boundary chunks
     ALLOCATE( rangechunk(N, 4))
 
@@ -79,33 +87,40 @@ CONTAINS
         rangechunk(3+3*(ixpt-1),4) =   1
     end do
     ! Ravel the ranges into chunks 
-    do ix = 1, Nxchunks
+    do ix = 1, Nxmade
         do iy = 1, Nychunks
-            rangechunk(Nxchunks*(iy-1) + ix + 3*nxpt, 1) = xlims(ix,1)
-            rangechunk(Nxchunks*(iy-1) + ix + 3*nxpt, 2) = xlims(ix,2)
-            rangechunk(Nxchunks*(iy-1) + ix + 3*nxpt, 3) = ylims(iy,1)
-            rangechunk(Nxchunks*(iy-1) + ix + 3*nxpt, 4) = ylims(iy,2)
+            rangechunk(Nxmade*(iy-1) + ix + 3*nxpt, 1) = xlims(ix,1)
+            rangechunk(Nxmade*(iy-1) + ix + 3*nxpt, 2) = xlims(ix,2)
+            rangechunk(Nxmade*(iy-1) + ix + 3*nxpt, 3) = ylims(iy,1)
+            rangechunk(Nxmade*(iy-1) + ix + 3*nxpt, 4) = ylims(iy,2)
         end do
     end do
   END SUBROUTINE MakeBulkChunks
 
-  SUBROUTINE KeepInOneChunk(Nxchunks, xlims, ixlo, ixhi)
-    ! Moves x-chunk boundaries so that cells ixlo..ixhi are in one chunk (T415). Every chunk keeps at least one cell
-    ! and their number stays the same: it is the user's input, and the RHS rechunks.
+  SUBROUTINE KeepInOneChunk(Nxchunks, xlims, nx, ixlo, ixhi)
+    ! Moves x-chunk boundaries so that cells ixlo..ixhi are in one chunk (T415). As MakeXChunks made them, every chunk
+    ! keeps a cell that is no guard cell: beside a chunk of 0 or nx+1 alone, the one with the plate cell would not call
+    ! bouncon. Where the cells don't suffice (nx-1 or nx chunks asked for), fewer chunks are made
     IMPLICIT NONE
-    INTEGER, INTENT(IN):: Nxchunks, ixlo, ixhi
-    INTEGER, INTENT(INOUT):: xlims(:,:)
-    INTEGER:: k
-    ! To the right: a boundary inside ixlo..ixhi goes to ixhi, the next chunks make room
+    INTEGER, INTENT(IN):: nx, ixlo, ixhi
+    INTEGER, INTENT(INOUT):: Nxchunks, xlims(:,:)
+    INTEGER:: k, noend1, noend2
+    ! A chunk but the last ends at 1..nx-1, and not at noend1..noend2
+    noend1 = max(ixlo, 1)
+    noend2 = min(ixhi-1, nx-1)
+    Nxchunks = min(Nxchunks, nx - max(noend2-noend1+1, 0))
+    ! To the right: an end inside noend1..noend2 goes past it, the next chunks make room
     do k = 1, Nxchunks-1
         if (k.gt.1) xlims(k,2) = max(xlims(k,2), xlims(k-1,2)+1)
-        if ((xlims(k,2).ge.ixlo).and.(xlims(k,2).lt.ixhi)) xlims(k,2) = ixhi
+        if ((xlims(k,2).ge.noend1).and.(xlims(k,2).le.noend2)) xlims(k,2) = noend2+1
     end do
     ! To the left: if the last chunks have no cell left, the chunks before them give one up
+    xlims(Nxchunks,2) = nx
     do k = Nxchunks-1, 1, -1
         xlims(k,2) = min(xlims(k,2), xlims(k+1,2)-1)
-        if ((xlims(k,2).ge.ixlo).and.(xlims(k,2).lt.ixhi)) xlims(k,2) = ixlo-1
+        if ((xlims(k,2).ge.noend1).and.(xlims(k,2).le.noend2)) xlims(k,2) = noend1-1
     end do
+    xlims(Nxchunks,2) = nx+1
     do k = 2, Nxchunks
         xlims(k,1) = xlims(k-1,2)+1
     end do

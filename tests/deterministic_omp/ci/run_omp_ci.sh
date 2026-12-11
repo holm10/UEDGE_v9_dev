@@ -203,10 +203,10 @@ echo "== limiter chunks (report only): $PY -I $HERE/limiter_chunks.py"
 lrc=$?
 cat "$OUT/limiter_chunks.log"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    { echo; echo "## OpenMP RHS next to the limiter (report only, T415): exit $lrc"; echo; echo '```'
+    { echo; echo "## OpenMP RHS of a limiter case (report only, T415): exit $lrc"; echo; echo '```'
       cat "$OUT/limiter_chunks.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 fi
 if [ "$lrc" -ne 0 ]; then
-    echo "::warning title=OpenMP RHS next to the limiter (report only)::$(tail -n 1 "$OUT/limiter_chunks.log")"
+    echo "::warning title=OpenMP RHS of a limiter case (report only)::$(tail -n 1 "$OUT/limiter_chunks.log")"
 fi
 exit $rc

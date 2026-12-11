@@ -1,18 +1,23 @@
-"""Does the OpenMP RHS equal the serial one next to the limiter, whatever the chunk layout (tracker T415)?
+"""Does the OpenMP RHS of a limiter case equal the serial one, whatever the chunk layout (tracker T415)?
 
   <venv>/bin/python -I tests/deterministic_omp/ci/limiter_chunks.py [--jobs N] [--json FILE]
 
 Runs a copy of the yldot family limiter_d (islimon = 1, ix_lim = 8, nx = 16, ny = 10) in fresh processes, with
 ppp.OMPParallelPandf1 = 1, ppp.Nxptchunks = 1, every ppp.Nxchunks of NXS with every ppp.Nychunks of NYS, with 1 and 2
-threads. In each, the rows of cells ix_lim-1 .. ix_lim+2 must be bitwise the serial ones, at the stored state and at
-REPS states moved by a random 1e-2 (the parallel RHS is called first, so it can't read what a serial call at that state
-left), and ppp.Nxchunks and ppp.Nychunks must keep the user's values. One more run (RECHUNK) switches the limiter on
-after a first exmain without it, on a layout whose chunk boundary then splits the pair: the chunks must be made again.
-Rows elsewhere are not judged: the plate rows differ in every layout (T52, T53).
+threads. In each, every row must be bitwise the serial one, at the stored state and at REPS states moved by a random
+1e-2 (the parallel RHS is called first, so it can't read what a serial call at that state left), and ppp.Nxchunks and
+ppp.Nychunks must keep the user's values. RECHUNK switches the limiter on after a first exmain without it, on a layout
+whose chunk boundary then splits the pair: the chunks must be made again. With 2 threads it fails now and then (3 of
+20 runs, 2026-12-10) on te rows everywhere: a second exmain with icntnunk = 1 does that without T415 and with the
+limiter on all along, too. PLATE moves the limiter near the right plate, where fewer x-chunks than 15 leave no cell to
+move a chunk to.
+Only the rows of `T53` (in CHILD) are not judged: limiter_d's X-point chunks hold the plates (its cuts are there) and
+never call bouncon, limiter or not (T53).
 
 Three things make a row wrong without T415: a chunk boundary between ix_lim-1 and ix_lim+1 (2 x 1), a chunk next to
 the limiter that touches no outer boundary and so never called bouncon (3 x 2), and hcyn one cell past a chunk's last
-cell, which no state but the moved ones shows (bbb/pandf_plasma_energy.m).
+cell, which no state but the moved ones shows (bbb/pandf_plasma_energy.m). And the cure of the first must not leave a
+chunk of the guard cells 0 or nx+1 alone (15 x 2, 16 x 2, PLATE): the plate cell's chunk would then not call bouncon.
 
 A child prints its result and kills itself (an OpenMP process can crash while it exits, T55). One that gives no result
 is run once more, and the report says so. Limits: CHILD_S per child and TOTAL_S in all, kept here (the CI job's own
@@ -33,11 +38,13 @@ from pathlib import Path
 
 YLDOT = Path(__file__).resolve().parents[2] / "yldot"
 FAMILY = YLDOT / "families" / "limiter_d"
-NXS = (1, 2, 3, 4, 8, 9, 16)
+NXS = (1, 2, 3, 4, 8, 9, 15, 16)
 NYS = (1, 2)
 THREADS = (1, 2)
-RECHUNK = {"nx": 2, "ny": 1, "threads": 2, "rechunk": 1}
+RECHUNK = [{"nx": 2, "ny": 1, "threads": t, "rechunk": 1} for t in THREADS]
+PLATE = [{"nx": 12, "ny": 2, "threads": 2, "ix_lim": 13}, {"nx": 11, "ny": 2, "threads": 2, "ix_lim": 14}]
 REPS = 5
+T53_ROWS = 72  # the rows not judged: ni[1:2], up[1:2], te, ti and phi at 2 x 4 cells, up[1:2] at 2 x 4 more
 CHILD_S = 60
 TOTAL_S = 180
 
@@ -49,6 +56,7 @@ from uedge import bbb, com, ppp
 from uedge.hdf5 import hdf5_restore
 com.iprint = 0
 bbb.allocate()
+com.ix_lim = job.get("ix_lim", com.ix_lim)
 hdf5_restore("reference_state.h5")
 bbb.restart = 1
 bbb.dtreal = 1e20
@@ -73,15 +81,21 @@ if job.get("rechunk"):
     bbb.icntnunk = 1  # as in rundt; with 0 the first parallel RHS makes the chunks again whatever has changed
     bbb.ijactot = 2   # icntnunk = 1 asks for an earlier Jacobian pair; this evaluation (ftol = 1e50) needs none
 bbb.exmain()
-neq, xl = int(bbb.neq), int(com.ix_lim)
+neq, xl, nx = int(bbb.neq), int(com.ix_lim), int(com.nx)
 row = {}
+
+def T53(nm, ix, iy):
+    """A row of the plates' X-point chunks, wrong in every layout with or without a limiter (T53). The up rows of nx-1
+    are beside such a chunk, and wrong or not as the threads happen to take the chunks."""
+    return 2 <= iy <= int(com.iysptrx1[0]) + 1 and (ix in (0, nx + 1) or nm == "up" and ix in (nx - 1, nx))
+
 for nm, arr, nsp in (("ni", bbb.idxn, com.nisp), ("up", bbb.idxu, com.nusp), ("ng", bbb.idxg, com.ngsp),
                      ("tg", bbb.idxtg, com.ngsp), ("te", bbb.idxte, 0), ("ti", bbb.idxti, 0), ("phi", bbb.idxphi, 0)):
-    for ix in range(xl - 1, xl + 3):
+    for ix in range(nx + 2):
         for iy in range(int(com.ny) + 2):
             for s in range(max(1, int(nsp))):
                 iv = int(arr[ix, iy, s] if nsp else arr[ix, iy])
-                if 1 <= iv <= neq:
+                if 1 <= iv <= neq and not T53(nm, ix, iy):
                     row[iv - 1] = "{}{}({},{})".format(nm, "[%d]" % (s + 1) if nsp else "", ix, iy)
 
 def rhs(f, *lead):
@@ -89,7 +103,9 @@ def rhs(f, *lead):
     f(*lead, neq, 0.0, y.copy(), o)
     return o[:neq].copy()
 
-out.update(parallel=int(bbb.ParallelPandf1), ijactot=int(bbb.ijactot), threads=int(ppp.Nthreads),
+rc = np.array(ppp.rangechunk)[3*int(com.nxpt):]
+out.update(guard_only=sorted({(int(a), int(b)) for a, b in rc[:, :2] if b == 0 or a == nx + 1}), neq=neq,
+           parallel=int(bbb.ParallelPandf1), ijactot=int(bbb.ijactot), threads=int(ppp.Nthreads),
            nx=int(ppp.Nxchunks), ny=int(ppp.Nychunks), chunks=int(ppp.Nchunks), ends=ends(), ix_lim=xl, rows=len(row))
 y0 = np.array(bbb.yl[:neq + 2])
 rng = np.random.default_rng(7)
@@ -146,8 +162,10 @@ def problems(job, r):
             {k: r[k] for k in ("parallel", "ijactot", "threads", "chunks")}))
     if (r["nx"], r["ny"]) != (job["nx"], job["ny"]):
         pb.append("Nxchunks x Nychunks became {} x {}".format(r["nx"], r["ny"]))
-    if not (r["rows"] > 0 and r["finite"]):
-        pb.append("{} rows compared, finite {}".format(r["rows"], r["finite"]))
+    if not (r["neq"] - T53_ROWS <= r["rows"] and r["finite"]):
+        pb.append("{} of {} rows compared, finite {}".format(r["rows"], r["neq"], r["finite"]))
+    if r["guard_only"]:
+        pb.append("a chunk holds nothing but guard cells: ix {}".format(r["guard_only"]))
     split = [e for e in r["ends"] if r["ix_lim"] - 1 <= e <= r["ix_lim"]]
     if split:
         pb.append("a chunk ends at ix {} (ix_lim {})".format(split, r["ix_lim"]))
@@ -175,7 +193,7 @@ def main():
         return 0
     t0 = time.monotonic()
     jobs = [{"nx": nx, "ny": ny, "threads": t, "reps": REPS} for t in THREADS for ny in NYS for nx in NXS]
-    jobs.append(dict(RECHUNK, reps=REPS))
+    jobs += [dict(j, reps=REPS) for j in RECHUNK + PLATE]
     work = Path(tempfile.mkdtemp(prefix="limiter_chunks_"))
     try:
         fam = work / "families" / "limiter_d"
@@ -198,8 +216,9 @@ def main():
         shutil.rmtree(work, ignore_errors=True)
     bad = retried = 0
     for job, (r, why, again) in zip(jobs, results):
-        name = "{}x{}, {} thread{}{}".format(job["nx"], job["ny"], job["threads"], "s" if job["threads"] > 1 else "",
-                                             ", limiter switched on after a first exmain" if job.get("rechunk") else "")
+        name = "{}x{}, {} thread{}{}{}".format(job["nx"], job["ny"], job["threads"], "s" if job["threads"] > 1 else "",
+                                             ", limiter switched on after a first exmain" if job.get("rechunk") else "",
+                                               ", ix_lim {}".format(job["ix_lim"]) if "ix_lim" in job else "")
         pb = problems(job, r) if r is not None else ["no result: " + why]
         if again and r is not None:
             retried += 1
