@@ -424,10 +424,10 @@ reason = "plate impurity-gas sputtering: 1 physical, 2 + chemical from ions, 3 +
 # iy < iy_lims. islbcg stays on the default rule: limiter_d evolves no ng (INERT).
 
 ["bbb.islbcn"]
-values = [0, 1]
+values = [0, 1, 3]
 families = ["limiter_d"]
 others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
-reason = "limiter ni BC: 0, 1 ni in 2 cells, 2 (default) ni in 1 cell and fnix at the interface (4606); T15"
+reason = "limiter ni BC: 0, 1 ni in 2 cells, 2 (default) ni in 1 cell and fnix at the interface, 3 ni in 1 cell (copy), merged-pair balance with time term, tip face closed (T249); T15"
 
 ["bbb.islbcu"]
 values = [0, 1, 2, 3, 4, 6]
