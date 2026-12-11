@@ -28,6 +28,9 @@ PER_CELL = {"istepfcix": "ispfbcvsix", "istipfcix": "ispfbcvsix", "iphibcwiix": 
             "istgpfcix": "ispfbcvsix", "istewcix": "iswobcvsix", "istiwcix": "iswobcvsix",
             "iphibcwoix": "iswobcvsix", "istgwcix": "iswobcvsix"}
 
+# islbce, islbci = 3 (T400): the limiter pair's merged energy rows need its merged density row
+ENERGY = " is not a valid option; allowed: 0, 1, 2, and 3 with islbcn = 3"
+
 # (family, variable, index or None (numpy, 0-based), value, PRE settings {name: value}, expected message text or
 # None for a case that must run)
 CASES = [
@@ -56,8 +59,11 @@ CASES = [
     ("d_mols_tg", "istgwcix", (1, 1), -1, {}, "istgwcix(ix,igsp) = -1 at ix, igsp = 1, 2"),
     ("limiter_d", "islbcn", None, 4, {}, "islbcn = 4 is not a valid option; allowed: 0, 1, 2, 3"),
     ("limiter_d", "islbcu", None, 7, {}, "islbcu = 7 is not a valid option; allowed: 0 to 6"),
-    ("limiter_d", "islbce", None, 3, {}, "islbce = 3"),
-    ("limiter_d", "islbci", None, 3, {}, "islbci = 3"),
+    ("limiter_d", "islbce", None, 3, {}, "islbce = 3" + ENERGY),
+    ("limiter_d", "islbci", None, 3, {}, "islbci = 3" + ENERGY),
+    ("limiter_d", "islbci", None, 3, {"islbcn": 1}, "islbci = 3" + ENERGY),
+    ("limiter_d", "islbce", None, 4, {"islbcn": 3}, "islbce = 4" + ENERGY),
+    ("limiter_d", "islbci", None, -1, {"islbcn": 3}, "islbci = -1" + ENERGY),
     ("limiter_d", "islbcp", None, 3, {}, "islbcp = 3"),
     ("limiter_d", "islbcg", None, 3, {"isngon": 1}, "islbcg = 3"),
     # gated off: the equation is off, the gas is inertial, no gas equation at the limiter, the limiter is off, a core
@@ -66,6 +72,13 @@ CASES = [
     ("d_only_tg", "istglb", (0,), 4, {}, None),
     ("limiter_d", "islbcg", None, 3, {}, None),
     ("d_only", "islbcn", None, 4, {}, None),
+    ("limiter_d", "islbce", None, 3, {"isteon": 0}, None),
+    ("limiter_d", "islbci", None, 3, {"istion": 0}, None),
+    ("d_only", "islbce", None, 3, {}, None),
+    # the limiter pair's energy rows with the density row they need (T400): each alone, and both
+    ("limiter_d", "islbce", None, 3, {"islbcn": 3}, None),
+    ("limiter_d", "islbci", None, 3, {"islbcn": 3}, None),
+    ("limiter_d", "islbci", None, 3, {"islbcn": 3, "islbce": 3}, None),
     ("d_only", "istepfcix", (4,), 7, {}, None),
     ("d_only", "iphibcwiix", (4,), 2, {}, None),
 ]
