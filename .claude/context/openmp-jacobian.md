@@ -29,9 +29,10 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   rows of ix 0 and 17 and the `up` rows of ix 16 differ in every layout, limiter or not, and the `up` rows of ix 15
   with several threads, now and then. No layout has a wrong row that was right before T415. A limiter within two cells
   of such a cut (`ix_lim` 2, 3) stays wrong there too.
-- **After a second `exmain` with `icntnunk=1`** and 2 threads the parallel RHS is sometimes wrong in about 70 `te` rows
-  all over the grid (limiter_d, 3 of 12 processes before T415 and after it; none with 1 thread). Cause not traced;
-  worker state that no Jacobian has copied (below, "Copy order") would fit.
+- **After a second `exmain` with `icntnunk=1`** (as `rundt` runs it) and 2 threads the parallel RHS is sometimes wrong
+  in `te` rows all over the grid, 12 to 128 of them (limiter_d: 10 of 52 processes before T415, 6 of 52 after it; also
+  3 of 12 before it with no limiter at all; none with 1 thread). T53 holds it (its R2 and Q6). Cause not traced; worker
+  state that no Jacobian has copied (below, "Copy order") would fit.
 - **R1 (T53, done in T415):** the inertial-neutral loop that sets `hcxn`/`hcyn` runs to `i6pomp`, since `feixy` reads
   `hcyn(ixp1)`; the two lines in it that add to `hcxi`/`hcyi` stay within `i6omp`, as nothing resets those one cell
   further (`bbb/pandf_plasma_energy.m:1503`). In serial code `i6pomp = i6omp` (`bbb/pandf.m:226-227`), so it
