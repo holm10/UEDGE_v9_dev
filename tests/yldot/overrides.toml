@@ -174,9 +174,9 @@ reason = "build-dependent: ipsputt_s=0 (below its 1-based index) differs 638x th
 
 ["com.isnonog"]
 values = [1]
-families = ["slab_fixlb2", "slab_fixrb2"]
+families = ["slab_fixlb1", "slab_fixlb2", "slab_fixrb2"]
 rest_exclude = "family-level: covered by ortho (0) against the non-orthogonal families (1); owner 2026-10-23"
-reason = "the half-space resets of the non-orthogonal stencil next to the cut under isfixlb = 2 or isfixrb = 2 (bbb/geometry.m:1471-1475, 1528-1533 inside isnonog >= 1, and nonorthg's angfx reset 2078-2086), reached only with isnonog = 1 on a half slab; owner, 2026-11-30 (tracker T236, coverage)"
+reason = "the half-space resets of the non-orthogonal stencil next to the cut under isfixlb = 2 or isfixrb = 2 (bbb/geometry.m:1471-1475, 1528-1533 inside isnonog >= 1, and nonorthg's angfx reset 2101-2118), reached only with isnonog = 1 on a half slab; owner, 2026-11-30 (tracker T236, coverage). slab_fixlb1 (iysptrx = 0): nonorthg's X-point reset (2087-2099), which skips the iy = -1 row there since T389; owner, 2026-12-08 (T107 batching Q6 (a)); not slab_fixrb1 until T323: its `com.isnonog=1` fails on --noopt (5.03 x tol, the stencil choice of nonorthg, as T306's slab_fixrb2), owner, 2026-12-10"
 
 ["bbb.mhdgeo"]
 exclude = true
@@ -344,7 +344,7 @@ reason = "core ng BC: 0 albedoc, 1 ngcore, 2 gradient length (diffusive gas; xer
 ["bbb.isnicore"]
 values = [0, 1, 2, 3, 5]
 families = ["d_only", "d_mols", "d_c", "ortho", "slab_phi"]
-others = "not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot; other values stop with xerrab in the ion core chain, which runs every slot (1465; AIUE-273)"
+others = "not a coded option for every slot: 4 is impurity-only (a combination set) and stops with xerrab on a hydrogenic slot (1467); other values stop with xerrab in the hydrogen core chain (1467) and, for the impurity slots (isimpon 3-7), in the impurity core chain since T133 (1653) (AIUE-273)"
 reason = "core ni BC: 1 ncore, 0 curcore flux, 2 flux + ncore on ixfixnc..+incixc, 3 const ni + integral flux, 5 lynicore/ncoremin (1465; impurity 3 and 5 are AIUE-261, AIUE-262); AIUE-257 D2"
 
 ["bbb.isupcore"]

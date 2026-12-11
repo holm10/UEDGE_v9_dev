@@ -255,6 +255,15 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `v59` (run 48719554898 from 75627a6f, T428, `--only com.isnonog`) moves slab_fixlb2's and slab_fixrb2's
   `com.isnonog=1` (steady; the symmetry face's own `dxnog`); no entry added or removed, no default moves; audit 0
   findings; generate 16 min on an AMD EPYC 7763 (child wall 500 s and 503 s over 27 evaluations each).
+  `v60` and `v61` (from e1167099, batch T107-B8: T395, T389, T402, T386 (i)), each release a run of its own: `v60` (run
+  48726089926, sweep) limiter_d and slab_fixlb1: limiter_d's default and its variants move in `ni[2]` at (17, iy =
+  1..4) only, the right guard-cell atom rows of the periodic core (T395); slab_fixlb1 gains `com.isnonog=1` (T389;
+  slab_fixrb1 not, until T323) and moves nothing else; the `--checkbounds` audit 0 findings, its failures the INVALID
+  set; generate 42 min on a Xeon 6975P-C (child wall 2099 s over 2292 evaluations, and 432 s over 1305). `v61` (run
+  48859773971, `--only set:wallpuff set:wallpuff-nomat bbb.isnicore`) adds d_mols' `set:wallpuff` and
+  `set:wallpuff-nomat` and d_only's `set:wallpuff`, all SENSITIVE (T402, T386 (i)), and `bbb.isnicore=other`'s new
+  EXCLUDED reason in d_c, d_mols, d_only, ortho and slab_phi; no stored dataset, class or locality pattern moves; audit
+  0 findings and no failure; generate 18 min on a Xeon 6975P-C (child wall 290-549 s per family).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -342,7 +351,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   since AIUE-99) are EXCLUDED as family-level and are covered only by families of their own (owner, 2026-10-23,
   AIUE-159); one exception, `com.isnonog = 1` in the half slabs slab_fixlb2 and slab_fixrb2, whose half-space
   resets of the non-orthogonal stencil only it reaches (`rest_exclude` keeps the other families' entry; owner,
-  2026-11-30, T236). `isoutwall`, `isch_sput` and `ipsputt_s` are EXCLUDED until their build-dependent results are fixed
+  2026-11-30, T236), and in slab_fixlb1 (`iysptrx = 0`), whose X-point reset in `nonorthg` only it
+  reaches (owner, 2026-12-08, T389; slab_fixrb1 is left out until T323, its `com.isnonog=1` failing `--noopt` at 5.03 x tol: owner, 2026-12-10). `isoutwall`, `isch_sput` and `ipsputt_s` are EXCLUDED until their build-dependent results are fixed
   (bug AIUE-195; owner, 2026-10-24, AIUE-99). `bbb.ziin` (the ion
   charge, integers only: `chkziin` in `allocate` and `ueinit` refuses any other) takes the `charge` rule, d+1 on the
   hydrogenic ion slots (`ziin > 0` among the first `com.nhsp`, read live), atoms and impurity charge states
