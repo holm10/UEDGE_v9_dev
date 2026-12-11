@@ -4576,6 +4576,7 @@ c...  Do boundary condition for impurities along ix=nxc
       real csfac, totfeex, totfeix, hflux, zflux_chm, eng_sput,
      .  yld96, flx_incid, yld_chm, t0p, t0, vxn, zflux
       real vpair, ppair, wdiv, nold, tipon, epair, gpair, wgas, dpair, wpair  # islbcn, islbce, islbci = 3 (T249, T400)
+      real worke, worki                       # the closed tip face's work (T400)
 
 cc    if (islimon .ne. 0) call subroutine limterbc  #to-be-done subroutine
 cc                                                  #to replace next
@@ -4749,7 +4750,9 @@ ccc epair = R_e [W] = resee(ix_lim)+resee(ix_lim+1), in which feex(ix_lim)
 ccc cancels; gpair = G_e, the pair's net rate of electrons [1/(m**3 s)], as
 ccc rscalf's nbedot, from resco. tipon = 1 at iy = iy_lims-1 (iy_lims <= ny)
 ccc adds back the radial fluxes to the limiter's SOL guard cells, which res*
-ccc subtract (section 2.4). The row stays algebraic, so calc_rhs, rscalf and
+ccc subtract, and takes out that face's work and the radial viscous heating
+ccc (limiter_tip_work; section 2.4).
+ccc The row stays algebraic, so calc_rhs, rscalf and
 ccc (isbcwdt = 0) add_timestep skip it: the rescaling to a te equation and the
 ccc time term are written here, the latter with the dtuse that set_dt keeps
 ccc on the row (set_dt_algebraic, section 3.2). wpair = n_W*1.5*te is the
@@ -4760,6 +4763,8 @@ ccc vector yl is not read. One-line logical IFs: section 3.3.
                 if (iy.eq.iy_lims-1 .and. iy_lims.le.ny) tipon = 1.
                 epair = resee(ix_lim,iy) + resee(ix_lim+1,iy) +
      .               tipon*fluxfacy*(feey(ix_lim,iy) + feey(ix_lim+1,iy))
+                if (tipon .eq. 1.) call limiter_tip_work(iy, worke, worki)
+                if (tipon .eq. 1.) epair = epair - worke
                 gpair = 0.
                 do ifld = 1, nisp
                   ppair = resco(ix_lim,iy,ifld) + resco(ix_lim+1,iy,ifld) +
@@ -4819,12 +4824,15 @@ ccc islbci=3: merged-pair ion energy balance with its time term, tip face
 ccc closed (T400; docs/physics_specs/T400-limiter-pair-energy-gas-balance.md,
 ccc section 3.1), as islbce=3: epair = R_i, and gpair = G_i, the pair's net
 ccc rate of ions and atoms with rscalf's weights (isupgon(1) = 1: the atoms'
-ccc by cftiexclg; else the gas' by cngtgx(1)); dpair is rscalf's density.
+ccc by cftiexclg; else the gas' by cngtgx(1)); dpair is rscalf's density;
+ccc tipon = 1 takes out limiter_tip_work's worki.
                 vpair = vol(ix_lim,iy) + vol(ix_lim+1,iy)
                 tipon = 0.
                 if (iy.eq.iy_lims-1 .and. iy_lims.le.ny) tipon = 1.
                 epair = resei(ix_lim,iy) + resei(ix_lim+1,iy) +
      .               tipon*fluxfacy*(feiy(ix_lim,iy) + feiy(ix_lim+1,iy))
+                if (tipon .eq. 1.) call limiter_tip_work(iy, worke, worki)
+                if (tipon .eq. 1.) epair = epair - worki
                 gpair = 0.
                 do ifld = 1, nisp
                   wdiv = 1.
@@ -5308,6 +5316,75 @@ cc ######################### End of limiter BCs #######################
 
  
         END SUBROUTINE limiter_patch
+
+        SUBROUTINE limiter_tip_work(iy, worke, worki)
+c ... The volume terms that resee (worke) and resei (worki) of the limiter
+c ... pair hold at the closed tip face, the upper face of row iy = iy_lims-1
+c ... [W] (T400; section 3.1). Repeats calc_srcmod's radial v.grad(p) and
+c ... calc_plasma_energy_residuals' radial wvh: a change there belongs here
+c ... too. Reads no seec, seic or wvh: each pandf zeroes them outside its range.
+        IMPLICIT NONE
+        integer iy
+        real worke, worki
+      Use(Share)
+      Use(Dim)
+      Use(Selec)
+      Use(Compla)
+      Use(UEpar)
+      Use(Coefeq)
+      Use(Comgeo)
+      Use(Comtra)
+      Use(Conduc)
+      Use(Gradients)
+      Use(Noggeo)
+      integer ix, ix1, ix2, ix3, ifld
+      real t0, t1, t2, gtip, gbot, sinth, wgt, dupdx, dupdy, ave
+      real upp, up0, upm
+      ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
+      worke = 0.
+      worki = 0.
+      do ix = ix_lim, ix_lim+1
+        ix1 = ixm1(ix,iy)
+        ix2 = ixm1(ix,iy+1)
+        ix3 = ixm1(ix,iy-1)
+        sinth = sin(0.5*(angfx(ix1,iy)+angfx(ix,iy)))
+        gtip = ave(gy(ix,iy),gy(ix,iy+1))*gpey(ix,iy)/gyf(ix,iy)
+        gbot = ave(gy(ix,iy),gy(ix,iy-1))*gpey(ix,iy-1)/gyf(ix,iy-1)
+        worke = worke + (1-oldseec)*.5*cvgp*vol(ix,iy)*
+     .           (vey(ix,iy)*gtip + (vey(ix,iy)-vey(ix,iy-1))*gbot)
+        do ifld = 1, nusp
+          t1 = 0.
+          if (isgpye .eq. 0) t1 = .5*cvgp*
+     .                            vygp(ix,iy,ifld)*gpiy(ix,iy,ifld)
+          if (isgpye.eq.1 .or. isgpye.eq.2) t1 =
+     .                           -0.5*vy(ix,iy,ifld)*gpey(ix,iy)
+          if (zi(ifld) .le. 1.e-20) t1 = 0.
+          t2 = t1
+          if (isgpye .eq. 2) t2 = 0.
+          wgt = 1.
+          if (zi(ifld).eq.0. .and. ifld.eq.iigsp) wgt = cftiexclg
+          dupdx = gx(ix,iy)*(upi(ix,iy,ifld)-upi(ix1,iy,ifld))
+          upp = 0.5*(upi(ix,iy+1,ifld)+upi(ix2,iy+1,ifld))
+          up0 = 0.5*(upi(ix,iy  ,ifld)+upi(ix1,iy  ,ifld))
+          upm = 0.5*(upi(ix,iy-1,ifld)+upi(ix3,iy-1,ifld))
+          dupdy = 0.5*((upp-up0)*gyf(ix,iy) + (up0-upm)*gyf(ix,iy-1))
+          if (isxpty(ix,iy).eq.1 .and. isvhyha.eq.1) dupdy = gy(ix,iy)*
+     .       ( 2.*upp*up0*(upp+up0)/((upp+up0)**2 + upvhflr**2) -
+     .         2.*up0*upm*(up0+upm)/((up0+upm)**2 + upvhflr**2) )
+          if (isxpty(ix,iy) .eq. 0) dupdy = (up0-upm)*gyf(ix,iy-1)
+          if (isxpty(ix,iy) .eq. -1) dupdy = (upp-up0)*gyf(ix,iy)
+          worke = worke - fluxfacy*t1*vol(ix,iy)
+          worki = worki + (fluxfacy*cfvgpy(ifld)*t2 +
+     .              wgt*cfvcsy(ifld)*cfvisy*visy(ix,iy,ifld)*
+     .                    dupdy*(dupdy - sinth*dupdx))*vol(ix,iy)
+        enddo
+        if (isupgon(1) .eq. 1) then
+          if (zi(2).lt.1.e-20 .and. cfvgpx(2).gt.0.) worki = worki +
+     .       cftiexclg*0.5*cfvgpy(2)*
+     .                    vyg(ix,iy,1)*gpiy(ix,iy,2)*vol(ix,iy)
+        endif
+      enddo
+        END SUBROUTINE limiter_tip_work
 
         SUBROUTINE igas_patch(neq, yldot)
         IMPLICIT NONE
