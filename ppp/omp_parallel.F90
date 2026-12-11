@@ -27,6 +27,7 @@ CONTAINS
   SUBROUTINE MakeBulkChunks(Nxchunks, Nychunks, rangechunk, N)
     Use Dim, ONLY: nxpt, nx, ny
     Use Xpoint_indices, ONLY: ixpt1, ixpt2, ixlb, ixrb
+    Use Share, ONLY: islimon, ix_lim
     IMPLICIT NONE
     INTEGER, INTENT(INOUT):: Nxchunks, Nychunks
     INTEGER, INTENT(OUT):: N
@@ -51,6 +52,8 @@ CONTAINS
         xlims((ixpt-1)*Nxchunks_loc(1)+1:Nxchunks_loc(ixpt), :) = &
         &       xlims_loc(ixpt, 1:Nxchunks_loc(ixpt), :) + ixlb(ixpt)
     end do     
+    ! The limiter rows of ix_lim and ix_lim+1 read up to ix_lim-1 and ix_lim+2, so ix_lim-1..ix_lim+1 stay together
+    if (islimon .ne. 0) call KeepInOneChunk(Nxchunks, xlims, ix_lim-1, ix_lim+1)
 
     ! Chunk in Y-direction
     call MakeYChunks(Nychunks, ylims, ny)
@@ -85,6 +88,28 @@ CONTAINS
         end do
     end do
   END SUBROUTINE MakeBulkChunks
+
+  SUBROUTINE KeepInOneChunk(Nxchunks, xlims, ixlo, ixhi)
+    ! Moves x-chunk boundaries so that cells ixlo..ixhi are in one chunk (T415). Every chunk keeps at least one cell
+    ! and their number stays the same: it is the user's input, and the RHS rechunks.
+    IMPLICIT NONE
+    INTEGER, INTENT(IN):: Nxchunks, ixlo, ixhi
+    INTEGER, INTENT(INOUT):: xlims(:,:)
+    INTEGER:: k
+    ! To the right: a boundary inside ixlo..ixhi goes to ixhi, the next chunks make room
+    do k = 1, Nxchunks-1
+        if (k.gt.1) xlims(k,2) = max(xlims(k,2), xlims(k-1,2)+1)
+        if ((xlims(k,2).ge.ixlo).and.(xlims(k,2).lt.ixhi)) xlims(k,2) = ixhi
+    end do
+    ! To the left: if the last chunks have no cell left, the chunks before them give one up
+    do k = Nxchunks-1, 1, -1
+        xlims(k,2) = min(xlims(k,2), xlims(k+1,2)-1)
+        if ((xlims(k,2).ge.ixlo).and.(xlims(k,2).lt.ixhi)) xlims(k,2) = ixlo-1
+    end do
+    do k = 2, Nxchunks
+        xlims(k,1) = xlims(k-1,2)+1
+    end do
+  END SUBROUTINE KeepInOneChunk
 
   SUBROUTINE MakeXChunks(Nxchunks, xlims, nx)
     IMPLICIT NONE
@@ -348,6 +373,7 @@ SUBROUTINE InitOMPPandf1(rechunk_in)
     &   nx_old, ny_old, neq_old, Nxchunks_old, Nychunks_old, Nxptchunks_old
     USE Dim, ONLY: nx, ny, nisp, ngsp, nxpt
     USE Lsode, ONLY: neq
+    USE Share, ONLY: islimon, ix_lim
     USE Xpoint_indices, ONLY: iysptrx1
     USE UEpar, ONLY: isnionxy, isngonxy, isuponxy, istionxy, isteonxy, &
     &   istgonxy, isphionxy
@@ -392,6 +418,10 @@ SUBROUTINE InitOMPPandf1(rechunk_in)
         rechunk = 1
     elseif (MAXVAL(ABS(isphionxy_old-isphionxy)).ne.0) then
         rechunk = 1
+    elseif (islimon.ne.0) then
+        ! A bulk chunk that ends inside ix_lim-1..ix_lim+1: the limiter was switched on or moved since the last call
+        if (ANY((rangechunk(3*nxpt+1:Nchunks,2).ge.ix_lim-1) &
+        &   .and.(rangechunk(3*nxpt+1:Nchunks,2).le.ix_lim))) rechunk = 1
     end if
 
     ! TODO: Add checks wheter anything has changed
@@ -1059,6 +1089,7 @@ END SUBROUTINE OMPSplitIndex
       USE Dim, ONLY: nxpt, nx, ny
       USE Xpoint_indices, ONLY: ixpt1, ixpt2, iysptrx1, ixlb, ixrb
       USE Bcond, ONLY: openbox
+      USE Share, ONLY: islimon, ix_lim
       IMPLICIT NONE
       INTEGER, INTENT(IN) :: neq
       INTEGER, INTENT(IN), DIMENSION(4) :: range
@@ -1156,6 +1187,7 @@ END SUBROUTINE OMPSplitIndex
             &   .or.(range(2).eq.ixrb(ixpt)+1) &
             &   .or.(range(3).eq.0) &
             &   .or.(range(4).eq.ny+1) &
+            &   .or.((islimon.ne.0).and.(range(1).le.ix_lim+1).and.(range(2).ge.ix_lim-1)) &
             & ) then
                 call calc_fniycbo 
                 call calc_feeiycbo 
