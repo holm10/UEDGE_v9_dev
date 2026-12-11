@@ -63,7 +63,7 @@ perturbed cell.
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
      (`bbb/pandf_plasma_momentum.m:1173-1174`), and the friction part of Q_e in `seec` of the plate cell averages
-     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:920-924`);
+     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:922-926`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
      `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:665-731`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
      yc`, `bbb/pandf.m:172-188`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:120-208`). The

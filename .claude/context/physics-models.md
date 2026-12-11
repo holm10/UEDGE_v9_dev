@@ -21,10 +21,10 @@ exists before proposing something new.
 
 | Equation | Switch (`bbb/bbb.v`) | Default | Transport / sources | Residual |
 |---|---|---|---|---|
-| Ion continuity | `isnion` `bbb/bbb.v:225` | on | `calc_plasma_transport` `bbb/pandf_plasma_continuity.m:1082`, `calc_volumetric_sources` `bbb/pandf_plasma_continuity.m:143` | `calc_plasma_particle_residuals` `bbb/pandf_plasma_continuity.m:1009` |
+| Ion continuity | `isnion` `bbb/bbb.v:225` | on | `calc_plasma_transport` `bbb/pandf_plasma_continuity.m:1084`, `calc_volumetric_sources` `bbb/pandf_plasma_continuity.m:143` | `calc_plasma_particle_residuals` `bbb/pandf_plasma_continuity.m:1011` |
 | Parallel ion momentum | `isupon` `bbb/bbb.v:226` | on | `calc_plasma_momentum` `bbb/pandf_plasma_momentum.m:153`, `calc_friction` `bbb/pandf_plasma_momentum.m:564`, `calc_plasma_viscosities` `bbb/pandf_plasma_momentum.m:1480` | `calc_plasma_momentum_residuals` `bbb/pandf_plasma_momentum.m:366` |
-| Electron energy | `isteon` `bbb/bbb.v:230` | on | `calc_plasma_energy` `bbb/pandf_plasma_energy.m:7`, `calc_plasma_heatconductivities` `bbb/pandf_plasma_energy.m:1244` | `calc_plasma_energy_residuals` `bbb/pandf_plasma_energy.m:969` |
-| Ion energy | `istion` `bbb/bbb.v:231` | on | as electron energy, plus `calc_plasma_equipartition` `bbb/pandf_plasma_energy.m:1544` | `calc_plasma_energy_residuals` |
+| Electron energy | `isteon` `bbb/bbb.v:230` | on | `calc_plasma_energy` `bbb/pandf_plasma_energy.m:7`, `calc_plasma_heatconductivities` `bbb/pandf_plasma_energy.m:1246` | `calc_plasma_energy_residuals` `bbb/pandf_plasma_energy.m:969` |
+| Ion energy | `istion` `bbb/bbb.v:231` | on | as electron energy, plus `calc_plasma_equipartition` `bbb/pandf_plasma_energy.m:1546` | `calc_plasma_energy_residuals` |
 | Neutral gas density | `isngon` `bbb/bbb.v:232` | on | `neudif` `bbb/pandf_gas_continuity.m:19`, `neudifpg` `bbb/pandf_gas_continuity.m:500` | `calc_gas_continuity_residuals` `bbb/pandf_gas_continuity.m:1026` |
 | Neutral gas energy | `istgon` `bbb/bbb.v:233` | off | `calc_gas_energy` `bbb/pandf_gas_energy.m:556`, `engbalg` `bbb/pandf_gas_energy.m:11` | `calc_gas_energy_residuals` `bbb/pandf_gas_energy.m:315` |
 | Potential | `isphion` `bbb/bbb.v:234` | off | `calc_currents` `bbb/pandf_potencur.m:39`, `calc_fqp` `bbb/pandf_potencur.m:313` | `calc_potential_residuals` `bbb/pandf_potencur.m:650` |
@@ -51,7 +51,7 @@ Every selector, its options and the known issues: `boundary-conditions.md`.
 | Viscosity | `cfvisx` `bbb/bbb.v:346`, `cfvisy` `bbb/bbb.v:347` | 1.0 | `calc_plasma_viscosities` | pre-spec |
 | Monte-Carlo neutral coupling | `ismcnon` `bbb/bbb.v:2369` | off | `bbb/ext_neutrals.m`, `initialize_ismcnon` `bbb/pandf_plasma_continuity.m:7` | pre-spec |
 | Neoclassical transport (NCLASS) | `ncl/ncl.v` | off | `ncl/ncl_driver.m` | pre-spec |
-| Limiter pair, closed field lines: merged-pair particle and energy balances (`com.islimon = 1`) | `islbcn` `bbb/bbb.v:767` (guard, on at 3); `islbce` `bbb/bbb.v:778` and `islbci` `bbb/bbb.v:784` (guards, on at 3; need `islbcn = 3`) | 2, 2, 2 | `limiter_patch` `bbb/pandf_boundary.m:4551` (the `islbcn = 3` branch `bbb/pandf_boundary.m:4620`, `islbce = 3` `bbb/pandf_boundary.m:4744`, `islbci = 3` `bbb/pandf_boundary.m:4817`); the merged rows' `dtuse` in `set_dt_algebraic` `bbb/oderhs.m:2640` (called by `set_dt` and `get_fnrm`); the refusal in `chkbcsel` `bbb/odesetup.m:2141` | `docs/physics_specs/T249-limiter-conservative-pair-bc.md`, `docs/physics_specs/T400-limiter-pair-energy-gas-balance.md` |
+| Limiter pair, closed field lines: merged-pair particle and energy balances (`com.islimon = 1`) | `islbcn` `bbb/bbb.v:767` (guard, on at 3); `islbce` `bbb/bbb.v:778` and `islbci` `bbb/bbb.v:784` (guards, on at 3; need `islbcn = 3`) | 2, 2, 2 | `limiter_patch` `bbb/pandf_boundary.m:4551` (the `islbcn = 3` branch `bbb/pandf_boundary.m:4621`, `islbce = 3` `bbb/pandf_boundary.m:4745`, `islbci = 3` `bbb/pandf_boundary.m:4822`); the merged rows' `dtuse` in `set_dt_algebraic` `bbb/oderhs.m:2640` (called by `set_dt` and `get_fnrm`); the refusal in `chkbcsel` `bbb/odesetup.m:2141` | `docs/physics_specs/T249-limiter-conservative-pair-bc.md`, `docs/physics_specs/T400-limiter-pair-energy-gas-balance.md` |
 
 ## Adding a row
 
