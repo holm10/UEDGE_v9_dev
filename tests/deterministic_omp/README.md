@@ -378,7 +378,7 @@ exactly one `build/temp.*` with `bbb_p.F90`); the AIUE-52 flow for the selected 
 Last, **report only** (T415; owner, 2026-12-10, until it is stable on Linux): `ci/limiter_chunks.py` compares the
 OpenMP RHS (`OMPParallelPandf1=1`) with the serial one, bitwise, on the yldot family limiter_d: 32 chunk layouts
 (`Nxchunks` 1-16, `Nychunks` 1-2, 1 and 2 threads) at the stored state and five moved ones, a limiter switched on
-after a first `exmain`, and one near a plate. It judges every row but the 72 at the plates that T53 leaves wrong. Its
+after a first `exmain` (1 thread; with 2 the T53 fault makes it fail now and then, owner 2026-12-11), and one near a plate. It judges every row but the 72 at the plates that T53 leaves wrong. Its
 lines go to the log, `limiter_chunks.log` and the step summary, with a `::warning::` when it fails; the job's exit
 code never depends on it. About 15 s (two runs at a time, macOS arm64); it stops itself after 3 min (60 s per run) and skips only on a `--serial` build. Alone:
 `<omp venv>/bin/python -I tests/deterministic_omp/ci/limiter_chunks.py`.
