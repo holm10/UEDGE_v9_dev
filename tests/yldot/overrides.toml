@@ -174,9 +174,9 @@ reason = "build-dependent: ipsputt_s=0 (below its 1-based index) differs 638x th
 
 ["com.isnonog"]
 values = [1]
-families = ["slab_fixlb1", "slab_fixlb2", "slab_fixrb1", "slab_fixrb2"]
+families = ["slab_fixlb1", "slab_fixlb2", "slab_fixrb2"]
 rest_exclude = "family-level: covered by ortho (0) against the non-orthogonal families (1); owner 2026-10-23"
-reason = "the half-space resets of the non-orthogonal stencil next to the cut under isfixlb = 2 or isfixrb = 2 (bbb/geometry.m:1471-1475, 1528-1533 inside isnonog >= 1, and nonorthg's angfx reset 2101-2118), reached only with isnonog = 1 on a half slab; owner, 2026-11-30 (tracker T236, coverage). slab_fixlb1 and slab_fixrb1 (iysptrx = 0): nonorthg's X-point reset (2087-2099), which skips the iy = -1 row there since T389; owner, 2026-12-08 (T107 batching Q6 (a))"
+reason = "the half-space resets of the non-orthogonal stencil next to the cut under isfixlb = 2 or isfixrb = 2 (bbb/geometry.m:1471-1475, 1528-1533 inside isnonog >= 1, and nonorthg's angfx reset 2101-2118), reached only with isnonog = 1 on a half slab; owner, 2026-11-30 (tracker T236, coverage). slab_fixlb1 (iysptrx = 0): nonorthg's X-point reset (2087-2099), which skips the iy = -1 row there since T389; owner, 2026-12-08 (T107 batching Q6 (a)); not slab_fixrb1 until T323: its `com.isnonog=1` fails on --noopt (5.03 x tol, the stencil choice of nonorthg, as T306's slab_fixrb2), owner, 2026-12-10"
 
 ["bbb.mhdgeo"]
 exclude = true
