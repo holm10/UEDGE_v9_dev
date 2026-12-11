@@ -949,7 +949,7 @@ the suite (review I2-m3); the review read 3.1 against the code's lines and found
 **[rev 5] Criteria that changed (owner, 2026-12-11).** The table at the head of 8.2 holds the criteria in force; this one
 says what each replaced and why. **V2 (i)'s and V4's solver setting and V5 (ii)'s round-off allowance were chosen after
 the data:** the runs had failed the approved criterion, and the criterion was then changed. The others were not fitted
-to results.
+to results. The owner decided each change except V4's and V6's `iy_lims` 4 cases, which this spec adds (tightenings).
 
 | ID | Approved in revision 4 | Now | A loosening? | Reason and measurement |
 |---|---|---|---|---|
