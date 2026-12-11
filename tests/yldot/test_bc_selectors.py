@@ -54,7 +54,7 @@ CASES = [
                                               "allowed: 0 to 5"),
     ("d_mols_tg", "istgpfc", (0,), -1, {}, "istgpfcix(ix,igsp) = -1 at ix, igsp = 0, 1"),
     ("d_mols_tg", "istgwcix", (1, 1), -1, {}, "istgwcix(ix,igsp) = -1 at ix, igsp = 1, 2"),
-    ("limiter_d", "islbcn", None, 3, {}, "islbcn = 3 is not a valid option; allowed: 0, 1, 2"),
+    ("limiter_d", "islbcn", None, 4, {}, "islbcn = 4 is not a valid option; allowed: 0, 1, 2, 3"),
     ("limiter_d", "islbcu", None, 7, {}, "islbcu = 7 is not a valid option; allowed: 0 to 6"),
     ("limiter_d", "islbce", None, 3, {}, "islbce = 3"),
     ("limiter_d", "islbci", None, 3, {}, "islbci = 3"),
@@ -65,7 +65,7 @@ CASES = [
     ("d_only", "ibctepl", None, 3, {"isteon": 0}, None),
     ("d_only_tg", "istglb", (0,), 4, {}, None),
     ("limiter_d", "islbcg", None, 3, {}, None),
-    ("d_only", "islbcn", None, 3, {}, None),
+    ("d_only", "islbcn", None, 4, {}, None),
     ("d_only", "istepfcix", (4,), 7, {}, None),
     ("d_only", "iphibcwiix", (4,), 2, {}, None),
 ]

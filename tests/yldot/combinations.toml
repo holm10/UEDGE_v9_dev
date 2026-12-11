@@ -1146,3 +1146,27 @@ reason = "gas temperature at ix = nx+1 beyond rlimiter under isfixrb = 2: tg fix
 assign = { "bbb.isngon" = 1, "bbb.rlimiter" = 0.01, "bbb.is1D_gbx" = 1 }
 families = ["slab_fixrb2"]
 reason = "gas density at ix = nx+1 with is1D_gbx = 1: dng/dx = 0 overrides the flux balance beyond rlimiter (3862-3863), the twin of set:isfixlb2-ng-rlimiter-is1dgbx (tracker T301)"
+
+# ================================================================ limiter pair on closed field lines (islbcn = 3; tracker T249)
+# docs/physics_specs/T249-limiter-conservative-pair-bc.md section 8.3. islbcn's own variant (overrides.toml) runs in
+# the steady configuration, where the merged row's time term is off (dtreal >= 1e15). These sets run the timestep
+# configuration (dtreal = 1e-6, ylodt the reference state), so the time term and its two alternatives are stored and
+# checked. Lines below are bbb/pandf_boundary.m at the T249 commit (limiter_patch, the islbcn = 3 branch 4620-4650).
+
+["set:limiter-islbcn3-dt"]
+assign = { "bbb.islbcn" = 3 }
+families = ["limiter_d"]
+config = "timestep"
+reason = "the merged-pair row's own time term with its dtuse (isbcwdt = 0, dtreal < 1e15, nksol; 4641-4647)"
+
+["set:limiter-islbcn3-bcwdt"]
+assign = { "bbb.islbcn" = 3, "bbb.isbcwdt" = 1 }
+families = ["limiter_d"]
+config = "timestep"
+reason = "the merged-pair row without its own time term (isbcwdt = 1, 4641), which add_timestep supplies (bbb/pandf.m:437)"
+
+["set:limiter-islbcn3-ineudif3"]
+assign = { "bbb.islbcn" = 3, "bbb.ineudif" = 3 }
+families = ["limiter_d"]
+config = "timestep"
+reason = "the log-variable n_old of the inertial atoms (zi = 0, ineudif = 3: exp(ylodt), 4644) in the merged-pair time term"
