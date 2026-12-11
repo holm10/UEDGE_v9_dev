@@ -28,7 +28,7 @@ name   type  [units]  /default/  +attrs  # doc string (shown in Python help)
 | Dynamic array (note `_`) | `ni(0:nx+1,0:ny+1,1:nisp) _real [m^-3] +threadprivate #ion density...` | `bbb/bbb.v:1657` |
 | Dynamic, computed | `isnionxy(0:nx+1,0:ny+1,nisp) _integer #calc:=1 for ni eqn on` | `bbb/bbb.v:244` |
 | Subroutine | `convsr_vo(i,j,yl:real) subroutine` (+ `# in i` arg doc lines) | `bbb/bbb.v:3403` |
-| Function | `ebindz(za:integer, zn:integer) real function` | `bbb/bbb.v:3609` |
+| Function | `ebindz(za:integer, zn:integer) real function` | `bbb/bbb.v:3604` |
 
 Routines live in `***** Subs:` (`bbb/bbb.v:3394`). Untyped args default to integer; annotate reals `x:real`.
 

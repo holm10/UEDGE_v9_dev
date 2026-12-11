@@ -3422,16 +3422,10 @@ pandf(i,j,neq:integer,t:real,yl:real,yldot:real) subroutine
 	# in  t        present physical time
 	# in  yl(*)    vector of unknowns
 	# out yldot(*) RHS of ODE solver or RHS=0 for Newtown solver (NKSOL)
-bouncon(neq:integer,yl:real,yldot:real)          subroutine
+bouncon(neq:integer,yldot:real)                  subroutine
 	# Updates RHS (yldot) for boundary cells
 	# in    neq        number of equations
-	# in    yl(neq)    variables
 	# inout yldot(neq) RHS values
-poteneq(i,a:real,b:real)                         subroutine
-	# Calculates RHS for potential equations
-	# in    i          number of equations(neq)
-	# in    a          yl variablevalues
-	# inout b          yldot (RHS) values for potential eqn
 potent_1dsol()					 subroutine
         # User diagnostic routine to calc potential from ex-field obtained
         # from parallel Ohms law when isphion+isphiofft=0; assume zero par current
@@ -3441,15 +3435,16 @@ ffun(neq:integer,t:real,yl:real,yldot:real)      subroutine
 	# in    t          physical time
 	# in    yl(*)      most recent iterate of solution vector
 	# in    yldot(neq) right hand sides
-resid(t:real,y:real,yp:real,delta:real,ires,rp:real,ip) subroutine
-	# Used to calculate RHS for DASPK solver
+resid(t:real,yl:real,yldot:real,cj:real,delta:real,ires:integer,rpar:real,ipar:integer) subroutine
+	# Residuals for the DASPK solver: delta = f(yl), minus yldot in the rows with a time derivative
 	# in    t          physical time
-	# in    y(*)	   variables
-	# out   yp(*)	   RHS
-	# in	delta	   physical time
-	# in 	ires	   error flag
-	# in 	rp	   real parameters
-	# in    ip	   integer parameters
+	# in    yl(*)      variables (neq+2 entries: yl(neq+1) is the Jacobian flag)
+	# in    yldot(*)   time derivative of yl
+	# in    cj         proportional to 1/dt (not used)
+	# out   delta(*)   residuals
+	# inout ires       0 on entry, -1 if a constraint failed
+	# in    rpar(*)    real parameters (not used)
+	# in    ipar(*)    ipar(1) = neq
 ueinit()                                         subroutine
 set_var_norm (job, neq, nvars, yl:real, norm_cons:real, \
               floor_cons:real, su:real)          subroutine

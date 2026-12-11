@@ -1566,7 +1566,7 @@ c...  isfixlb = 2, its mirror x-face nx for isfixrb = 2; tracker T301)
                  fyp(ix2,iy,ik)  = 0.
                  fypx(ix2,iy,ik) = 0.
                  fymx(ix2,iy,ik) = 0.
-                 dxnog(ix2,iy) = 1./gxf(ix,iy)
+                 dxnog(ix2,iy) = 1./gxf(ix2,iy)
               enddo
               endif
            enddo
