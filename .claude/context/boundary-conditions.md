@@ -40,7 +40,10 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
     The row stays algebraic (`idalg` unchanged); its `dtuse` is a differential row's (Time term on BC rows, below).
   - `islbce = 3` and `islbci = 3` (T400, `bbb/pandf_boundary.m:4745`, `bbb/pandf_boundary.m:4822`;
     `docs/physics_specs/T400-limiter-pair-energy-gas-balance.md`): the `ix_lim` te and ti rows are the same merged
-    pair's energy balance, `resee` (`resei`) summed over the pair, with the tip face closed (adding back `feey`, `feiy`),
+    pair's energy balance, `resee` (`resei`) summed over the pair, with the tip face closed (adding back `feey`, `feiy`,
+    and taking out that face's work and the tip row's radial viscous heating: `limiter_tip_work`,
+    `bbb/pandf_boundary.m:5320`, which repeats formulas of `calc_srcmod` and the `wvh` loop, so a change there belongs
+    in it too),
     less `1.5·T` times the pair's particle rate from `resco` (`rscalf`'s rescaling, `isflxvar = 0` and
     `isrscalf = 1`), minus its own time term as `islbcn = 3`'s; the `ix_lim+1` rows are value 2's copies. They
     read plasma quantities and `ylodt`, never the solution vector `yl`. `jhswitch = 1`'s Joule heating through the
