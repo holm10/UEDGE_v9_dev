@@ -92,4 +92,4 @@ module, not them.
 ## Hand-written free-form sources
 
 `ppp/*.F90`, `svr/petsc-uedge.F90`, `com/petscMod.F90` are free-form F90 and are **not** run through `M2F`
-— use standard `USE Group, ONLY: …`, `!` comments, `&` continuation (`ppp/omp_parallel.F90:987-1014`).
+— use standard `USE Group, ONLY: …`, `!` comments, `&` continuation (`ppp/omp_parallel.F90:1002-1029`).
