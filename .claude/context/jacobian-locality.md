@@ -15,8 +15,8 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
 - **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-248`) sets them (`bbb/pandf.m:67-77`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
-  (`bbb/bbb.v:1139-1141`).
-- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1142`), a column with `yc − yinc ≤ 0` uses
+  (`bbb/bbb.v:1143-1145`).
+- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1146`), a column with `yc − yinc ≤ 0` uses
   the **whole** ix range (`bbb/pandf.m:53-66`), because the integrated core-flux boundary condition couples every ix
   there.
 - **What can go wrong.** Any term whose stencil reaches beyond the window misses part of the coupling, and so does any
@@ -63,7 +63,7 @@ perturbed cell.
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
      (`bbb/pandf_plasma_momentum.m:1173-1174`), and the friction part of Q_e in `seec` of the plate cell averages
-     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:920-924`);
+     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:922-926`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
      `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:665-731`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
      yc`, `bbb/pandf.m:172-188`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The

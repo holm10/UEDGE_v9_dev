@@ -854,6 +854,8 @@ c *** Now do the gas
 
 
 *  -- Set up electron parallel contribution to seec & smoc
+c ... limiter_tip_work (bbb/pandf_boundary.m, T400) repeats the radial
+c ... v.grad(p) terms of seec and seic below: a change here belongs there
       do iy = j2omp, j5omp
          do ix = i2omp, i5omp
             ix1 = ixm1(ix,iy)

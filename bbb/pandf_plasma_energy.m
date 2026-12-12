@@ -1173,6 +1173,8 @@ c******************************************************************
 
 *  -- Now we introduce the viscous heating; one-side derviatives are used
 *  -- on either side of the x-point where isxpty = 0
+c ... limiter_tip_work (bbb/pandf_boundary.m, T400) repeats the radial part
+c ... of wvh (dupdy): a change here belongs there
 
       do iy = j2omp, j5omp
          do ix = i2omp, i5omp
