@@ -213,7 +213,7 @@ checks `set_dt`'s exception on the T249 reproducer.
 Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. Lines are
 `bbb/pandf_boundary.m`.
 
-1. AIUE-260: **fixed** (T109, T107-B3; it writes the gas zero gradient now): `bbb/pandf_boundary.m:3497` at 8d2f2ea9: the left plate, gas `recylb ≤ −2`, wrote `yldot(iv1)` (the Te row) with an ion-density difference; the gas
+1. AIUE-260: **fixed** (T109, T107-B3; it writes the gas zero gradient now): `bbb/pandf_boundary.m:3405` at 8d2f2ea9: the left plate, gas `recylb ≤ −2`, wrote `yldot(iv1)` (the Te row) with an ion-density difference; the gas
    row was unwritten. The right plate (`bbb/pandf_boundary.m:4320`) is correct. The stale `ifld` is 3 in d_mols (`nisp = 2`):
    the `--checkbounds` audit stopped there (AIUE-257, run 43355786083; AIUE-260 comment 10364), so d_mols
    `set:plate-mol-zerograd` was stored INVALID until yldot-data-v56.

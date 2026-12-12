@@ -227,7 +227,6 @@
  "bbb/pandf_boundary.m:3415": "c ... isphion2 is 0 or 1: ueinit refuses isphion with isphiofft (T130)",
  "bbb/pandf_boundary.m:3437": "if (ibctepl == 1) then",
  "bbb/pandf_boundary.m:3468": "if (ibctipl == 1) then",
- "bbb/pandf_boundary.m:3497": ". ) )/(vpnorm*ennorm*sx(ixt,iy))",
  "bbb/pandf_boundary.m:3519": "if (recylb(iy,igsp,jx) .gt. 0.) then # normal recycling",
  "bbb/pandf_boundary.m:3580": "if (isph_sput(igsp) .ge. 1) then # use fits for phys sput",
  "bbb/pandf_boundary.m:36": "c... Closed cut of a half-space problem: the core rows of the up equation",

@@ -27,6 +27,10 @@ when someone last checked the reference by hand. A reference is
   NEW      the reference isn't in the lock yet. Check it, then `--update`;
   MISSING  a backticked repo path (no line number) that doesn't exist.
 
+A reference followed by `at <sha>` (7-40 hex digits, backticks allowed: `path:12` at 1a2b3c4d) states what a past
+commit held. It is skipped: not checked, locked, moved or listed by --changed, and a note counts the skipped ones
+(guarded T392, ported to the YOLO line by T475 for T467-1).
+
 A cited path exists only if git tracks it (it is in the index: committed or `git add`ed), as in CI's clean checkout:
 a generated `.F` or another build product that git ignores, or a file never added, is BROKEN or MISSING with the
 reason (T375). A directory counts when git tracks a file under it. Without git (not installed, not a repository, or
@@ -59,6 +63,8 @@ EXT = r"(?:m|v|F|F90|f|py|c|h|yml|yaml|toml|json|md|pack|cfg|txt)"
 PATH = rf"(?:[A-Za-z0-9_.-]+/)*(?:[A-Za-z0-9_.-]+\.{EXT}|Makefile\.[A-Za-z]+)"
 # `path:12`, `path:12-30`, `path:12,14,20` (inside or outside backticks)
 REF = re.compile(rf"(?<![A-Za-z0-9_./-])(?P<path>{PATH}):(?P<nums>\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)")
+# what follows a reference that pins a past commit: `path:12 at 1a2b3c4d`, `path:12` at `1a2b3c4d` (T392)
+PINNED = re.compile(r"`?\s+at\s+`?[0-9a-f]{7,40}(?![0-9A-Za-z_])")
 # a bare `:12` reference (ambiguous: which file?)
 BARE = re.compile(r"`:(\d+)")
 # backticked path without line number
@@ -152,6 +158,7 @@ def numbers(spec: str):
 
 
 _cache = {}
+_pinned = []  # doc:line of each reference the last scan skipped because it pins a past commit
 
 
 def lines_of(path):
@@ -165,11 +172,15 @@ def norm(text: str) -> str:
 
 
 def scan():
-    """Yield (doc, lineno, match, resolved_path) for every line reference."""
+    """Yield (doc, lineno, match, resolved_path) for every line reference, except those that pin a past commit."""
+    _pinned.clear()
     for doc in docs():
         rel = str(doc.relative_to(ROOT))
         for i, line in enumerate(doc.read_text().splitlines(), 1):
             for m in REF.finditer(line):
+                if PINNED.match(line, m.end()):
+                    _pinned.append(f"{rel}:{i}")
+                    continue
                 yield rel, i, m, resolve(m.group("path"))
 
 
@@ -368,6 +379,9 @@ def main() -> int:
     unused = sorted(set(lock) - seen)
     if unused:
         print(f"note: {len(unused)} lock entries are no longer cited (pruned on next --update)")
+    if _pinned:
+        print(f"note: {len(_pinned)} reference(s) followed by 'at <sha>' pin a past commit and are not checked "
+              f"(first: {_pinned[0]})")
     print("OK" if not problems else f"{len(problems)} problem(s)")
     return 1 if problems else 0
 
