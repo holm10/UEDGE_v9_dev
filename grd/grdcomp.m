@@ -707,6 +707,8 @@ c
       logical jump
       integer ibeg, irun, istart1, iend1, irange, i, k, nkint
       real rlimit, z1, z2, tau, s, t, dy1, beta
+      real xcdum(1), ycdum(1)   # fch's constraint arguments when nconst = 0 (T139)
+      integer nddum(1)
       external xerrab
 
 c     icood=1, flux curve goes right, transform to system beta=0.
@@ -830,7 +832,8 @@ c     Definitions for this spline segment --
      &            " flux contour j = ",i2)
           write (STDOUT,*) "Try changing the value of alpha1 or"
           write (STDOUT,*) "increase psi0sep or increase psi0min1."
-          call xerrab("")
+          call xerrab('Error in subroutine codsys: more than mseg '//
+     &                'spline segments on a flux contour')
        endif
        isys(iseg,j)=icood
        istartg(iseg,j)=istart1
@@ -864,12 +867,23 @@ c     Define interior knots --
       mode=1
       iwsla(1)=nwdim
       iwsla(2)=niwdim
-      call fch(ndata,xdatag,ydatag,sddata,nord,nbkpt,bkpt,
+c     With nconst = 0 the Argfc arrays xconst, yconst, nderiv have zero extent and
+c     their pointers are not associated: passing them stops a -fcheck=pointer
+c     build. fch reads no constraint then, so pass local dummies (T139)
+      if (nconst .eq. 0) then
+         xcdum(1) = 0.
+         ycdum(1) = 0.
+         nddum(1) = 0
+         call fch(ndata,xdatag,ydatag,sddata,nord,nbkpt,bkpt,
+     &        nconst,xcdum,ycdum,nddum,mode,coeff,wsla,iwsla)
+      else
+         call fch(ndata,xdatag,ydatag,sddata,nord,nbkpt,bkpt,
      &        nconst,xconst,yconst,nderiv,mode,coeff,wsla,iwsla)
+      endif
       if (mode .ne. 0) then
          call remark("  *** subroutine codsys ***")
          call remark("error from SLATEC routine FC")
-         call xerrab("")
+         call xerrab('Error in subroutine codsys: SLATEC FC failed')
       endif
 c     Store the spline data --
       ncap7(iseg,j)=nbkpt
