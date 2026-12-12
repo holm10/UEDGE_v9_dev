@@ -373,8 +373,10 @@ c-----------------------------------------------------------------------
             if (igsp.eq.1) then  #..for D0, we should include D+ and D0 in Ti
 *               Thermal equipartition coupling of atoms and ions
 *               --------------------------------------------------------
-c               Should scale with cftiexclg to conserve energy when 
-c               transitioning with 0<cftiexclg<1
+c               Per unit of the atom tg equation, which counts with weight
+c               1-cftiexclg in the total energy: pairs with -(1-cftiexclg)
+c               of it in seic (calc_atom_seic); so do cftgeqp, seit and the
+c               dissociation heat below (T476)
                 reseg(ix,iy,1)= reseg(ix,iy,1) 
      .              + vol(ix,iy)*eqpg(ix,iy,1)*(ti(ix,iy)-tg(ix,iy,1))
 c               Atom seic added in separate subroutine  calc_atom_seic
