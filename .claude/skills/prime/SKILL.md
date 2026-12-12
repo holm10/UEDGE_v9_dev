@@ -26,7 +26,8 @@ same key; an argument with other words is a task description), for each one:
 2b. **The YOLO line's finding** (tracker epic T455, F11b), for a ticket: run `uv run .claude/skills/prime/yolo_finding.py
    T<N>`. It looks T<N> up in `docs/T455-create-a-yolo-branch/yolo/status.md` of the tracker checkout (the sibling of
    `uedge-wt/` that `.claude/tracker.toml` names) and, when the row exists, prints the label "YOLO finding, not
-   verified by the guarded suite", the YOLO status, the commit and the first lines of `findings/T<N>.md`. Report it
+   verified by the guarded suite", the YOLO status, the commit, the class, wave and reason/note (columns found by name) and the first lines of
+   `findings/T<N>.md`. Report it
    under Task context as input for the plan (what was tried, how it was checked, the traps it names), never as
    evidence: the guarded suite has not run on it. An absent file, row or checkout prints nothing: say nothing.
    Self-test: `.claude/skills/prime/yolo_selftest.sh`.
