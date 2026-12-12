@@ -1268,6 +1268,9 @@ c ... The limiter's tg rows have equations since T229 (limiter_patch);
 c ... chkbcsel refuses the istglb/istgrb forms it does not code there.
       call chklimidx
 
+c ... Stop if isnfmiy = 1 would index outside the mesh (T243)
+      call chknfmiy
+
 c ... Stop on a boundary-condition selector value that writes no
 c ... equation (T122); the per-cell wall arrays are final here
       call chkbcsel
@@ -2258,6 +2261,53 @@ c ... would be refused.
      .     ' redopltvtag = 1, and must not touch a plate cell)'
          call xerrab(trim(xerrmsg))
       endif
+      return
+      end
+
+c----------------------------------------------------------------------c
+
+      subroutine chknfmiy
+
+c ... Stop if isnfmiy = 1 on a mesh whose X-point cells are not inside it
+c ... (T243). The isnfmiy block of the ion momentum equation
+c ... (pandf_plasma_momentum.m) reads ni, visy, up and vy and writes fmiy
+c ... and smoc at ixpt1(k1), ixpt1(k1)+1, ixpt2(k2), ixpt2(k2)+1 and
+c ... iysptrx1(k1), iysptrx2(k2) (+1) of every X-point k with no bounds
+c ... test. A generated slab, cylinder or mirror (mhdgeo = 0, -1, -2)
+c ... has ixpt1 = -1 (and a mirrored half slab ixpt2 > nx): the writes
+c ... went to column -1 (silent heap damage at -O3). The correction
+c ... couples the two legs of an X-point; a mesh without one has none.
+c ... The periodic core (ixpt1 = 0, ixpt2 = nx) and nycore = 0 pass.
+c ... Called by ueinit (a deck may set isnfmiy after allocate). Serial
+c ... and OpenMP only: with MPI domains the indices are local.
+
+      implicit none
+      Use(Dim)                  # nx,ny,nxpt
+      Use(Xpoint_indices)       # ixpt1,ixpt2,iysptrx1,iysptrx2
+      Use(Coefeq)               # isnfmiy
+      Use(Indices_domain_dcg)   # ndomain
+      integer k, k1, k2
+      character*256 xerrmsg
+
+      if (isnfmiy .ne. 1 .or. ndomain .gt. 1) return
+      do k = 1, nxpt
+         k1 = k
+         k2 = k-1
+         if (k == 1) k2 = nxpt
+         if (ixpt1(k1) < 0 .or. ixpt1(k1)+1 > nx+1 .or.
+     .       ixpt2(k2) < 0 .or. ixpt2(k2)+1 > nx+1 .or.
+     .       iysptrx1(k1) < 0 .or. iysptrx1(k1)+1 > ny+1 .or.
+     .       iysptrx2(k2) < 0 .or. iysptrx2(k2)+1 > ny+1) then
+            write (xerrmsg,'(a,7(a,i0),a)')
+     .        'Error in subroutine chknfmiy: ',
+     .        'isnfmiy = 1 needs the X-point cells inside the mesh;'//
+     .        ' X-point ', k, ' has ixpt1=', ixpt1(k1), ' ixpt2=',
+     .        ixpt2(k2), ' iysptrx1=', iysptrx1(k1), ' iysptrx2=',
+     .        iysptrx2(k2), ' (nx=', nx, ' ny=', ny,
+     .        '): a slab, cylinder or mirror has no X-point; set 0'
+            call xerrab(trim(xerrmsg))
+         endif
+      enddo
       return
       end
 
