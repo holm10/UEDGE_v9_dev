@@ -46,6 +46,39 @@ c ... Read-only (no state is written).
       return
       end
 c-----------------------------------------------------------------------
+      integer function icorecol (ix)
+c ... 1 if poloidal index ix is a core column (its iy = 0 face lies on the core
+c ... boundary), 0 if not: the definition of com.isixcore, which nphygeo fills
+c ... from it, also used by globalmesh, which runs before isixcore exists
+c ... (T315). The ranges (ixpt1(jx),ixpt2(jx)] are the core only for single
+c ... and double null, dnbot and snowflake 15/165; snowflake 105/135 have it
+c ... between the X-points, (ixpt2(1),ixpt1(2)], and 45/75 and dnXtarget in
+c ... the first range. Read-only.
+      implicit none
+      Use(Dim)            # nxpt
+      Use(Share)          # geometry
+      Use(Xpoint_indices) # ixpt1,ixpt2
+
+      integer ix
+
+      icorecol = 0
+      if (geometry(1:9)=="snowflake" .and. (geometry(10:12)=="135" .or.
+     .    geometry(10:12)=="105")) then
+        if (ix > ixpt2(1) .and. ix <= ixpt1(2)) icorecol = 1
+      elseif ((geometry(1:9)=="snowflake" .and. ((geometry(10:11).ne."15")
+     .        .and. (geometry(10:12).ne."165")))
+     .        .or. geometry=="dnXtarget") then
+        if (ix > ixpt1(1) .and. ix <= ixpt2(1)) icorecol = 1
+      elseif (nxpt == 1) then  # all other geometries
+        if (ix > ixpt1(1) .and. ix <= ixpt2(1)) icorecol = 1
+      elseif (nxpt == 2) then
+        if ( (ix > ixpt1(1) .and. ix <= ixpt2(1)) .or.
+     .       (ix > ixpt1(2) .and. ix <= ixpt2(2)) ) icorecol = 1
+      endif
+
+      return
+      end
+c-----------------------------------------------------------------------
       real function flxlimpl (ix, iy, aval, plain)
 c ... A per-column plate factor aval (flalfgxa, fgtdx, ...) read at face ix of row
 c ... iy, or the plain factor on a closed core row, whose face ixrb is interior
@@ -520,7 +553,7 @@ c  ---------------------------------------------------------------------
       Use(Npes_mpi)       # mype
       Use(Comgeo)         # area_core
 *  -- local scalars --
-      integer nj, ij, ix, iy, jx
+      integer nj, ij, ix, iy, jx, icorecol
       real str, ctr, rm0, zm0, dxc, dz, dacore
       character*200 fname
       character*60 runid
@@ -652,15 +685,15 @@ c     Re-define midplane guard cells for symmetric double-null
 c...  Compute surface area of core boundary
       nj = nxomit
       area_core = 0.
-      do jx = 1, nxpt
-        do ix = ixpt1(jx)+1, ixpt2(jx)
+      do ix = 0, nx+1   # the core columns (icorecol, as isixcore; T315)
+        if (icorecol(ix) == 1) then
            dxc = sqrt((rm(ix+nj,1,2)-rm(ix+nj,1,1))**2
      .              + (zm(ix+nj,1,2)-zm(ix+nj,1,1))**2)
            dz = 2 * pi * 0.5*(rm(ix+nj,1,2)+rm(ix+nj,1,1))
            if (mhdgeo .le. -1) dz = 1.
-             dacore = dxc * dz
-          area_core = area_core + dacore
-        enddo				  
+           dacore = dxc * dz
+           area_core = area_core + dacore
+        endif
       enddo
 
       return
@@ -705,6 +738,7 @@ c-----------------------------------------------------------------------
       integer ix,iy,ix1,ix3,ix2
       integer jside
       logical cutl, cutr, closed_face
+      integer icorecol
       data nj/0/
       real dxc, dyc, dz, str, ctr, rm0, zm0, cossr, cossp, s_bphi, rmmax,
      .     lcon_wk1, lcon_wk2
@@ -930,33 +964,11 @@ c ... Jump to here for domain decomposition
             call s2fill (nx+2, ny+2, 0., fymxv(0:nx+1,0:ny+1,iu), 1, nx+2)
             call s2fill (nx+2, ny+2, 0., fypxv(0:nx+1,0:ny+1,iu), 1, nx+2)
          enddo
-c...  Setup the isixcore(ix) array: =1 if ix on iy=0 core bdry; =0 if not.
-c...  Built before nonorthg (reset_core_og, T316) and area_core (T315) read it;
-c...  it depends only on geometry, nxpt and ixpt1/ixpt2.
+c...  Setup the isixcore(ix) array: =1 if ix on iy=0 core bdry; =0 if not
+c...  (icorecol). Built before nonorthg (reset_core_og, T316) and area_core
+c...  (T315) read it; it depends only on geometry, nxpt and ixpt1/ixpt2.
       do ix = 0, nx+1
-        if (geometry(1:9)=="snowflake" .and. (geometry(10:12)=="135" .or. geometry(10:12)=="105")) then 
-          if( ix > ixpt2(1) .and. ix <= ixpt1(2)) then
-            isixcore(ix) = 1
-          else
-            isixcore(ix) = 0
-          endif
-        else if ((geometry(1:9)=="snowflake" .and. ((geometry(10:11).ne."15") .and. (geometry(10:12).ne."165")))
-     &       .or. geometry=="dnXtarget") then
-          if( ix > ixpt1(1) .and. ix <= ixpt2(1)) then
-            isixcore(ix) = 1
-          else
-            isixcore(ix) = 0
-          endif
-        else  # all other geometries
-          if(nxpt == 1) then
-            isixcore(ix) = 0
-            if(ix > ixpt1(1) .and. ix <= ixpt2(1)) isixcore(ix) = 1
-          elseif(nxpt == 2) then
-            isixcore(ix) = 0
-            if( (ix > ixpt1(1) .and. ix <= ixpt2(1)).or.
-     .        (ix > ixpt1(2) .and. ix <= ixpt2(2)) ) isixcore(ix) = 1
-          endif
-        endif
+        isixcore(ix) = icorecol(ix)
       enddo
 c ... Stop before nonorthg's limiter stencils if ix_lim leaves them outside the mesh (T438)
       call chklimidx
@@ -1060,13 +1072,13 @@ ccc            endif
  301     continue
  302  continue
 
-c...  If serial case (ndomain=1), compute area_core (if ||, see globalmesh)
+c...  If serial case (ndomain=1), compute area_core (if ||, see globalmesh):
+c...  the sum of sy(ix,0) over the core columns isixcore = 1 (T315; the
+c...  ranges (ixpt1(jx),ixpt2(jx)] are not the core of every snowflake)
       if (ndomain == 1) then
         area_core = 0.
-        do jx = 1, nxpt
-          do ix = ixpt1(jx)+1, ixpt2(jx)
-            area_core = area_core + sy(ix,0)
-          enddo				  
+        do ix = 0, nx+1
+          if (isixcore(ix) == 1) area_core = area_core + sy(ix,0)
         enddo
       endif
 
