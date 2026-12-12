@@ -24,7 +24,7 @@ c
       real vtn, vtnp, qr, qtgf, nconv, grdnv, difgx2
       real tnuiz,ngnot,lmfp,ty0,ty1,nlmt,nu1,nu2,ffyi,ffyo
       integer iy1, methgx, methgy, iy2, jx
-      logical isxyfl
+      logical isxyfl, closed_face
       integer ix,iy,igsp,iv,iv1,iv2,iv3,ix1,ix2,ix3,ix4,ix5,ix6
       real t,t0,t1,t2,a
       Use(Dim)      # nx,ny,nhsp,nisp,ngsp,nxpt
@@ -137,7 +137,7 @@ c...  Because guard-cell values may be distorted from B.C., possibly omit terms 
 c...  bndry face - should not matter(just set BC) except for guard-cell values
             do jx = 1, nxpt
                if ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
-     .              (ix==ixrb(jx).and.ixmxbcl==1) ) then
+     .              (ix==ixrb(jx).and.ixmxbcl==1.and..not.closed_face(ix,iy)) ) then
                   qr = gcfacgx*qr
                   qtgf = gcfacgx*qtgf
                endif
@@ -263,7 +263,7 @@ ccc            MER: Set flag to apply xy flux limit except at target plates
                isxyfl = .true.
                do jx = 1, nxpt
                   if ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
-     .                 (ix==ixrb(jx).and.ixmxbcl==1) ) isxyfl = .false.
+     .                 (ix==ixrb(jx).and.ixmxbcl==1.and..not.closed_face(ix,iy)) ) isxyfl = .false.
                enddo
                if (methgx .eq. 6) then  # log interpolation
                grdnv =(   ( fym (ix,iy,1)*logng(ix2,iy1 ,igsp) +
@@ -510,7 +510,7 @@ c
       real flalfgx_adj, flalfgy_adj, flalfgxy_adj, ngxface, ngyface
       integer iy1, methgx, methgy, iy2, jx, jfld, ifld
       integer iym1,iyp1,iyp2,ixm1b,ixp1b,ixp2b
-      logical isxyfl
+      logical isxyfl, closed_face
       # Former Aux module variables
       integer ix,iy,igsp,iv,iv1,iv2,iv3,ix1,ix2,ix3,ix4,ix5,ix6
       real t,t0,t1,t2,a,tick,tock
@@ -642,7 +642,7 @@ c...  Because guard-cell values may be distorted from B.C., possibly omit terms 
 c...  boundary face - shouldnot matter(just set BC) except for guard-cell values
             do jx = 1, nxpt
                if ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
-     .              (ix==ixrb(jx).and.ixmxbcl==1) ) then
+     .              (ix==ixrb(jx).and.ixmxbcl==1.and..not.closed_face(ix,iy)) ) then
                   qr = gcfacgx*qr
                   qtgf = gcfacgx*qtgf
                endif
@@ -807,7 +807,7 @@ ccc            MER: Set flag to apply xy flux limit except at target plates
                isxyfl = .true.
                do jx = 1, nxpt
                  if( (ix==ixlb(jx).and.ixmnbcl==1) .or.
-     .               (ix==ixrb(jx).and.ixmxbcl==1) ) isxyfl = .false.
+     .               (ix==ixrb(jx).and.ixmxbcl==1.and..not.closed_face(ix,iy)) ) isxyfl = .false.
                enddo
                if (methgx .eq. 6) then  # log interpolation
                grdnv =(   ( fym (ix,iy,1)*logpg(ix2,iy1 ,igsp) + 
@@ -1142,7 +1142,7 @@ c --------------------------------------------------------------------------
       real vtn, vtnp, qr, qtgf, nconv, grdnv, difgx2
       real tnuiz,ngnot,lmfp,ty0,ty1,nlmt,ffyo,ffyi
       integer iy1, methgx, methgy, iy2, jx
-      logical isxyfl
+      logical isxyfl, closed_face
       # Former Aux module variables
       integer ix,iy,igsp,iv,iv1,iv2,iv3,ix1,ix2,ix3,ix4,ix5,ix6
       real t,t0,t1,t2,a
@@ -1247,7 +1247,7 @@ c...  Because guard-cell values may be distorted from B.C., possibly omit terms 
 c...  boundary face - shouldnt matter(just set BC) except for guard-cell values
             do jx = 1, nxpt
                if ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
-     .              (ix==ixrb(jx).and.ixmxbcl==1) ) then
+     .              (ix==ixrb(jx).and.ixmxbcl==1.and..not.closed_face(ix,iy)) ) then
                   qr = gcfacgx*qr
                   qtgf = gcfacgx*qtgf
                endif
@@ -1369,7 +1369,7 @@ ccc            MER: Set flag to apply xy flux limit except at target plates
                isxyfl = .true.
                do jx = 1, nxpt
                   if ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
-     .                 (ix==ixrb(jx).and.ixmxbcl==1) )isxyfl = .false.
+     .                 (ix==ixrb(jx).and.ixmxbcl==1.and..not.closed_face(ix,iy)) )isxyfl = .false.
                enddo
                grdnv =( (fym (ix,iy,1)*lng(ix2,iy1 ,igsp) + 
      .                   fy0 (ix,iy,1)*lng(ix2,iy  ,igsp) +
@@ -1561,6 +1561,7 @@ c ..  the gas fluxes and then used to form fnix if isupgon(igsp)=1
        # Former Aux module variables
       integer ix,iy,igsp,iv,iv1,iv2,iv3,ix1,ix2,ix3,ix4,ix5,ix6
       real t,t0,t1,t2,a
+      logical closed_face
       Use(Coefeq)   # cngfx,cngfy,cngmom,cmwall,cdifg,rld2dxg,rld2dyg
       Use(Bcond)    # albedoo,albedoi
       Use(Parallv)  # nxg,nyg
@@ -1670,7 +1671,7 @@ c...  Because guard-cell values may be distorted from B.C., possibly omit terms 
 c...  boundary face - shouldnt matter(just set BC) except for guard-cell values
             do jx = 1, nxpt
                if( (ix==ixlb(jx).and.ixmnbcl==1) .or.
-     .             (ix==ixrb(jx).and.ixmxbcl==1) ) then
+     .             (ix==ixrb(jx).and.ixmxbcl==1.and..not.closed_face(ix,iy)) ) then
                   qr = gcfacgx*qr
                   qtgf = gcfacgx*qtgf
                endif

@@ -41,10 +41,10 @@ perturbed cell.
 
 1. **`isnonog = 1`: neutral heat-conductivity 4-point average in `feixy` (ti two cells right).** The `ti` residual at
    dix +2 (diy −1..+1) responds to `ni` (ion and inertial-atom slots) and `ti` at the perturbed cell. Where:
-   `bbb/pandf_plasma_energy.m:477-478`, `cftiexclg*cfneut*cfneutsor_ei*0.25*(hcyn(ix,iy)+hcyn(ix,iy1)+hcyn(ix2,iy)+hcyn(ix4,iy1))`:
+   `bbb/pandf_plasma_energy.m:489-490`, `cftiexclg*cfneut*cfneutsor_ei*0.25*(hcyn(ix,iy)+hcyn(ix,iy1)+hcyn(ix2,iy)+hcyn(ix4,iy1))`:
    the `hcyn(ix4,iy1)` corner reaches ix − 1, so `feix(ix)` depends on ix − 1 and `resei(ix+1)`
-   (`bbb/pandf_plasma_energy.m:1036-1038`) on a cell one beyond `xrinc`; the code says so
-   (`bbb/pandf_plasma_energy.m:459-460`). Active with `com.isnonog = 1` and `cfneutsor_ei`, `cftiexclg` nonzero.
+   (`bbb/pandf_plasma_energy.m:1050-1052`) on a cell one beyond `xrinc`; the code says so
+   (`bbb/pandf_plasma_energy.m:471-472`). Active with `com.isnonog = 1` and `cfneutsor_ei`, `cftiexclg` nonzero.
    Largest score at δ = 1e-6: d_only, d_mols, d_c 15 (all in the band); large_dd2c 87; dnull_imp2 5.5e3 (136 above
    M_loc); imp7 2.4e3 (41). Every entry above M_loc in the owner families has this signature (AIUE-101); ortho and
    slab_phi (`isnonog = 0`) show none. Investigated (AIUE-100 D2: probe chain `feixy` → `feix` → `resei`; with
@@ -55,22 +55,22 @@ perturbed cell.
    T291, fixed in T107-B1).** Before the fix, the `te` row of a plate cell (`ixlb+1`, `ixrb`) responds to `ni` and `te` one cell further in (`ixlb+2`,
    `ixrb−1`, dix ∓1) and, where the plate-face current is saturated, to `phi` (and `ni`, `te`) at iy ±1. The cells
    are inside the window, but one array on the path is recomputed over a narrower range:
-   - `fqp` at a plate face is extrapolated from the next face, `bbb/pandf_potencur.m:503-509` (left: `pre` and `te` at
-     `ixlb+2`) and `bbb/pandf_potencur.m:527-533` (right: cell `ixrb−1`), and limited by the saturation current
-     (`bbb/pandf_potencur.m:511-523`, `bbb/pandf_potencur.m:535-547`). With `isfdiax ≠ 0` (default 0) the saturation
+   - `fqp` at a plate face is extrapolated from the next face, `bbb/pandf_potencur.m:504-510` (left: `pre` and `te` at
+     `ixlb+2`) and `bbb/pandf_potencur.m:531-537` (right: cell `ixrb−1`), and limited by the saturation current
+     (`bbb/pandf_potencur.m:512-524`, `bbb/pandf_potencur.m:540-552`). With `isfdiax ≠ 0` (default 0) the saturation
      current `fqpsatlb`/`fqpsatrb` holds `v2ce`, which brings in `phi` at iy ±1, and the diamagnetic plate flux
-     `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1145-1157`), which brings in `ni` and `te`
+     `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1151-1163`), which brings in `ni` and `te`
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
-     (`bbb/pandf_plasma_momentum.m:1163-1164`), and the friction part of Q_e in `seec` of the plate cell averages
+     (`bbb/pandf_plasma_momentum.m:1172-1173`), and the friction part of Q_e in `seec` of the plate cell averages
      `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:922-926`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
-     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:655-721`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
+     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:657-725`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
      yc`, `bbb/pandf.m:175-191`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
      plate-face `frice` keeps its unperturbed value.
 
    Active with `isimpon = 6` or `7` (not 5: `mombal` sets `fqp` itself and `calc_fqp2` is skipped) and
-   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:613`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
+   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:616`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
    the geometry, as long as `cfnetap` and `frfqpn` are nonzero (both 1 by default); the iy ±1 part needs
    `isfdiax ≠ 0` too (sf105_imp6, large_dd2c and imp7 set 1). Stored default entries at δ = 1e-6 in te plate rows:
    sf105_imp6 81 of 326, 2 above M_loc (`te(59,14) → te(58,14)` 646 and `ni(59,14) → te(58,14)` 357, half 2's left
@@ -94,7 +94,7 @@ perturbed cell.
    `frice`, `upe`, `frici`, `upi` and `uup` at every plate face (`ixlb` with `ixmnbcl = 1`, `ixrb` with
    `ixmxbcl = 1`) inside `calc_fqp`'s window `xc − xlinc − 1 .. xc + xrinc`, on rows `yc − 1 .. yc + 1`, under `calc_fqp`'s
    condition (`bbb/pandf_jacobian.m:72`); `calc_friction` recomputes them with `friction_plate_face`
-   (`bbb/pandf_plasma_momentum.m:817`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:167`), in new
+   (`bbb/pandf_plasma_momentum.m:824`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:167`), in new
    threadprivate `Jacobian_restore` arrays. Probe on the fixed build (every column within 3 cells of a plate face,
    `cfnetap` 1 against 0; T291's record): none of the mismatches that vanished with `cfnetap = 0` is left in
    large_dd2c, imp7 and T320's six families, except 2 same-cell round-off entries in sf75_imp6; sf105_imp6 keeps 8
@@ -126,8 +126,8 @@ perturbed cell.
 
 8. **Drift heating of the neutrals on `isnonog = 1` (bug T191).** The `tg[1]` rows, and with molecules also `ti[1]`,
    respond to a column two cells to the left (dix +2, one cell beyond `xrinc`). Where: the cell speeds
-   `bbb/pandf_plasma_energy.m:715-716` (`vycc`, `v2cc`, in `seik` and `seak`, `bbb/pandf_plasma_energy.m:750`) and
-   `bbb/pandf_gas_energy.m:419-429` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
+   `bbb/pandf_plasma_energy.m:729-730` (`vycc`, `v2cc`, in `seik` and `seak`, `bbb/pandf_plasma_energy.m:764`) and
+   `bbb/pandf_gas_energy.m:421-431` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
    one cell more (read from the code; the switch responses below are measured). Active with `cfnidhgy`, `cfnidhg2`
    (and, with molecules, `cfnidhdis`, `cfnidhmol`) nonzero, all 0 by default. Default patterns: d_mols_tg 12 entries,
    largest score 2.63 (4 with `cfnidhdis = 0` or `cfnidhmol = 0`, 8 with `cfnidhgy = cfnidhg2 = 0`, 8 with

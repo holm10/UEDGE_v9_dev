@@ -638,6 +638,7 @@ c...  Calculates various plasmas quantities used repeatedly in pandf
       real t1,t2
 *  -- external functions
       real zimp, rnec, zeffc, intpnog
+      logical closed_face
 
       Use(Dim)                 # nx,ny,nhsp,nzsp,nisp,nusp,ngsp
       Use(Xpoint_indices)      # ixpt1,ixpt2,iysptrx1,iysptrx2,ixlb,ixrb
@@ -995,7 +996,9 @@ C ... Calculate pgy0,1 only if ineudif=2, i.e. grad_pg option
 	 if (iysptrx < ny) then  # Otherwise this is core-only case w/o plates
 	   do jx = 1, nxpt 
              ex(ixlb(jx),iy) = ex(ixlb(jx)+1,iy)
-             ex(ixrb(jx),iy) = ex(ixrb(jx)-1,iy)
+c ...        not at the closing face of a closed core row: phi(nx+1) is no sheath there (T413 S10)
+             if (.not. closed_face(ixrb(jx),iy))
+     .          ex(ixrb(jx),iy) = ex(ixrb(jx)-1,iy)
            enddo
          endif
 	 if (islimon.ne.0 .and. iy>=iy_lims) then  # limiter like plate

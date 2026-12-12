@@ -576,6 +576,7 @@ c  -- it is included in frici from mombal or mombalni
       Use(Conduc)
       integer xc, yc
       integer iy, ix, ix2, ix1, jx, ifld, ixt0, ixt, ixt1, k, is
+      logical closed_face
       real nbarx, ltmax, lmfpe, flxlimf, nexface, 
      .cutlo3, tsimp, argx, ueb
       real tick
@@ -622,7 +623,8 @@ c     cfyef is included. Both isphiofft=0 or 1 cases included in one loop
                do jx = 1, nxpt
                  if (ix==ixlb(jx) .and. ixmnbcl==1) then
                    ix1 = ixlb(jx) + 1
-                 elseif (ix==ixrb(jx) .and. ixmxbcl==1) then
+                 elseif (ix==ixrb(jx) .and. ixmxbcl==1 .and.
+     .                   .not. closed_face(ix,iy)) then   # T413 S16
                    ix1 = ixrb(jx) - 1 
                  endif
                enddo
@@ -671,7 +673,8 @@ c...  TODO: remove xc dependency from here
                else
                  do jx = 1, nxpt
                     if ( (ix1==ixlb(jx).and.ixmnbcl==1) .or.
-     .                   (ix1==ixrb(jx).and.ixmxbcl==1) ) then
+     .                   (ix1==ixrb(jx).and.ixmxbcl==1 .and.
+     .                    .not. closed_face(ix1,iy)) ) then   # T413 S17
                        # constrain boundary velocity
                        if (zi(ifld) .gt. 1.e-10) then
                           argx = abs((2-2*upi(ix1,iy,ifld)/
@@ -703,7 +706,8 @@ c...  TODO: remove xc dependency from here
                else
                  do jx = 1, nxpt
                     if ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
-     .                   (ix==ixrb(jx).and.ixmxbcl==1) ) then
+     .                   (ix==ixrb(jx).and.ixmxbcl==1 .and.
+     .                    .not. closed_face(ix,iy)) ) then   # T413 S16
                        # constrain boundary velocity
                        if (zi(ifld) .gt. 1.e-10) then
                           argx = abs((2-2*upi(ix,iy,ifld)/
@@ -799,9 +803,12 @@ c ..          switch to right plate(s)
      .                            csfacti*ti(ixt1,iy))/mi(ifld) )
                   ueb = cfueb*( cf2ef*v2ce(ixt1,iy,ifld)*rbfbt(ixt,iy) -
      .                            vytan(ixt1,iy,ifld) )/rrv(ixt1,iy)
-	          uu(ixt1,iy,ifld) = rrv(ixt1,iy)*cs
+c ...             face nx of a closed core row keeps its own uu, upi; the guard copies stay (T413 S16)
+                  if (.not. closed_face(ixt1,iy)) then
+	            uu(ixt1,iy,ifld) = rrv(ixt1,iy)*cs
+                    upi(ixt1,iy,ifld) = cs - ueb
+                  endif
 	          uu(ixt,iy,ifld) = uu(ixt1,iy,ifld)
-                  upi(ixt1,iy,ifld) = cs - ueb
                   upi(ixt,iy,ifld) = upi(ixt1,iy,ifld)
                 endif
               enddo
@@ -829,6 +836,7 @@ c ... the extra plate faces of a local evaluation (T291).
       real cutlo3
       integer ix2, ifld, jx
       real argx
+      logical closed_face
 
       ix2 = ixp1(ix,iy)
       call mombalni (ix,ix2,iy)
@@ -838,7 +846,8 @@ c ... the extra plate faces of a local evaluation (T291).
          else
            do jx = 1, nxpt
               if ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
-     .             (ix==ixrb(jx).and.ixmxbcl==1) ) then
+     .             (ix==ixrb(jx).and.ixmxbcl==1 .and.
+     .              .not. closed_face(ix,iy)) ) then   # T413 S17
                  # constrain boundary velocity
                  if (zi(ifld) .gt. 1.e-10) then
                     argx = abs((2-2*upi(ix,iy,ifld)/

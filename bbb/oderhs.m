@@ -2405,6 +2405,7 @@ c ... Common blocks:
 c ... Local variables:
       integer iv,iv1,iv2,iv3,iv4,ifld,igsp,ix,iy,iym1,iyp1,ixm1u,ixp1u
       real up_5ca
+      logical closed_face
 
 
       call rhsnk (neq, yl, f0)    # Reset f0 with nufak off
@@ -2431,8 +2432,8 @@ c ... special new section for adjustable timesteps
                endif
             enddo
 
-            if(ix.ne.nx+2*isbcwdt) then  
-                           # nx test - for algebr. eq. unless isbcwdt=1
+            if(ix.ne.nx+2*isbcwdt .or. closed_face(nx,iy)) then
+                           # nx test - for algebr. eq. unless isbcwdt=1 or a closed core row (T413 S19)
                do ifld = 1, nusp
                   if(isuponxy(ix,iy,ifld).eq.1) then
                     ixm1u = max(1-ixmnbcl, ixm1(ix,iy))
@@ -2559,8 +2560,8 @@ ccc
                   endif
                endif
             enddo
-            if(ix.ne.nx+2*isbcwdt) then  
-                           # nx test - for algebr. eq. unless isbcwdt=1
+            if(ix.ne.nx+2*isbcwdt .or. closed_face(nx,iy)) then
+                           # nx test - for algebr. eq. unless isbcwdt=1 or a closed core row (T413 S19)
                do ifld = 1, nusp
                   if(isuponxy(ix,iy,ifld).eq.1) then
 

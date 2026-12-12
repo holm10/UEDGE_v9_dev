@@ -267,7 +267,7 @@ c...  boundary cells of a mesh region.  Used in subroutine bouncon.
       Use(Indices_domain_dcl)
       real yldot(*)
       integer iy, ix, ifld, iv, jx, iv1, igsp, iv2, iv3
-      logical isgc, isgc1
+      logical isgc, isgc1, closed_face
 
 **********************************************************************
 *  --  Equations to be solved --
@@ -329,7 +329,8 @@ c ... subroutine bouncon.
             isgc1 = .false.
             do jx = 1, nxpt
                if (ix==ixlb(jx) .or. ix==(ixrb(jx)+1)) isgc=.true.
-               if (ix==(ixlb(jx)+1) .or. ix==ixrb(jx)) isgc1=.true.
+               if ((ix==(ixlb(jx)+1) .or. ix==ixrb(jx)) .and.
+     .             .not. closed_face(ixrb(jx),iy)) isgc1=.true.   # T413 S7
             enddo
             if (isexunif==0) then
                if (.not. isgc) then
@@ -405,6 +406,7 @@ c
       Use(Selec)
       integer ix,iy,igsp,iv,iv1,ifld,j2l,j5l,i2l,i5l,neq
       real time, yl(neqmx),yldot(neq)
+      logical closed_face
 c...  dtreal term for nksol eqns (yl(neq+1)<0: from nksol, not jac_calc)
          if (ParallelPandfCall .eq. 0) then
              if (isbcwdt .eq. 0) then  # omit b.c. eqns
@@ -447,7 +449,8 @@ c  internal b.c. rows (cut, limiter, symmetry): skipped by iseqalg below
                   endif
                 endif
               enddo
-               if(ix.ne.nx+2*isbcwdt) then  # nx: alg. eq. if isbcwdt=0
+c ...          nx: alg. eq. if isbcwdt=0, unless a closed core row (T413 S2)
+               if(ix.ne.nx+2*isbcwdt .or. closed_face(nx,iy)) then
                   do ifld = 1, nusp
                     if(isuponxy(ix,iy,ifld).eq.1) then
                       iv = idxu(ix,iy,ifld)

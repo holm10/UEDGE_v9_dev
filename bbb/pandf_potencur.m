@@ -426,6 +426,7 @@ c ***  End of subroutine calc_currents  **********
       integer ix,iy,ix1,ix2,ix3,ix4
       real t0,t1
       integer jx,ixl,ixlp1,ixlp2,ixr,ixrm1,ixrm2,iyp2
+      logical closed_face, cface
 
       Use(Dim)               # nx,ny,nxpt
       Use(Share)             # geometry,nxc,islimon,isudsym
@@ -522,6 +523,9 @@ c           old case with frfqpn=0 ...
      .                              abs(fp2)**exjbdry) )**(1/exjbdry)
                   endif
                elseif (ix==ixrm1 .and. ixmxbcl==1) then  # at right boundary
+c ...             a closed core row keeps the interior fqp at face nx; fqpsatrb is still set (T413 S8)
+                  cface = closed_face(ixrm1,iy)
+                  if (.not. cface) then
                   fqp_old = fqp(ix,iy)
                   nbarx = ne(ixrm1,iy)
                   sigbarx = zfac*cfsigm*sigma1*rrv(ixrm2,iy)*
@@ -532,13 +536,14 @@ c           old case with frfqpn=0 ...
      .               qe*(phi(ixr,iy)-phi(ixrm1,iy))*gxf(ixrm1,iy)/gxf(ixrm2,iy) +
      .                  cthe*(te(ixrm1,iy)-te(ixrm2,iy))  )
                   fqp(ix,iy) = (1.-frfqpn)*fqp_old +  frfqpn*fqp(ix,iy)
+                  endif
                   fqpsatrb(iy,jx) = qe*isfdiax*( ne(ixr,iy)*v2ce(ixrm1,iy,1)*
      .                      rbfbt(ixr,iy)*sx(ixrm1,iy) + fdiaxrb(iy,jx) )
                   do ifld = 1, nusp   # note fqp,fqpsat are poloidal proj. of || curr
                      fqpsatrb(iy,jx)=fqpsatrb(iy,jx)+qe*zi(ifld)*ni(ixr,iy,ifld)*
      .                        up(ixrm1,iy,ifld)*sx(ixrm1,iy)*rrv(ixrm1,iy)
                   enddo
-                  if (fqp(ixrm1,iy) > 0.) then #limit to saturation current
+                  if (fqp(ixrm1,iy) > 0. .and. .not. cface) then #limit to saturation current
 		     fp1 = fqp(ixrm1,iy)
                      fp2 = cffqpsat*fqpsatrb(iy,jx)
                      fqp(ixrm1,iy)= ( abs(fp1*fp2)**exjbdry/
@@ -581,7 +586,8 @@ c ...     Force boundary fqx to be uniform; these fqx only for phi B.C.
             do jx = 1, nxpt
                if (ix==ixlb(jx)+1 .and. isexunif*ixmnbcl==1)
      .                     fqx(ixlb(jx),iy) = fqx(ixlb(jx)+1,iy)
-               if (ix==ixrb(jx) .and. isexunif*ixmxbcl==1)
+               if (ix==ixrb(jx) .and. isexunif*ixmxbcl==1 .and.
+     .             .not. closed_face(ixrb(jx),iy))     # not a closed core row (T413 S9)
      .                     fqx(ixrb(jx),iy) = fqx(ixrb(jx)-1,iy)
             enddo
    46    continue

@@ -47,7 +47,8 @@ c!include "../sptodp.h"
      .  dupdx, dupdy, upxavep1, upxave0, upxavem1, upf0, upfm1,
      .  denz(0:1), sv_crumpet, vt1, wallfac, lxtec, qr, lxtic,
      .  ltmax, lmfpe, flxlimf, fniy_recy, temp1, dtdym1, dtdy0,
-     .  d2tdy20, d2tdy2p1, d3tdy3, dtdyp1, vt0
+     .  d2tdy20, d2tdy2p1, d3tdy3, dtdyp1, vt0, flae, flai
+      logical closed_face, cface
       external sv_crumpet, radmc
 
 *****************************************************************
@@ -80,11 +81,20 @@ c!include "../sptodp.h"
             t1 = max (te(ix2,iy), temin*ev)
             vt0 = sqrt(t0/me)
             vt1 = sqrt(t1/me)
+c ...       the closing face of a closed core row is interior: no plate flux limit (T413 S12)
+            cface = closed_face(ix,iy)
+            flae = flalfea(ix)
+            flai = flalfia(ix)
+            if (cface) then
+               flae = flalfe
+               flai = flalfi
+            endif
             wallfac = 1.
             do jx = 1, nxpt
                if ( ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
      .                (ix==ixrb(jx).and.ixmxbcl==1) )
-     .              .and. (isplflxl==0) ) wallfac = flalfepl/flalfe
+     .              .and. (isplflxl==0) .and. .not. cface)
+     .                                      wallfac = flalfepl/flalfe
             enddo
             qfl = wallfac*flalfe * sx(ix,iy) * rrv(ix,iy) *
      .          (ne(ix,iy)*vt0*t0 + ne(ix2,iy)*vt1*t1) / 2
@@ -96,7 +106,7 @@ c!include "../sptodp.h"
             conxe(ix,iy) = (1-isflxlde)*csh / (1 + qr)**2 +
      .                isflxlde*csh /(1 + abs(qsh/qfl)**flgam)**(1/flgam)
             floxe(ix,iy) = floxe(ix,iy) + (sign(qr*qr,qsh)/(1 + qr)**2)
-     .                  *flalfea(ix) * sx(ix,iy) * ( ne(ix,iy)*
+     .                  *flae * sx(ix,iy) * ( ne(ix,iy)*
      .                   rr(ix,iy)*vt0 + ne(ix2,iy)*rr(ix2,iy)*vt1 ) / 2
 c.... Now do the ions (hcxi is flux-limited previously when it is built)
           if (isflxldi .ne. 2) then    # Else flux limit done on hcxij
@@ -108,9 +118,10 @@ c.... Now do the ions (hcxi is flux-limited previously when it is built)
             do jx = 1, nxpt
                if ( ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
      .                (ix==ixrb(jx).and.ixmxbcl==1) )
-     .              .and. (isplflxl==0) ) wallfac = flalfipl/flalfi
+     .              .and. (isplflxl==0) .and. .not. cface)
+     .                                      wallfac = flalfipl/flalfi
             enddo
-            qfl = wallfac*flalfia(ix) * sx(ix,iy) * rrv(ix,iy) *
+            qfl = wallfac*flai * sx(ix,iy) * rrv(ix,iy) *
      .                    (ne(ix,iy)*vt0*t0 + ne(ix2,iy)*vt1*t1) / 2
             csh = sx(ix,iy) * hcxi(ix,iy) * gxf(ix,iy)
             lxtic = 0.5*(ti(ix,iy)+ti(ix2,iy)) /
@@ -121,7 +132,7 @@ c.... Now do the ions (hcxi is flux-limited previously when it is built)
             conxi(ix,iy) = (1-isflxldi)*csh / (1 + qr)**2 +
      .                isflxldi*csh / (1 + abs(qsh/qfl)**flgam)**(1/flgam)
             floxi(ix,iy) = floxi(ix,iy) + (sign(qr*qr,qsh)/(1 + qr)**2)
-     .                  *flalfia(ix) * sx(ix,iy) *( ne(ix,iy)*rr(ix,iy)*
+     .                  *flai * sx(ix,iy) *( ne(ix,iy)*rr(ix,iy)*
      .                   vt0 + ne(ix2,iy)*rr(ix2,iy)*vt1 ) / 2 
           else
             conxi(ix,iy) = sx(ix,iy) * hcxi(ix,iy) * gxf(ix,iy)
@@ -187,8 +198,9 @@ c IJ 2016/10/10	add cfneutsor_ei multiplier to control fraction of neutral energ
                    endif
                  endif
                  if(ixmxbcl==1) then #real plate-need for parallel UEDGE
-                   iixt = ixrb(jx) # right plate
-                   if(fnix(iixt,iy,ifld) < 0.) then
+                   iixt = ixrb(jx) # right plate (not a closed core row, T413 S13)
+                   if(fnix(iixt,iy,ifld) < 0. .and.
+     .                .not. closed_face(iixt,iy)) then
                      floxi(iixt,iy) = floxi(iixt,iy) - (1.-cfloxiplt)*
      .                 cftiexclg*cfcvti*2.5*cfneut*cfneutsor_ei*fnix(iixt,iy,ifld)
                    endif
@@ -513,7 +525,8 @@ c ... Demand that net feex cannot be out of the plates
               feex(ixlb(jx),iy) = feex(ixlb(jx),iy)/
      .                (1.+ (feex(ixlb(jx),iy)/feexflr)**4)
             endif
-            if(feex(ixrb(jx),iy) < 0. .and. ixmxbcl==1) then
+            if(feex(ixrb(jx),iy) < 0. .and. ixmxbcl==1 .and.
+     .         .not. closed_face(ixrb(jx),iy)) then   # T413 S13
               feexflr = ni(ixrb(jx),iy,1)*1.e4*ev*sx(ixrb(jx),iy)
               feex(ixrb(jx),iy) = feex(ixrb(jx),iy)/
      .                (1.+ (feex(ixrb(jx),iy)/feexflr)**4)
@@ -530,7 +543,8 @@ c ... Demand that net feex cannot be out of the plates
               feix(ixlb(jx),iy) = feix(ixlb(jx),iy)/
      .                (1.+ (feix(ixlb(jx),iy)/feixflr)**4)
             endif
-            if(feix(ixrb(jx),iy) < 0.) then
+            if(feix(ixrb(jx),iy) < 0. .and.
+     .         .not. closed_face(ixrb(jx),iy)) then   # T413 S13
               feixflr = ni(ixrb(jx),iy,1)*1.e3*ev*sx(ixrb(jx),iy)
               feix(ixrb(jx),iy) = feix(ixrb(jx),iy)/
      .                (1.+ (feix(ixrb(jx),iy)/feixflr)**4)
@@ -1272,6 +1286,7 @@ c******************************************************************
      .  kyimix, tiave, lmfpi, wallfac, qflx, cshx, lxtic, qshx, 
      .  teave, zeffave, lmfpe, neavex, tgavex, tgavey, noavex, 
      .  noavey, lmfpn, qfly, cshy, qshy
+      logical closed_face
 
 *****************************************************************
 *****************************************************************
@@ -1395,7 +1410,8 @@ c ... Add ion temp. dep. for pol. terms, flux limit, & build total ion hcx,yi
      .                                         (gx(ix,iy) + gx(ix1,iy))
                   do jx = 1, nxpt
                     if (ix==ixlb(jx).and.ixmnbcl==1) tiave=ti(ixlb(jx)+1,iy)
-                    if (ix==ixrb(jx).and.ixmxbcl==1) tiave=ti(ixrb(jx),iy)
+                    if (ix==ixrb(jx).and.ixmxbcl==1 .and.
+     .                  .not. closed_face(ix,iy)) tiave=ti(ixrb(jx),iy)   # T413 S11
                   enddo
                   a = max (tiave, temin*ev)
                else
@@ -1427,7 +1443,9 @@ c ... Flux limit individ. hcxij in poloidal direction if isflxldi=2
                   do jx = 1, nxpt
                      if ( ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
      .                      (ix==ixrb(jx).and.ixmxbcl==1) )
-     .                    .and. (isplflxl==0) ) wallfac = flalfipl/flalfi
+     .                    .and. (isplflxl==0) .and.
+     .                    .not. closed_face(ix,iy))         # T413 S11
+     .                                      wallfac = flalfipl/flalfi
                   enddo
                   qflx = wallfac*flalfi * rrv(ix,iy) *
      .                                    sqrt(a/mi(ifld)) * niavex * a
@@ -1459,7 +1477,8 @@ c...  Now include elec. temp and other dep. in poloidal terms + diff. neut.
      .                                       (gx(ix,iy) + gx(ix1,iy))
                do jx = 1, nxpt
                  if(ix==ixlb(jx).and.ixmnbcl==1) teave=te(ixlb(jx)+1,iy)
-                 if(ix==ixrb(jx).and.ixmxbcl==1) teave=te(ixrb(jx),iy)
+                 if(ix==ixrb(jx).and.ixmxbcl==1 .and.
+     .              .not. closed_face(ix,iy)) teave=te(ixrb(jx),iy)   # T413 S11
                enddo
                a = max (teave, temin*ev)
             else

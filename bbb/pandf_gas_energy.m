@@ -18,6 +18,7 @@ c --------------------------------------------------------------------------
       real vt0,vt1,wallfac,lxtgc,dupdx,dupdy,fniy_recy,thetacc
       real vttn,vttp
       integer ifld,iixt,iy1, methgx, methgy, iy2, jx
+      logical closed_face
       #Former Aux module variables
       integer ix,iy,igsp,iv,iv1,iv2,iv3,ix1,ix2,ix3,ix4,ix5,ix6
       real t0,t1,t2,tv,a
@@ -149,8 +150,9 @@ c... flux-limit occurs in building hcxg - do not flux-limit 2nd time
               endif
             endif
             if(ixmxbcl==1) then #real div plt -need for parallel UEDGE
-              iixt = ixrb(jx) # right plate
-              if(fngx(iixt,iy,igsp) < 0.) then
+              iixt = ixrb(jx) # right plate (not a closed core row, T413 S15)
+              if(fngx(iixt,iy,igsp) < 0. .and.
+     .           .not. closed_face(iixt,iy)) then
                 floxge(iixt,iy,igsp) = floxge(iixt,iy,igsp) -
      .                   (1.-cfloxiplt)*cfcvti*2.5*fngx(iixt,iy,igsp)
               endif
