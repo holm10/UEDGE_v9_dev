@@ -140,6 +140,62 @@ for _f, _orig in [
         status="ready",
     )
 
+# T476 coverage cases: decks that switch on what the baseline cases do not exercise (balance pairs, T464-2) and the
+# deferred variant checks (T444-1 ineudif = 3, T398-1 isimpon >= 5, T409-1 right half slab and isudsym = 1). Family
+# cases: the guarded yldot family's deck at 7e9ad239 with the rate paths made absolute (the synthetic tables of the
+# main checkout's tests/yldot/data, read in place, NOT actual data), its grid, inputs.h5 and reference_state.h5 copied;
+# their reference states are not converged with the synthetic tables: `reconverge.py prepare` converges them. Variant
+# cases: a deck that runs the parent case's deck and then sets the variant's switches (the parent's files linked).
+# Made by data/T455/T476/tools/mk_cases.py. Their time steps (rundt) include the boundary rows (isbcwdt = 1): with
+# isbcwdt = 0 the first step of d_only_tg from its reference state does not converge even at dtreal = 1e-12.
+_T476_RATES = "aph.aphdir, api.apidir = <main checkout>/tests/yldot/data (synthetic tables, NOT actual data)"
+for _f, _orig, _seed in [
+        ("d_c", "16x8 DIII-D single null, D + D0 + C 1+..6+ (isimpon 6, force balance), impurity gas, isnicore(8) = 3, "
+                "isnonog 1, neq 2340", "reference_state.h5"),
+        ("d_mols_tg", "8x4 single null, D + inertial D0 + D2 molecules (ishymol 1), tg of atoms and molecules "
+                      "(istgon 1, cftiexclg 0), potential on, neq 600", "reference_state.h5"),
+        ("d_only_tg", "8x4 single null, D + inertial D0, atom tg (istgon(1) 1, cftiexclg 0), potential on, neq 480",
+         "reference_state.h5"),
+        ("d_only", "8x4 single null, D + inertial D0, potential on, neq 420 (input_example's sibling)",
+         "reference_state.h5"),
+        ("slab_fixlb2", "left half slab (isfixlb 2, symmetry at ix = 0), one core row, iflcore 1, neq 4522",
+         "reference_state.h5"),
+        ("slab_fixrb2", "slab_fixlb2 mirrored: right half slab (isfixrb 2, symmetry at ix = nx+1), R0 = 10 m, "
+                        "iflcore 1, neq 4522", "reference_state.h5"),
+        ("slab_fixrb1", "slab_fixlb1 mirrored: isfixrb 1 (fixed values at ix = nx+1), no core, R0 = 100 m, neq 4284",
+         "reference_state.h5"),
+        ("dnbot_d", "bottom half of a double null with up-down symmetry (com.isudsym 1), D only, neq 18216",
+         "reference_state.h5")]:
+    CASES[_f] = dict(dir=os.path.join(CASES_ROOT, _f), deck="input.py", state=_seed, seed="state",
+                     origin="yldot family " + _f + " (guarded tests/yldot/families at 7e9ad239): " + _orig + " (T476)",
+                     rates=_T476_RATES, ramp=[], td=["bbb.isbcwdt = 1"], status="ready")
+for _v, _p, _what in [
+        ("d_only_tg_cfx1", "d_only_tg", "cftiexclg = 1 with the atom tg equation (T464-1)"),
+        ("d_only_tg_cfx05", "d_only_tg", "cftiexclg = 0.5 with the atom tg equation (T464-1)"),
+        ("input_example_ineudif3", "input_example", "ineudif = 3 (T444-1)"),
+        ("input_example_ineudif3_nolim", "input_example", "ineudif = 3, flalfgxy = 1e20: flngxy unlimited, the "
+                                                          "pre-T444 behaviour (T444-1)"),
+        ("input_example_jh1", "input_example", "jhswitch = 1 (Joule heating, -div(phi J) form)"),
+        ("input_example_jh2", "input_example", "jhswitch = 2 (Joule heating, E.J form)"),
+        ("input_example_gpye1", "input_example", "isgpye = 1 (old B2 -vy dp/dy)"),
+        ("input_example_gpye2", "input_example", "isgpye = 2 (Knoll's -vy dp/dy)"),
+        ("box2_eesorave", "box2", "iseesorave = 1 (cell-averaged atomic sources)"),
+        ("d_mols_tg_cfx05", "d_mols_tg", "cftiexclg = 0.5 with molecules and the atom tg equation (T464-1)"),
+        ("d_mols_tg_neudifo", "d_mols_tg", "ineudif = 0: the old gas model neudifo with molecules"),
+        ("d_c_impg", "d_c", "cftiimpg = 1 (ion cooling on the impurity gas) with the impurity gas tg evolved "
+                            "(istgon(2) = 1, istgcon(2) = 0)"),
+        ("d_c_recyccimp", "d_c", "isrecyccimp = 1: the carbon gas entering the core returns as C6+ (isnicore 3, T398)"),
+        ("d3dHsm_eesorave", "d3dHsm", "iseesorave = 1 (cell-averaged atomic sources)"),
+        ("dnbot_d_eesorave", "dnbot_d", "iseesorave = 1 on the up-down symmetric (isudsym = 1) double null: the "
+                                        "midplane guard columns nxc, nxc+1 (T476)"),
+        ("limiter_d_eesorave", "limiter_d", "iseesorave = 1 with the limiter guard columns ix_lim, ix_lim+1 (T476)"),
+        ("standin_dnull_imp2_eesorave", "standin_dnull_imp2", "iseesorave = 1 on the double null: interior plate "
+                                                              "guard columns ixrb(1)+1, ixlb(2) (T476)")]:
+    _pc = CASES[_p]
+    CASES[_v] = dict(dir=os.path.join(CASES_ROOT, _v), deck="input.py", state=_pc["state"], seed=_pc["seed"],
+                     origin="variant of " + _p + ": " + _what + " (T476)", rates=_pc["rates"], ramp=[],
+                     td=_pc.get("td") or ["bbb.isbcwdt = 1"], status="ready")
+
 BASELINE_CASES =["standin_dnull_imp2", "d3dHsm", "box2", "input_example"]
 
 

@@ -234,7 +234,7 @@ def analyse(np, bbb, com, spec):
                 fnrm_max=float(np.max(np.abs(v))), fnrm_l2=float(np.sqrt(np.sum(v * v))),
                 meth={k: int(getattr(bbb, k)) for k in ("methn", "methu", "methe", "methi", "methg")},
                 switches={k: _scalar(_get(bbb, com, k)) for k in
-                          ("isimpon", "jhswitch", "isphion", "cftiexclg", "iseesorave", "ineudif", "istgon",
+                          ("isimpon", "jhswitch", "isphion", "cftiexclg", "iseesorave", "ineudif", "istgon", "cftiimpg", "isgpye",
                            "isngon", "cfvisx", "cfvisy", "cvgp", "cvgpg", "cngmom", "cmwall", "cfupcx",
                            "cnsor", "cngsor", "cpgx", "cftgeqp", "cfneut", "cmneut", "isofric", "isxpty")
                           if _has(bbb, com, k)})
@@ -517,15 +517,23 @@ def analyse(np, bbb, com, spec):
         totals["nuclei:" + el] = _total(np, [(m[0], m[1]) for m in members], eqs, part, labels, regions)
     if iigsp is not None:
         totals["momentum:ions+atoms"] = _total(np, [("u0", 1.0), ("u%d" % iigsp, 1.0)], eqs, part, labels, regions)
-    totals["energy:te+ti+tg"] = _total(np, [("te", 1.0), ("ti", 1.0)] + [("tg%d" % k, 1.0) for k in range(ngsp)],
+    # The atoms' energy is split by cftiexclg = c: the Ti equation carries c of it (feix, seic, wvh, eqpg), the atom tg
+    # equation (gas species 0) the whole atom energy, and every atom-ion/atom-molecule exchange enters reseg(,,1) in
+    # full and resei with (1 - c) (T476). The conserved total is te + ti + (1 - c) tg0 + the other tg.
+    wtg0 = 1.0 - float(bbb.cftiexclg)
+    meta["weight_tg0"] = wtg0
+    totals["energy:te+ti+tg"] = _total(np, [("te", 1.0), ("ti", 1.0)] +
+                                       [("tg%d" % k, wtg0 if k == 0 else 1.0) for k in range(ngsp)],
                                        eqs, part, labels, regions)
 
     # ----- kind 2 pairs -----
     pairs = []
     E = {e["key"]: e for e in eqs}
 
-    def pair(name, sideA, sideB, how, note="", single=False):
-        """sideX: list of (eqkey, array over cells, weight). Defect over cells where every side's equation holds."""
+    def pair(name, sideA, sideB, how, note="", single=False, whole_only=False):
+        """sideX: list of (eqkey, array over cells, weight). Defect over cells where every side's equation holds.
+        whole_only: the whole domain only (a side smoothed over neighbouring cells, iseesorave, moves amounts across
+        the region borders: only its total is conserved)."""
         sideA = [x for x in sideA if x[0] in E and np.any(E[x[0]]["mask"])]
         sideB = [x for x in sideB if x[0] in E and np.any(E[x[0]]["mask"])]
         keys = [s[0] for s in sideA + sideB]
@@ -541,11 +549,16 @@ def analyse(np, bbb, com, spec):
         tolc = sum(E[k]["tolc"] for k in set(keys))
         regs = {}
         for rn, labs in regions.items():
+            if whole_only and rn != "whole":
+                continue
             M = both & np.isin(part, [labels.index(x) for x in labs])
             if not np.any(M):
                 continue
             a, b = float(np.sum(A[M])), float(np.sum(B[M]))
-            lvl = RO * float(np.sum(np.abs(A[M])) + np.sum(np.abs(B[M])))
+            # round-off of a toggle side is set by the residual it is the difference of (V of the equation and its
+            # face terms, T476), not by the side's own size
+            mag = sum(float(np.sum(np.abs(E[k]["V"][M]) + E[k]["absF"][M])) for k in set(keys) if "V" in E[k])
+            lvl = RO * (float(np.sum(np.abs(A[M])) + np.sum(np.abs(B[M]))) + mag)
             budget = float(np.sum(tolc[M]))
             cell = np.abs(A + B)[M]
             regs[rn] = dict(A=a, B=b, defect=a + b, level_ro=lvl, budget=budget, status=_status(a + b, lvl, budget),
@@ -571,9 +584,24 @@ def analyse(np, bbb, com, spec):
                 continue
             charged = k.startswith("n") and zi[int(k[1:])] != 0
             (sa if charged else sb).append((k, a, w))
+        how = "toggles cnsor (ion arrays, incl. inertial atoms) and cngsor (gas species), nuclei-weighted"
+        note = "within the charged states, ionization/recombination between charge states cancels inside side A"
+        nimp = sum(1 for z in meta["nzsp"] if z > 0)
+        if el.startswith("Z") and sa and int(bbb.isimpon) >= 5 and nimp == 1:
+            # the nzbackg floors of the charge-state chain create nuclei (a state loses (n - floor) k, the next gains
+            # n k): the artificial background source, reported in psorbgz (T476: its ionization part had the wrong
+            # sign before the T476 fix)
+            sb = sb + [(sa[0][0], -np.array(bbb.psorbgz), 1.0)]
+            how += "; minus the artificial background source psorbgz (nzbackg floors)"
+            note += "; the nzbackg floors are a source of nuclei by design (psorbgz), taken out as a third side"
+        if el == "H" and ishymol == 1 and "g1" in E and np.any(E["g1"]["mask"]) and any(k == "g1" for k, _, _ in sb):
+            # the molecules' ngbackg floor: psorg(,,2) holds + psorbgg(,,2), the dissociation products psordis do not:
+            # an artificial source of molecules (T466-S8), taken out as a third side (2 nuclei each)
+            sb = sb + [("g1", -np.array(bbb.psorbgg)[:, :, 1], 2.0)]
+            how += "; minus the molecules' artificial background source psorbgg(,,2) (ngbackg(2))"
+            note += "; the molecules' ngbackg(2) floor is a source of nuclei by design (psorbgg(,,2), T466-S8)"
         pair("atomic particle exchange, %s (ionization, recombination, CX): charged states vs neutrals" % el, sa, sb,
-             "toggles cnsor (ion arrays, incl. inertial atoms) and cngsor (gas species), nuclei-weighted",
-             note="within the charged states, ionization/recombination between charge states cancels inside side A")
+             how, note=note)
     # momentum CX ion-atom
     if iigsp is not None:
         a, b = tdv("cfupcx", "u0"), tdv("cfupcx", "u%d" % iigsp)
@@ -594,33 +622,82 @@ def analyse(np, bbb, com, spec):
     # gas-ion thermal equipartition
     tgk = [("tg%d" % k) for k in range(ngsp)]
     a = tdv("cftgeqp", "ti")
-    sb = [(k, tdv("cftgeqp", k), 1.0) for k in tgk if tdv("cftgeqp", k) is not None and k in E
-          and np.any(E[k]["mask"])]
+    sb = [(k, tdv("cftgeqp", k), wtg0 if k == "tg0" else 1.0) for k in tgk if tdv("cftgeqp", k) is not None
+          and k in E and np.any(E[k]["mask"])]
     if a is not None and sb:
-        pair("gas-ion thermal equipartition (cftgeqp)", [("ti", a, 1.0)], sb, "toggle cftgeqp (both sides)",
-             note="with cftiexclg = 1 the atom side of eqpg(,,1) enters reseg but its ion side is multiplied by "
-                  "(1 - cftiexclg) = 0 (calc_atom_seic)")
+        pair("gas-ion and atom-molecule thermal equipartition (cftgeqp), tg0 weighted by 1 - cftiexclg",
+             [("ti", a, 1.0)], sb, "toggle cftgeqp (both sides)",
+             note="eqpg(,,1) enters reseg(,,1) in full and seic with (1 - cftiexclg) (calc_atom_seic); the atom-"
+                  "molecule term enters reseg(,,2) with (1 - cftiexclg) and reseg(,,1) in full: the atom tg "
+                  "equation counts with weight 1 - cftiexclg in the energy total (T476)")
+    cfx = float(bbb.cftiexclg)
+    # atom-ion convective thermal exchange seit (ionization, recombination, CX of the inertial atoms):
+    # resei (1 - c) seit, reseg(,,1) - seit
+    if iigsp is not None and "tg0" in E and np.any(E["tg0"]["mask"]):
+        seit = np.array(bbb.seit)
+        if np.any(seit != 0):
+            pair("atom-ion thermal energy carried by ionization, recombination and CX (seit), tg0 weighted by "
+                 "1 - cftiexclg", [("ti", (1.0 - cfx) * seit, 1.0)], [("tg0", -seit, wtg0)],
+                 "arrays (seit enters resei with 1 - cftiexclg and reseg(,,1) with -1)")
+    # molecular dissociation energy: the molecules' sink psorg(,,2)*1.5*tg(,,2) in reseg(,,2) against the fragments'
+    # 0.75*tg(,,2) each, eiamoldiss(,,1) to the ions (seic), eiamoldiss(,,2) to the atoms (cftiexclg of it in seic,
+    # all of it in reseg(,,1), whose tg0 counts with weight 1 - cftiexclg: c + (1 - c) = 1; T476), and the
+    # molecules' background floor psorbgg(,,2), which is in psorg(,,2) but not in psordis (T466-S8)
+    if ishymol == 1 and ngsp >= 2 and "tg1" in E and np.any(E["tg1"]["mask"]):
+        ead = np.array(bbb.eiamoldiss)
+        tg2 = np.array(bbb.tg)[:, :, 1]
+        sink = np.array(bbb.psorg)[:, :, 1] * 1.5 * tg2
+        sideB = [("ti", ead[:, :, 0] + cfx * ead[:, :, 1], 1.0)]
+        if "tg0" in E and np.any(E["tg0"]["mask"]):
+            sideB.append(("tg0", ead[:, :, 1], wtg0))
+        sideB.append(("tg1", -np.array(bbb.psorbgg)[:, :, 1] * 1.5 * tg2, 1.0))
+        pair("molecular dissociation energy: molecule sink psorg(2)*1.5*tg(2) vs fragments eiamoldiss (ions, atoms)",
+             [("tg1", sink, 1.0)], sideB, "arrays, as the Fortran forms them (calc_gas_energy, "
+                                         "calc_gas_energy_residuals); tg0 weighted by 1 - cftiexclg",
+             note="the molecules' background source psorbgg(,,2) is inside psorg(,,2) but not in psordis: taken out "
+                  "as 1.5*tg(2)*psorbgg(2)")
+    # ion cooling on the impurity gas (cftiimpg): the ions' loss against the impurity gas's gain
+    a = tdv("cftiimpg", "ti")
+    if a is not None:
+        sb = [(k, tdv("cftiimpg", k), 1.0) for k in tgk if tdv("cftiimpg", k) is not None and k in E
+              and np.any(E[k]["mask"])]
+        pair("ion cooling on the impurity gas (cftiimpg)", [("ti", a, 1.0)], sb, "toggle cftiimpg (both sides)",
+             note="no gas side when the impurity gas temperature is not an equation (istgon(2) = 0)")
     # radiation: electron loss vs reported radiated power
     a = tdv("chrad", "te")
     if a is not None:
         pr = np.array(bbb.pradhyd) * vol
+        sm = float(bbb.iseesorave) > 0
         pair("hydrogen radiation: electron loss (chradi, chradr) vs radiated power pradhyd*vol", [("te", a, 1.0)],
-             [("te", pr, 1.0)], "toggle chradi, chradr vs the pradhyd diagnostic")
+             [("te", pr, 1.0)], "toggle chradi, chradr vs the pradhyd diagnostic",
+             note="iseesorave > 0 smooths the electron loss over neighbours, pradhyd is cell-centre: whole domain only"
+             if sm else "", whole_only=sm)
     a = tdv("cnimp", "te")
     if a is not None and int(bbb.isimpon) >= 2:
-        pr = np.array(bbb.prad) * vol if np.array(bbb.prad).shape == vol.shape else None
+        if int(bbb.isimpon) >= 4:
+            # charge-state impurities: the electrons lose radiation plus the binding (ionization) energy, pwrze; prad
+            # is the radiated part only (oderhs.m pradzbind = pwrze - prad)
+            pr = np.array(bbb.pwrze) * vol
+            nm = "impurity radiation and binding energy: electron loss (cnimp) vs pwrze*vol (prad + binding)"
+        else:
+            pr = np.array(bbb.prad) * vol if np.array(bbb.prad).shape == vol.shape else None
+            nm = "impurity radiation: electron loss (cnimp) vs radiated power prad*vol"
         if pr is not None:
-            pair("impurity radiation: electron loss (cnimp) vs radiated power prad*vol", [("te", a, 1.0)],
-                 [("te", pr, 1.0)], "toggle cnimp vs the prad diagnostic")
+            pair(nm, [("te", a, 1.0)], [("te", pr, 1.0)], "toggle cnimp vs the pwrze/prad diagnostic")
     # source averaging: cell-averaged vs cell-centre atomic sources (both should carry the same total)
     if "te" in E:
         vs, vc = np.array(bbb.vsoree), np.array(bbb.vsoreec)
-        if np.any(vs != vc):
+        if float(bbb.iseesorave) > 0 and np.any(vs != vc):
             pair("electron atomic energy source: cell-averaged vsoree vs cell-centre vsoreec (iseesorave)",
-                 [("te", vs, 1.0)], [("te", -vc, 1.0)], "arrays")
-    for i in range(nisp):
+                 [("te", vs, 1.0)], [("te", -vc, 1.0)], "arrays", whole_only=True,
+                 note="the smoothing moves amounts between neighbouring cells: only the total is conserved")
+    # ishosor = 1 averages the hydrogenic sources over the cell (psor from psorc); psorc is the cell-centre value of
+    # the hydrogen species only, and psor(,,1) also holds psordis(,,1) (T476)
+    for i in range(nhsp if int(bbb.ishosor) == 1 else 0):
         k = "n%d" % i
         ps, pc = np.array(bbb.psor)[:, :, i], np.array(bbb.psorc)[:, :, i]
+        if ishymol == 1:
+            ps = ps - np.array(bbb.psordis)[:, :, min(i, np.array(bbb.psordis).shape[2] - 1)]
         if k in E and np.any(ps != pc):
             pair("ionization source of species %d: cell-averaged psor vs cell-centre psorc" % i, [(k, ps, 1.0)],
                  [(k, -pc, 1.0)], "arrays")
