@@ -146,7 +146,7 @@ The selectors with no `else` are listed under issue #14 below; all are refused s
 | Selector | Values |
 |---|---|
 | `isnwconiix` (`bbb/pandf_boundary.m:1475`) | 0 zero flux (`ifluxni`) or zero gradient (impurities: `fnzysi`); 1 `nwalli`; 2 extrapolation; 3 `lyniix` + `nwimin` |
-| `isupwiix` (`bbb/pandf_boundary.m:1580`) | 1 `fmiy` = 0; 2 dup/dy = 0; 3 `lyupix(1,ix,ifld)` (T119); else up = 0 |
+| `isupwiix` (`bbb/pandf_boundary.m:1580`) | 1 `fmiy` = 0; 2 dup/dy = 0 (YOLO line: the inertial atoms' `cony` on the face is 0 too, since with `isnonog` = 1 the face stencil otherwise leaves a viscous flux; same for `isupwoix` = 2; T303 fold); 3 `lyupix(1,ix,ifld)` (T119); else up = 0 |
 | `istepfcix`/`istipfcix` (`bbb/pandf_boundary.m:1791`, `bbb/pandf_boundary.m:1842`) | 0 zero flux; 1 `tewalli`/`tiwalli`; 2 extrapolation ≥ `tbmin`; 3 `lyteix`/`lytiix`; 4 `bceew`/`bceiw` sheath-like (Ti: ion flux + `bcenw`, `cgengw`) |
 | `istgpfcix` (`bbb/pandf_boundary.m:2044`) | 0 `tgwall`; 1 extrapolation; 2 `lytg(1,)`; 3 Maxwellian `cgengmw`; 4 half-Maxwellian; 5 `cftgtipfc` |
 | `iphibcwiix` (`bbb/pandf_boundary.m:2110`, `bbb/pandf_boundary.m:2356`) | every `isnewpot` on PF cells with phi on at iy = 0 and 1 (T123; before, only `isnewpot=1`): 0 dphi/dy = 0; 1 `phintewi`·Te; 3 `lyphiix` (≡ 0 at 1e20); 4 `phiwi`; core cells only with `isphicore0 = isnewpot = 1` |
