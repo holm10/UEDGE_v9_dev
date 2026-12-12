@@ -2292,14 +2292,15 @@ psorrg(0:nx+1,0:ny+1,1:ngsp)  _real  [part/s]   +threadprivate # cell ave recomb
 psorcxgc(0:nx+1,0:ny+1,1:ngsp) _real [part/s]   +threadprivate # cell ctr cx source for neutrals
 psorcxg(0:nx+1,0:ny+1,1:ngsp) _real  [part/s]   +threadprivate # cell ave cx source for neutrals
 psori(0:nx+1,0:ny+1,1:nisp)   _real  [part/s]   +threadprivate # impurity gas source
-psordis(0:nx+1,0:ny+1,1:nisp) _real  [part/s]   +threadprivate # hyd. ion part source/sink from H2
+psordis(0:nx+1,0:ny+1,1:nispdis) _real  [part/s]   +threadprivate # hyd. ion part source/sink from H2;
+                               # slot 2: dissoc. products to atoms (kept when nisp=1)
 psordisg(0:nx+1,0:ny+1,1:ngsp) _real  [part/s]  +threadprivate # gas part source/sink from H2
 psorbgg(0:nx+1,0:ny+1,1:ngsp) _real  [part/s]   +threadprivate # diag artific neut backg source
 psorbgz(0:nx+1,0:ny+1)        _real  [part/s]   +threadprivate # diag artific impur backg source
 erliz(0:nx+1,0:ny+1)          _real  [J/s]      +threadprivate # H rad'n loss for ioniz'n
 edisse(0:nx+1,0:ny+1)         _real  [J/s]      +threadprivate # Elec E loss due to mol interactions
-emolia(0:nx+1,0:ny+1,1:nisp)  _real  [J/s]      +threadprivate # i/a E change due to mol interactions
-eiamoldiss(0:nx+1,0:ny+1,1:nisp)    _real  [J/s]    +threadprivate # i/a enegy density incr, mol diss
+emolia(0:nx+1,0:ny+1,1:nispdis)  _real  [J/s]      +threadprivate # i/a E change due to mol interactions
+eiamoldiss(0:nx+1,0:ny+1,1:nispdis)    _real  [J/s]    +threadprivate # i/a enegy density incr, mol diss
 erlrc(0:nx+1,0:ny+1)          _real  [J/s]      +threadprivate # H rad'n loss for recom'n
 vsoreec(0:nx+1,0:ny+1)	      _real  [J/s]      +threadprivate # cell ctr tot elec vol eng source
 vsoree(0:nx+1,0:ny+1)	      _real  [J/s]      +threadprivate # cell ave tot elec vol eng source

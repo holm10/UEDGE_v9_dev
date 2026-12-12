@@ -23,6 +23,8 @@ cc            write(*,*) 'Just after psordisold; xc,yc=',xc,yc
                nucxiold(ifld) = nucxi(xc,yc,ifld)
                nueliold(ifld) = nueli(xc,yc,ifld)
             enddo
+c ...       Slot 2 of psordis is written in pandf even when nfsp = 1 (T141)
+            if (nfsp .lt. 2) psordisold(2) = psordis(xc,yc,2)
             do igsp = 1, ngsp
                nucxold(igsp) = nucx(xc,yc,igsp)
                nurcold(igsp) = nurc(xc,yc,igsp)
@@ -161,6 +163,7 @@ c ...       TODO: Make psordisold ifld-dependent?
                nucxi(xc,yc,ifld) = nucxiold(ifld)
                nueli(xc,yc,ifld) = nueliold(ifld)
             enddo
+            if (nfsp .lt. 2) psordis(xc,yc,2) = psordisold(2)
 c ...       The plate faces stored by jacobian_store_momentum (T291)
             do jx = 1, nxptmx
                do is = 1, 2

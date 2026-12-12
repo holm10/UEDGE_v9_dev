@@ -24,6 +24,7 @@ nzsp(1:ngspmx-1) integer /5*0/ +input # number of impurity species per gas speci
 nzspt   integer /1/     # total number of impurity species
 nzspmx  integer	   /10/	# maximum of nzsp(igsp) used for storage allocation
 nisp	integer	/1/	+input # number of ion species
+nispdis	integer	/2/	[ ] # max(2,nisp): 3rd dim of psordis, emolia, eiamoldiss (slot 2 = dissociation products to atoms when nisp=1; set in allocate)
 nusp	integer		+input # number of parallel momentum equations
 nfsp	integer		+input # number of cont. eqns or flux species (calc internal)
 ngsp	integer	/1/ +input +regrid	# number of gas species

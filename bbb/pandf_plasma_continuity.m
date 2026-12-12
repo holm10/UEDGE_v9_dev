@@ -967,7 +967,9 @@ c...  Add friction part of Q_e here
 c ... Now include seic contribution from hydrogen atoms if isupgon=1
 c ... Then "ion" species 2 (redundant as gas species 1) is hydr atom
 
-      if(isupgon(1)==1 .and. zi(2)<1.e-20) then # .and. istgon(1)==0) then 
+c ... Nested: Fortran need not short-circuit .and., and zi(2) is absent when nisp = 1 (T141)
+      if(isupgon(1)==1) then
+      if(zi(2)<1.e-20) then # .and. istgon(1)==0) then 
         if(cfvgpx(2) > 0.) then
           do iy = j2omp, j5omp
             do ix = i2omp, i5omp
@@ -1000,6 +1002,7 @@ c ... Then "ion" species 2 (redundant as gas species 1) is hydr atom
           enddo
         endif  #test on cfvgpx(2) > 0 or = 0
       endif   #test for inertial neutrals
+      endif   #test on isupgon(1)
 
 
 

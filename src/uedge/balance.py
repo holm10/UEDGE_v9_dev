@@ -148,7 +148,7 @@ class UeBalance():
             self.pmomv = bbb.cngmom[0]*bbb.up[:,:,0]*com.sx*com.rrv*( \
                     (bbb.ng*bbb.tg)[bbb.ixp1,self.yy,0] - (bbb.ng*bbb.tg)[:,:,0]
                 ) + bbb.cmwall[0]*0.125*bbb.mi[0]*(
-                    up[:,:,0] + up[bbb.ixm1,self.yy,1]
+                    up[:,:,0] + up[bbb.ixm1,self.yy,0]
                 )**2*bbb.ng[:,:,0]*bbb.nucx[:,:,0]*com.vol
                     
         if ((bbb.ishymol == 0) or (ig != 1)):

@@ -315,7 +315,7 @@ psorrgc_cp(0:nx+1,0:ny+1,1:ngsp)               _real
 psorgc_cp(0:nx+1,0:ny+1,1:ngsp)                _real
 nuelg_cp(0:nx+1,0:ny+1,ngsp)                   _real
 nurc_cp(0:nx+1,0:ny+1,ngsp)                    _real
-psordis_cp(0:nx+1,0:ny+1,1:nisp)               _real
+psordis_cp(0:nx+1,0:ny+1,1:nispdis)            _real
 psorbgg_cp(0:nx+1,0:ny+1,1:ngsp)               _real
 psordisg_cp(0:nx+1,0:ny+1,1:ngsp)              _real
 smoc_cp(0:nx+1,0:ny+1,1:nusp)                  _real
@@ -419,7 +419,7 @@ feeycbo_cp(0:nx+1)                             _real
 feey4ord_cp(0:nx+1,0:ny+1)                     _real
 seak_cp(0:nx+1,0:ny+1)                         _real
 seik_cp(0:nx+1,0:ny+1)                         _real
-emolia_cp(0:nx+1,0:ny+1,1:nisp)                _real
+emolia_cp(0:nx+1,0:ny+1,1:nispdis)             _real
 ntau_cp(0:nx+1,0:ny+1)                         _real
 pradcff_cp(0:nx+1,0:ny+1)                      _real
 pwribkg_cp(0:nx+1,0:ny+1)                      _real
@@ -458,7 +458,7 @@ erliz_cp(0:nx+1,0:ny+1)                        _real
 w0_cp(0:nx+1,0:ny+1)                           _real
 nzloc_cp(0:nzspmx)                             _real
 eqpg_cp(0:nx+1,0:ny+1,ngsp)                    _real
-eiamoldiss_cp(0:nx+1,0:ny+1,1:nisp)            _real
+eiamoldiss_cp(0:nx+1,0:ny+1,1:nispdis)         _real
 sng_ue_cp(0:nx+1,0:ny+1,1:nfl)                 _real
 resco_cp(0:nx+1,0:ny+1,1:nisp)                 _real
 resng_cp(0:nx+1,0:ny+1,1:ngsp)                 _real

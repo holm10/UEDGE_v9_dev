@@ -274,6 +274,8 @@ c ... Check if isnfmiy=1 when geometry is snowflake > SF15
 
 c ... Calculate variables related to size of the problem.
       nisp = nhsp + nzspt
+c ... psordis, emolia, eiamoldiss keep slot 2 (dissociation products to atoms) when nisp = 1 (T141)
+      nispdis = max(2, nisp)
       if (nisp .gt. nispmx)
      .   call xerrab('**Error:  variables in Comtra limit nisp < nispmx')
       call chkziin
