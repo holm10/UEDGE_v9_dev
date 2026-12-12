@@ -693,8 +693,8 @@ issori(10) integer  /10*0/   +input #starting ix cell index for inner source
 iesori(10) integer  /10*0/   +input #ending ix cell index for inner source
 issoro(10) integer  /10*0/   +input #starting ix cell index for outer source
 iesoro(10) integer  /10*0/   +input #ending ix cell index for outer source
-iwalli(10) real     /10*0./  +input #current from inner source region isor for coupling
-iwallo(10) real     /10*0./  +input #current from outer source region isor for coupling
+iwalli(10) real     /10*0./  +input +threadprivate #current from inner source region isor for coupling
+iwallo(10) real     /10*0./  +input +threadprivate #current from outer source region isor for coupling
 ncpli(10)  integer  /10*0/   +input #flag for coupling between inner srce isor & ncpli
 ncplo(10)  integer  /10*0/   +input #flag for coupling between outer srce isor & ncpli
 cplsori(10)  real   /10*0./  +input #coeff. giving coupling from inner isor to ncpli
@@ -703,11 +703,11 @@ iscpli(0:nx+1)      _integer +maybeinput #(=1) => ix pt involved in inner bndry 
 iscplo(0:nx+1)      _integer +maybeinput #(=1) => ix pt involved in outer bndry coupling
 fwsori(0:nx+1,10)    _real   +maybeinput #profile of inner wall source isor (missing igasi)
 fwsoro(0:nx+1,10)    _real   +maybeinput #profile of outer wall source isor (missing igasi)
-fngysi(0:nx+1,ngsp)  _real   +maybeinput 
+fngysi(0:nx+1,ngsp)  _real   +maybeinput +threadprivate
                              #gas input flux from igasi on inner wall (calc)
 fngyi_use(0:nx+1,ngsp) _real [1/m**3s] +input #user supplied gas input flux*area
 fngysig(0:nxg+1,ngsp) _real  +maybeinput #global value of fngysi if domain decomp (parll)
-fngyso(0:nx+1,ngsp)  _real   +maybeinput 
+fngyso(0:nx+1,ngsp)  _real   +maybeinput +threadprivate
                              #gas input flux from igaso on outer wall (calc)
 fngyo_use(0:nx+1,ngsp) _real [1/m**3s] +input #user supplied gas input flux*area
 fngysog(0:nxg+1,ngsp) _real  +maybeinput #global value of fngyso if domain-decomp (parll)
