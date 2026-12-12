@@ -34,14 +34,14 @@ Routines live in `***** Subs:` (`bbb/bbb.v:3402`). Untyped args default to integ
 
 ## Attributes in use (lines of `bbb.v` that carry them)
 
-`+input` (844) user-settable switch/parameter · `+threadprivate` (537) per-thread copy for OpenMP ·
+`+input` (854) user-settable switch/parameter · `+threadprivate` (541) per-thread copy for OpenMP ·
 `+maybeinput` (108) · `+mcinput` (33) MC-neutrals inputs · `+work`, `+hyd`, `+solver`, `+neut`, `+setup` (rare).
 These are grep counts of lines, not of variables. To count variables, use Forthon's own parser
 (`Forthon.interfaceparser.processfile`, with the `--macros` of `Makefile.Forthon`) or the built module's
 `getvarattr`: grep also counts `#` comment lines, `$` private remarks (`bbb/bbb.v:399`) and a `+attr` on a
-continuation line, which Forthon attaches to the variable above (`bbb/bbb.v:1465`). Over all packages, 968 variables
-carry `+input` or `+maybeinput` (Forthon's parser and `getvarattr` agree; AIUE-93), where a line grep for either tag
-(`git ls-files '*.v' | xargs grep -hE '\+(input|maybeinput)\b' | wc -l`) finds 973.
+continuation line, which Forthon attaches to the variable above (`bbb/bbb.v:1465`). Over all packages, 978 variables
+carry `+input` or `+maybeinput` (`getvarattr`, YOLO T239; 968 by Forthon's parser and `getvarattr` in AIUE-93), where a
+line grep for either tag (`git ls-files '*.v' | xargs grep -hE '\+(input|maybeinput)\b' | wc -l`) finds 983.
 Extra words in a group header become an attribute on every variable in that group (Forthon `interfaceparser.py`; only `hidden` is special-cased).
 Seven `bbb` groups carry `restart`: `Model_choice`, `Coefeq`, `Bcond`, `Err_msg_out`, `Comtra`, `Variable_perturbation`, `Jacobian_clipping` (`bbb/bbb.v:283,287,434,1161,1360,3349,3356`).
 Nothing in UEDGE's Python or in Forthon reads this attribute (Forthon's `pydump` selects on `dump`), so it is inert in the Python build. Put new input variables in these groups as usual; the tag has no effect.

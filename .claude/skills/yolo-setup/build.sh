@@ -48,17 +48,17 @@ export PATH="$VENV/bin:$PATH"   # the Makefile calls python and Forthon from PAT
 say() { echo "+ $*"; }
 if [ ! -x "$VENV/bin/python" ]; then
   say "$PY -m venv $VENV"
-  say "$VENV/bin/pip install -q --upgrade pip 'setuptools>=61' 'forthon>=0.10.7' numpy h5py"
+  say "$VENV/bin/pip install -q --upgrade pip 'setuptools>=77' 'forthon>=0.10.7' numpy h5py"
   if [ $DRY = 0 ]; then
     "$PY" -m venv "$VENV"
-    "$VENV/bin/pip" install -q --upgrade pip "setuptools>=61" "forthon>=0.10.7" numpy h5py
+    "$VENV/bin/pip" install -q --upgrade pip "setuptools>=77" "forthon>=0.10.7" numpy h5py
   fi
 fi
 # --no-build-isolation builds against the venv's own setuptools/Forthon/numpy (one set of build dependencies for
 # builds that are compared with each other); a venv made without them gets them first
 if [ -x "$VENV/bin/python" ] && ! "$VENV/bin/python" -c "import setuptools, Forthon, numpy" 2>/dev/null; then
-  say "$VENV/bin/pip install -q 'setuptools>=61' 'forthon>=0.10.7' numpy"
-  [ $DRY = 1 ] || "$VENV/bin/pip" install -q "setuptools>=61" "forthon>=0.10.7" numpy
+  say "$VENV/bin/pip install -q 'setuptools>=77' 'forthon>=0.10.7' numpy"
+  [ $DRY = 1 ] || "$VENV/bin/pip" install -q "setuptools>=77" "forthon>=0.10.7" numpy
 fi
 say "cd $WT"
 say "CC=${CC:-} LDFLAGS=${LDFLAGS:-} $VENV/bin/pip install -v --no-build-isolation --no-deps . ${OPTS[*]+${OPTS[*]}}"

@@ -177,7 +177,7 @@ These live in the guarded session's memory, which a YOLO session may not load; t
 - Adding a new `.m` file needs edits in three places: both the dependency list and the `-f` list in `Makefile.Forthon:27-28`, and the package's `Package` `SM =` list for BASIS (`bbb/Package`).
 - `*.f` and `*.c` are gitignored (`.gitignore`), but `com/*.f`, `ncl/*.f` and `uedgeC_Forthon.c` are tracked sources. A new `.f` or `.c` file needs `git add -f`.
 - The bundled `real` is double precision (Forthon `--realsize` defaults to 8, gfortran gets `-fdefault-real-8`). Do not add `real*8` or `dfloat`; `dfloat` is rewritten to `real`.
-- `import uedge` executes `./.uedgerc.py` or `~/.uedgerc.py` if either exists (`src/uedge/__init__.py:59-67`), which can silently change state in runs.
+- `import uedge` executes `./.uedgerc.py` or `~/.uedgerc.py` if either exists (`src/uedge/__init__.py:60-68`), which can silently change state in runs.
 - **A build deletes every directory named `build`** in the tree outside `site-packages` (and every `__pycache__`,
   `*.pyc` and `*.F`): `make clean` in `Makefile.Forthon` runs `find . -name build … -exec rm -rf`. Keep logs and notes
   out of such directories (`.claude/work/builds/`, not `.claude/work/build/`). The Makefile calls `python` and
