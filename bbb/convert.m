@@ -464,7 +464,10 @@ c... Added the following for OMPPandf1rhs call (added by .J.Guterl)
                   t1 = mi(ifld)*n0(ifld)
                   t2 = mi(ifld)*n0(ifld)
                 endif
-                up(ix2,iy,ifld) = yl(idxu(ix2,iy,ifld))*fnorm(ifld)/t1
+c ...           the ixm1 neighbour's up only if it has an equation: an off
+c ...           one (isupoffxy, idxu = 0) keeps its frozen value (T195)
+                if (isuponxy(ix2,iy,ifld) .eq. 1)
+     .            up(ix2,iy,ifld) = yl(idxu(ix2,iy,ifld))*fnorm(ifld)/t1
                 up(ix,iy,ifld) = yl(idxu(ix,iy,ifld))*fnorm(ifld)/t2
                 if(isup1up2==1) then #temp model for up2 if isupon(2)=0
                   up(ix2,iy,2) = rup21*up(ix2,iy,1)

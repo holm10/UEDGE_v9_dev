@@ -552,6 +552,7 @@ c...  variables are used, i.e., n,nv,nT, or n,v,T, or n,v,nT
                      # isteonxy,istionxy,isngonxy,isphionxy
       Use(Rhsides)   # resco
       Use(Comgeo)    # vol
+      Use(Indices_domain_dcl)   # ixmnbcl,ixmxbcl (T195)
 
       Use(ParallelEval)
 *  -- Input parameters
@@ -561,6 +562,7 @@ c...  variables are used, i.e., n,nv,nT, or n,v,T, or n,v,nT
       integer ifld
       #Former Aux module variables
       integer ix,iy,iv,iv1,iv2,ix1,igsp
+      integer ialg1   # iseqalg of the ixp1 neighbour's ni, 0 if it is off (T195)
       real nbv, nbvdot, nbidot, nbedot, nbgdot, yldot_np1, nbg2dot(ngsp)
 
 c...  If isflxvar=0, we use ni,v,Te,Ti,ng as variables, and the ODEs need
@@ -608,18 +610,37 @@ c...    be the first ones in the nisp series, so probably ok.
                   iv2 = idxu(ix,iy,ifld)
 		if (iseqalg(iv2)== 0.and.isnionxy(ix,iy,ifld)==1) then 
                   iv = idxn(ix,iy,ifld)
-                  iv1 = idxn(ix1,iy,ifld)
+c ...             The ixp1 neighbour's ni may have no variable (idxn = 0;
+c ...             iseqalg(0) and yldot(0) were read, T195): an interior
+c ...             cell with ni off (isnioffxy) is frozen, no time
+c ...             derivative and not algebraic; a guard cell outside the
+c ...             variable range (ixmxbcl = 0: an annulus SOL row, an MPI
+c ...             domain edge) keeps its resco derivative, not algebraic
+                  if (ix1 .lt. 1-ixmnbcl .or. ix1 .gt. nx+ixmxbcl) then
+                     iv1 = 0
                      yldot_np1 = resco(ix1,iy,ifld)/(vol(ix1,iy)*n0(ifld))
+                     ialg1 = 0
+                  elseif (isnionxy(ix1,iy,ifld) .eq. 1) then
+                     iv1 = idxn(ix1,iy,ifld)
+                     yldot_np1 = resco(ix1,iy,ifld)/(vol(ix1,iy)*n0(ifld))
+                     ialg1 = iseqalg(iv1)
+                  else
+                     iv1 = 0
+                     yldot_np1 = 0.
+                     ialg1 = 0
+                  endif
 # need to use resco rather than yldot if dtreal is added; recursive prob.
 c ....            Fix limiter case with algebraic eqns, not ODEs          
                      if (iseqalg(iv).eq.1) then
                         if (isnupdot1sd == 0) then
                            nbvdot = yldot_np1*n0(ifld)
-                        else
+                        elseif (iv1 > 0) then
                            nbvdot = yldot(iv1)*n0(ifld)
+                        else
+                           nbvdot = 0.
                         endif
                         nbv = ni(ix1,iy,ifld)
-                     elseif (iseqalg(iv1).eq.1) then
+                     elseif (ialg1.eq.1) then
                         nbvdot = yldot(iv)*n0(ifld)
                         nbv = ni(ix,iy,ifld)
                      else
@@ -2412,6 +2433,7 @@ c ... Common blocks:
 
 c ... Local variables:
       integer iv,iv1,iv2,iv3,iv4,ifld,igsp,ix,iy,iym1,iyp1,ixm1u,ixp1u
+      integer nup5   # up neighbours with an equation (T195)
       real up_5ca
       logical closed_face
 
@@ -2448,13 +2470,31 @@ c ... special new section for adjustable timesteps
                     ixm1u = max(1-ixmnbcl, ixm1(ix,iy))
                     ixp1u = min(nx+ixmxbcl, ixp1(ix,iy))
                     iv = idxu(ix,iy,ifld)
-                    iv1 = idxu(ixm1u,iy,ifld)
-                    iv2 = idxu(ixp1u,iy,ifld)
-                    iv3 = idxu(ix,iyp1,ifld)
-                    iv4 = idxu(ix,iym1,ifld)
-                    up_5ca = ( abs(ylodt(iv)) + abs(ylodt(iv1)) +
-     .                       abs(ylodt(iv2))+ abs(ylodt(iv3)) +
-     .                       abs(ylodt(iv4)) )/5
+c ...               mean over the neighbours whose up is on: an off one
+c ...               has idxu = 0 (T195); same sum order as before
+                    up_5ca = abs(ylodt(iv))
+                    nup5 = 1
+                    if (isuponxy(ixm1u,iy,ifld) .eq. 1) then
+                      iv1 = idxu(ixm1u,iy,ifld)
+                      up_5ca = up_5ca + abs(ylodt(iv1))
+                      nup5 = nup5 + 1
+                    endif
+                    if (isuponxy(ixp1u,iy,ifld) .eq. 1) then
+                      iv2 = idxu(ixp1u,iy,ifld)
+                      up_5ca = up_5ca + abs(ylodt(iv2))
+                      nup5 = nup5 + 1
+                    endif
+                    if (isuponxy(ix,iyp1,ifld) .eq. 1) then
+                      iv3 = idxu(ix,iyp1,ifld)
+                      up_5ca = up_5ca + abs(ylodt(iv3))
+                      nup5 = nup5 + 1
+                    endif
+                    if (isuponxy(ix,iym1,ifld) .eq. 1) then
+                      iv4 = idxu(ix,iym1,ifld)
+                      up_5ca = up_5ca + abs(ylodt(iv4))
+                      nup5 = nup5 + 1
+                    endif
+                    up_5ca = up_5ca/nup5
                     if (abs(f0(iv)).gt.cutlo) dtoptv(iv) = 
      .                                     deldt*abs(up_5ca/(f0(iv)))
                     if (model_dt .eq. 0) then
