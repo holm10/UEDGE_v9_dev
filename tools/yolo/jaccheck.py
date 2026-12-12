@@ -15,7 +15,8 @@ Four parts, each run per case in fresh subprocesses of a build's python (one cas
                jac_calc's history and band). Mismatching columns are re-run at two larger perturbations: a missed
                coupling keeps its size in J units, round-off falls as 1/dyl.
   (c) omp      the same capture in the OpenMP build: OMPParallelJac = 0 and 1 at 1, 2, 4 threads, compared with the
-               serial build's Jacobian entry by entry, and the dd test at one eps.
+               serial build's Jacobian entry by entry, and the dd test at one eps. --pandf1: OMPParallelPandf1 = 1
+               in the OpenMP runs too (the parallel RHS; tools/yolo/rhsomp.py compares that RHS with the serial one).
   (d) newton   preconditioner statistics on the case's ramp step (cases.py): Newton iterations, Krylov iterations per
                Newton step (nksol's iprint = 3 "m , res, eps" lines), preconditioner evaluations, ILU storage
                (MSR jlu(neq+1)-1 from bbb.iwwp) against lenplumx, Jacobian and factorisation time; the condition of
@@ -656,7 +657,8 @@ def jobs_for(case, opts, neq_large):
             for r in range(opts.omp_repeats):
                 J.append((opts.omp, "omp-t%d-r%d" % (t, r),
                           dict(mode="jac", settings={"ppp.OMPParallelJac": 1, "ppp.Nthreads": t,
-                                                     "ppp.OMPParallelPandf1": 0}, dd=dd_one), t))
+                                                     "ppp.OMPParallelPandf1": 1 if getattr(opts, "pandf1", False)
+                                                     else 0}, dd=dd_one), t))
     return J
 
 
@@ -1198,6 +1200,8 @@ def main():
     p.add_argument("--chunks", type=int, default=3, help="processes for the all-column run of a large case")
     p.add_argument("--per-group", type=int, default=12, help="sampled columns per (type, region) in large variants")
     p.add_argument("--omp-repeats", type=int, default=2)
+    p.add_argument("--pandf1", action="store_true",
+                   help="omp part: OMPParallelPandf1 = 1 as well (the parallel RHS; T474), default 0")
     p.add_argument("--newton-iters", type=int, default=10)
     p.add_argument("--timeout", type=int, default=5400)
     p.add_argument("--keep", action="store_true", help="skip runs that already have a result.json")
