@@ -1069,7 +1069,16 @@ c           but space is available to store zero returned by imprates.
                endif
             endif
             ifld = ifld + 1
-            if (natomic(misa).eq.1.and.isupgon(ifld-1).eq.1) ifld=ifld+1
+c ...       Skip the inertial-neutral slot after a hydrogenic isotope by
+c           its charge, as at label 60 and in mombalni (T177; was
+c           isupgon(ifld-1), a gas index read with an ion slot, out of
+c           bounds past ngspmx with carbon). Nested ifs: ziin(ifld) is
+c           read only for ifld <= nisp.
+            if (natomic(misa) .eq. 1) then
+               if (ifld .le. nisp) then
+                  if (ziin(ifld) .lt. 1.e-10) ifld = ifld + 1
+               endif
+            endif
          enddo    # end of loop over charge states with index nz
       enddo    # end of loop over isotopes with index misa
 
