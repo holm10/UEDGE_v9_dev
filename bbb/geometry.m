@@ -644,6 +644,8 @@ c-----------------------------------------------------------------------
      .        ixpt2_1temp, nxpt_temp
       #Former Aux module variables
       integer ix,iy,ix1,ix3,ix2
+      integer jside
+      logical cutl, cutr
       data nj/0/
       real dxc, dyc, dz, str, ctr, rm0, zm0, cossr, cossp, s_bphi, rmmax,
      .     lcon_wk1, lcon_wk2
@@ -1414,7 +1416,10 @@ c --- Here the initial xnrm, ynrm, etc. are calculated
       if (isnonog .ge. 1) then
 c...  Reset fxm, fx0, fxp around the x-point - only orthogonal coupling
 c...  Also reset gyf, so we need the gy calc. after call to nonorthg
-       if (isfixlb(1) .eq. 0 .and. isfixrb(1) .eq. 0) then 
+c...  (not on a half slab, ixpt1 < 0 or ixpt2 > nx: its cut is reset below
+c...  and ixpt1(jx)+ij would index outside the mesh; tracker T230)
+       if (isfixlb(1) .eq. 0 .and. isfixrb(1) .eq. 0 .and.
+     .     ixpt1(1) .ge. 0 .and. ixpt2(1) .le. nx) then 
         do ik = 0, 1
           do ij = 0, 1
             do jx = 1, nxpt
@@ -1469,10 +1474,18 @@ c...  Reset fym, fy0, fyp around the x-point - only orthogonal coupling
         enddo # end loop on ik
        endif
 
-c...  Reset fxm, fx0, fxp at ixpt1,2 if half-space problem with no flux
-        if (isfixlb(1).eq.2 .or. isfixrb(1).eq.2) then
-           ix = ixpt2(1)
-           if (isfixrb(1).eq.2) ix = ixpt1(1)
+c...  Reset fxm, fx0, fxp at the closed cut of a half-space problem with
+c...  no flux: next to face ixpt2(1) for isfixlb = 2 and to its mirror,
+c...  face ixpt1(1), for isfixrb = 2 (tracker T301)
+        cutl = isfixlb(1).eq.2 .or.
+     .       (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)
+        cutr = isfixrb(1).eq.2 .or.
+     .       (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)
+        do jside = 1, 2
+           ix = -1
+           if (jside.eq.1 .and. cutl) ix = ixpt2(1)
+           if (jside.eq.2 .and. cutr) ix = ixpt1(1)
+           if (ix.ge.0) then
            do ik = 0, 1
              do iy = 0, iysptrx1(1)+1
                do ij = 0, 1
@@ -1482,11 +1495,12 @@ c...  Reset fxm, fx0, fxp at ixpt1,2 if half-space problem with no flux
                   fxmy(ix+ij,iy,ik) = 0.
                   fxpy(ix+ij,iy,ik) = 0.
                   gyf(ix+ij,iy) = 2*gy(ix+ij,iy) * gy(ix+ij,iy+1) / (
-     .                           gy(ix+ij,iy) + gy(ix+ij,iy+1) ) 
+     .                           gy(ix+ij,iy) + gy(ix+ij,iy+1) )
                 enddo
              enddo
            enddo
-        endif
+           endif
+        enddo
 
 c...  Reset fxm, fx0, fxp at iy=ny temporarily (6/13/96) to see if it fixes
 c...  Porter problem with low density carbon
@@ -1524,14 +1538,22 @@ c...  boundary conditions at midplane for geometry='dnbot'
         enddo
       endif
 
-c...  Reset fym, fy0, fyp at ixpt1,2+0,1 if half-space problem with no flux
-        if (isfixlb(1).eq.2 .or. isfixrb(1).eq.2) then
-           ix = ixpt2(1)
-           ix2 = 0
-           if (isfixrb(1).eq.2) then
-              ix = ixpt1(1)
-              ix2 = nx
-           endif
+c...  Reset fym, fy0, fyp if half-space problem with no flux: on the cut
+c...  face (ixpt2(1) for isfixlb = 2, its mirror ixpt1(1) for isfixrb = 2)
+c...  and on the symmetry face of the slab boundary (x-face 0 for
+c...  isfixlb = 2, its mirror x-face nx for isfixrb = 2; tracker T301)
+        cutl = isfixlb(1).eq.2 .or.
+     .       (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)
+        cutr = isfixrb(1).eq.2 .or.
+     .       (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)
+        do jside = 1, 2
+           ix = -1
+           ix2 = -1
+           if (jside.eq.1 .and. cutl) ix = ixpt2(1)
+           if (jside.eq.1 .and. isfixlb(1).eq.2) ix2 = 0
+           if (jside.eq.2 .and. cutr) ix = ixpt1(1)
+           if (jside.eq.2 .and. isfixrb(1).eq.2) ix2 = nx
+           if (ix.ge.0) then
            do ik = 0, 1
               do iy = 0, iysptrx1(1)+1
                  fym(ix,iy,ik)  = 0.
@@ -1541,6 +1563,7 @@ c...  Reset fym, fy0, fyp at ixpt1,2+0,1 if half-space problem with no flux
                  fymx(ix,iy,ik) = 0.
                  dxnog(ix,iy) = 1./gxf(ix,iy)
               enddo
+              if (ix2.ge.0) then
               do iy = 0, ny+1
                  fym(ix2,iy,ik)  = 0.
                  fy0(ix2,iy,ik)  = 1.
@@ -1549,8 +1572,10 @@ c...  Reset fym, fy0, fyp at ixpt1,2+0,1 if half-space problem with no flux
                  fymx(ix2,iy,ik) = 0.
                  dxnog(ix2,iy) = 1./gxf(ix,iy)
               enddo
+              endif
            enddo
-        endif
+           endif
+        enddo
 
 c...  Make the face of each interior cut guard ix = ixrb(jx)+1 (jx < nxpt)
 c...  orthogonal: the cell is its own poloidal neighbour, so nonorthg left
@@ -1955,6 +1980,8 @@ c-----------------------------------------------------------------------
       real rints(0:1), zints(0:1), dyf, dxf, errlim, bigslp, eps
       real z4, r4, delrm, delzm, thetax, thetay
       integer ifxfail, ifyfail, nj, itry, ik
+      integer jside
+      logical cutl, cutr
       #Former Aux module variables
       integer ix,iy,ix1,ix3
       data errlim/1.e-10/, bigslp/1.e20/, eps/1e-3/
@@ -2075,17 +2102,24 @@ c...  reset values around x-point - make orthogonal for now
          endif
       enddo
 
-c...  reset values next to cut at ixpt1 or ixpt2 if half-space problem
-      if (isfixlb(1).eq.2 .and. ixpt2(1).gt.0) then
-         do iy = 0, iysptrx1(1)
-            angfx(ixpt2(1),iy) = 0.
-          enddo
-       endif
-       if (isfixrb(1).eq.2 .and. ixpt1(1).gt.0) then
-         do iy = 0, iysptrx1(1)
-            angfx(ixpt1(1),iy) = 0.
-          enddo
-       endif
+c...  reset values next to cut at ixpt1 or ixpt2 if half-space problem:
+c...  face ixpt2(1) > 0 for isfixlb = 2, its mirror face ixpt1(1) < nx
+c...  for isfixrb = 2 (faces map f -> nx-f; tracker T301)
+      cutl = isfixlb(1).eq.2 .or.
+     .       (ixpt1(1).lt.0 .and. iysptrx1(1).gt.0)
+      cutr = isfixrb(1).eq.2 .or.
+     .       (ixpt2(1).gt.nx .and. iysptrx1(1).gt.0)
+      do jside = 1, 2
+         ix = -1
+         if (jside.eq.1 .and. cutl .and. ixpt2(1).gt.0) ix = ixpt2(1)
+         if (jside.eq.2 .and. cutr .and. ixpt1(1).ge.0
+     .                      .and. ixpt1(1).lt.nx) ix = ixpt1(1)
+         if (ix.ge.0) then
+            do iy = 0, iysptrx1(1)
+               angfx(ix,iy) = 0.
+            enddo
+         endif
+      enddo
         
 
 c...  reset values for midplane guard cells of double-null configuration
