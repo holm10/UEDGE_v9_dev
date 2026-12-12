@@ -109,6 +109,37 @@ CASES = {
     ),
 }
 
+# The snowflake cases of tracker epic T294 (W3, T470): the guarded yldot owner families sf105_imp6 (T21), sf75_imp6
+# (T237) and the INGRID families sf15_imp6, sf15a_imp6, sf165_imp6, sf45_imp6, sf75i_imp6 (T300). Decks of the guarded
+# line at 7e9ad239 (tests/yldot/families/<f>/input.py) with the rate paths made absolute; grid, inputs.h5 and
+# reference_state.h5 copied from the yldot data releases (v50: sf105, v51: sf75, v49: INGRID). None of the states is
+# converged (fmax ~1.5 with the synthetic tables, accepted by the owner): use them for start-state yldot comparisons and
+# jaccheck, not for reconverge.
+_SF_RATES = ("aph.aphdir, api.apidir = <main checkout>/tests/yldot/data (synthetic tables, NOT actual data; "
+             "com.mcfilename[0] = C_rates.synthetic)")
+for _f, _orig in [
+        ("sf105_imp6", "snowflake105, 69x28, nxpt 2, D + D0 + C 1+..6+, drifts and potential (iphibcc 3, isnewpot 1), "
+                       "iflcore 1, isfniycbozero[0] 1, neq 29820; gridue.hdf5 + inputs.h5 of yldot-data-v50"),
+        ("sf75_imp6", "sf105_imp6's deck and grid with each mesh half reversed in ix and z mirrored, run as "
+                      "snowflake75 (T238 D1); yldot-data-v51"),
+        ("sf15_imp6", "INGRID SF15 grid 56x12 (T238 i_gE15_n64), text gridue, com.epslon 1e-3; yldot-data-v49"),
+        ("sf15a_imp6", "INGRID SF15 grid 56x12, second equilibrium (T300), text gridue, com.epslon 1e-3; "
+                       "yldot-data-v49"),
+        ("sf165_imp6", "INGRID SF165 grid 56x12 (T300), text gridue, com.epslon 1e-3; yldot-data-v49"),
+        ("sf45_imp6", "INGRID SF45 grid 56x12 (T300), text gridue, com.epslon 1e-3; yldot-data-v49"),
+        ("sf75i_imp6", "INGRID SF75 grid 56x12 (T300), text gridue, com.epslon 1e-3; yldot-data-v49")]:
+    CASES[_f] = dict(
+        dir=os.path.join(CASES_ROOT, _f),
+        deck="input.py",
+        state="reference_state.h5",
+        seed="state",
+        origin="yldot owner family " + _f + " (guarded tests/yldot/families at 7e9ad239): " + _orig +
+               ". Not converged (fmax ~1.5, accepted by the owner).",
+        rates=_SF_RATES,
+        ramp=["bbb.pcoree *= 1.2", "bbb.pcorei *= 1.2"],
+        status="ready",
+    )
+
 BASELINE_CASES =["standin_dnull_imp2", "d3dHsm", "box2", "input_example"]
 
 
