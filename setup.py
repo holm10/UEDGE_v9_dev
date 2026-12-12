@@ -41,6 +41,7 @@ arglist = {
         'noclean': False,
         'noopt': False,
         'coverage': False,
+        'nofma': False,
 #        'petsc': False,
 }
 
@@ -887,6 +888,15 @@ class uedgeBuild(build):
             FLAGS['FARGS'] = FLAGS['FARGS'] + FLAGS['FARGSDEBUG']
         else:
             FLAGS['FARGS'] = FLAGS['FARGS'] + FLAGS['FARGSOPT']
+        # Calls to external procedures checked against their definitions in the same file (GCC 15; T481 C0 of the
+        # YOLO interface-layer design, whose term routines have no explicit interfaces); only if the compiler has it
+        if _probe([fcompiler.fcompexec, '-Wexternal-argument-mismatch', '-fsyntax-only', '-x', 'f95', '/dev/null']) \
+                is not None:
+            FLAGS['FARGS'] = FLAGS['FARGS'] + ['-Wexternal-argument-mismatch']
+        # No floating-point contraction (FMA) for the round-off check of a refactor step (T481, level N of the YOLO
+        # interface-layer design): a moved or split expression can fuse other products at -O3 (T450)
+        if arglist['nofma']:
+            FLAGS['FARGS'] = FLAGS['FARGS'] + ['-ffp-contract=off']
         # Linux: keep exp, log, pow, sin and cos scalar (AIUE-211). On glibc the gfortran driver pre-includes
         # math-vector-fortran.h, and -O3 -ftree-vectorize then calls libmvec's 2-lane kernels, whose log uses rcpps:
         # its bits differ between Intel and AMD, and so did the results (AIUE-210). -nostdinc drops the pre-include,

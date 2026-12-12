@@ -69,7 +69,7 @@ AIUE-216).
   by reading, Forthon's make rule for `<pkg>_p.F90` has no recipe). make does not know the `.h` files, nor the
   `ncl/pamx_*.inc` that `ncl/nclass_mod.f` includes, at all (probed).
   For such a commit, make a clean build after a change of options, `.v`, `.h` or `.inc`.
-  Since T27 a `--noclean` build prints why and cleans when the stamp of the last build (`setup.py:749`;
+  Since T27 a `--noclean` build prints why and cleans when the stamp of the last build (`setup.py:750`;
   `architecture.md` → Build pipeline: flags, compilers, environment, the hashes of the `.v`, `.h` and `.inc` files) is
   missing or differs, or an object, extension or converted `.F` is newer than the end of that build (an older `setup.py`, make
   by hand, a killed build, an interrupted conversion). A compile error or Ctrl-C in make under the same options keeps
@@ -86,7 +86,7 @@ AIUE-216).
 
 - **On Linux x86-64, a build that calls glibc's vector math library gives results that follow the CPU vendor**
   (owner, 2026-10-26, AIUE-210; fixed by AIUE-211). Since AIUE-211 the
-  Linux build adds `-nostdinc -fintrinsic-modules-path <finclude>` (`setup.py:890-902`), so gfortran no longer
+  Linux build adds `-nostdinc -fintrinsic-modules-path <finclude>` (`setup.py:900-912`), so gfortran no longer
   pre-includes glibc's `math-vector-fortran.h` and the math calls stay scalar (libm): Intel and AMD runners and
   Rosetta give bit-identical yldot references (`yldot-data-v14`, `v15`). On the guarded line, `test_installed_no_vector_math` and
   the yldot Linux generator refuse a build with `_ZGV` symbols (the YOLO line has no such check). The trap remains for a build without those

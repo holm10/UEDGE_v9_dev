@@ -20,8 +20,8 @@ The physics is written in **MPPL Fortran** (`*/*.m`). `setup.py` converts it to 
 
 ## Core code patterns
 
-- **MPPL source layout** (`bbb/pandf_plasma_continuity.m:1-21`): `c!include` headers come first, then `IMPLICIT NONE`, local declarations, and `Use(...)` lines. `setup.py`'s `MoveDecs` rule reorders declarations ahead of the uses (`setup.py:231`).
-- **Comments:** `c` in column 1 marks a full-line comment. `#` starts an inline comment and is rewritten to `!` (`setup.py:649`). Continuation lines use `.` in column 6 (`bbb/pandf.m:591-593`).
+- **MPPL source layout** (`bbb/pandf_plasma_continuity.m:1-21`): `c!include` headers come first, then `IMPLICIT NONE`, local declarations, and `Use(...)` lines. `setup.py`'s `MoveDecs` rule reorders declarations ahead of the uses (`setup.py:232`).
+- **Comments:** `c` in column 1 marks a full-line comment. `#` starts an inline comment and is rewritten to `!` (`setup.py:650`). Continuation lines use `.` in column 6 (`bbb/pandf.m:591-593`).
 - **Fatal errors** use `call xerrab('Error in subroutine <name>: message')` (`api/fimp.m:166-168`; older stops read `'*** message ***'`, `bbb/pandf_plasma_continuity.m:29`), never a bare `xerrab("")`. Informational output uses `call remark(...)` (`bbb/convert.m:347`). There is no other error mechanism in Fortran.
 - **Dynamic arrays** are declared in `.v` with a leading `_` (`_real`, `_integer`) and allocated with `call gchange("Group",0)` (`bbb/odesetup.m:90`).
 - **The RHS and Jacobian go through `pandf(xc, yc, neq, time, yl, yldot)`** (`bbb/pandf.m:519`). `xc,yc = -1` evaluates the full RHS. Otherwise it evaluates locally around the perturbed cell for the finite-difference Jacobian. Loop ranges come from `initialize_ranges` (`bbb/pandf.m:31`). New terms must use those ranges and must not loop over the whole grid.
@@ -34,9 +34,10 @@ The physics is written in **MPPL Fortran** (`*/*.m`). `setup.py` converts it to 
 # Build and install into the worktree's venv (OpenMP by default; needs gfortran with -fopenmp; on macOS set CC to a libomp-capable clang)
 pip install -v .                                   # OpenMP build (.venv-omp in ../uedge-wt/yolo)
 pip install . -C "--build-option=--serial"        # serial build (.venv in ../uedge-wt/yolo)
-pip install . -C "--build-option=--debug"         # -fcheck=all, FPE traps, -Og (setup.py:91-98)
+pip install . -C "--build-option=--debug"         # -fcheck=all, FPE traps, -Og (setup.py:92-99)
 pip install . -C "--build-option=--checkbounds"
 pip install . -C "--build-option=--noopt"         # -O0, no FPE traps (round-off measurement); not with --debug
+pip install . -C "--build-option=--nofma"         # adds -ffp-contract=off (no FMA): level N of a YOLO refactor step's round-off check (T481)
 pip install . -C "--build-option=--coverage"      # serial, -O0 --coverage (gcov); not with --debug
 pip install -v . -C "--build-option=--noclean"    # keeps build/ between builds
 
@@ -46,6 +47,12 @@ python -c "import uedge; from uedge import bbb; print(bbb.uedge_ver)"
 # YOLO checks (tools/yolo/, plain Python, not installed): convergence comparison, balance report, Jacobian check,
 # instability scan (epic T455 F5-F8)
 python tools/yolo/reconverge.py --help
+# Refactor steps of the interface layer (T481): start-state yldot + Jacobian of two builds bit for bit (levels B/N/R),
+# RHS and Jacobian timing (ABAB), the REACH stencil lint and window report, and the three together per step
+python tools/yolo/yldot_bit.py --a <A python> --b <B python> --out <dir> [--variants <cases.py names>]
+python tools/yolo/rhstime.py run --a <A python> --b <B python> --out <dir> [--mode serial|omp]
+python tools/yolo/reach.py --out <dir>
+tools/yolo/stepcheck.sh <A python> <B python> <dir> [--variants <list>]
 
 # Drift check of the AI layer's code references (before a commit that touches CLAUDE.md or .claude/, and at each tag)
 uv run .claude/hooks/check_context_refs.py
@@ -53,7 +60,7 @@ uv run .claude/hooks/check_context_refs.py
 
 There is no test suite on this line (no `tests/`, no CI: the base has no `.github/`). A change is checked by building
 it and reconverging a case (`Checked: converged`), by building it (`compiled`), or by reading the code (`reasoned`).
-Compiler warnings come from `-Wconversion -fimplicit-none` (`setup.py:80-87`).
+Compiler warnings come from `-Wconversion -fimplicit-none` (`setup.py:81-88`).
 
 ## On-demand context
 
@@ -173,7 +180,7 @@ These live in the guarded session's memory, which a YOLO session may not load; t
 
 <!-- Running list. Traps that bite only when running or reading cases go in .claude/context/uedge-gotchas.md -->
 - **UEDGE's by-design traps** are in `.claude/context/uedge-gotchas.md` (load on demand, table above): Forthon's runtime (unallocated arrays, `allocate()`, `sys.argv`), several cases in one Python process (`newgeo`, carried-over settings, `isgindx`, decks that allocate early), inertial neutrals in the ion arrays (`iigsp`, `ng(,,1)` a copy of `ni`), and Linux builds that call libmvec give results that follow the CPU vendor (`rcpps`: Intel and AMD differ by round-off).
-- The MPPL converter does **plain substring replacement** (`setup.py:648-674`). It turns `float` into `real`, `#` into `!` (including inside strings), `break` into `exit`, and `while (` into `do while (`. Avoid identifiers and strings that contain these tokens.
+- The MPPL converter does **plain substring replacement** (`setup.py:649-675`). It turns `float` into `real`, `#` into `!` (including inside strings), `break` into `exit`, and `while (` into `do while (`. Avoid identifiers and strings that contain these tokens.
 - Adding a new `.m` file needs edits in three places: both the dependency list and the `-f` list in `Makefile.Forthon:27-28`, and the package's `Package` `SM =` list for BASIS (`bbb/Package`).
 - `*.f` and `*.c` are gitignored (`.gitignore`), but `com/*.f`, `ncl/*.f` and `uedgeC_Forthon.c` are tracked sources. A new `.f` or `.c` file needs `git add -f`.
 - The bundled `real` is double precision (Forthon `--realsize` defaults to 8, gfortran gets `-fdefault-real-8`). Do not add `real*8` or `dfloat`; `dfloat` is rewritten to `real`.
