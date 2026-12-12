@@ -1397,8 +1397,10 @@ c...  Now flux limit with flalfgxy
                qfl = flalfgxya(ix,igsp)*sx(ix,iy)* (vtn + vtnp)*rt8opi/8
 ccc   MER NOTE:  no xy flux limit for ix=0 or ix=nx in original code
                if (isxyfl) then
-                  fngxy(ix,iy,igsp) = fngxy(ix,iy,igsp) /
-     .                           sqrt( 1 + (fngxy(ix,iy,igsp)/qfl)**2 )
+c...  (T444: limits flngxy, the log flux used below; it limited fngxy,
+c...  which this routine neither computes nor reads)
+                  flngxy(ix,iy,igsp) = flngxy(ix,iy,igsp) /
+     .                           sqrt( 1 + (flngxy(ix,iy,igsp)/qfl)**2 )
                endif
             end do
         end do
