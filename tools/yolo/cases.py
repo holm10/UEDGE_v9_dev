@@ -91,9 +91,25 @@ CASES = {
         ramp=["bbb.ncore[0] *= 1.2"],
         status="ready",
     ),
+    "limiter_d": dict(
+        dir=os.path.join(CASES_ROOT, "limiter_d"),
+        deck="input.py",
+        state="base_state.h5",
+        seed="state",
+        origin="yldot family limiter_d of the guarded line (tests/yldot/families/limiter_d at v9-develop 6501d636: "
+               "d_only's deck on a circular toroidal annulus, mhdgeo = 2, gengrid = 0 with its gridue, com.islimon = 1 "
+               "at ix_lim = 8, iy_lims = 5; nx 16, ny 10, neq 1512; core rows iy 0..4 closed in ix). input.py with its "
+               "rate paths made absolute; base_state.h5 (also reference_state.h5) is UEDGE's restart = 0 profile, "
+               "not converged on purpose. The W2 case (T469): the only registry case with a closed core and a "
+               "limiter; the four baseline cases are negative controls for limiter and periodic-core edits.",
+        rates="aph.aphdir, api.apidir = <main checkout>/tests/yldot/data (synthetic ehr1.dat, mist_c.synthetic; "
+              "the default reads none)",
+        ramp=[],
+        status="ready",
+    ),
 }
 
-BASELINE_CASES = ["standin_dnull_imp2", "d3dHsm", "box2", "input_example"]
+BASELINE_CASES =["standin_dnull_imp2", "d3dHsm", "box2", "input_example"]
 
 
 def get(name):
