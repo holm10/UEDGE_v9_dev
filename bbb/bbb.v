@@ -48,6 +48,11 @@ cfupwsm   real   [ ]      /0./  +input #[ ] 0: upwind (meth 3) takes |flux| as i
 isgxvon   integer         /0/   +input #=0 uses gx in fmix; =1 for harmonic ave of gxf
 ishavisy  integer         /1/   +input #=1 uses harmonic ave for conxi up
 cfaccony  real            /1./  +input #scales conxi for up
+isqshcons integer [ ]     /0/   +input #[0/1] inertial atoms' radial viscosity limiter: 0 limits
+                                #with the orthogonal difference up(ix,iy)-up(ix,iy+1) and gyf;
+                                #1 with the flux cony carries: cony's mean of gy over the
+                                #face's four cells and fd2tra's (non-orthogonal) difference
+                                #(T478, T303-2)
 isvylog   real            /0/   +input #=0 for vy~(1/n)dn/dy; =1 for vy~d(log(n))/dy
 isintlog  integer         /0/   +input #nonog logrithm interp for remaining terms
 isnogtol  integer         /0/   +input #=1: in nonorthg a face whose angle (angfx, or

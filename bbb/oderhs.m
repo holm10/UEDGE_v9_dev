@@ -1353,7 +1353,7 @@ c ... isxrincauto = 0 turns every widening off (xrinc as set).
       implicit none
       Use(Share)     # isnonog
       Use(Selec)     # xrinc, isxrincauto
-      Use(UEpar)     # ishymol, isupgon, isngon
+      Use(UEpar)     # ishymol, isupgon, isngon, isqshcons
       Use(Coefeq)    # cfnidhgy, cfnidhg2, cfnidhdis, cfnidhmol, cfneut,
                      # cftiexclg, cfrd
       Use(MCN_sources)   # cfneutsor_ei
@@ -1371,6 +1371,10 @@ c ... isxrincauto = 0 turns every widening off (xrinc as set).
       if (isnonog .eq. 1 .and. isupgon(1) .eq. 1 .and.
      .    cftiexclg*cfneut*cfneutsor_ei .ne. 0.) xrinc_jac = max(xrinc, 2)
       if (cfrd .ne. 0.) xrinc_jac = max(xrinc, 2)
+c ... isqshcons = 1 (T303-2): the atoms' visy(ix) reads up(ixm1(ix)), and
+c ... the cell value visyc of the gas and ion energy rows reads visy(ixm1)
+      if (isqshcons .eq. 1 .and. isnonog .eq. 1 .and.
+     .    isupgon(1) .eq. 1) xrinc_jac = max(xrinc, 2)
       do igsp = 1, ngsp
          if (abs(difgx4order(igsp)) > 1.e-50 .and. isngon(igsp) == 1)
      .      xrinc_jac = max(xrinc, 2)

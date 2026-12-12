@@ -195,10 +195,10 @@ Under nksol (`yl(neq+1) < 0`) or petsc, with `dtreal < 1e15` (`bbb/pandf.m:744`)
 `-(yl - ylodt)/dtuse` and the `(1 - fdt*xy)` factor to each row. With `isbcwdt = 0`, the default, it skips both on every
 algebraic row (`iseqalg = 1`: guard cells, internal BC rows such as cuts, limiter and symmetry, and every phi row,
 `bbb/pandf_boundary.m:189`), and the Jacobian skips their `-1/dtuse` (`bbb/oderhs.m:1257`); `set_dt` sets `dtuse = 1e20`
-there through `set_dt_algebraic` (`bbb/oderhs.m:2810`, the one copy of the rule). With `isbcwdt = 0` it also skips the
+there through `set_dt_algebraic` (`bbb/oderhs.m:2814`, the one copy of the rule). With `isbcwdt = 0` it also skips the
 `up` rows at `ix = nx` (`bbb/pandf.m:452`), except on a closed core row (`closed_face`, T413) or with no plate at ixrb
 (`ixmxbcl = 0`, T445), where up(nx) is a differential row. So `fdt*xy` acts on BC rows only with `isbcwdt = 1` (AIUE-254 D1, kept by
-T136 (b); `bbb/bbb.v:197`). `get_fnrm(dt)` (`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, by the
+T136 (b); `bbb/bbb.v:202`). `get_fnrm(dt)` (`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, by the
 same helper since T249, so it leaves `dtuse` as nksol's step has it; its return value is the same as with
 `dtuse = dt` on the algebraic rows, since no row reads `dtuse` where the rule sets 1e20. The exception (T249, T400): with
 `islimon ≠ 0` the merged limiter-pair rows at `ix_lim`, `iy = 1..min(ny, iy_lims-1)` (ni with `islbcn = 3`, te with
@@ -274,6 +274,6 @@ Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. 
     `bbb/pandf_boundary.m:4385`, and the limiter twins): the flux-balance test `sputtlb >= 0 .or. abs(sputflxlb) > 0` was always true with physical sputtering on (`isph_sput >= 1`), so a negative `sputtr` never reached the
     albedo (`bbb/pandf_boundary.m:3626`) or fixed-density (`bbb/pandf_boundary.m:3632`) branch and acted as a negative sputtering
     coefficient. Shown in d_c (AIUE-257 preview, 30c420d).
-27. AIUE-298: **fixed** (T134, T107-B1; now `tg(ix,0,1)`, `bbb/pandf_boundary.m:1939`, signs kept): PF-wall Ti option 4 read `tg(ix,0,iigsp)`: `iigsp` is an ion index (`bbb/bbb.v:178`),
+27. AIUE-298: **fixed** (T134, T107-B1; now `tg(ix,0,1)`, `bbb/pandf_boundary.m:1939`, signs kept): PF-wall Ti option 4 read `tg(ix,0,iigsp)`: `iigsp` is an ion index (`bbb/bbb.v:183`),
     `tg` is indexed by gas, and the outer wall uses gas 1 (`bbb/pandf_boundary.m:2742`). With one gas the read was out of bounds
     (`--checkbounds` stopped; d_only, ortho, slab_phi); with two it took gas 2's temperature (d_mols, d_c). AIUE-257 run 43355786083.
