@@ -85,6 +85,9 @@ c
      .      ' may be incompatible with format statements'
       endif
       nnz = nzarg
+c ... The tables hold charge states 0..nzarg: size them for it (T176;
+c     com.nz kept its default 2, and imprates read past it)
+      nz = nzarg
       call gallot("Multicharge",0)
       call gallot("Impurity_charge",0)
 c
