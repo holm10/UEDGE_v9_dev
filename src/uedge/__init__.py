@@ -1,3 +1,4 @@
+from __future__ import annotations
 from os import path, RTLD_LAZY, RTLD_GLOBAL
 from uedge import __path__
 from resource import setrlimit
