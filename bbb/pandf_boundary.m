@@ -1139,8 +1139,8 @@ c   Compute fluxes along left (inner divertor - need to change sign)
 
 c   Compute fluxes along right (outer divertor)
       do jx = 1, nxpt  #number of x-points; =1 for single null
-        nxt = ixrb(jx)-1   #effec nx
-        nxt1 = ixrb(jx)    #effec nx+1
+        nxt = ixrb(jx)      # plate face (nx in a single null)
+        nxt1 = ixrb(jx)+1   # guard cell (nx+1), as ixlb(jx) on the left
         do iy = 1, ny
           sxcos = sx(nxt,iy)*cosangfx(nxt,iy)
           ue_ion_flux_sum = 0.
@@ -1153,9 +1153,9 @@ c   Compute fluxes along right (outer divertor)
      .                                                       ng(nxt1,iy,1)
           ue_heat_fluxh2p1rb(iy,jx) = (feix(nxt,iy) + 0.5*mi(1)*
      .               up(nxt,iy,1)**2*fnix(nxt,iy,1))/sxcos +
-     .               ue_part_fluxerb(iy,jx)*kappar(iy,jx)*te(ixrb(jx),iy)
+     .               ue_part_fluxerb(iy,jx)*kappar(iy,jx)*te(nxt1,iy)
           ue_heat_fluxerb(iy,jx) = feex(nxt,iy)/sxcos -
-     .               ue_part_fluxerb(iy,jx)*kappar(iy,jx)*te(ixrb(jx),iy)
+     .               ue_part_fluxerb(iy,jx)*kappar(iy,jx)*te(nxt1,iy)
           ue_heat_fluxh2rb(iy,jx) = tg(nxt1,iy,1)*ue_part_fluxh2rb(iy,jx)
           ue_mean_engh2p1rb(iy,jx) =  ue_heat_fluxh2p1rb(iy,jx)/
      .                                          ue_part_fluxh2p1rb(iy,jx)
