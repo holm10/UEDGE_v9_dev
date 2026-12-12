@@ -70,6 +70,8 @@ import sys
 def fails(p):
     bad, seen = set(), set()
     for ln in open(p):
+        if ln.startswith("## Runs"):
+            break    # only the summary table (case, threads, ...), not the per-run step tables
         c = [x.strip() for x in ln.split("|")]
         if len(c) > 7 and c[2].isdigit():
             seen.add(c[1])
