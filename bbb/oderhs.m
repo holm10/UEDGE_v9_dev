@@ -1095,14 +1095,20 @@ cc      real(Size4) ranf
 
 c ... Local variables:
       integer nnz, ii, iv, ii1, ii2, xc, yc, ix, iy
+      integer xrinc_save, xrinc_jac
       real yold, dyl, jacelem
       real tick, tock, tsjstor, tsimpjf, dtimpjf
-      external tick, tock
+      external tick, tock, xrinc_jac
 
 ccc      save
 
 c ... Get initial value of system cpu timer.
       if (istimingon .eq. 1) tsjstor = tick()
+
+c ... Widen the window where a coupling needs it (T191); restored below.
+c ... Set here, outside pandf: xrinc is threadprivate (openmp-jacobian.md)
+      xrinc_save = xrinc
+      xrinc = xrinc_jac()
 
 c ... Pause from BASIS if a ctrl_c is typed
       call ruthere
@@ -1220,6 +1226,7 @@ c ...  Add a pseudo timestep to the diagonal ## if eqn is not algebraic
      .             '*** jac_calc -- More storage needed for Jacobian.',
      .             ' Storage exceeded at (i,j) = (',ii,',',iv,').',
      .             ' Increase lenpfac.'
+                  xrinc = xrinc_save
                   call xerrab('Error in subroutine jac_calc: more storage needed for Jacobian. Increase lenpfac.')
                endif
 cc               if (rdoff.ne.0.e0) jacelem=jacelem*(1.0e0+ranf()*rdoff)
@@ -1236,6 +1243,7 @@ cc               if (rdoff.ne.0.e0) jacelem=jacelem*(1.0e0+ranf()*rdoff)
                endif
                call remark("***** non-zero jac_elem at irstop,icstop")
                write(*,*) 'irstop = ', irstop, ', icstop = ', icstop
+               xrinc = xrinc_save
                call xerrab('Error in subroutine jac_calc: non-zero jac_elem at irstop,icstop')
             endif
 
@@ -1267,6 +1275,31 @@ c ... Count Jacobian evaluations, both for total and for this case
 
 c ... Accumulate cpu time spent here.
       if (istimingon .eq. 1) ttjstor = ttjstor + tock(tsjstor)
+      xrinc = xrinc_save
+      return
+      end
+c-----------------------------------------------------------------------
+      integer function xrinc_jac()
+
+c ... The xrinc a Jacobian evaluation needs (T191). The drift heating's
+c ... cell speeds (vycc, v2cc in calc_plasma_energy and its residuals;
+c ... uuxgcc, vygcc with molecules in pandf_gas_energy.m) average the
+c ... poloidal faces ix and ixm1(ix,iy). With isnonog = 1 the face values
+c ... vy, v2, vyg read their own ixm1 neighbour, so a row responds to the
+c ... column two cells to its left: one beyond the default xrinc = 1.
+c ... Called on the master only, outside any parallel region.
+
+      implicit none
+      Use(Share)     # isnonog
+      Use(Selec)     # xrinc
+      Use(UEpar)     # ishymol
+      Use(Coefeq)    # cfnidhgy, cfnidhg2, cfnidhdis, cfnidhmol
+
+      xrinc_jac = xrinc
+      if (isnonog .eq. 1 .and. (cfnidhgy .ne. 0. .or. cfnidhg2 .ne. 0.
+     .    .or. (ishymol .eq. 1 .and. cfnidhdis*cfnidhmol .ne. 0.))) then
+         xrinc_jac = max(xrinc, 2)
+      endif
       return
       end
 c-----------------------------------------------------------------------
@@ -4906,13 +4939,21 @@ c ... Output arguments:
       integer ia(neq+1)   # pointers to beginning of each row in jac,ja
       real tick, tock, tsjf
       integer jcsrc       # producer tag for jac_capture
+      integer xrinc_save, xrinc_jac
+      external xrinc_jac
 
       Use(ParallelEval)   # ParallelJac
       Use(Jacobian_capture) # jaccapture
+      Use(Selec)          # xrinc
       tsjf = tick()
+c ... The window of T191 (xrinc_jac), set here for the OpenMP Jacobian,
+c ... whose workers get xrinc by copyin; jac_calc sets its own
 c!omp if (ParallelJac.eq.1) then
+c!omp    xrinc_save = xrinc
+c!omp    xrinc = xrinc_jac()
 c!omp    call jac_calc_parallel (neq, t, yl, yldot00, ml, mu, wk,
 c!omp.             nnzmx, jac, ja, ia)
+c!omp    xrinc = xrinc_save
 c!omp else
          call jac_calc (neq, t, yl, yldot00, ml, mu, wk,
      .               nnzmx, jac, ja, ia)
