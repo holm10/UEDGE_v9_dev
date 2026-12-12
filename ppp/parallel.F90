@@ -5,6 +5,7 @@ SUBROUTINE InitParallel
 
     USE ParallelSettings,ONLY: OMPParallelJac,OMPParallelPandf1,ParallelWARNING
     USE ParallelEval, ONLY: ParallelJac,ParallelPandf1
+    USE OMPPandf1, ONLY: neq_old
     IMPLICIT NONE
 
     if (OMPParallelJac==1) then
@@ -34,7 +35,12 @@ SUBROUTINE InitParallel
             call InitOMPJac
             ParallelJac=1
         endif
-        call InitOMPPandf1(0)
+        ! Mark the RHS chunking stale instead of building it here (T55): allocate calls this before
+        ! gallot("Indexes") and before exmain fills igyl, from which MakeIndexChunks maps cells to iv. The next
+        ! InitOMPPandf1 rebuilds it: at the first RHS of an exmain (ijactot = 0), or at the first parallel RHS
+        ! (OMPPandf1Rhs tests neq_old). gchange sizes the arrays (ppp.Nxptchunks, ...) as InitOMPPandf1 did.
+        call gchange('OMPPandf1',0)
+        neq_old = -1
         ParallelPandf1=1
     else
         ParallelPandf1=0
