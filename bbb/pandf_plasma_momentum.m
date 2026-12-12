@@ -177,6 +177,7 @@ ccc Distance between veloc. cell centers:
       real uuv, grdnv, vtn, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
      .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col, 
      .  t0, t1
+      real ghxk, gvxk, sxyk   # this X-point's ghxpt, gvxpt, sxyxpt (locals: no shared write, T65)
       real ave
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
 
@@ -295,15 +296,20 @@ c...  Now fix the fluxes touching the x-point(s):
            k2 = k-1    # region argument of ixpt2 that touches this x-point
            if (k==1) k2 = nxpt
 
-           if (nxpt==2) then      # set ghxpt,gvxpt,sxyxpt for full double null
+c ... This X-point's geometry into locals: assigning the shared ghxpt, gvxpt, sxyxpt
+c ... here raced between OpenMP threads for nxpt = 2 (T65)
+           ghxk = ghxpt
+           gvxk = gvxpt
+           sxyk = sxyxpt
+           if (nxpt==2) then      # full double null
               if (k==1) then      # this is the lower x-point
-                 ghxpt = ghxpt_lower
-                 gvxpt = gvxpt_lower
-                 sxyxpt = sxyxpt_lower
+                 ghxk = ghxpt_lower
+                 gvxk = gvxpt_lower
+                 sxyk = sxyxpt_lower
               elseif (k==2) then  # this is the upper x-point
-                 ghxpt = ghxpt_upper
-                 gvxpt = gvxpt_upper
-                 sxyxpt = sxyxpt_upper
+                 ghxk = ghxpt_upper
+                 gvxk = gvxpt_upper
+                 sxyk = sxyxpt_upper
               endif
            endif
 
@@ -335,14 +341,14 @@ c...  Now fix the fluxes touching the x-point(s):
      .         - vy(ixpt1(k1)+1,iysptrx1(k1),ifld) + vy(ixpt2(k2)+1,iysptrx2(k2),ifld) )
 cccMER The convective contributions to fmihxpt and fmivxpt seem to have an
 cccMER erroneous multiplicative factor -1/2 (from original code) ???
-           fmihxpt(ifld,k1) = cfnfmiy*( - cmfy*(mi(ifld)/2)*sxyxpt*nixpt(ifld,k1)*
+           fmihxpt(ifld,k1) = cfnfmiy*( - cmfy*(mi(ifld)/2)*sxyk*nixpt(ifld,k1)*
      .                     vyhxpt(ifld,k1)*upxpt(ifld,k1)
-     .                   - sxyxpt*visyxpt(ifld,k1)*(up(ixpt2(k2),iysptrx2(k2)+1,ifld)
-     .                     - up(ixpt1(k1),iysptrx1(k1)+1,ifld))*ghxpt )
-           fmivxpt(ifld,k1) = cfnfmiy*(- cmfy*(mi(ifld)/2)*sxyxpt*nixpt(ifld,k1)*
+     .                   - sxyk*visyxpt(ifld,k1)*(up(ixpt2(k2),iysptrx2(k2)+1,ifld)
+     .                     - up(ixpt1(k1),iysptrx1(k1)+1,ifld))*ghxk )
+           fmivxpt(ifld,k1) = cfnfmiy*(- cmfy*(mi(ifld)/2)*sxyk*nixpt(ifld,k1)*
      .                     vyvxpt(ifld,k1)*upxpt(ifld,k1)
-     .                   - sxyxpt*visyxpt(ifld,k1)*(up(ixpt2(k2),iysptrx2(k2),ifld)
-     .                     - up(ixpt1(k1),iysptrx1(k1),ifld))*gvxpt )
+     .                   - sxyk*visyxpt(ifld,k1)*(up(ixpt2(k2),iysptrx2(k2),ifld)
+     .                     - up(ixpt1(k1),iysptrx1(k1),ifld))*gvxk )
            smoc(ixpt1(k1),iysptrx1(k1)+1,ifld) = smoc(ixpt1(k1),iysptrx1(k1)+1,ifld) 
      .                                - fmihxpt(ifld,k1)
            smoc(ixpt2(k2),iysptrx2(k2)+1,ifld) = smoc(ixpt2(k2),iysptrx2(k2)+1,ifld) 
