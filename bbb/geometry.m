@@ -2066,10 +2066,12 @@ c-----------------------------------------------------------------------
       Use(Parallv)        # nxg,nyg
       Use(Phyvar)         # pi
       Use(Indices_domain_dcg) # ndomain
+      Use(UEpar)          # isnogtol,angnogtol (T323)
 
 
 *  -- local scalars --
       integer ixu1, iyu1,ixu2, iyu2, ishy, ishx, iym1, isht, jx
+      logical orthf    # face angle below angnogtol: orthogonal (T323)
       real aa, bb, cc, cos1, cos4, ang1, ang4
       real x1, x2, x3, f1, f2, f3, tantx, tanty
       real slp1, slp0, zmid, rmid, zint, rint, d1, d2, d3
@@ -2310,14 +2312,22 @@ c...  Center y-face & ixu1=ix; iyu1 is below face (ishy=0) or above (ishy=1)
 c...  iyu2 is opposite iyu1: below if ishy=0 or above if ishy=1
             zmid = 0.5*(zm(ix+nj,iy,4)+zm(ix+nj,iy,3))
             rmid = 0.5*(rm(ix+nj,iy,4)+rm(ix+nj,iy,3))
+c...  T323: with isnogtol = 1 a face angle below angnogtol fixes the search
+c...  direction (ishx = 1 first), not the sign of round-off in the mesh and in
+c...  acos; if the intersection's offset d1/d3 is below angnogtol too (a
+c...  tilt gives d1/d3 ~ angle), the weights are the orthogonal ones.  A
+c...  face whose cell centres are staggered (d1/d3 large at zero angle)
+c...  keeps its weights
+            orthf = isnogtol .eq. 1 .and.
+     .         abs(0.5*(vtag(ix,iy)+vtag(ixm1(ix,iy),iy))) .lt. angnogtol
             ishy = 0
             ixu1 = ix
  13         iyu1 = iy + ishy
             iyu2 = iy + 1 - ishy
 
 c           setup most like diagonal line for proper intersection
-            if ( (vtag(ix,iy)+vtag(ixm1(ix,iy),iy))*(1-2*ishy) 
-     .                                                  .ge. 0 ) then
+            if ( orthf .or.
+     .           (vtag(ix,iy)+vtag(ixm1(ix,iy),iy))*(1-2*ishy) .ge. 0 ) then
                ishx = 1    # ixu1=ix for both ishx=0,1; unlike prev vers.
                ixu2 = ixp1(ix,iyu2)
             else
@@ -2346,6 +2356,13 @@ c...    Confirm intersection, else retry for other diagonal
                fxp(ix,iy,ishy) = ishx*0.5*d1/d3
                fxmy(ix,iy,ishy) = (1-ishx)*0.5*d1/d3
                fxpy(ix,iy,ishy) = ishx*0.5*d1/d3 
+               if (orthf .and. d1 .lt. angnogtol*d3) then    # T323
+                  fx0(ix,iy,ishy) = 1.
+                  fxm(ix,iy,ishy) = 0.
+                  fxp(ix,iy,ishy) = 0.
+                  fxmy(ix,iy,ishy) = 0.
+                  fxpy(ix,iy,ishy) = 0.
+               endif
                itry = 1
             elseif (itry.eq.1) then  # switch to second diag for intersection
                if (ishx.eq.1) then
@@ -2473,6 +2490,10 @@ c...  Set (R,Z) coordinate at midpoint of x-face
             zmid = 0.5*(zm(ix+nj,iy,4)+zm(ix+nj,iy,2))
             rmid = 0.5*(rm(ix+nj,iy,4)+rm(ix+nj,iy,2))
             ishx = 0
+c...  T323: as for the x-faces, on angfx (zeroed at the X-point faces, whose
+c...  weights then stay: their d1/d3 is not small)
+            orthf = isnogtol .eq. 1 .and.
+     .              abs(angfx(ix,iy)) .lt. angnogtol
 
 c...  First find intersection to normal to x-face to its left & set tilt param
 cc_new            if(angfx(ix,iy) > 0) then
@@ -2492,7 +2513,7 @@ cc_new            call lindis2(ix,iy,rmid,zmid,slpl,ishx,ishy)
 c...   Setup most likely diagonal for intersection with x-face normal
             iyu1 = iy
  33         ixu1 = (1-ishx)*ix + ishx*ixp1(ix,iyu1)
-            if ( angfx(ix,iy)*(1-2*ishx) .ge. 0) then #setup most likely diag
+            if (orthf .or. angfx(ix,iy)*(1-2*ishx) .ge. 0) then #likely diag
                ishy = 1
                iyu2 = iy+1
                ixu2 = ishx*ix + (1-ishx)*ixp1(ix,iyu2)
@@ -2515,6 +2536,13 @@ c ...       mid-point of (ixu2,iyu2) & (ixu2+ishx,iyu2) - see sub lindis
                fyp(ix,iy,ishx) = ishy*0.5*d1/d3
                fymx(ix,iy,ishx) = (1-ishy)*0.5*d1/d3
                fypx(ix,iy,ishx) = ishy*0.5*d1/d3
+               if (orthf .and. d1 .lt. angnogtol*d3) then    # T323
+                  fy0(ix,iy,ishx) = 1.
+                  fym(ix,iy,ishx) = 0.
+                  fyp(ix,iy,ishx) = 0.
+                  fymx(ix,iy,ishx) = 0.
+                  fypx(ix,iy,ishx) = 0.
+               endif
                itry = 1
             elseif (itry.eq.1) then  # switch to second diag for intersection
                if (ishy.eq.1) then

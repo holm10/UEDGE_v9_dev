@@ -43,6 +43,17 @@ ishavisy  integer         /1/   +input #=1 uses harmonic ave for conxi up
 cfaccony  real            /1./  +input #scales conxi for up
 isvylog   real            /0/   +input #=0 for vy~(1/n)dn/dy; =1 for vy~d(log(n))/dy
 isintlog  integer         /0/   +input #nonog logrithm interp for remaining terms
+isnogtol  integer         /0/   +input #=1: in nonorthg a face whose angle (angfx, or
+                                       #the mean vtag of an x-face's corners) is below
+                                       #angnogtol gets a fixed search direction, not
+                                       #the sign of round-off of the mesh and of acos,
+                                       #and, if the intersection offset d1/d3 is below
+                                       #angnogtol too, the orthogonal weights (fx0 =
+                                       #fy0 = 1, the others 0) (T323, YOLO line);
+                                       #=0 (default) off
+angnogtol real [rad]      /1.e-8/ +input #angle (and offset d1/d3) below which a face is
+                                       #orthogonal when isnogtol = 1 (the round-off of
+                                       #a mesh near R = 100 m is ~1e-9)
 concap    integer         /0/   +input #=1 fixes Te and Ti to afix for thermal cond.
 convis    integer         /0/   +input #=1 fixes Te to afix for ion viscosity
 cniatol   real            /1./  +input #multiplier for atol for ni
