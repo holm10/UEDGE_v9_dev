@@ -1557,7 +1557,7 @@ c...  Reset fym, fy0, fyp around the x-point - only orthogonal coupling
               fyp(ixpt2(jx),iysptrx2(jx)+ij,ik)  = 0.
               fypx(ixpt2(jx),iysptrx2(jx)+ij,ik) = 0.
               fymx(ixpt2(jx),iysptrx2(jx)+ij,ik) = 0.
-              dxnog(ixpt1(jx),iysptrx2(jx)+ij) = 
+              dxnog(ixpt1(jx),iysptrx1(jx)+ij) =   # iysptrx1, not 2 (T429)
      .                               1./gxf(ixpt1(jx),iysptrx1(jx)+ij)
               dxnog(ixpt2(jx),iysptrx2(jx)+ij) = 
      .                               1./gxf(ixpt2(jx),iysptrx2(jx)+ij)
