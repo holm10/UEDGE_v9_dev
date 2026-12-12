@@ -1004,6 +1004,13 @@ c ... Nested: Fortran need not short-circuit .and., and zi(2) is absent when nis
 
 
       SUBROUTINE calc_plasma_particle_residuals
+c     Stage 31 (T481 C5): the ion and inertial-atom continuity residual
+c     resco, assembled per species by ni_asm in today's two passes
+c     (sources, then the flux divergence), then the Monte Carlo neutral
+c     flux of the atom slot (ni_asm_mcflux). The species switch zi is a
+c     branch here (the atom slot's MC source is the ion slot's with the
+c     opposite sign, its divergence carries cfneutdiv*cfneutdiv_fng)
+c STAGE 31 OUT resco,sng_ue IN snic,sniv,ni,volpsor,psor,psorxr,psori,nuvl,voljcsor,uesor_ni,fnix,fniy,fngx_ue,fngy_ue,ng,ti
       IMPLICIT NONE
       Use(Dim)
       Use(Selec)
@@ -1019,15 +1026,79 @@ c ... Nested: Fortran need not short-circuit .and., and zi(2) is absent when nis
       Use(Comflo)
       Use(Comtra)
       Use(Ext_neutrals)
-      integer ifld, iy, ix, ix1, jfld
+      integer ifld
 
 *  -- compute the residual if isnion = 1 --
 
       do ifld = 1, nfsp
-       do iy = j2omp, j5omp
-         do ix = i2omp, i5pomp
+         if (zi(ifld) .ne. 0) then # IJ 2016 skip if neutral zi(ifld)=0
+            call ni_asm(i2omp, i5pomp, j2omp, j5omp, ifld, 1, ifld, 0,
+     .           cfneut, cfneutsor_ni, cnsor, cmneut, cfneutdiv,
+     .           cfneutdiv_fng, fluxfacy, isnionxy, snic, sniv, ni,
+     .           volpsor, psor, psorxr, psori, nuvl, voljcsor, uesor_ni,
+     .           fnix, fniy, resco)
+         else # IJ 2016 zi==0, assume neutral->ifld and ion->ifld-1
+            call ni_asm(i2omp, i5pomp, j2omp, j5omp, ifld, -1, ifld-1,
+     .           1, cfneut, cfneutsor_ni, cnsor, cmneut, cfneutdiv,
+     .           cfneutdiv_fng, fluxfacy, isnionxy, snic, sniv, ni,
+     .           volpsor, psor, psorxr, psori, nuvl, voljcsor, uesor_ni,
+     .           fnix, fniy, resco)
+c ... IJ 2016/10/19 add MC neutral flux if flags set
+            if (get_neutral_moments .and. cmneutdiv_fng .ne. 0.0)
+     .         call ni_asm_mcflux(i2omp, i5pomp, j2omp, j5omp, ifld,
+     .              cmneutdiv, cmneutdiv_fng, fluxfacy, isnionxy,
+     .              fngx_ue, fngy_ue, ng, ti, sng_ue, resco)
+         endif
+      enddo       # end of ifld loop
+      END SUBROUTINE calc_plasma_particle_residuals
+
+
+      SUBROUTINE ni_asm(ixs, ixe, iys, iye, ifld, isgn, jsor, ineu,
+     .     cfneut, cfneutsor_ni, cnsor, cmneut, cfneutdiv, cfneutdiv_fng,
+     .     fluxfacy, isnionxy, snic, sniv, ni, volpsor, psor, psorxr,
+     .     psori, nuvl, voljcsor, uesor_ni, fnix, fniy, resco)
+c     The continuity residual of species ifld on the cells with an ni
+c     equation (isnionxy = 1), in today's two passes and expression order:
+c     resco = snic + sniv*ni + volpsor + cfneut*cfneutsor_ni*cnsor*(psor,
+c     psorxr, psori each) - nuvl*vol*ni + voljcsor/qe, plus isgn = +1 or
+c     minus isgn = -1 times cmneut*uesor_ni(,,jsor) (the MC source; the
+c     atom slot takes the ion slot's, § 11 I3 fixed in T481); then minus
+c     the divergence (fnix(ix)-fnix(ixm1)) + fluxfacy*(fniy(iy)-fniy(iy-1)),
+c     times cfneutdiv*cfneutdiv_fng for an inertial atom (ineu = 1)
+c REACH resco <- fnix x -1:0 y 0:0 ; fniy x 0:0 y -1:0
+c REACH resco <- ni x 0:0 y 0:0 ; snic x 0:0 y 0:0 ; sniv x 0:0 y 0:0 ; volpsor x 0:0 y 0:0
+c REACH resco <- psor x 0:0 y 0:0 ; psorxr x 0:0 y 0:0 ; psori x 0:0 y 0:0 ; nuvl x 0:0 y 0:0
+c REACH resco <- voljcsor x 0:0 y 0:0 ; uesor_ni x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Selec, only: ixm1
+      Use(Comgeo)         # static: vol
+      Use(Phyvar)         # static: qe
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld, isgn, jsor, ineu
+      real, intent(in) :: cfneut, cfneutsor_ni, cnsor, cmneut
+      real, intent(in) :: cfneutdiv, cfneutdiv_fng, fluxfacy
+      integer, intent(in) :: isnionxy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: snic(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: sniv(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: volpsor(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: psor(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: psorxr(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: psori(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: nuvl(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: voljcsor(0:nx+1,0:ny+1)
+      real, intent(in) :: uesor_ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: fnix(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: fniy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: resco(0:nx+1,0:ny+1,1:nisp)
+      integer ix, iy, ix1
+
+c ... pass 1: the sources and the MC source (sign by species kind)
+      if (isgn .gt. 0) then
+       do iy = iys, iye
+         do ix = ixs, ixe
 	   if(isnionxy(ix,iy,ifld) == 1) then
-              resco(ix,iy,ifld) = 
+              resco(ix,iy,ifld) =
      .           snic(ix,iy,ifld)+sniv(ix,iy,ifld)*ni(ix,iy,ifld) +
      .           volpsor(ix,iy,ifld) +
      .           cfneut * cfneutsor_ni * cnsor * psor(ix,iy,ifld) +
@@ -1035,47 +1106,94 @@ c ... Nested: Fortran need not short-circuit .and., and zi(2) is absent when nis
      .           cfneut * cfneutsor_ni * cnsor * psori(ix,iy,ifld) -
      .           nuvl(ix,iy,ifld)*vol(ix,iy)*ni(ix,iy,ifld) +
      .           voljcsor(ix,iy)/qe
-c ... The MC-neutral source only where the row has an ni equation (T481, I3:
-c ... it was added outside the isnionxy test, into a stale resco)
-c           if (ifld .ne. iigsp) then
-	       if(zi(ifld) .ne. 0) then # IJ 2016 skip if neutral zi(ifld)=0
-              resco(ix,iy,ifld) = resco(ix,iy,ifld) + cmneut * uesor_ni(ix,iy,ifld)
-           else # IJ 2016 zi==0, assume neutral->ifld and ion->ifld-1
-              resco(ix,iy,ifld) = resco(ix,iy,ifld) - cmneut * uesor_ni(ix,iy,ifld-1)
-           endif
+              resco(ix,iy,ifld) = resco(ix,iy,ifld) + cmneut * uesor_ni(ix,iy,jsor)
            endif
           end do
         end do
+      else
+       do iy = iys, iye
+         do ix = ixs, ixe
+	   if(isnionxy(ix,iy,ifld) == 1) then
+              resco(ix,iy,ifld) =
+     .           snic(ix,iy,ifld)+sniv(ix,iy,ifld)*ni(ix,iy,ifld) +
+     .           volpsor(ix,iy,ifld) +
+     .           cfneut * cfneutsor_ni * cnsor * psor(ix,iy,ifld) +
+     .           cfneut * cfneutsor_ni * cnsor * psorxr(ix,iy,ifld) +
+     .           cfneut * cfneutsor_ni * cnsor * psori(ix,iy,ifld) -
+     .           nuvl(ix,iy,ifld)*vol(ix,iy)*ni(ix,iy,ifld) +
+     .           voljcsor(ix,iy)/qe
+              resco(ix,iy,ifld) = resco(ix,iy,ifld) - cmneut * uesor_ni(ix,iy,jsor)
+           endif
+          end do
+        end do
+      endif
 
-       do iy = j2omp, j5omp
-         do ix = i2omp, i5pomp
+c ... pass 2: the flux divergence (the atom slot scaled by cfneutdiv*cfneutdiv_fng)
+      if (ineu .eq. 0) then
+       do iy = iys, iye
+         do ix = ixs, ixe
 	       if(isnionxy(ix,iy,ifld) == 1) then
               ix1 = ixm1(ix,iy)
-	        if(zi(ifld) .ne. 0) then # IJ 2016 skip if neutral  zi(ifld)=0
                  resco(ix,iy,ifld) = resco(ix,iy,ifld)
      .                                   - ( (fnix(ix,iy,ifld) - fnix(ix1,iy, ifld))
      .                            + fluxfacy*(fniy(ix,iy,ifld) - fniy(ix,iy-1,ifld)) )
-              else ## zi==0
+           endif
+          end do
+        end do
+      else
+       do iy = iys, iye
+         do ix = ixs, ixe
+	       if(isnionxy(ix,iy,ifld) == 1) then
+              ix1 = ixm1(ix,iy)
                  resco(ix,iy,ifld) = resco(ix,iy,ifld)
      .              - cfneutdiv*cfneutdiv_fng*( (fnix(ix,iy,ifld)-fnix(ix1,iy, ifld))
      .                               + fluxfacy*(fniy(ix,iy,ifld)-fniy(ix,iy-1,ifld)) )
-           
-c ... IJ 2016/10/19 add MC neutral flux if flags set
-                 if (get_neutral_moments .and. cmneutdiv_fng .ne. 0.0) then 
+           endif
+          end do
+        end do
+      endif
+      return
+      END SUBROUTINE ni_asm
+
+
+      SUBROUTINE ni_asm_mcflux(ixs, ixe, iys, iye, ifld, cmneutdiv,
+     .     cmneutdiv_fng, fluxfacy, isnionxy, fngx_ue, fngy_ue, ng, ti,
+     .     sng_ue, resco)
+c     The Monte Carlo neutral flux of the atom slot ifld (get_neutral_
+c     moments with cmneutdiv_fng .ne. 0): sng_ue(,,1) = -div(fngx_ue,
+c     fngy_ue) of the main ions' slot 1, added to resco times
+c     cmneutdiv*cmneutdiv_fng on the cells with an ni equation
+c REACH resco <- fngx_ue x -1:0 y 0:0 ; fngy_ue x 0:0 y -1:0 ; ng x 0:0 y 0:0 ; ti x 0:0 y 0:0
+c REACH sng_ue <- fngx_ue x -1:0 y 0:0 ; fngy_ue x 0:0 y -1:0 ; ng x 0:0 y 0:0 ; ti x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp
+      use MCN_dim, only: nfl
+      use Selec, only: ixm1
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: cmneutdiv, cmneutdiv_fng, fluxfacy
+      integer, intent(in) :: isnionxy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: fngx_ue(0:nx+1,0:ny+1,1:nfl)
+      real, intent(in) :: fngy_ue(0:nx+1,0:ny+1,1:nfl)
+      real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(inout) :: sng_ue(0:nx+1,0:ny+1,1:nfl)
+      real, intent(inout) :: resco(0:nx+1,0:ny+1,1:nisp)
+      integer ix, iy, ix1, jfld
+       do iy = iys, iye
+         do ix = ixs, ixe
+	       if(isnionxy(ix,iy,ifld) == 1) then
+              ix1 = ixm1(ix,iy)
                     jfld=1  ## assume main ions in ifld=1
                     sng_ue(ix,iy,jfld) = - ( (fngx_ue(ix,iy,jfld) - fngx_ue(ix1,iy, jfld))
      .                        +   fluxfacy*(fngy_ue(ix,iy,jfld) - fngy_ue(ix,iy-1,jfld)) )
      .                        *( (ng(ix,iy,jfld)*ti(ix,iy))/(ng(ix,iy,jfld)*ti(ix,iy)) )
-c                   if (ix .eq. 1 .and. iy .eq. 1) write(*,*) 'sng_ue', ifld, jfld
-                    resco(ix,iy,ifld) = resco(ix,iy,ifld) + 
+                    resco(ix,iy,ifld) = resco(ix,iy,ifld) +
      .                                  cmneutdiv*cmneutdiv_fng*sng_ue(ix,iy,jfld)
-                 endif
-              endif
            endif
           end do
         end do
-       enddo       # end of ifld loop
-      END SUBROUTINE calc_plasma_particle_residuals
+      return
+      END SUBROUTINE ni_asm_mcflux
 
 
       SUBROUTINE calc_plasma_transport
@@ -1204,16 +1322,18 @@ c ... (rows j2p:j5m limit fniy4ord to iy = 1:ny-1)
 
 
       SUBROUTINE ni_fx_kern(nrun, irun, ifld, methnx)
-c     The x transport of species ifld on a run list, by method (central,
-c     upwind, the rest), then the x limiter on the same faces. Reads and
-c     writes the pandf arrays through ni_fx_* arguments only.
+c     Dispatch helper of stage 22, not a term (no REACH lines): the x
+c     transport of species ifld on a run list, by method (central, upwind,
+c     the rest), then the x limiter on the same faces. The pandf arrays
+c     reach the terms ni_fx_* as their arguments; this helper only names
+c     them (T481 C5, review minor of C3).
       IMPLICIT NONE
       Use(Dim)
       Use(Compla)
       Use(Comflo)
       Use(UEpar)
       Use(Coefeq)
-      integer nrun, irun(3,*), ifld, methnx
+      integer, intent(in) :: nrun, irun(3,*), ifld, methnx
       select case (methnx)
       case (2)
          call ni_fx_central(nrun, irun, ifld, cnfx, ni, uu, v2cb,
