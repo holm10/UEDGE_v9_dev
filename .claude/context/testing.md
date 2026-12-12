@@ -1007,8 +1007,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `tests/yldot/test_default.py` the live steady and timestep defaults of every family whose manifest names a
   reference file against the stored ones, the Jacobian-flag difference under the same tolerance, the story-1
   headline, and `test_timestep_exercised` (timestep − steady equals minus the stored timestep flag difference bit
-  for bit, and the rows beyond tolerance are those where that term exceeds tol_i; owner, 2026-10-23, AIUE-92; about
-  2 s); `tests/yldot/test_thresholds.py` the synthetic threshold test (PRD §7.11 b) of the full-vector,
+  for bit, and the rows beyond tolerance are those where that term exceeds tol_i; owner, 2026-10-23, AIUE-92; except
+  the limiter-pair rows with islbcn, islbce or islbci = 3, which write their own time term (T249, T400): found from
+  the deck's settings, read in one fresh process per family, and the stored index arrays, their flag difference
+  must be 0; owner, 2026-12-12, T413; about 6 s with `-n 8`); `tests/yldot/test_thresholds.py` the synthetic threshold test (PRD §7.11 b) of the full-vector,
   flag-difference and sketch comparators on the stored defaults, and for a sketch store the single-entry check (the
   stored thresholds recomputed; 10 δ_b on one entry fails that block alone, 0.1 δ_b passes; AIUE-92), pure Python. The session fetches absent reference files first; one still absent fails both through `open_store`
   (decision 23, AIUE-156); `tests/yldot/test_locality.py` the locality check of every family with `[locality]` (one
