@@ -873,9 +873,10 @@ c ... v.grad(p) terms of seec and seic below: a change here belongs there
      .          ave(gx(ix,iy),gx(ix2,iy))*gpex(ix,iy)/gxf(ix,iy) +
      .          vex(ix1,iy)*
      .          ave(gx(ix,iy),gx(ix1,iy))*gpex(ix1,iy)/gxf(ix1,iy) )
+c ...       each radial face's own vey, as t1new and the ions (T435)
             t2new = .5*cvgp*( vey(ix,iy)*
      .          ave(gy(ix,iy),gy(ix,iyp1))*gpey(ix,iy)/gyf(ix,iy) +
-     .          vey(ix,iy)*
+     .          vey(ix,iym1)*
      .          ave(gy(ix,iy),gy(ix,iym1))*gpey(ix,iym1)/gyf(ix,iym1)
      .                                                            )
             seec(ix,iy) = seec(ix,iy)

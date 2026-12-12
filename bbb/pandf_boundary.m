@@ -5533,7 +5533,7 @@ c ... too. Reads no seec, seic or wvh: each pandf zeroes them outside its range.
       Use(Gradients)
       Use(Noggeo)
       integer ix, ix1, ix2, ix3, ifld
-      real t0, t1, t2, gtip, gbot, sinth, wgt, dupdx, dupdy, ave
+      real t0, t1, t2, gtip, sinth, wgt, dupdx, dupdy, ave
       real upp, up0, upm, visyc
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
       worke = 0.
@@ -5544,9 +5544,9 @@ c ... too. Reads no seec, seic or wvh: each pandf zeroes them outside its range.
         ix3 = ixm1(ix,iy-1)
         sinth = sin(0.5*(angfx(ix1,iy)+angfx(ix,iy)))
         gtip = ave(gy(ix,iy),gy(ix,iy+1))*gpey(ix,iy)/gyf(ix,iy)
-        gbot = ave(gy(ix,iy),gy(ix,iy-1))*gpey(ix,iy-1)/gyf(ix,iy-1)
-        worke = worke + (1-oldseec)*.5*cvgp*vol(ix,iy)*
-     .           (vey(ix,iy)*gtip + (vey(ix,iy)-vey(ix,iy-1))*gbot)
+c ... the tip face's share of calc_srcmod's t2new; its lower face, with
+c ... its own vey since T435, stays in resee
+        worke = worke + (1-oldseec)*.5*cvgp*vol(ix,iy)*vey(ix,iy)*gtip
         do ifld = 1, nusp
           t1 = 0.
           if (isgpye .eq. 0) t1 = .5*cvgp*
