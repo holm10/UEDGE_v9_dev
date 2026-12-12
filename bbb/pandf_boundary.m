@@ -444,6 +444,9 @@ c-----------------------------------------------------------------------
       #Former Aux module variables
       integer ix,iy,igsp
       real argi, argo, xnoti, xnoto
+      integer jsc, ksor, iown, itgt   # coupling check (T194)
+      character*512 xerrmsg
+      character*5 cnam
 *  -- local arrays --
       real sycosi(10), sycoso(10)
 
@@ -616,6 +619,61 @@ c...  The gas is injected via fluxes fngyso,i
             ix=ixp1(ix,0)
          enddo
  33   continue
+
+c...  Refuse a coupled source whose coupling reads a range that is not set
+c...  (T194). wsmodi (ncpli) and wsmodo (ncplo) loop over the cells of the
+c...  source isor and of the target k = |ncpli(isor)| (|ncplo(isor)|) with
+c...  no test: k > 0 couples a source to one on the same wall, k < 0 the
+c...  source on the other wall to source |k| on this one. A source off the
+c...  wall keeps its range -1 (index -1 read), and k > nwsor reads ranges
+c...  never set (0) or beyond the 10-long arrays. Serial and OpenMP only:
+c...  with MPI domains a source may lie in another domain.
+      if (ndomain .le. 1) then
+         do isor = 1, min(nwsor, 10)
+            do jsc = 1, 2
+               if (jsc == 1) then
+                  ksor = ncpli(isor)
+                  cnam = 'ncpli'
+               else
+                  ksor = ncplo(isor)
+                  cnam = 'ncplo'
+               endif
+               if (ksor == 0) cycle
+               if (abs(ksor) > min(nwsor, 10)) then
+                  write (xerrmsg,'(a,i0,a,a,a,i0,a,i0)')
+     .              'Error in subroutine walsor: wall source isor=',
+     .              isor, ' ', cnam, '=', ksor,
+     .              ' names a source beyond nwsor=', nwsor
+                  call xerrab(trim(xerrmsg))
+               endif
+c...           own range: inner for ncpli > 0 and ncplo < 0, else outer;
+c...           target range: inner for ncpli, outer for ncplo
+               if ((jsc == 1) .eqv. (ksor > 0)) then
+                  iown = issori(isor)
+               else
+                  iown = issoro(isor)
+               endif
+               if (jsc == 1) then
+                  itgt = issori(abs(ksor))
+               else
+                  itgt = issoro(abs(ksor))
+               endif
+               if (iown < 0 .or. itgt < 0) then
+                  write (xerrmsg,'(a,i0,a,a,a,i0,a,i0,a,i0,a)')
+     .              'Error in subroutine walsor: wall source isor=',
+     .              isor, ' ', cnam, '=', ksor,
+     .              ': its own range starts at ', iown,
+     .              ' and its target range at ', itgt,
+     .              ' (-1: the source has no wall cells, e.g. a'//
+     .              ' source off the wall); ncpli = k > 0 couples'//
+     .              ' inner source isor to inner source k, -k the'//
+     .              ' outer source isor to inner source k (ncplo:'//
+     .              ' outer and inner swapped)'
+                  call xerrab(trim(xerrmsg))
+               endif
+            enddo
+         enddo
+      endif
 
       return
       end

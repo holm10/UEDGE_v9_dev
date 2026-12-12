@@ -695,8 +695,15 @@ issoro(10) integer  /10*0/   +input #starting ix cell index for outer source
 iesoro(10) integer  /10*0/   +input #ending ix cell index for outer source
 iwalli(10) real     /10*0./  +input +threadprivate #current from inner source region isor for coupling
 iwallo(10) real     /10*0./  +input +threadprivate #current from outer source region isor for coupling
-ncpli(10)  integer  /10*0/   +input #flag for coupling between inner srce isor & ncpli
-ncplo(10)  integer  /10*0/   +input #flag for coupling between outer srce isor & ncpli
+ncpli(10)  integer  /10*0/   +input #coupling of inner source isor: k > 0 re-injects the
+                                     #albedo loss of inner source isor at inner source k,
+                                     #-k that of OUTER source isor at inner source k (times
+                                     #cplsori(k)); |k| <= nwsor and both sources need wall
+                                     #cells (walsor refuses otherwise, T194); 0 = no coupling
+ncplo(10)  integer  /10*0/   +input #coupling of outer source isor: k > 0 re-injects the
+                                     #albedo loss of outer source isor at outer source k,
+                                     #-k that of INNER source isor at outer source k (times
+                                     #cplsoro(k)); |k| <= nwsor, both with wall cells (T194)
 cplsori(10)  real   /10*0./  +input #coeff. giving coupling from inner isor to ncpli
 cplsoro(10)  real   /10*0./  +input #coeff. giving coupling from outer isor to ncpli
 iscpli(0:nx+1)      _integer +maybeinput #(=1) => ix pt involved in inner bndry coupling
