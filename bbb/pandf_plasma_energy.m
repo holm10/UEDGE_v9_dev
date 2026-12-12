@@ -1266,6 +1266,8 @@ c******************************************************************
 
       SUBROUTINE calc_plasma_heatconductivities
       IMPLICIT NONE
+      real flx   # T439
+      logical flcl   # T439
       Use(Selec)
       Use(Conduc)
       Use(Dim)
@@ -1528,6 +1530,8 @@ c ----- things than for the ions. Note third index=iigsp is neutral species
 c ----- The inertial neutrals coeff. are flux-limited and add to total here
          do iy = j1omp1, j6omp
             iy1 = min(iy,ny)   #dont use j5 because hcx also in loop (not imp.)
+c ...       a closed core row's face ixrb is interior: plain flux limit (T439)
+            flcl = closed_face(ixrb(1),iy)
             do ix = i1momp, i6pomp   #feixy reads hcyn(ixp1), so one cell past an OpenMP chunk (T53, T415)
                ix1 = ixp1(ix,iy)
                tgavex = max(0.5*(tg(ix,iy,1) + tg(ix1,iy,1)), temin*ev)
@@ -1542,7 +1546,9 @@ c ----- The inertial neutrals coeff. are flux-limited and add to total here
 c          Set up flux-limit variables (no rrv here) 
 c          First limit the poloidal coeff, then radial
 c IJ 2016/10/10	add cfneutsor_ei multiplier to control fraction of neutral energy to add
-               qflx = flalftgxa(ix) * sqrt(tgavex/mi(iigsp)) * noavex *
+               flx = flalftgxa(ix)
+               if (flcl .and. ix .eq. ixrb(1)) flx = flalftgx
+               qflx = flx * sqrt(tgavex/mi(iigsp)) * noavex *
      .                                                     tgavex
                lmfpn = 1./(sigcx * (niavex + rnn2cx*noavex))
                cshx = lmfpn*sqrt(tgavex/mi(iigsp))*noavex * 

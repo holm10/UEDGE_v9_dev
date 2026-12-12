@@ -19,6 +19,7 @@ c
       subroutine neudif
 
       implicit none
+      real flxlimpl   # T439
 
 *  -- local variables
       real vtn, vtnp, qr, qtgf, nconv, grdnv, difgx2
@@ -76,7 +77,7 @@ c.... First the flux in the x-direction
             vtnp = sqrt( t1/mg(igsp) )
             nu1 = nuix(ix,iy,igsp) + vtn/lgmax(igsp)
             nu2 = nuix(ix2,iy,igsp) + vtnp/lgmax(igsp)
-            qfl = flalfgxa(ix,igsp) * sx(ix,iy) * (vtn + vtnp)*rt8opi*
+            qfl = flxlimpl(ix,iy,flalfgxa(ix,igsp),flalfgx(igsp)) * sx(ix,iy) * (vtn + vtnp)*rt8opi*
      .           (ng(ix,iy,igsp)*gx(ix,iy) + ng(ix2,iy,igsp)*gx(ix2,iy))
      .                                      / (8*(gx(ix,iy)+gx(ix2,iy)))
             csh = (1-isgasdc) * cdifg(igsp) * sx(ix,iy) * gxf(ix,iy) *
@@ -85,7 +86,7 @@ c.... First the flux in the x-direction
      .              isgasdc * sx(ix,iy) * gxf(ix,iy) * difcng +
      .                        rld2dxg(igsp)**2*sx(ix,iy)*(1/gxf(ix,iy))*
      .                          0.5*(nuiz(ix,iy,igsp)+nuiz(ix2,iy,igsp))
-            qtgf = cngfx(igsp) * fgtdx(ix) * sx(ix,iy) *
+            qtgf = cngfx(igsp) * flxlimpl(ix,iy,fgtdx(ix),1.) * sx(ix,iy) *
      .            ave( stretcx(ix,iy)*gx(ix,iy)/nu1 ,
      .                 stretcx(ix2,iy)*gx(ix2,iy)/nu2 )
      .                     * (vtn**2 - vtnp**2)
@@ -322,7 +323,7 @@ c...  Now flux limit with flalfgxy
                t1 = max(tg(ix2,iy,igsp),temin*ev)
                vtn = sqrt( t0/mg(igsp) )
                vtnp = sqrt( t1/mg(igsp) )
-               qfl = flalfgxya(ix,igsp)*sx(ix,iy) * (vtn + vtnp)*rt8opi*
+               qfl = flxlimpl(ix,iy,flalfgxya(ix,igsp),flalfgxy(igsp))*sx(ix,iy) * (vtn + vtnp)*rt8opi*
      .           (ng(ix,iy,igsp)*gx(ix,iy) + ng(ix2,iy,igsp)*gx(ix2,iy))
      .                                      / (8*(gx(ix,iy)+gx(ix2,iy)))
 ccc   MER NOTE:  no xy flux limit for ix=0 or ix=nx in original code
@@ -500,6 +501,7 @@ c
       subroutine neudifpg
 
       implicit none
+      real flxlimpl   # T439
 
 *  -- local variables
       real vtn, vtnp, qr, qtgf, nconv, grdnv, difgx2
@@ -579,7 +581,7 @@ c ..Timing;initialize
             nu1 = nuix(ix,iy,igsp) + vtn/lgmax(igsp)
             nu2 = nuix(ix2,iy,igsp) + vtnp/lgmax(igsp)
 	    tgf = 0.5*(tg(ix,iy,igsp)+tg(ix2,iy,igsp))
-            flalfgx_adj = flalfgxa(ix,igsp)*( 1. +
+            flalfgx_adj = flxlimpl(ix,iy,flalfgxa(ix,igsp),flalfgx(igsp))*( 1. +
      .                    (cflbg*ngbackg(igsp)/ngxface)**inflbg )
             qfl = flalfgx_adj * sx(ix,iy) * (vtn + vtnp)*rt8opi*
      .           (ng(ix,iy,igsp)*gx(ix,iy) + ng(ix2,iy,igsp)*gx(ix2,iy))
@@ -589,7 +591,7 @@ c ..Timing;initialize
      .              isgasdc * sx(ix,iy) * gxf(ix,iy) * difcng / tgf +
      .                        rld2dxg(igsp)**2*sx(ix,iy)*(1/gxf(ix,iy))*
      .                    0.5*(nuiz(ix,iy,igsp)+nuiz(ix2,iy,igsp))/tgf
-            qtgf = alftng * fgtdx(ix) * sx(ix,iy) *
+            qtgf = alftng * flxlimpl(ix,iy,fgtdx(ix),1.) * sx(ix,iy) *
      .            ave( gx(ix,iy)/nu1 ,gx(ix2,iy)/nu2 )
      .                     * (vtn**2 - vtnp**2)
             if (isupgon(igsp).eq.1) then # only 2->pol project.;up has rest
@@ -867,7 +869,7 @@ c...  Now flux limit with flalfgxy
                t1 = max(tg(ix2,iy,igsp),temin*ev)
                vtn = sqrt( t0/mg(igsp) )
                vtnp = sqrt( t1/mg(igsp) )
-               flalfgxy_adj = flalfgxya(ix,igsp)*( 1. +
+               flalfgxy_adj = flxlimpl(ix,iy,flalfgxya(ix,igsp),flalfgxy(igsp))*( 1. +
      .                     (cflbg*ngbackg(igsp)/ngxface)**inflbg )
                qfl = flalfgxy_adj*sx(ix,iy) * (vtn + vtnp)*rt8opi*
      .           (ng(ix,iy,igsp)*gx(ix,iy) + ng(ix2,iy,igsp)*gx(ix2,iy))
@@ -1137,6 +1139,7 @@ c --------------------------------------------------------------------------
       subroutine neudifl
 
       implicit none
+      real flxlimpl   # T439
 
 *  -- local variables
       real vtn, vtnp, qr, qtgf, nconv, grdnv, difgx2
@@ -1193,14 +1196,14 @@ c.... First the flux in the x-direction
             t1 = max(tg(ix2,iy,igsp),temin*ev)
             vtn = sqrt( t0/mg(igsp) )
             vtnp = sqrt( t1/mg(igsp) )
-            qfl = flalfgxa(ix,igsp) * sx(ix,iy) * (vtn + vtnp)*rt8opi/8
+            qfl = flxlimpl(ix,iy,flalfgxa(ix,igsp),flalfgx(igsp)) * sx(ix,iy) * (vtn + vtnp)*rt8opi/8
             csh = (1-isgasdc) * cdifg(igsp) * sx(ix,iy) * gxf(ix,iy) *
      .                ave( stretcx(ix,iy)*vtn**2/nuix(ix,iy,igsp),
      .                     stretcx(ix2,iy)*vtnp**2/nuix(ix2,iy,igsp) ) +
      .              isgasdc * sx(ix,iy) * gxf(ix,iy) * difcng +
      .                        rld2dxg(igsp)**2*sx(ix,iy)*(1/gxf(ix,iy))*
      .                          0.5*(nuiz(ix,iy,igsp)+nuiz(ix2,iy,igsp))
-            qtgf = cngfx(igsp) * fgtdx(ix) * sx(ix,iy) *
+            qtgf = cngfx(igsp) * flxlimpl(ix,iy,fgtdx(ix),1.) * sx(ix,iy) *
      .            ave( stretcx(ix,iy)*gx(ix,iy)/nuix(ix,iy,igsp) ,
      .                 stretcx(ix2,iy)*gx(ix2,iy)/nuix(ix2,iy,igsp) )
      .                     * (vtn**2 - vtnp**2)
@@ -1397,7 +1400,7 @@ c...  Now flux limit with flalfgxy
                t1 = max(tg(ix2,iy,igsp),temin*ev)
                vtn = sqrt( t0/mg(igsp) )
                vtnp = sqrt( t1/mg(igsp) )
-               qfl = flalfgxya(ix,igsp)*sx(ix,iy)* (vtn + vtnp)*rt8opi/8
+               qfl = flxlimpl(ix,iy,flalfgxya(ix,igsp),flalfgxy(igsp))*sx(ix,iy)* (vtn + vtnp)*rt8opi/8
 ccc   MER NOTE:  no xy flux limit for ix=0 or ix=nx in original code
                if (isxyfl) then
 c...  (T444: limits flngxy, the log flux used below; it limited fngxy,
@@ -1545,6 +1548,7 @@ c ..  Older version of neudif where the gas velocities are deduced from
 c ..  the gas fluxes and then used to form fnix if isupgon(igsp)=1
 
       implicit none
+      real flxlimpl   # T439
 
 *  -- local variables
       real vtn, vtnp, qr, qtgf, nconv, grdnv, difgx2
@@ -1602,7 +1606,7 @@ c.... First the flux in the x-direction
             t1 = max(tg(ix2,iy,igsp),temin*ev)
             vtn = sqrt( t0/mg(igsp) )
             vtnp = sqrt( t1/mg(igsp) )
-            qfl = flalfgxa(ix,igsp) * sx(ix,iy) * (vtn + vtnp)*rt8opi*
+            qfl = flxlimpl(ix,iy,flalfgxa(ix,igsp),flalfgx(igsp)) * sx(ix,iy) * (vtn + vtnp)*rt8opi*
      .           (ng(ix,iy,igsp)*gx(ix,iy) + ng(ix2,iy,igsp)*gx(ix2,iy))
      .                                      / (8*(gx(ix,iy)+gx(ix2,iy)))
 c            csh = sx(ix,iy) * gxf(ix,iy) *
@@ -1614,7 +1618,7 @@ c     .                 (nuix(ix,iy,igsp)+nuix(ix2,iy,igsp))
      .              isgasdc * sx(ix,iy) * gxf(ix,iy) * difcng +
      .                       rld2dxg(igsp)**2*sx(ix,iy)*(1/gxf(ix,iy))*
      .                          0.5*(nuiz(ix,iy,igsp)+nuiz(ix2,iy,igsp))
-            qtgf = cngfx(igsp) * fgtdx(ix) * sx(ix,iy) *
+            qtgf = cngfx(igsp) * flxlimpl(ix,iy,fgtdx(ix),1.) * sx(ix,iy) *
      .            ave( stretcx(ix,iy)*gx(ix,iy)/nuix(ix,iy,igsp) ,
      .                 stretcx(ix2,iy)*gx(ix2,iy)/nuix(ix2,iy,igsp) )
      .                     * (vtn**2 - vtnp**2)

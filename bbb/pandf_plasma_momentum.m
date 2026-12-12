@@ -154,6 +154,7 @@ c     Also where isuponxy = 0 (no BC row there; cony is then unused).
 
       SUBROUTINE calc_plasma_momentum(xc, yc)
       IMPLICIT NONE
+      real flxlimplv   # T439
       Use(UEpar)
       Use(Compla)
       Use(Dim)
@@ -243,7 +244,8 @@ c...  Now flux limit with flalfvgxy if ifld=2
                if (ifld==2) then
                  t0 = max(tg(ix,iy,1),tgmin*ev)
                  vtn = sqrt(t0/mg(1))
-                 qfl = flalfvgxya(ix)*0.5*(sx(ix,iy)+sx(ix1,iy))*vtn**2*
+                 qfl = flxlimplv(ix,iy,flalfvgxya(ix),flalfvgxy)*0.5*
+     .                     (sx(ix,iy)+sx(ix1,iy))*vtn**2*
      .                                        nm(ix,iy,ifld) + cutlo
                  fmixy(ix,iy,ifld) = fmixy(ix,iy,ifld) /
      .                             sqrt(1+(fmixy(ix,iy,ifld)/qfl)**2)
@@ -1490,6 +1492,7 @@ c ... If isybdrywd = 1, make vey diffusive, just like vy
 
       SUBROUTINE calc_plasma_viscosities
       IMPLICIT NONE
+      real flxlimplv   # T439
       Use(Dim)
       Use(UEpar)
       Use(Compla)
@@ -1525,7 +1528,7 @@ c  If more neutral species have full parallel mom eqn, need to redo loops
 c
                   ix1 = ixm1(ix,iy)
                   vtn = sqrt(max(tg(ix,iy,1),tgmin*ev)/mi(ifld))
- 		  qfl = flalfvgxa(ix)*nm(ix,iy,ifld)*vtn**2
+ 		  qfl = flxlimplv(ix,iy,flalfvgxa(ix),flalfvgx)*nm(ix,iy,ifld)*vtn**2
                   if(isvisxn_old == 1) then
                     lmfpn = 1./(sigcx * 
      .                          (ni(ix,iy,1) + rnn2cx*ni(ix,iy,ifld)))

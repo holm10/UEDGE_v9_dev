@@ -46,6 +46,35 @@ c ... Read-only (no state is written).
       return
       end
 c-----------------------------------------------------------------------
+      real function flxlimpl (ix, iy, aval, plain)
+c ... A per-column plate factor aval (flalfgxa, fgtdx, ...) read at face ix of row
+c ... iy, or the plain factor on a closed core row, whose face ixrb is interior
+c ... (T439). Read-only.
+      implicit none
+      Use(Xpoint_indices)      # ixrb
+      integer ix,iy
+      real aval,plain
+      logical closed_face
+      flxlimpl = aval
+      if (ix .ne. ixrb(1)) return
+      if (closed_face(ix,iy)) flxlimpl = plain
+      return
+      end
+c-----------------------------------------------------------------------
+      real function flxlimplv (ix, iy, aval, plain)
+c ... As flxlimpl for the staggered (velocity) arrays, whose plate entry is cell
+c ... ixlb+1 (flalfvgxa, flalfvgxya; T439). Read-only.
+      implicit none
+      Use(Xpoint_indices)      # ixlb,ixrb
+      integer ix,iy
+      real aval,plain
+      logical closed_face
+      flxlimplv = aval
+      if (ix .ne. ixlb(1)+1) return
+      if (closed_face(ixrb(1),iy)) flxlimplv = plain
+      return
+      end
+c-----------------------------------------------------------------------
       subroutine guardc
       implicit none
       Use(Dim)            # nx,nxm,ny
