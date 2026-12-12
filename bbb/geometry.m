@@ -2057,6 +2057,7 @@ c-----------------------------------------------------------------------
       Use(Bcond)          # isfixlb,isfixrb
       Use(Parallv)        # nxg,nyg
       Use(Phyvar)         # pi
+      Use(Indices_domain_dcg) # ndomain
 
 
 *  -- local scalars --
@@ -2087,6 +2088,27 @@ c     of cell (ix,iy) and vertex 1 of cell (ix+1,iy+1).
       do 11 iy = 0, ny
          do 10 ix = 0, nx    # ix=0 and ix=nx are done specially below
 c     At vertex 4 of the (ix+nj,iy) cell:
+c     The y-guard rows are the next row extended by epslon times its radial
+c     sides (guardc), so a guard cell's radial side is of order epslon and
+c     its law-of-cosines angle carries round-off of order eps/epslon, which
+c     reached angfx(ix,1) and angfx(ix,ny) (T319). Take the guard cell's
+c     angle from the row it extends: at iy = 0, vertex 4 of guard cell
+c     (ix,0) is vertex 2 of cell (ix,1) and its angle is pi minus that
+c     cell's angle there; at iy = ny, vertex 1 of guard cell (ixp1,ny+1)
+c     is vertex 3 of cell (ixp1,ny), angle pi minus that cell's angle.
+c     Only where guardc built the rows (ndomain = 1). The corner columns
+c     (ix = 0 at iy = 0, the nx+1 column at iy = ny) extend an x-guard cell,
+c     whose short side keeps some round-off (redopltvtag = 1 redoes them).
+            if (iy == 0 .and. ndomain == 1) then
+               aa = sqrt( (rm(ix+nj,1,1)-rm(ix+nj,1,2))**2 +
+     .                    (zm(ix+nj,1,1)-zm(ix+nj,1,2))**2 )
+               bb = sqrt( (rm(ix+nj,1,4)-rm(ix+nj,1,2))**2 +
+     .                    (zm(ix+nj,1,4)-zm(ix+nj,1,2))**2 )
+               cc = sqrt( (rm(ix+nj,1,1)-rm(ix+nj,1,4))**2 +
+     .                    (zm(ix+nj,1,1)-zm(ix+nj,1,4))**2 )
+               cos4 = (aa**2 + bb**2 - cc**2)/(2 * aa * bb)
+               ang4 = pi - acos(cos4)
+            else
                aa = sqrt( (rm(ix+nj,iy,3)-rm(ix+nj,iy,4))**2 +
      .                    (zm(ix+nj,iy,3)-zm(ix+nj,iy,4))**2 )
                bb = sqrt( (rm(ix+nj,iy,2)-rm(ix+nj,iy,4))**2 +
@@ -2095,7 +2117,19 @@ c     At vertex 4 of the (ix+nj,iy) cell:
      .                    (zm(ix+nj,iy,3)-zm(ix+nj,iy,2))**2 )
                cos4 = (aa**2 + bb**2 - cc**2)/(2 * aa * bb)
                ang4 = acos(cos4)
+            endif
 c     At vertex 1 of the (ix+1,iy+1) cell:
+            if (iy == ny .and. ndomain == 1) then
+               ixu1 = ixp1(ix,ny+1)+nj
+               aa = sqrt( (rm(ixu1,ny,4)-rm(ixu1,ny,3))**2 +
+     .                    (zm(ixu1,ny,4)-zm(ixu1,ny,3))**2 )
+               bb = sqrt( (rm(ixu1,ny,1)-rm(ixu1,ny,3))**2 +
+     .                    (zm(ixu1,ny,1)-zm(ixu1,ny,3))**2 )
+               cc = sqrt( (rm(ixu1,ny,4)-rm(ixu1,ny,1))**2 +
+     .                    (zm(ixu1,ny,4)-zm(ixu1,ny,1))**2 )
+               cos1 = (aa**2 + bb**2 - cc**2)/(2 * aa * bb)
+               ang1 = pi - acos(cos1)
+            else
                aa = sqrt( (rm(ixp1(ix,iy+1)+nj,iy+1,3)
      .                    -rm(ixp1(ix,iy+1)+nj,iy+1,1))**2 +
      .                    (zm(ixp1(ix,iy+1)+nj,iy+1,3)
@@ -2110,6 +2144,7 @@ c     At vertex 1 of the (ix+1,iy+1) cell:
      .                    -zm(ixp1(ix,iy+1)+nj,iy+1,2))**2 )
                cos1 = (aa**2 + bb**2 - cc**2)/(2 * aa * bb)
                ang1 = acos(cos1)
+            endif
                vtag(ix,iy) = 0.5*pi - 0.5*(ang4 + ang1)
  10      continue
          vtag(nx+1,iy) = vtag(nx,iy)
