@@ -397,9 +397,14 @@ c               Atom seic added in separate subroutine  calc_atom_seic
 
 *               Internal ion/atom energy source due to dissociation
 *               ----------------------------------------------------
-*               IONS
-                reseg(ix,iy,1) = reseg(ix,iy,1)
-     .              + (1-cftiexclg)*eiamoldiss(ix,iy,2)
+*               ATOMS: cftiexclg of eiamoldiss(,,2) goes to the ions (seic,
+*               calc_atom_seic); the rest to the atoms' tg equation, whose
+*               every term counts with 1-cftiexclg (eqpg(,,1), cftgeqp, seit):
+*               (1-cftiexclg)*[term] = (1-cftiexclg)*eiamoldiss gives the
+*               full eiamoldiss here. Was (1-cftiexclg)*eiamoldiss: the
+*               fragments got cftiexclg*(1-cftiexclg)*eiamoldiss less than
+*               the molecules lost (T476, row T464-1)
+                reseg(ix,iy,1) = reseg(ix,iy,1) + eiamoldiss(ix,iy,2)
 
 *               Internal molecular energy sink due to dissociation
 *               ----------------------------------------------------
