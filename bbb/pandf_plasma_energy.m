@@ -1570,9 +1570,15 @@ c          Now for the radial flux limit - good for nonorthog grid too
                lmfpn = 1./(sigcx * (niavey + rnn2cx*noavey))
                cshy = lmfpn*sqrt(tgavey/mi(iigsp))*noavey * 
      .                         lgtmax(iigsp)/(lmfpn + lgtmax(iigsp))
+c          dynog = 0 on a guard row with no face (the double null's cut
+c          columns at iy = ny+1): no conduction there, was a 0 divide (T466)
+               if (dynog(ix,iy) .gt. 0.) then
                qshy = cshy * (tgy0(ix,iy1,1)-tgy1(ix,iy1,1))/dynog(ix,iy)
                hcyn(ix,iy) = cshy / 
      .                      (1 + (abs(qshy/qfly))**flgamtg)**(1./flgamtg)
+               else
+                 hcyn(ix,iy) = 0.
+               endif
                if (ix .le. i6omp) hcyi(ix,iy) = hcyi(ix,iy) + 
      .                          cftiexclg*cfneut*cfneutsor_ei*hcyn(ix,iy)
 c     
