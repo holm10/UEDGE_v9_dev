@@ -20,6 +20,8 @@ Commands (run with any python >= 3.8 that has numpy; the builds' pythons need ue
   prepare   converge a case's registry state (or its profiles) in build A; writes the start state for compare
   compare   reconverge from a start state in A and in B; JSON + Markdown comparison
   self      compare with B = A (must give zero differences and the Newton route)
+            (--threads / --threads-b > 1 switch on OMPParallelJac; with --pandf1 also OMPParallelPandf1, the
+            parallel RHS: tools/yolo/rhsomp.py checks that one against the serial RHS at a fixed state)
   baseline  prepare + self for a list of cases (the tag baseline), one summary for all
   report    rebuild baseline.md/json of an output directory from its runs (re-parses the logs)
   ramp      T424 ramp benchmark: from a converged start state, apply the case's ramp step (raise power or density)
@@ -83,6 +85,9 @@ def _child(spec_path):
         if spec["threads"] > 1:
             ppp.OMPParallelJac = 1
             ppp.Nthreads = spec["threads"]
+            if spec.get("pandf1"):
+                # --pandf1: the parallel RHS too (OMPPandf1Rhs), wherever OpenMP is on (T474)
+                ppp.OMPParallelPandf1 = 1
         ns = {"__name__": "__deck__", "__file__": spec["deck"]}
         with open(spec["deck"]) as f:
             code = compile(f.read(), spec["deck"], "exec")
@@ -179,7 +184,7 @@ def _child(spec_path):
             raise Exception("unknown route " + spec["route"])
         res["t_route_s"] = time.time() - t1
         res["omp"] = dict(OMPParallelJac=int(ppp.OMPParallelJac), Nthreads=int(ppp.Nthreads),
-                          requested_threads=spec["threads"])
+                          OMPParallelPandf1=int(ppp.OMPParallelPandf1), requested_threads=spec["threads"])
         if res["converged"]:
             # pandf at the final yl sets ni, up, te, ... from it; copy them to the saved arrays, which exmain
             # updates only after iterm = 1 (a forced Newton solve ends with iterm 2-4)
@@ -316,7 +321,7 @@ def run_one(python, case, start_state, route, rundir, opts, label, ramp=None):
     spec = dict(rundir=rundir, deck=os.path.join(rundir, case["deck"]), start_state=start_state, route=route,
                 case=case["name"], label=label, newton_iters=opts.newton_iters, ftol_conv=opts.ftol_conv,
                 ladder=opts.ladder, dtreal=opts.dtreal, rundt_itermx=opts.rundt_itermx, threads=opts.threads,
-                ramp=ramp or [], td=case.get("td", []))
+                pandf1=bool(getattr(opts, "pandf1", False)), ramp=ramp or [], td=case.get("td", []))
     spec_path = os.path.join(rundir, "spec.json")
     with open(spec_path, "w") as f:
         json.dump(spec, f, indent=1)
@@ -592,6 +597,9 @@ def main():
         p.add_argument("--threads", type=int, default=DEFAULTS["threads"])
         p.add_argument("--route", choices=["auto", "newton", "rundt"], default="auto",
                        help="auto: newton, then rundt on failure (default); newton or rundt: that route only")
+        p.add_argument("--pandf1", action="store_true",
+                       help="a run with OpenMP (threads > 1) also sets OMPParallelPandf1 = 1: the parallel RHS "
+                            "(default: OMPParallelJac only)")
 
     p = sub.add_parser("prepare"); common(p)
     p.add_argument("--case", required=True); p.add_argument("--python", required=True)
