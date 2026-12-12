@@ -1231,23 +1231,11 @@ c...  Calculate parallel connection length along B
          endif
       endif
 
-c ... Stop if idalg would flag limiter tg rows: limiter_patch has no tg
-c ... boundary condition, so those rows would have no equation. After
-c ... nphygeo, which sets ix_lim for a generated flux grid (setlimindex)
-c ... and if the limiter pair's stencil leaves the mesh (T438)
+c ... Stop if the limiter pair's stencil leaves the mesh (T438). After
+c ... nphygeo, which sets ix_lim for a generated flux grid (setlimindex).
+c ... The limiter's tg rows have equations since T229 (limiter_patch);
+c ... chkbcsel refuses the istglb/istgrb forms it does not code there.
       call chklimidx
-      if (islimon .ne. 0) then
-         do igsp = 1, ngsp
-            do iy = 1, ny
-               if (istgonxy(ix_lim,iy,igsp)*
-     .             istgonxy(ix_lim+1,iy,igsp) .eq. 1) then
-                  call xerrab('Error in subroutine ueinit: islimon'//
-     .               ' with istgon = 1 is not supported (limiter_patch'//
-     .               ' has no tg boundary condition)')
-               endif
-            enddo
-         enddo
-      endif
 
 c ... Stop on a boundary-condition selector value that writes no
 c ... equation (T122); the per-cell wall arrays are final here
@@ -2361,6 +2349,17 @@ c ...    both sides (an index-2 constraint): refused since T431, the default is 
      .                     '0, 1, 2, and 3 with islbcn = 3')
          if (isphion==1 .and. (islbcp < 0 .or. islbcp > 2))
      .      call bcselstop('islbcp', islbcp, '', 0, 0, 0, '0, 1, 2')
+c ...    the limiter surfaces' tg rows code forms 0, 1 and 5 only (T229)
+         do igsp = 1, ngsp
+            if (istgon(igsp)==1 .and. (istglb(igsp) == 2 .or.
+     .          istglb(igsp) == 3 .or. istglb(igsp) == 4))
+     .         call bcselstop('istglb', istglb(igsp), ' at igsp = ', igsp,
+     .              0, 1, '0, 1, 5 with islimon /= 0 (T229)')
+            if (istgon(igsp)==1 .and. (istgrb(igsp) == 2 .or.
+     .          istgrb(igsp) == 3 .or. istgrb(igsp) == 4))
+     .         call bcselstop('istgrb', istgrb(igsp), ' at igsp = ', igsp,
+     .              0, 1, '0, 1, 5 with islimon /= 0 (T229)')
+         enddo
       endif
 
 c ... 4th-order poloidal gas diffusion (not a BC selector): coded for one

@@ -4665,6 +4665,7 @@ c...  Do boundary condition for impurities along ix=nxc
      .  yld96, flx_incid, yld_chm, t0p, t0, vxn, zflux
       real vpair, ppair, wdiv, nold, tipon, epair, gpair, wgas, dpair, wpair  # islbcn, islbce, islbci = 3 (T249, T400)
       real worke, worki                       # the closed tip face's work (T400)
+      real tbnd                               # tg rows (T229)
 
 cc    if (islimon .ne. 0) call subroutine limterbc  #to-be-done subroutine
 cc                                                  #to replace next
@@ -5023,6 +5024,28 @@ ccc (set_dt_algebraic keeps the row's dtuse). ix_lim+1 copies ix_lim.
                 endif
               endif
             enddo
+c...  Gas temperature on closed field lines (T229): a continuity pair, with
+c...  the gas density's selector: islbcg = 0 sets both cells to the mean of
+c...  the outer neighbours, any other value ix_lim to that mean and ix_lim+1
+c...  to a copy (no gas energy-flux balance is coded for the pair)
+            do igsp = 1, ngsp
+              if(istgonxy(ix_lim,iy,igsp)*
+     .                 istgonxy(ix_lim+1,iy,igsp) .eq. 1) then
+                iv =  idxtg(ix_lim  ,iy,igsp)
+                iv2 = idxtg(ix_lim+1,iy,igsp)
+                yldot(iv) = nurlxg * (-tg(ix_lim,iy,igsp)
+     .               +0.5*(tg(ix_lim-1,iy,igsp)+tg(ix_lim+2,iy,igsp)))/
+     .                                                       (temp0*ev)
+                if (islbcg .eq. 0) then
+                  yldot(iv2) = nurlxg * (-tg(ix_lim+1,iy,igsp)
+     .               +0.5*(tg(ix_lim-1,iy,igsp)+tg(ix_lim+2,iy,igsp)))/
+     .                                                       (temp0*ev)
+                else
+                  yldot(iv2) = nurlxg * (-tg(ix_lim+1,iy,igsp)
+     .                                      +tg(ix_lim,iy,igsp))/(temp0*ev)
+                endif
+              endif
+            enddo
         end do
 
 c..............................................
@@ -5335,6 +5358,41 @@ c...  where -uu gives flow onto the limiter as for the left-side plate
            enddo  # end do-loop in igsp
          endif  # if-test on isimpon and nzspt for impurity gas
 cc ##########end of most limiter BC on right-side of limiter ###
+c...  Gas temperature on the limiter surfaces (T229): cell ix_lim faces the
+c...  plasma on its left (a right plate: istgrb), ix_lim+1 on its right (a
+c...  left plate: istglb); forms 0 (tgwall), 1 (extrapolation >= temin/2)
+c...  and 5 (cftgtiplt*ti), as right_boundary and left_boundary. Other
+c...  values stop in chkbcsel.
+            do igsp = 1, ngsp
+              if(istgonxy(ix_lim,iy,igsp)*
+     .                 istgonxy(ix_lim+1,iy,igsp) .eq. 1) then
+                iv =  idxtg(ix_lim  ,iy,igsp)
+                iv2 = idxtg(ix_lim+1,iy,igsp)
+                if (istgrb(igsp) .eq. 1) then
+                  tbnd = tg(ix_lim-1,iy,igsp) + gxf(ix_lim-2,iy)*
+     .               (tg(ix_lim-1,iy,igsp)-tg(ix_lim-2,iy,igsp))/
+     .                                               gxf(ix_lim-1,iy)
+                  tbnd = max(tbnd, 0.5*temin*ev)
+                elseif (istgrb(igsp) .eq. 5) then
+                  tbnd = ti(ix_lim,iy)*cftgtipltr(igsp)
+                else
+                  tbnd = tgwall(igsp)*ev
+                endif
+                yldot(iv) = nurlxg*(tbnd - tg(ix_lim,iy,igsp))/(temp0*ev)
+                if (istglb(igsp) .eq. 1) then
+                  tbnd = tg(ix_lim+2,iy,igsp) - gxf(ix_lim+2,iy)*
+     .               (tg(ix_lim+3,iy,igsp)-tg(ix_lim+2,iy,igsp))/
+     .                                               gxf(ix_lim+1,iy)
+                  tbnd = max(tbnd, 0.5*temin*ev)
+                elseif (istglb(igsp) .eq. 5) then
+                  tbnd = ti(ix_lim+1,iy)*cftgtipltl(igsp)
+                else
+                  tbnd = tgwall(igsp)*ev
+                endif
+                yldot(iv2) = nurlxg*(tbnd - tg(ix_lim+1,iy,igsp))/
+     .                                                       (temp0*ev)
+              endif
+            enddo
 
 
         end do
@@ -5398,6 +5456,15 @@ c ... rows at ny keep the interior potential equation (not masked).
      .                             -ng(ix_lim,ny,igsp))/n0g(igsp)
                 yldot(iv2) = nurlxg*(ng(ix_lim+1,ny-1,igsp)
      .                              -ng(ix_lim+1,ny,igsp))/n0g(igsp)
+              endif
+              if(istgonxy(ix_lim,ny,igsp)*
+     .                istgonxy(ix_lim+1,ny,igsp) .eq. 1) then   # T229
+                iv = idxtg(ix_lim,ny,igsp)
+                iv2 = idxtg(ix_lim+1,ny,igsp)
+                yldot(iv) = nurlxg*(tg(ix_lim,ny-1,igsp)
+     .                             -tg(ix_lim,ny,igsp))/(temp0*ev)
+                yldot(iv2) = nurlxg*(tg(ix_lim+1,ny-1,igsp)
+     .                              -tg(ix_lim+1,ny,igsp))/(temp0*ev)
               endif
             enddo
           endif
