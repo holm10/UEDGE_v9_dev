@@ -747,10 +747,16 @@ c..   Now radial direction
      .                 naavey*kelhmhg
             qfly = flalftmy*sqrt(tgavey/mg(igsp))*noavey*tgavey
             cshy = cftgcond*noavey*tgavey/(mg(igsp)*nuelmoly)  #assume Kel_s not fcn Tg
+c          dynog = 0 on a guard row with no face (the double null's cut
+c          columns at iy = ny+1): no conduction there, was a 0 divide (T475)
+            if (dynog(ix,iy) .gt. 0.) then
             qshy = cshy*(tgy0(ix,iy1,igsp)-tgy1(ix,iy1,igsp))/
      .                                                  dynog(ix,iy)
-            hcyg(ix,iy,igsp) = cshy / 
+            hcyg(ix,iy,igsp) = cshy /
      .                     (1 + (abs(qshy/qfly))**flgamtg)**(1./flgamtg)
+            else
+              hcyg(ix,iy,igsp) = 0.
+            endif
             hcyg(ix,iy,igsp)=(1-cfhcygc(igsp))*hcyg(ix,iy,igsp)+
      .                     cfhcygc(igsp)*noavey*kyg_use(ix,iy,igsp)
           enddo
