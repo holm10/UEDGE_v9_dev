@@ -389,12 +389,15 @@ c...Add the charge-exhange neutral contributions to ion+neutral temp eq.
 *  compute the electron and the ion energy flow.
 *  ---------------------------------------------------------------------
 
+c ... Computed whatever isteon and istion are: with an equation off, the
+c ... nonog and 4th-order corrections and the plate floors below would
+c ... otherwise act again on the previous call's feex, feix (T137)
 *  -- compute the electron energy flow --
-      if(isteon .eq. 1) call fd2tra (nx,ny,floxe,floye,conxe,conye,
+      call fd2tra (nx,ny,floxe,floye,conxe,conye,
      .                               te,feex,feey,0,methe)
 
 *  -- compute the ion thermal energy flow --
-      if(istion .eq. 1) call fd2tra (nx,ny,floxi,floyi,conxi,conyi,
+      call fd2tra (nx,ny,floxi,floyi,conxi,conyi,
      .                               ti,feix,feiy,0,methi)
 
 c  -- Add rad flux of 4th order diff operator; damp grid-scale oscillations
