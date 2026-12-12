@@ -1176,6 +1176,9 @@ END SUBROUTINE OMPSplitIndex
         ! boundary, there is no additional cost to this.
         ! Just do it!
         do ixpt = 1, nxpt
+            ! Only the X-point of the region that holds the chunk: with nxpt = 2 the second X-point's test
+            ! moved a chunk of the first region to the second region's leg (T53, standin_dnull_imp2)
+            if ((range(1).lt.ixlb(ixpt)).or.(range(2).gt.ixrb(ixpt)+1)) cycle
             ! TODO: Figure out why this is needed??
             if ((auxrange(1).gt.ixpt1(ixpt)).and.(auxrange(2).le.ixpt2(ixpt))) then
                 auxrange(1)=ixpt1(ixpt)+1
