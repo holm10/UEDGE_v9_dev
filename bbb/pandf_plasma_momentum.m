@@ -1550,6 +1550,9 @@ c
                   if(isvisxn_old == 1) then
                     lmfpn = 1./(sigcx * 
      .                          (ni(ix,iy,1) + rnn2cx*ni(ix,iy,ifld)))
+c ... rrfac = 1 as bbb.v documents for this option; the y-face below
+c     reads it, and it was left unset here (T451)
+                    rrfac = 1.
                   elseif(isvisxn_old==0 .and. ishymol==0) then
                     lmfppar = vtn/(kelhihg*ni(ix,iy,1) +
      .                                         kelhghg*ni(ix,iy,ifld))
