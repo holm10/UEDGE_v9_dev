@@ -116,8 +116,9 @@ c...  charge exchange and energy loss.
          call readmc(nhdf,hdfilename)
 c ...       Note that the rate parameter tables (in group Multicharge) have
 c ...       the same ne-dimension and te-dimension for all species, so
-c ...       the hydrogenic tables must have the same dimensions as the 
-c ...       impurity tables, if both are present.
+c ...       the hydrogenic tables must have the same dimensions and grid
+c ...       as the impurity tables, if both are present (readmc refuses
+c ...       a file that differs, T403).
       elseif (istabon .eq. 17) then
          mpe=60
          mpd=15
