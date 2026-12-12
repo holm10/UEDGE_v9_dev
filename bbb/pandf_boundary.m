@@ -1039,7 +1039,10 @@ c...  Instead use data arrays on inner plt recycling coeff., albedo if ndatlb>0
           if (ndatlb(igsp,jx).gt.50 .or. ndatrb(igsp,jx).gt.50) then
             call xerrab ('*** Exceeding storage for ndatlb,rb (>50)*')
           endif
-          do idat = 1, ndatlb(igsp,jx)
+c...      ndatlb/ndatrb count data POINTS (bbb.v, manual): ndat points make
+c...      ndat-1 intervals idat..idat+1; the loops ran to ndat and read the
+c...      unset point ndat+1 (index 51 for ndat = 50; T193)
+          do idat = 1, ndatlb(igsp,jx)-1
             do iy = 0, ny+1
               if ( yylb(iy,jx) .gt. ydatlb(igsp,idat,jx) .and.
      .             yylb(iy,jx) .le. ydatlb(igsp,idat+1,jx) ) then
@@ -1065,7 +1068,7 @@ c...  Instead use data arrays on inner plt recycling coeff., albedo if ndatlb>0
 c...  Instead use data arrays on outer plt recycling coeff., albedo if ndatrb>0
       do jx = 1, nxpt  # loop over x-points
         do igsp = 1, ngsp
-          do idat = 1, ndatrb(igsp,jx)
+          do idat = 1, ndatrb(igsp,jx)-1   # points, as ndatlb (T193)
             do iy = 0, ny+1
               if ( yyrb(iy,jx) .gt. ydatrb(igsp,idat,jx) .and.
      .             yyrb(iy,jx) .le. ydatrb(igsp,idat+1,jx) ) then
