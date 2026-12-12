@@ -2355,8 +2355,10 @@ c ...    both sides (an index-2 constraint): refused since T431, the default is 
      .      call bcselstop('islbci', islbci, '', 0, 0, 0,
      .                     '0, 1, 2, and 3 with islbcn = 3')
          if (maxval(isngon(1:ngsp))==1 .and.
-     .       (islbcg < 0 .or. islbcg > 2))
-     .      call bcselstop('islbcg', islbcg, '', 0, 0, 0, '0, 1, 2')
+     .       (islbcg < 0 .or. islbcg > 3 .or.
+     .       (islbcg==3 .and. islbcn /= 3)))
+     .      call bcselstop('islbcg', islbcg, '', 0, 0, 0,
+     .                     '0, 1, 2, and 3 with islbcn = 3')
          if (isphion==1 .and. (islbcp < 0 .or. islbcp > 2))
      .      call bcselstop('islbcp', islbcp, '', 0, 0, 0, '0, 1, 2')
       endif

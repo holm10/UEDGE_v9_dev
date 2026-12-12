@@ -15,8 +15,8 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
 - **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-251`) sets them (`bbb/pandf.m:67-77`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
-  (`bbb/bbb.v:1144-1146`).
-- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1147`), a column with `yc − yinc ≤ 0` uses
+  (`bbb/bbb.v:1146-1148`).
+- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1149`), a column with `yc − yinc ≤ 0` uses
   the **whole** ix range (`bbb/pandf.m:53-66`), because the integrated core-flux boundary condition couples every ix
   there.
 - **What can go wrong.** Any term whose stencil reaches beyond the window misses part of the coupling, and so does any
@@ -62,10 +62,10 @@ perturbed cell.
      `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1151-1163`), which brings in `ni` and `te`
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
-     (`bbb/pandf_plasma_momentum.m:1184-1185`), and the friction part of Q_e in `seec` of the plate cell averages
+     (`bbb/pandf_plasma_momentum.m:1186-1187`), and the friction part of Q_e in `seec` of the plate cell averages
      `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:922-926`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
-     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:669-737`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
+     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:671-739`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
      yc`, `bbb/pandf.m:175-191`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
      plate-face `frice` keeps its unperturbed value.
 
@@ -94,7 +94,7 @@ perturbed cell.
    `frice`, `upe`, `frici`, `upi` and `uup` at every plate face (`ixlb` with `ixmnbcl = 1`, `ixrb` with
    `ixmxbcl = 1`) inside `calc_fqp`'s window `xc − xlinc − 1 .. xc + xrinc`, on rows `yc − 1 .. yc + 1`, under `calc_fqp`'s
    condition (`bbb/pandf_jacobian.m:72`); `calc_friction` recomputes them with `friction_plate_face`
-   (`bbb/pandf_plasma_momentum.m:836`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:167`), in new
+   (`bbb/pandf_plasma_momentum.m:838`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:167`), in new
    threadprivate `Jacobian_restore` arrays. Probe on the fixed build (every column within 3 cells of a plate face,
    `cfnetap` 1 against 0; T291's record): none of the mismatches that vanished with `cfnetap = 0` is left in
    large_dd2c, imp7 and T320's six families, except 2 same-cell round-off entries in sf75_imp6; sf105_imp6 keeps 8
@@ -106,7 +106,7 @@ perturbed cell.
    design** by the default 1 (`bbb/pandf.m:53-66`); the variant documents why the default matters (AIUE-101 variant
    patterns, Linux-image preview of f6122cb).
 4. **`difgx4order ≠ 0`: 4th-order poloidal gas diffusion.** `ng` rows at dix −2 (diy −2..0) respond to `ni`/`up`.
-   Where: `bbb/pandf_gas_continuity.m:950-964` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux; since T447 on the YOLO line its neighbours
+   Where: `bbb/pandf_gas_continuity.m:952-966` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux; since T447 on the YOLO line its neighbours
    come from `ixm1`/`ixp1`, so it crosses the cuts, `initialize_ranges` widens its `i2p`/`i5m` to 1..nx-1 with `xccuts`, and `ueinit` refuses it with `nxpt > 1`). Active with
    `difgx4order(igsp) ≠ 0` and `isngon(igsp) = 1` (default 0). d_mols with `difgx4order = 1`: 2008 new entries, 1584
    above M_loc (AIUE-101 preview). **Not investigated**; open: widen the window when it is on, as `isjaccorall` does?

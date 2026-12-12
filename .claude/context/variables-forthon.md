@@ -25,12 +25,12 @@ name   type  [units]  /default/  +attrs  # doc string (shown in Python help)
 | Scalar input w/ default | `isteon integer /1/ +input #user:turns on (=1) electron energy eqn.` | `bbb/bbb.v:230` |
 | Fixed-size array | `isnion(nispmx) integer /nispmx*1/ +input #...` | `bbb/bbb.v:225` |
 | Coefficient | `cfneut real /1./ +input #Coef for fluid neutrals contrib's to resid's` | `bbb/bbb.v:294` |
-| Dynamic array (note `_`) | `ni(0:nx+1,0:ny+1,1:nisp) _real [m^-3] +threadprivate #ion density...` | `bbb/bbb.v:1662` |
+| Dynamic array (note `_`) | `ni(0:nx+1,0:ny+1,1:nisp) _real [m^-3] +threadprivate #ion density...` | `bbb/bbb.v:1664` |
 | Dynamic, computed | `isnionxy(0:nx+1,0:ny+1,nisp) _integer #calc:=1 for ni eqn on` | `bbb/bbb.v:244` |
-| Subroutine | `convsr_vo(i,j,yl:real) subroutine` (+ `# in i` arg doc lines) | `bbb/bbb.v:3409` |
-| Function | `ebindz(za:integer, zn:integer) real function` | `bbb/bbb.v:3610` |
+| Subroutine | `convsr_vo(i,j,yl:real) subroutine` (+ `# in i` arg doc lines) | `bbb/bbb.v:3411` |
+| Function | `ebindz(za:integer, zn:integer) real function` | `bbb/bbb.v:3612` |
 
-Routines live in `***** Subs:` (`bbb/bbb.v:3400`). Untyped args default to integer; annotate reals `x:real`.
+Routines live in `***** Subs:` (`bbb/bbb.v:3402`). Untyped args default to integer; annotate reals `x:real`.
 
 ## Attributes in use (lines of `bbb.v` that carry them)
 
@@ -39,11 +39,11 @@ Routines live in `***** Subs:` (`bbb/bbb.v:3400`). Untyped args default to integ
 These are grep counts of lines, not of variables. To count variables, use Forthon's own parser
 (`Forthon.interfaceparser.processfile`, with the `--macros` of `Makefile.Forthon`) or the built module's
 `getvarattr`: grep also counts `#` comment lines, `$` private remarks (`bbb/bbb.v:399`) and a `+attr` on a
-continuation line, which Forthon attaches to the variable above (`bbb/bbb.v:1463`). Over all packages, 968 variables
+continuation line, which Forthon attaches to the variable above (`bbb/bbb.v:1465`). Over all packages, 968 variables
 carry `+input` or `+maybeinput` (Forthon's parser and `getvarattr` agree; AIUE-93), where a line grep for either tag
 (`git ls-files '*.v' | xargs grep -hE '\+(input|maybeinput)\b' | wc -l`) finds 973.
 Extra words in a group header become an attribute on every variable in that group (Forthon `interfaceparser.py`; only `hidden` is special-cased).
-Seven `bbb` groups carry `restart`: `Model_choice`, `Coefeq`, `Bcond`, `Err_msg_out`, `Comtra`, `Variable_perturbation`, `Jacobian_clipping` (`bbb/bbb.v:283,287,434,1159,1358,3347,3354`).
+Seven `bbb` groups carry `restart`: `Model_choice`, `Coefeq`, `Bcond`, `Err_msg_out`, `Comtra`, `Variable_perturbation`, `Jacobian_clipping` (`bbb/bbb.v:283,287,434,1161,1360,3349,3356`).
 Nothing in UEDGE's Python or in Forthon reads this attribute (Forthon's `pydump` selects on `dump`), so it is inert in the Python build. Put new input variables in these groups as usual; the tag has no effect.
 
 ## Adding a variable — checklist

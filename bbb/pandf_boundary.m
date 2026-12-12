@@ -4996,6 +4996,30 @@ ccc islbcg=2:
                   yldot(iv2) = nurlxg * (-ng(ix_lim+1,iy,igsp)
      .                                      +ng(ix_lim,iy,igsp))/
      .                                                        n0g(igsp)
+                elseif (islbcg .eq. 3) then
+ccc islbcg=3: merged-pair gas balance with its time term, tip face closed,
+ccc as islbcn = 3 for the ions (T419; T400 spec Appendix A): the pair is
+ccc one control volume, G = (resng(ix_lim)+resng(ix_lim+1) + tip add-back)
+ccc /(V_p*n0g), in which fngx(ix_lim) cancels; the add-back removes the
+ccc radial flux to the limiter's SOL guard cells at iy = iy_lims-1 with the
+ccc weight resng gives it. T = (ng - n_old)/(n0g*dtuse(iv)) for isbcwdt = 0
+ccc (set_dt_algebraic keeps the row's dtuse). ix_lim+1 copies ix_lim.
+                  vpair = vol(ix_lim,iy) + vol(ix_lim+1,iy)
+                  ppair = resng(ix_lim,iy,igsp) + resng(ix_lim+1,iy,igsp)
+                  if (iy.eq.iy_lims-1 .and. iy_lims.le.ny)
+     .              ppair = ppair + cfneutdiv*cfneutdiv_fng*fluxfacy*
+     .                  (fngy(ix_lim,iy,igsp) + fngy(ix_lim+1,iy,igsp))
+                  yldot(iv) = ppair/(vpair*n0g(igsp))
+                  if (isbcwdt.eq.0 .and. dtreal.lt.1.e15 .and.
+     .                (svrpkg.eq.'nksol' .or. svrpkg.eq.'petsc')) then
+                    nold = ylodt(iv)*n0g(igsp)
+                    if (ineudif.eq.3) nold = exp(ylodt(iv))
+                    yldot(iv) = yldot(iv) -
+     .                     (ng(ix_lim,iy,igsp) - nold)/(n0g(igsp)*dtuse(iv))
+                  endif
+                  yldot(iv2) = nurlxg * (-ng(ix_lim+1,iy,igsp)
+     .                                      +ng(ix_lim,iy,igsp))/
+     .                                                        n0g(igsp)
                 endif
               endif
             enddo

@@ -2657,7 +2657,8 @@ c ... (iseqalg = 1) gets dtuse = 1e20, so it carries no time step. The
 c ... exception: with islimon .ne. 0 the merged limiter-pair rows at
 c ... ix_lim, iy = 1..min(ny,iy_lims-1), keep the differential row's dtuse
 c ... their caller gave them, which their own time term in limiter_patch
-c ... uses: ni with islbcn = 3, te with islbce = 3, ti with islbci = 3
+c ... uses: ni with islbcn = 3, te with islbce = 3, ti with islbci = 3,
+c ... ng with islbcg = 3 (T419)
 c ... (docs/physics_specs/T249-limiter-conservative-pair-bc.md, 3.2;
 c ... docs/physics_specs/T400-limiter-pair-energy-gas-balance.md, 3.2).
 c ... Called outside pandf and any parallel region: dtuse is shared.
@@ -2670,20 +2671,21 @@ c ... Input arguments:
 c ... Common blocks:
       Use(Dim)            # ny,nisp
       Use(Share)          # islimon,ix_lim,iy_lims
-      Use(Bcond)          # islbcn,islbce,islbci
-      Use(UEpar)          # isbcwdt,isnionxy,isteonxy,istionxy
-      Use(Indexes)        # idxn,idxte,idxti,iseqalg
+      Use(Bcond)          # islbcn,islbce,islbci,islbcg
+      Use(UEpar)          # isbcwdt,isnionxy,isteonxy,istionxy,isngonxy
+      Use(Indexes)        # idxn,idxte,idxti,idxg,iseqalg
       Use(Time_dep_nwt)   # dtuse
 
 c ... Local variables:
-      integer iv,iy,ifld,iymx
+      integer iv,iy,ifld,iymx,igsp
       real dtkeep(ny,nisp)   # the merged ni rows' dtuse (islbcn = 3)
+      real dtkeepg(ny,ngsp)  # ng (islbcg = 3, T419)
       real dtkeepe(ny), dtkeepi(ny)   # te (islbce = 3), ti (islbci = 3)
 
       if (isbcwdt .eq. 0) then
         iymx = 0
         if (islimon.ne.0 .and. (islbcn.eq.3 .or. islbce.eq.3 .or.
-     .                    islbci.eq.3)) iymx = min(ny, iy_lims-1)
+     .         islbci.eq.3 .or. islbcg.eq.3)) iymx = min(ny, iy_lims-1)
         do iy = 1, iymx
           do ifld = 1, nisp
             if (islbcn.eq.3 .and. isnionxy(ix_lim,iy,ifld)*
@@ -2696,6 +2698,11 @@ c ... Local variables:
           if (islbci.eq.3 .and. istionxy(ix_lim,iy)*
      .        istionxy(ix_lim+1,iy).eq.1)
      .        dtkeepi(iy) = dtuse(idxti(ix_lim,iy))
+          do igsp = 1, ngsp
+            if (islbcg.eq.3 .and. isngonxy(ix_lim,iy,igsp)*
+     .          isngonxy(ix_lim+1,iy,igsp).eq.1)
+     .          dtkeepg(iy,igsp) = dtuse(idxg(ix_lim,iy,igsp))
+          enddo
         enddo
         do iv = 1, neq
           if (iseqalg(iv).eq.1) dtuse(iv) = 1.e20
@@ -2712,6 +2719,11 @@ c ... Local variables:
           if (islbci.eq.3 .and. istionxy(ix_lim,iy)*
      .        istionxy(ix_lim+1,iy).eq.1)
      .        dtuse(idxti(ix_lim,iy)) = dtkeepi(iy)
+          do igsp = 1, ngsp
+            if (islbcg.eq.3 .and. isngonxy(ix_lim,iy,igsp)*
+     .          isngonxy(ix_lim+1,iy,igsp).eq.1)
+     .          dtuse(idxg(ix_lim,iy,igsp)) = dtkeepg(iy,igsp)
+          enddo
         enddo
       endif
 

@@ -791,6 +791,8 @@ islbcg    integer      /2/	+input
                 # b.c. for ng at limiter guard cells;
 				# =0,1 set ng in 2 cells
 				# =2 set ng in 1 cell, fngx at interface
+				# =3 ng in 1 cell (copy), merged-pair gas balance with time term, tip face closed, on closed field
+				# lines; needs islbcn=3, else ueinit stops (T419)
 islbcp    integer      /2/	+input 
                 # b.c. for phi at limiter guard cells;
 				# =0,1 set phi in 2 cells
