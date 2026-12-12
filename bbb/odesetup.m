@@ -1139,18 +1139,20 @@ c...  Set values of sheath potential/Te to 3.0 if values are zero
 c ... The Multicharge (b2frates) tables hold hydrogen (istabon=16) and
 c ... impurity (ismctab=2) species in one set. Empty it only when it is
 c ... read again in this call, so that tables read once survive newaph=0
-c ... and newapi=0 (T147); re-reading one user's tables clears the other's.
+c ... and newapi=0 (T147). Re-reading the hydrogen tables alone would drop
+c ... the impurity tables; impurity files read alone may hold hydrogen too
+c ... (chkaphtab checks that hydrogen is there after the reads).
       mchyd = (istabon .eq. 16)
       mcimp = (ismctab .eq. 2) .and. (nzspt .gt. 0) .and.
      .        (isimpon .ge. 4) .and. (isimpon .le. 7)
       mcrdh = mchyd .and. (newaph .eq. 1)
       mcrdi = mcimp .and. (newapi .eq. 1)
       if (mcrdh .or. mcrdi) then
-         if (mchyd .and. mcimp .and. .not. (mcrdh .and. mcrdi)) then
+         if (mcrdh .and. mcimp .and. .not. mcrdi) then
             call xerrab('Error in subroutine ueinit: istabon=16 and '//
-     .        'ismctab=2 share the Multicharge tables, and reading '//
-     .        'one set clears the other: set newaph and newapi both '//
-     .        'to 1 (or both to 0 to keep the tables already read)')
+     .        'ismctab=2 share the Multicharge tables, and newaph=1 '//
+     .        'alone would drop the impurity tables: set newapi=1 '//
+     .        'too (or both to 0 to keep the tables already read)')
          endif
          rtnt=0
          rtnn=0
@@ -1158,8 +1160,6 @@ c ... and newapi=0 (T147); re-reading one user's tables clears the other's.
       endif
 c ... Set up tables for hydrogenic atomic-physics processes.
       if (newaph == 1) call aphread
-c ... Stop if istabon needs tables that were never read (T147)
-      call chkaphtab
       call crumpetread
 c ... Set up tables for impurity atomic-physics processes.
       if (isimpon .eq. 1) then		# obsolete option
@@ -1206,6 +1206,8 @@ c.....Then the Braams table(s):
          endif
       endif
 
+c ... Stop if istabon needs hydrogenic tables that were never read (T147)
+      call chkaphtab
 c ... Impurity species need the Braams tables (ismctab=2), but none were read
       if ((isimpon .ge. 4) .and. (isimpon .le. 7) .and. (ismctab .eq. 2)
      .    .and. (nzspt .gt. 0) .and. (rtnsd .eq. 0)) then

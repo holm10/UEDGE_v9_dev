@@ -285,6 +285,7 @@ c     local variables --
 c ... The grids of the tables already in memory, compared with each new file's (T403)
       real, dimension(:), allocatable :: rtt_old, rtn_old, rtlt_old, rtln_old
       logical griddiff
+      real tolt, toln
 
 c     procedures --
       external freeus, gchange, xerrab
@@ -389,13 +390,18 @@ c     read abscissae and rates --
 
       close (nget)
 
-c     Test that the grid is the one of the tables already read (relative
-c     1e-10 on the logarithms, the values the look-ups use):
+c     Test that the grid is the one of the tables already read, on the
+c     logarithms the look-ups use, to 1e-3 of the smallest grid interval
+c     (files that print the same grid to different precision agree):
       if (rtnsd_old .gt. 0) then
-         griddiff = any(abs(rtlt(0:rtnt)-rtlt_old) .gt.
-     .                  1.e-10*max(1., abs(rtlt_old))) .or.
-     .              any(abs(rtln(0:rtnn)-rtln_old) .gt.
-     .                  1.e-10*max(1., abs(rtln_old)))
+         tolt = 1.e-3*abs(rtlt_old(min(1,rtnt)) - rtlt_old(0))
+         if (rtnt .gt. 1) tolt = 1.e-3*minval(abs(rtlt_old(1:rtnt) -
+     .                                            rtlt_old(0:rtnt-1)))
+         toln = 1.e-3*abs(rtln_old(min(1,rtnn)) - rtln_old(0))
+         if (rtnn .gt. 1) toln = 1.e-3*minval(abs(rtln_old(1:rtnn) -
+     .                                            rtln_old(0:rtnn-1)))
+         griddiff = any(abs(rtlt(0:rtnt)-rtlt_old) .gt. tolt) .or.
+     .              any(abs(rtln(0:rtnn)-rtln_old) .gt. toln)
          if (griddiff) then
 c ...       put the tables back as they were before this file
             rtt(0:rtnt) = rtt_old
