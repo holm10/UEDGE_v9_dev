@@ -595,13 +595,22 @@ c     cell's value is the mean of its four corners (T449). Ions: a cell value.
 
 *               Internal ion/atom energy source due to dissociation
 *               ----------------------------------------------------
+c               Each dissociated molecule carries 1.5*tg(,,2) into two
+c               fragments, 0.75*tg(,,2) per fragment [J], at the rates
+c               psordis(,,k) [1/s] (psordis(,,1) + psordis(,,2) =
+c               2*|psordisg(,,2)| with cfcrmi = 1; old model, ismolcrm = 0:
+c               all to the atoms; with CRM rates psordis(,,1), and so the
+c               ions' share, can be negative). The sum balances the
+c               molecules' sink psorg(,,2)*1.5*tg(,,2) in
+c               calc_gas_energy_residuals up to the background source
+c               psorbgg (cell by cell with ishosor = 0; psorg is averaged
+c               with ishosor = 1). Was ismolcrm*(3/4)*..., integer 3/4 = 0
+c               (T142)
 *               IONS
-                eiamoldiss(ix,iy,1)=ishymol*ismolcrm*(3/4)*tg(ix,iy,2)*(-psordis(ix,iy,1)/(-2*psordisg(ix,iy,2)))
+                eiamoldiss(ix,iy,1) = 0.75*tg(ix,iy,2)*psordis(ix,iy,1)
 
 *               ATOMS
-                eiamoldiss(ix,iy,2) = ishymol*ismolcrm * (
-     .              (3/4)*tg(ix,iy,2)*(-psordis(ix,iy,2)/(-2*psordisg(ix,iy,2)))
-     .          )
+                eiamoldiss(ix,iy,2) = 0.75*tg(ix,iy,2)*psordis(ix,iy,2)
                 seic(ix,iy) = seic(ix,iy)
      .              + eiamoldiss(ix,iy,1) + cftiexclg*eiamoldiss(ix,iy,2)
 
