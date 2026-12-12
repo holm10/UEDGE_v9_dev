@@ -2173,8 +2173,9 @@ c ... the mirror of ix_lim = 1, leaves the atoms' iy = 0 row of cell nx
 c ... with no equation (Jacobian row = 0; cause not traced, W2 T438).
 c ... Called by nphygeo before nonorthg (ix_lim is final there,
 c ... setlimindex for a generated grid) and by ueinit (a deck may change
-c ... ix_lim later). nx is the local nx: with MPI domains this tests
-c ... each domain.
+c ... ix_lim later). Serial and OpenMP only: ix_lim is global and nx is
+c ... the local nx, so with MPI domains a domain without the limiter
+c ... would be refused.
 
       implicit none
       Use(Dim)      # nx
@@ -2186,7 +2187,7 @@ c ... each domain.
       if (islimon .eq. 0) return
       lo = 2
       hi = nx - 2
-      if (redopltvtag .eq. 1) lo = 3
+      if (redopltvtag .eq. 1 .and. isnonog .ge. 1) lo = 3   # nonorthg only
       if (ix_lim .lt. lo .or. ix_lim .gt. hi) then
          write (xerrmsg,'(a,4(i0,a))')
      .     'Error in subroutine chklimidx: islimon with ix_lim = ',
