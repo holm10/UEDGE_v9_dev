@@ -2169,6 +2169,7 @@ c ... batch B2) reads it per cell.
       Use(Compla)   # zi
       Use(Bcond)    # the selectors, isch_sput
       Use(Rccoef)   # ipsputt_s, ipsputt_e
+      Use(Comtra)   # difgx4order
       integer ix, igsp, jx, ifld
 
 c ... PF (iy = 0, not core) and outer (iy = ny+1) wall, per cell
@@ -2294,6 +2295,17 @@ c ... limiter (limiter_patch, closed field lines), per equation that is on
          if (isphion==1 .and. (islbcp < 0 .or. islbcp > 2))
      .      call bcselstop('islbcp', islbcp, '', 0, 0, 0, '0, 1, 2')
       endif
+
+c ... 4th-order poloidal gas diffusion (not a BC selector): coded for one
+c ... X-point; with nxpt > 1 its face loop runs over the inner legs'
+c ... plate faces and guard cells (T447)
+      do igsp = 1, ngsp
+         if (nxpt > 1 .and. isngon(igsp)==1 .and.
+     .       abs(difgx4order(igsp)) > 1.e-50)
+     .      call xerrab('Error in subroutine ueinit: difgx4order '//
+     .         'is coded for one X-point (nxpt = 1); set it to 0 '//
+     .         'with nxpt > 1')
+      enddo
       return
       end
 

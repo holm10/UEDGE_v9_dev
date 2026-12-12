@@ -4572,6 +4572,8 @@ c ... neoclassical effects
       #Former Aux module variables
       integer ix,iy,igsp,iv,iv1,iv2,iv3,ix1,ix2,ix3,ix4,ix5,ix6
       real t,t0,t1,t2,a
+      integer jx
+      logical isplate   # ix is a leg's last cell ixrb(jx), T447
       Use(Dim)      # nx,ny,nhsp,nisp,ngsp,nusp
       Use(Xpoint_indices)      # ixlb,ixpt1,ixpt2,ixrb,iysptrx1,iysptrx2
                                # iysptrx
@@ -4591,6 +4593,13 @@ c ... neoclassical effects
           do ix = i2, i5
             ix1 = ixp1(ix,iy)
             ix2 = ixm1(ix,iy)
+c     At a leg's last cell ixrb(jx) (nx in a single null, also the inner
+c     leg of a double null) ix1 is the guard cell: half-cell gradient
+c     (T447; before, the test was ix < nx)
+            isplate = .false.
+            do jx = 1, nxpt
+               if (ix == ixrb(jx)) isplate = .true.
+            enddo
 c     First do the viscosity driven by particle flux            
             tempp = b12(ix1,iy)*( up(ix1,iy,ifld) + 
      .                (v2cd(ix1,iy,ifld)+v2ce(ix1,iy,ifld))*
@@ -4598,12 +4607,12 @@ c     First do the viscosity driven by particle flux
             tempm = b12(ix,iy)*( up(ix,iy,ifld) + 
      .                (v2cd(ix,iy,ifld)+v2ce(ix,iy,ifld))*
      .                                       rbfbt(ix,iy)/rrv(ix,iy) )
-            if(ix < nx) then
+            if (.not. isplate) then
               diffp = (visxneo(ix1,iy,ifld)/rr(ix1,iy))*(tempp-tempm)*
      .                                          gx(ix1,iy)/bsqr(ix1,iy)
             else
               diffp = (visxneo(ix1,iy,ifld)/rr(ix1,iy))*(tempp-tempm)*
-     .                                       2.*gx(nx,iy)/bsqr(ix1,iy)
+     .                                       2.*gx(ix,iy)/bsqr(ix1,iy)
             endif
             tempp = tempm
             tempm = b12(ix2,iy)*( up(ix2,iy,ifld) + 
@@ -4619,12 +4628,12 @@ c     Now do the viscosity driven by heat flux
      .                   q2cd(ix1,iy,ifld)*rbfbt(ix1,iy)/rrv(ix1,iy) )
             tempm = b12(ix,iy)*( qipar(ix,iy,ifld) + 
      .                   q2cd(ix,iy,ifld)*rbfbt(ix,iy)/rrv(ix,iy) )
-            if(ix < nx) then
+            if (.not. isplate) then
               diffp = alfneo(ix1,iy,ifld)*rr(ix1,iy)*(tempp-tempm)*
      .                  gx(ix1,iy) / (nuii(ix1,iy,ifld)*bsqr(ix1,iy))
             else
               diffp = alfneo(ix1,iy,ifld)*rr(ix1,iy)*(tempp-tempm)*
-     .                 2.*gx(nx,iy) / (nuii(ix1,iy,ifld)*bsqr(ix1,iy))
+     .                 2.*gx(ix,iy) / (nuii(ix1,iy,ifld)*bsqr(ix1,iy))
             endif
             tempp = tempm
             tempm = b12(ix2,iy)*( qipar(ix2,iy,ifld) + 

@@ -296,7 +296,7 @@ c ... Add anomalous perp vis vy using calc_currents result - awkward,change
       if (cfvyavis > 0.) then
         do ifld = 1, 1  # nfsp  # only good for ifld=1
           do iy = max(j1omp1,2), min(j5omp,ny-1)
-            do ix = max(i1omp,2), min(i6omp,nx-1)
+            do ix = max(i1omp,1), min(i6omp,nx)   # every interior ix (T447)
               vyavis(ix,iy,ifld) = fqya(ix,iy)*2/(
      .                  qe*(niy1(ix,iy,1)+niy0(ix,iy,1))*sy(ix,iy) )
               vy(ix,iy,ifld) = vy(ix,iy,ifld) + cfvyavis*vyavis(ix,iy,ifld)
@@ -1236,7 +1236,7 @@ c ... Add anomalous perp vis vy using calc_currents result - awkward,change
           if (cfvyavis > 0.) then
             do ifld = 1, 1  # nfsp  # only good for ifld=1
               do iy = max(j1omp1,2), min(j5omp,ny-1)
-                do ix = max(i1momp,2), min(i6pomp,nx-1)
+                do ix = max(i1momp,1), min(i6pomp,nx)   # every interior ix (T447)
                   vyavis(ix,iy,ifld) = fqya(ix,iy)*2/(
      .                  qe*(niy1(ix,iy,1)+niy0(ix,iy,1))*sy(ix,iy) )
                   vy(ix,iy,ifld) = vy(ix,iy,ifld) + cfvyavis*vyavis(ix,iy,ifld)

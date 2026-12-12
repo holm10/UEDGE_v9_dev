@@ -943,13 +943,15 @@ c...  Add 4th order radial diffusion op; damp grid-scale oscill
         endif
 
 c...  Add 4th order poloidal diffusion op; damp grid-scale oscill
-C...  NOTE: PRESENTLY ONLY CODED FOR SIMPLY-CONNECTED DOMAIN
+C...  Neighbours along the field line through ixm1/ixp1, so the cuts are
+c...  crossed as the second-order fluxes cross them (T447); one X-point
+c...  only: ueinit refuses difgx4order with nxpt > 1 (plate faces inside)
         if (abs(difgx4order(igsp)) > 1.e-50 .and. isngon(igsp)==1) then
           do ix = i2p, i5m   #limits to range ix=1:nx-1 for fngx4ord
-            ixm1b = max(ix-1,0)
-            ixp1b = min(ix+1,nx+1)
-            ixp2b = min(ix+2,nx+1)
             do iy = j4omp, j8omp
+              ixm1b = ixm1(ix,iy)
+              ixp1b = ixp1(ix,iy)
+              ixp2b = ixp1(ixp1b,iy)
               dndxm1 = (ng(ix,iy,igsp)-ng(ixm1b,iy,igsp))*gxf(ixm1b,iy)
               dndx0 = (ng(ixp1b,iy,igsp)-ng(ix,iy,igsp))*gxf(ix,iy)
               dndxp1 = (ng(ixp2b,iy,igsp)-ng(ixp1b,iy,igsp))*gxf(ixp1b,iy)
