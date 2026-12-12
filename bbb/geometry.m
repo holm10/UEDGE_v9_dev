@@ -1266,8 +1266,16 @@ ccc          endif
 *  -- Calc Rozhansky factor [1-B**2/(B**2_ave)] for possible use
       bsqrvoltot = 0.
       voltot = 0.
+c...  over the core cells (ixpt1(1),ixpt2(1)]; a snowflake takes its core
+c...  ring isixcore = 1 instead, which for 105/135 is not that range (T318;
+c...  double null keeps the first range, half its core, as before)
       do iy = 1, iysptrx1(1)
-        do ix = ixpt1(1)+1, ixpt2(1)
+        do ix = 0, nx+1
+          if (geometry(1:9)=="snowflake") then
+            if (isixcore(ix) /= 1) cycle
+          elseif (ix <= ixpt1(1) .or. ix > ixpt2(1)) then
+            cycle
+          endif
           bsqrvoltot = bsqrvoltot + btot(ix,iy)**2*vol(ix,iy)*dx(ix,iy)
           voltot = voltot + vol(ix,iy)*dx(ix,iy)
         enddo
