@@ -31,7 +31,7 @@ c     Full-line comment: 'c' in column 1
 
 - `Use(Group)` → `use Group` (`Use2use`, `setup.py:175`). Groups are defined in `.v` files.
 - Declarations may be written before or after `Use(...)`; `MoveDecs` (`setup.py:232`) reorders them.
-- Continuation: non-blank char (convention `.`) in column 6 (`bbb/pandf.m:591-593`).
+- Continuation: non-blank char (convention `.`) in column 6 (`bbb/pandf.m:592-594`).
 - Preprocessor: `c!ifdef`/`c!else`/`c!endif`/`c!include` → `#ifdef`/… (`setup.py:652,658,659,668`).
 - Conditional lines: `c!omp …` enabled only when building with OpenMP (`Omp`, `setup.py:224-230`);
   `cpetsc`/`cunipetsc` for PETSc; `c!nopdb` when no PACT.
@@ -79,7 +79,7 @@ module, not them.
 - Never a bare `call xerrab("")`: the message is the Python `RuntimeError`'s text (Forthon `kaboom`) and a yldot
   INVALID reason. `tests/yldot/test_inventory.py` refuses a bare one outside `grd/` and `flx/`.
 - Message: `call remark('...')` (`bbb/convert.m:347`). Gate chatty output on `com.iprint` (`com/com.v:716`).
-- Interrupt points already exist in `pandf` (`check_kaboom`, `ruthere`, `bbb/pandf.m:566-570`); do not add more.
+- Interrupt points already exist in `pandf` (`check_kaboom`, `ruthere`, `bbb/pandf.m:567-571`); do not add more.
 
 ## Numerics conventions
 
@@ -92,4 +92,4 @@ module, not them.
 ## Hand-written free-form sources
 
 `ppp/*.F90`, `svr/petsc-uedge.F90`, `com/petscMod.F90` are free-form F90 and are **not** run through `M2F`
-— use standard `USE Group, ONLY: …`, `!` comments, `&` continuation (`ppp/omp_parallel.F90:1153-1181`).
+— use standard `USE Group, ONLY: …`, `!` comments, `&` continuation (`ppp/omp_parallel.F90:1154-1182`).

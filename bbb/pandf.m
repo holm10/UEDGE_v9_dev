@@ -548,7 +548,8 @@ c    yldot is the RHS of ODE solver or RHS=0 for Newton solver (NKSOL)
       Use(Coefeq)
       Use(Time_dep_nwt)   # nufak,dtreal,ylodt,dtuse
       Use(Indexes)        # neqidx
-      real tick, tock, tsfe, tsjf, tsnpg
+      real tick, tock, tsfe, tsjf
+      integer istage
       external tick, tock
 
 c ... The equation indices (idxn, idxu, ...) are set by convert in ueinit,
@@ -604,126 +605,32 @@ c... First, we convert from the 1-D vector yl to the plasma variables.
       if (TimingPandfOn.gt.0) 
      .      TimeConvert0=tick()
 
-      call convsr_vo (xc, yc, yl)  # pre 9/30/97 was one call to convsr
+c ... The stages of the RHS (bbb/pandf_ifc.m, T481): 1-2 unpack yl,
+c ... 3-4 derived quantities, 5-39 coefficients, fluxes, sources,
+c ... residuals, calc_rhs and bouncon, in this order
+      call pandf_stage(1, 0, xc, yc, neq, yl, yldot)     # convsr_vo1
+      call pandf_stage(2, 0, xc, yc, neq, yl, yldot)     # convsr_vo2
 
       if (TimingPandfOn.gt.0) 
      .      TotTimeConvert0=TotTimeConvert0+tock(TimeConvert0)
       if (TimingPandfOn.gt.0) 
      .      TimeConvert1=tick()
 
-      call convsr_aux (xc, yc)
+      call pandf_stage(3, 0, xc, yc, neq, yl, yldot)     # convsr_aux1
+      call pandf_stage(4, 0, xc, yc, neq, yl, yldot)     # convsr_aux2
 
       if (TimingPandfOn.gt.0) 
      .      TotTimeConvert1=TotTimeConvert1+tock(TimeConvert1)
-c...  TODO: gather variables calculated in convert
 
-
-      call calc_plasma_diffusivities
-c...  No gradients to separate out
-      call initialize_driftterms
-
-
-      call calc_driftterms
-      if(isphion+isphiofft .eq. 1) call calc_currents
-      if(isphion+isphiofft .eq. 1) call calc_fqp
-
-c...  TODO: gather variables calculated in calc driftterms
-c...        v2 needed by calc_friction
-c...  TODO: Break out conditionals, move to top
-      call calc_friction(xc)
-************************************************************************
-*     Calculate the currents fqx, fqy, fq2 and fqp, if isphion = 1
-*     or if isphiofft = 1.
-************************************************************************
-
-      call calc_elec_velocities
-c...  Add checks on ishosor and ispsorave: parallel only works for == 0
-      call calc_volumetric_sources(xc, yc)
-
-*****************************************************************
-c In the case of neutral parallel mom, call neudif to get
-c flux fngy, vy and uu, now that we have evaluated nuix etc.
-*****************************************************************
-      if (ineudif .eq. 1) then
-         call neudif
-      elseif (ineudif .eq. 2) then
-c ..Timing
-      if(istimingon==1) tsnpg=tick()
-         call neudifpg
-c ..Timing
-      if(istimingon==1) call acctim(ttnpg, tock(tsnpg))
-      elseif (ineudif .eq. 3) then
-         call neudifl
-      else
-         call neudifo
-      endif
-
-      call calc_srcmod
-
-      call calc_plasma_viscosities
-
-      call calc_plasma_heatconductivities
-
-      call calc_plasma_equipartition
-
-      call calc_gas_heatconductivities
-c ... Call routine to evaluate gas energy fluxes
-****************************************************************
-      call engbalg
-
-      call calc_plasma_transport
-    
-      call calc_fniycbo
-
-c----------------------------------------------------------------------c
-c          SCALE SOURCE TERMS FROM MONTE-CARLO-NEUTRALS MODEL
-c
-c     These sources are used in the residuals (resco,resmo,resee,resei)
-c     so the call to scale_mcn must occur BEFORE these residuals are
-c     evaluated.  Since they scale with fnix at the divertor plates,
-c     the call to scale_mcn must occur AFTER fnix has been calculated.
-
-
-      if (ismcnon .ne. 0) call scale_mcnsor
-c----------------------------------------------------------------------c
-
-*********************************************************************
-c  Here we do the neutral gas diffusion model
-c  The diffusion is flux limited using the thermal flux
-**********************************************************************
-
-    
-      call calc_plasma_momentum_coeffs
-      call calc_plasma_momentum(xc, yc)
-
-c...  Compute total viscosity for nonuniform B-field; put in visvol_v,q
-      if (cfvisxneov+cfvisxneoq > 0.) call upvisneo
-
-
-
-      call calc_plasma_energy(xc, yc)
-      call calc_gas_energy
-      call calc_feeiycbo ! Nothing much to parallelize here, just do serial
-
-      call calc_plasma_particle_residuals
-      call calc_gas_continuity_residuals
-      call calc_plasma_momentum_residuals()
-      call calc_gas_energy_residuals
-      call calc_atom_seic
-c...  Requires gas energy residuals
-      call calc_plasma_energy_residuals(xc, yc)
-
-      if (isphion.eq.1) call calc_potential_residuals 
-
-      call calc_rhs(yldot)
-
-c  POTEN calculates the electrostatic potential, and BOUNCON calculates the 
-c  equations for the boundaries. For the vodpk solver, the B.C. are ODEs 
-c  in time (rate equations).  Both bouncon and poten must be called before
-c  the perturbed variables are reset below to get Jacobian correct
-
-
-      call bouncon (neq, yldot)
+c ... 5-14 coefficients, currents, friction, volumetric sources; 15 gas
+c ... transport (ineudif); 16 srcmod; 17-21 viscosities, conductivities,
+c ... gas energy fluxes; 22-23 plasma transport and core faces; 24 MC
+c ... source scaling (after fnix, before the residuals); 25-30 momentum and
+c ... energy; 31-37 residuals; 38 calc_rhs; 39 bouncon (before the
+c ... Jacobian reset below, so that the perturbed values are still set)
+      do istage = 5, 39
+         call pandf_stage(istage, 0, xc, yc, neq, yl, yldot)
+      enddo
 
       if (xc .ge. 0 .and. yc .ge. 0) call jacobian_reset(xc, yc)
 

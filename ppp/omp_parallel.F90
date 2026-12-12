@@ -1216,9 +1216,8 @@ END SUBROUTINE OMPSplitIndex
         !$OMP PARALLEL DO PRIVATE(ichunk) SCHEDULE(dynamic) &
         !$OMP &      FIRSTPRIVATE(ylcopy, yldotcopy) REDUCTION(+:yldottot)
             DO ichunk = 1, SUM(Nxptchunks) + Nchunks
-                psorcxg = 0
-                psorrg = 0
-                psordis = 0
+                ! stage 0, chunk init: zero psorcxg, psorrg, psordis (bbb/pandf_ifc.m)
+                call pandf_stage(0, 1, -1, -1, neq, ylcopy, yldotcopy)
                 ! A chunk that owns no cell (an empty slot of the nxpt = 2 boundary row, T478; a slab's empty iy = 0
                 ! chunk) is not evaluated: its rows would not be summed
                 if (ichunk .le. Nxptchunks(1)) then
@@ -1288,6 +1287,10 @@ END SUBROUTINE OMPSplitIndex
       REAL, INTENT(OUT), DIMENSION(neq) :: yldot
       INTEGER :: ichunk, xc, yc, ii, ixpt, auxrange(4)
       LOGICAL :: needbc
+      ! stages 5-38 of bbb/pandf_ifc.m in OMPPandf's order, ending with calc_rhs (convsr 1-4 and the boundary
+      ! stages 23, 30, 39 are called apart)
+      INTEGER, PARAMETER :: ompstages(30) = (/ 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, &
+      &   22, 25, 26, 28, 29, 35, 37, 31, 32, 33, 36, 34, 38 /)
       REAL :: tick,tock!, tsfe, tsjf, ttotfe, ttotjf, tserial, tpara
 
         auxrange=range
@@ -1316,60 +1319,19 @@ END SUBROUTINE OMPSplitIndex
         xc=-1; yc=-1
         openbox = .true.
         
+        ! The stages of bbb/pandf_ifc.m in this driver's order (T481): the serial order except that
+        ! calc_fniycbo (23) and calc_feeiycbo (30) run only for a chunk at a boundary, below, and the residuals
+        ! run as 35 (atom seic), 37 (potential), 31, 32, 33, 36, 34; 24 and 27 are serial only
         call OMPinitialize_ranges2d(range)
-        ! Calculate plasma variables from yl
-        call convsr_vo1 (xc, yc, yl)
-        call convsr_vo2 (xc, yc, yl) 
-        ! Calculate derived quantities frequently used
-        call convsr_aux1 (xc, yc)
-
-
+        do ii = 1, 3
+            call pandf_stage(ii, 1, xc, yc, neq, yl, yldot)
+        end do
         call OMPinitialize_ranges2d(auxrange)
-        call convsr_aux2 (xc, yc)
+        call pandf_stage(4, 1, xc, yc, neq, yl, yldot)
         call OMPinitialize_ranges2d(range)
-
-
-        ! Calculate the plasma diffusivities and drift velocities
-        call calc_plasma_diffusivities
-        call initialize_driftterms  
-        call calc_driftterms1
-        call calc_driftterms2
-        ! Calculate currents and potential
-        if(isphion+isphiofft .eq. 1) then
-            call calc_currents
-            call calc_fqp1
-            call calc_fqp2
-        endif
-        ! Get friction and electron velocities
-        call calc_friction(xc)
-        call calc_elec_velocities
-        ! Volumetric plasma and gas sinks & sources
-        call calc_volumetric_sources(xc, yc)
-        call neudifpg
-        call calc_srcmod
-        ! Calculate plasma & gas conductivities etc.
-        call calc_plasma_viscosities
-        call calc_plasma_heatconductivities
-        call calc_plasma_equipartition
-        call calc_gas_heatconductivities
-        call engbalg
-        call calc_plasma_transport
-
-        call calc_plasma_momentum_coeffs
-        call calc_plasma_momentum(xc, yc)
-        call calc_plasma_energy(xc, yc)
-        call calc_gas_energy
-        call calc_atom_seic 
-
-        if (isphion.eq.1) call calc_potential_residuals
-        call calc_plasma_particle_residuals
-        call calc_gas_continuity_residuals
-        call calc_plasma_momentum_residuals
-        call calc_plasma_energy_residuals(xc, yc)
-        call calc_gas_energy_residuals
-
-        ! Calculate yldot vector
-        call calc_rhs(yldot)
+        do ii = 1, size(ompstages)
+            call pandf_stage(ompstages(ii), 1, xc, yc, neq, yl, yldot)
+        end do
 
         ! TODO: add more robust checks on ixrb: primary X-point
         ! RB may be in the middle of a chunk, rather than on the 
@@ -1389,9 +1351,9 @@ END SUBROUTINE OMPSplitIndex
             & ) needbc = .true.
         end do
         if (needbc) then
-            call calc_fniycbo 
-            call calc_feeiycbo 
-            call bouncon(neq, yldot)
+            call pandf_stage(23, 1, xc, yc, neq, yl, yldot)   ! calc_fniycbo
+            call pandf_stage(30, 1, xc, yc, neq, yl, yldot)   ! calc_feeiycbo
+            call pandf_stage(39, 1, xc, yc, neq, yl, yldot)   ! bouncon
         endif
         !NOTE: This logic loop might be obsolete, due to internal checks
         ! ================ BEGIN OLD PANDF1 ===================
@@ -1429,7 +1391,11 @@ END SUBROUTINE OMPSplitIndex
       REAL, INTENT(IN), DIMENSION(neq+2) :: yl
       REAL, INTENT(OUT), DIMENSION(neq) :: yldot
       INTEGER, DIMENSION(4) :: corerange
-      INTEGER :: ichunk, xc, yc, ii
+      INTEGER :: ichunk, xc, yc, ii, ist
+      ! the stages of bbb/pandf_ifc.m that OMPPandf_XPT runs once per sub-range, in order (21 follows 20 on
+      ! corerange; 23, 24, 27, 30 and 39 are not called here)
+      INTEGER, PARAMETER :: xptstages(25) = (/ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, &
+      &   19, 20, 22, 25, 26, 28, 29 /)
       REAL :: tick,tock!, tsfe, tsjf, ttotfe, ttotjf, tserial, tpara
         ! Initialize local thread ranges
         xc=-1; yc=-1
@@ -1438,136 +1404,39 @@ END SUBROUTINE OMPSplitIndex
         corerange(3) = ranges(1,3)
         corerange(4) = ranges(2,4)
 !        call initialize_ranges(xc, yc, xlinc, xrinc, yinc)
-        ! Calculate plasma variables from yl
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call convsr_vo1 (xc, yc, yl)
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call convsr_vo2 (xc, yc, yl)
-        end do
-        ! Calculate derived quantities frequently used
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call convsr_aux1 (xc, yc)
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call convsr_aux2 (xc, yc)
-        end do
-        ! Calculate the plasma diffusivities and drift velocities
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_plasma_diffusivities
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call initialize_driftterms  
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_driftterms1
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_driftterms2
-        end do
-        if(isphion+isphiofft .eq. 1) then
-            ! Calculate currents and potential
-            ! The potential is required over the whole core area
+        ! The stages of bbb/pandf_ifc.m in this driver's nesting (T481): each stage once per sub-range
+        ! (ii = 1, 2) up to calc_gas_energy, with neudifpg's timing around its loop; engbalg (21) once on
+        ! corerange; calc_atom_seic (35) with no range call; the residuals 31, 32, 33, 36, 34, 37 together in one
+        ! sub-range loop; calc_rhs (38) per sub-range. Stages 9-11 test isphion+isphiofft inside the stage.
+        do ist = 1, size(xptstages)
+            if (xptstages(ist) .eq. 15 .and. TimingPandfOn.gt.0) TimeNeudif=tick()
             do ii = 1, 2
                 call OMPinitialize_ranges2d(ranges(ii,:))
-                call calc_currents
+                call pandf_stage(xptstages(ist), 1, xc, yc, neq, yl, yldot)
             end do
-            do ii = 1, 2
-                call OMPinitialize_ranges2d(ranges(ii,:))
-                call calc_fqp1
-            end do
-            do ii = 1, 2
-                call OMPinitialize_ranges2d(ranges(ii,:))
-                call calc_fqp2
-            end do
-        endif
-        ! Get friction and electron velocities
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_friction(xc)
+            if (xptstages(ist) .eq. 15 .and. TimingPandfOn.gt.0) &
+            &   TotTimeNeudif=TotTimeNeudif+tock(TimeNeudif)
+            if (xptstages(ist) .eq. 20) then
+                ! TODO: Fix ENGBALG
+                call OMPinitialize_ranges2d(corerange)
+                call pandf_stage(21, 1, xc, yc, neq, yl, yldot)
+            endif
         end do
+        call pandf_stage(35, 1, xc, yc, neq, yl, yldot)
         do ii = 1, 2
             call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_elec_velocities
-        end do
-        ! Volumetric plasma and gas sinks & sources
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_volumetric_sources(xc, yc)
-        end do
-        if (TimingPandfOn.gt.0) TimeNeudif=tick()
-            do ii = 1, 2
-                call OMPinitialize_ranges2d(ranges(ii,:))
-                call neudifpg
-            end do
-        if (TimingPandfOn.gt.0) TotTimeNeudif=TotTimeNeudif+tock(TimeNeudif)
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_srcmod
-        end do
-        ! Calculate plasma & gas conductivities etc.
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_plasma_viscosities
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_plasma_heatconductivities
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_plasma_equipartition
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_gas_heatconductivities
-        end do
-        ! TODO: Fix ENGBALG
-        call OMPinitialize_ranges2d(corerange)
-        call engbalg
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_plasma_transport
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_plasma_momentum_coeffs
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_plasma_momentum(xc, yc)
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_plasma_energy(xc, yc)
-        end do
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_gas_energy
-        end do
-        call calc_atom_seic 
-        do ii = 1, 2
-            call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_plasma_particle_residuals
-            call calc_gas_continuity_residuals
-            call calc_plasma_momentum_residuals
-            call calc_plasma_energy_residuals(xc, yc)
-            call calc_gas_energy_residuals
-            if (isphion.eq.1) call calc_potential_residuals
+            call pandf_stage(31, 1, xc, yc, neq, yl, yldot)
+            call pandf_stage(32, 1, xc, yc, neq, yl, yldot)
+            call pandf_stage(33, 1, xc, yc, neq, yl, yldot)
+            call pandf_stage(36, 1, xc, yc, neq, yl, yldot)
+            call pandf_stage(34, 1, xc, yc, neq, yl, yldot)
+            call pandf_stage(37, 1, xc, yc, neq, yl, yldot)
         end do
 
         ! Calculate yldot vector
         do ii = 1, 2
             call OMPinitialize_ranges2d(ranges(ii,:))
-            call calc_rhs(yldot)
+            call pandf_stage(38, 1, xc, yc, neq, yl, yldot)
         end do
 
         if (TimingPandfOn.gt.0) & 

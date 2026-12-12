@@ -9,12 +9,12 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
 - **Local (Jacobian column):** `xc, yc ≥ 0` — `initialize_ranges` (`bbb/pandf.m:31-254`) shrinks loop bounds
   `i1..i8`, `j1..j8` (module `Selec`) to a stencil box around the perturbed cell using `xlinc`, `xrinc`, `yinc`.
   Every loop in the `pandf` tree must use these ranges, or the Jacobian is either wrong (too small) or slow (too big).
-- `jacobian_store_momentum` / `jacobian_store_volsources` save/restore state between columns (`bbb/pandf.m:583-586`).
+- `jacobian_store_momentum` / `jacobian_store_volsources` save/restore state between columns (`bbb/pandf.m:584-587`).
 
 ## OpenMP parallelism (`ppp/`)
 
 - Switches in `ppp/ppp.v`: `OMPParallelPandf1` (RHS, `ppp/ppp.v:6`), `OMPParallelJac` (Jacobian, `ppp/ppp.v:7`), `Nthreads` (`ppp/ppp.v:14`).
-- RHS: `OMPPandf1Rhs` (`ppp/omp_parallel.F90:1153`) splits the grid into bulk chunks plus special **X-point
+- RHS: `OMPPandf1Rhs` (`ppp/omp_parallel.F90:1154`) splits the grid into bulk chunks plus special **X-point
   chunks** (`Make2DChunks`, `ppp/omp_parallel.F90:3`), runs `OMPPandf`/`OMPPandf_XPT` per chunk with `FIRSTPRIVATE(ylcopy,yldotcopy)`,
   and sums only the `iv` indices each chunk owns (`REDUCTION(+:yldottot)`). The default is
   `Nxptchunks = max(1, int(iysptrx1/5))` (T54, YOLO line); `MakeXptChunks` sets 0 for a region whose X-point chunk would
@@ -163,7 +163,7 @@ copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/ode
 2. Use `ixm1/ixp1` and the `Selec` ranges; padding around chunk edges and X-point cuts depends on the stencil width.
    A new term with a wider stencil (e.g. second neighbours) requires increasing the padding/`xlinc`/`yinc`.
 3. No `save`d locals or accumulation into module arrays across calls.
-4. `psorcxg`, `psorrg`, `psordis` are zeroed per chunk (`ppp/omp_parallel.F90:1218-1220`) — similar global
+4. `psorcxg`, `psorrg`, `psordis` are zeroed per chunk (stage 0 of `pandf_stage`, `bbb/pandf_ifc.m:71-74`, called from `OMPPandf1Rhs`) — similar global
    accumulators need the same treatment.
 5. **No threadprivate scalars before `bbb`; no later block larger than `bbb`'s.** Forthon's `--omp` copy routines give every package the same common block
    `/ompcommonscalarcopy/`, sized by that package's threadprivate *scalars* (arrays are not affected). The extensions

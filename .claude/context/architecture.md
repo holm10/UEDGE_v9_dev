@@ -34,7 +34,12 @@
 | `convert.m` | `convsr_vo`/`convsr_aux`: unpack `yl` → `ni`, `up`, `te`, … |
 | `turbulence.m`, `ext_neutrals.m` | Anomalous-transport models; external/MC neutrals coupling |
 
-## RHS evaluation order (`bbb/pandf.m:519-765`)
+## RHS evaluation order (`bbb/pandf.m:519-689`)
+
+Since T481 C1, `pandf` and the OpenMP drivers `OMPPandf`, `OMPPandf_XPT` and `OMPPandf1Rhs` call the RHS as numbered
+stages of `pandf_stage(istage, ipardrv, ...)` (`bbb/pandf_ifc.m`): 0 the per-chunk init, 1-4 the unpacking, 5-37
+coefficients, fluxes, sources and residuals, 38 `calc_rhs`, 39 `bouncon`. `pandf` runs 1-39 in order; each driver
+runs the same numbers in its own order and range nesting (the file's header lists them).
 
 `initialize_ranges(xc,yc,…)` → (`jacobian_store_*` if local) → `convsr_vo` / `convsr_aux` (unpack `yl`) →
 `calc_plasma_diffusivities` → `initialize_driftterms` / `calc_driftterms` → `calc_currents`, `calc_fqp` (if `isphion`) →
