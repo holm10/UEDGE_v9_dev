@@ -14,11 +14,14 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
 ## OpenMP parallelism (`ppp/`)
 
 - Switches in `ppp/ppp.v`: `OMPParallelPandf1` (RHS, `ppp/ppp.v:6`), `OMPParallelJac` (Jacobian, `ppp/ppp.v:7`), `Nthreads` (`ppp/ppp.v:14`).
-- RHS: `OMPPandf1Rhs` (`ppp/omp_parallel.F90:1048`) splits the grid into bulk chunks plus special **X-point
+- RHS: `OMPPandf1Rhs` (`ppp/omp_parallel.F90:1053`) splits the grid into bulk chunks plus special **X-point
   chunks** (`Make2DChunks`, `ppp/omp_parallel.F90:3`), runs `OMPPandf`/`OMPPandf_XPT` per chunk with `FIRSTPRIVATE(ylcopy,yldotcopy)`,
-  and sums only the `iv` indices each chunk owns (`REDUCTION(+:yldottot)`). An X-point region with `iysptrx1 < 6`
-  gets `Nxptchunks = int(iysptrx1/5) = 0` X-point chunks: valid, `MakeXptChunks` skips it and the bulk chunks cover its
-  cells (T54; forcing one chunk, `max(1, …)`, gave wrong rows on box2 and input_example). `allocate`'s `InitParallel`
+  and sums only the `iv` indices each chunk owns (`REDUCTION(+:yldottot)`). The default is
+  `Nxptchunks = max(1, int(iysptrx1/5))` (T54, YOLO line); `MakeXptChunks` sets 0 for a region whose X-point chunk would
+  be wrong: `iysptrx1 = 1`, or the chunk (`xxpt..xxpt+2`) reaches a guard or plate cell (a slab's `ixpt1 = -1`), as
+  `OMPPandf_XPT` calls no `bouncon`. 0 chunks are valid (skipped); the bulk chunks then cover the cut cells, which equals
+  serial only with one bulk chunk per row band (d3dHsm with `Nxchunks = Nychunks = 3` and no X-point chunk: wrong
+  `te/ti` rows at iy = 2). `allocate`'s `InitParallel`
   only sizes the `OMPPandf1` group and marks the chunking stale (`neq_old = -1`); the chunks are built from `igyl` by
   `InitOMPPandf1` at the first RHS of an `exmain` or the first parallel RHS (T55: building them in `allocate` read
   `igyl` before it was allocated).
@@ -26,7 +29,9 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   after the first's, and `OMPPandf` widens a chunk for `convsr_aux2` only within its own X-point region. Still wrong
   (standin_dnull_imp2, 9 to 230 rows, all threads): cells beside the X-point cuts and plates at iy 0-1 (and now and
   then a few more), as the iy 0-1 boundary chunks (`ixpt1-1..ixpt2+2` per region) have cut neighbours in the other
-  region's chunk. nxpt = 1 cases are bitwise.
+  region's chunk. nxpt = 1 (box2, d3dHsm, input_example) is bitwise at the default layout; with
+  `Nxchunks = Nychunks = 3` d3dHsm is bitwise at 1 thread but one `up` row at (3,2) differs at 2-4 threads (scaled
+  3e-10), and input_example one `phi` row at (2,2) (scaled 2e-14).
 - **The limiter in the parallel RHS (T415).** With `islimon /= 0`, `MakeBulkChunks` keeps `ix_lim-1..ix_lim+1` in one
   x-chunk (`KeepInOneChunk` moves chunk ends), `InitOMPPandf1` rechunks when a bulk chunk ends inside them (the limiter
   switched on or moved), and `OMPPandf` calls `bouncon` for every bulk chunk that holds or touches the pair, not only
@@ -47,8 +52,8 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   `hcyn(ixp1)`; the two lines in it that add to `hcxi`/`hcyi` stay within `i6omp`, as nothing resets those one cell
   further (`bbb/pandf_plasma_energy.m:1505`). In serial code `i6pomp = i6omp` (`bbb/pandf.m:229-230`), so it
   changes nothing there. At a cut `ixp1(xe,iy)` is not `xe+1`, so it does not cure `feixy` there.
-- Jacobian: `jac_calc_omp` / `OMPJacBuilder` (`ppp/omp_parallel.F90:561`, `ppp/omp_parallel.F90:725`) — each thread builds columns with its own copy of
-  module state; `Selec` ranges are `copyin`'d (`ppp/omp_parallel.F90:729`, `ppp/omp_parallel.F90:787`).
+- Jacobian: `jac_calc_omp` / `OMPJacBuilder` (`ppp/omp_parallel.F90:566`, `ppp/omp_parallel.F90:730`) — each thread builds columns with its own copy of
+  module state; `Selec` ranges are `copyin`'d (`ppp/omp_parallel.F90:734`, `ppp/omp_parallel.F90:792`).
 - Per-thread copies of module variables come from `+threadprivate` in `.v`. The `OmpCopy<pkg>` modules used by
   `ppp` are generated at build time (Forthon `--omp`, `setup.py` `OMPargs`), not stored in the repo.
 - **Copy order matters.** `OMPJacBuilder` copies the master's threadprivate state to the workers before the column
@@ -61,30 +66,35 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   by `InitParallel` (every `allocate`, so every `exmain`), by `ueinit` and at the end of each OpenMP Jacobian (T53,
   YOLO line). Before that the parallel RHS ran on whatever worker state the previous Jacobian left (with
   `icntnunk=1`, or an RHS call from Python after an earlier `exmain`). In an nksol run the RHS evaluations before the
-  first Jacobian are serial because `OMPPandf1Rhs` falls back to `pandf` while `ijactot` is 0.
+  first Jacobian are serial because `OMPPandf1Rhs` falls back to `pandf` while `ijactot` is 0. A threadprivate input
+  changed from Python with no `exmain`, `allocate` or `ueinit` after it (`xlinc`, `cftgtipltl`, …) reaches the workers
+  only at the next Jacobian; set `bbb.OMPWorkersStale = 1` to refresh them at the next parallel RHS.
 - **No `xerrab` on a worker thread.** `LocalJacBuilder` returns a per-chunk error code (storage, `istopjac`, NaN,
   `wk` modified) and `OMPJacBuilder` calls `xerrab` on the master after the loop (T53 R4: a storage overflow,
-  `ppp.OMPlenpfac` too small, was a SIGSEGV and is now a Python `RuntimeError`).
+  `ppp.OMPlenpfac` too small, was a SIGSEGV and is now a Python `RuntimeError`). Nor `remark`: it calls Python, which
+  a worker may not (no GIL; `istopjac`'s `remark` crashed in 3 of 4 runs). The pandf tree still has `xerrab` and
+  `remark` calls (`convert.m`, `pandf_boundary.m`, `oderhs.m`, …) that run on workers: a SIGSEGV instead of a message
+  if one fires there (open).
 - **Clip rule, serial vs parallel.** `LocalJacBuilder` keeps an entry when `abs(jacelem*sfscal(ii)) > jaccliplim`
-  with `ii` the row (equation), as `jac_calc` does (`ppp/parallel.F90:326`, `bbb/oderhs.m:1187`; AIUE-60 fixed a
+  with `ii` the row (equation), as `jac_calc` does (`ppp/parallel.F90:328`, `bbb/oderhs.m:1187`; AIUE-60 fixed a
   column index there). Keep the two loops in step. Known remaining differences (not races): the parallel builder
   subtracts the diagonal `1/dtuse` for every `svrpkg` and `nufak` also for `cvode`; both agree for `nksol`. The
   PETSc path (`svr/petsc-uedge.F90`) still clips with `sfscal(iv)` (AIUE-69).
-- `emcoef` is also in the loop's `copyin` (`ppp/omp_parallel.F90:787`): it pointer-assigns the workers' `emcoef` to the
+- `emcoef` is also in the loop's `copyin` (`ppp/omp_parallel.F90:792`): it pointer-assigns the workers' `emcoef` to the
   master's array, which persists after the loop, so from the second Jacobian on `OmpCopyPointeremcoef` has the
   workers write identical values into the master's array (benign; redundant since the scalars-first copy).
 - **Fixed partition (default since AIUE-61, `OMPJacFixedChunks=1`, `ppp/ppp.v:60`).** The columns are split into
   `NchunksJac = min(OMPJacNchunksFixed, max(1, neq/OMPJacMinChunkLen))` contiguous chunks (defaults 64 and 300;
-  `ppp/omp_parallel.F90:372`), with boundaries from `neq` and the count only (`OMPFixedSplitIndex`,
-  `ppp/omp_parallel.F90:884`). No load weights are used. Each chunk starts with a full `pandf(-1,-1)` on its thread
-  (`LocalJacBuilder`, `ppp/parallel.F90:238`). The serial column loop depends on its own history: a local `pandf`
+  `ppp/omp_parallel.F90:375`), with boundaries from `neq` and the count only (`OMPFixedSplitIndex`,
+  `ppp/omp_parallel.F90:889`). No load weights are used. Each chunk starts with a full `pandf(-1,-1)` on its thread
+  (`LocalJacBuilder`, `ppp/parallel.F90:240`). The serial column loop depends on its own history: a local `pandf`
   leaves last-bit differences, e.g. in `vsoree`, that later columns read (AIUE-8 root cause C2). The reset makes
   every chunk independent of what its thread evaluated before. So the Jacobian is bitwise reproducible and the same
   for any number of OpenMP threads and any schedule (`schedule(dynamic,OMPLoopJacNchunk)` is kept). It is **not**
   equal to serial on macOS arm64: it differs at round-off in the C2 rows.
   - The guarantee holds only where a full Jacobian-mode `pandf` resets all state and no shared variable carries
     results. `exmain` already refuses OpenMP with `ismcnon≠0` or `isimpon` not in {0, 2, 6, 7}
-    (`bbb/odesetup.m:7133-7151`). Not validated: `nxpt=2` and coupled walls (still racy, AIUE-69, see "Known
+    (`bbb/odesetup.m:7134-7152`). Not validated: `nxpt=2` and coupled walls (still racy, AIUE-69, see "Known
     OpenMP-unsafe paths"), limiter sputtering and `istabon=5,6` (made thread-safe by AIUE-60, not tested here).
   - The three inputs take effect at the next `exmain` (`InitOMPJac` runs from `allocate`).
   - Cost: the full problem (64 chunks) is within about 3 % of the old partition at 2-8 threads. Smaller problems get
@@ -136,10 +146,12 @@ copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/ode
    the update atomic in the OpenMP build: under OpenMP they report thread-seconds summed over threads. **Don't**
    make a value that is set outside `pandf` (geometry, user inputs) threadprivate to silence a write in `pandf`: workers would see it only through the
    `OMPJacBuilder` copy and the parallel RHS's stale-flag refresh (see above). Compute it into a local instead.
+   Exception on the YOLO line: `fngysi/fngyso` (set by `walsor` in `ueinit`, rewritten by `wsmodi/wsmodo` in `pandf`)
+   are threadprivate and rely on that refresh (T65).
 2. Use `ixm1/ixp1` and the `Selec` ranges; padding around chunk edges and X-point cuts depends on the stencil width.
    A new term with a wider stencil (e.g. second neighbours) requires increasing the padding/`xlinc`/`yinc`.
 3. No `save`d locals or accumulation into module arrays across calls.
-4. `psorcxg`, `psorrg`, `psordis` are zeroed per chunk (`ppp/omp_parallel.F90:1108-1110`) — similar global
+4. `psorcxg`, `psorrg`, `psordis` are zeroed per chunk (`ppp/omp_parallel.F90:1118-1120`) — similar global
    accumulators need the same treatment.
 5. **No threadprivate scalars before `bbb`; no later block larger than `bbb`'s.** Forthon's `--omp` copy routines give every package the same common block
    `/ompcommonscalarcopy/`, sized by that package's threadprivate *scalars* (arrays are not affected). The extensions
@@ -157,13 +169,15 @@ copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/ode
 ## Known OpenMP-unsafe paths
 
 - `exmain` stops OpenMP runs with `isimpon` other than 0/2/6/7, `ismcnon>0`, `ishosor>0`, `ispsorave>0` or
-  `cfvisxneoq/v≠0` (`bbb/odesetup.m:7133-7178`). Behind it: the `isimpon=5` reduced-ion path (`mombal`/`fmombal`:
+  `cfvisxneoq/v≠0` (`bbb/odesetup.m:7134-7179`). Behind it: the `isimpon=5` reduced-ion path (`mombal`/`fmombal`:
   shared `Reduced_ion_*` arrays and SAVE locals) and the Monte Carlo neutral coupling write shared state in `pandf`.
 - The parallel RHS (`OMPPandf`, `OMPPandf_XPT`) calls `neudifpg`, the `ineudif = 2` routine, whatever `ineudif` is:
   `exmain` refuses `ineudif /= 2` with `OMPParallelPandf1 = 1` (T70, YOLO line).
 - Fixed on the YOLO line (T65; AIUE-69): full double null (`nxpt=2`) wrote the shared `com` `ghxpt/gvxpt/sxyxpt` on
   every call (now locals in `calc_plasma_momentum`); coupled wall sources (`iscpli/iscplo=1`) write
-  `iwalli/iwallo/fngysi/fngyso` in `wsmodi/wsmodo` (now `+threadprivate`, refreshed with the workers).
+  `iwalli/iwallo/fngysi/fngyso` in `wsmodi/wsmodo` (race removed: now `+threadprivate`). `wsmodi/wsmodo` also sum `ng`
+  over whole source segments, which a parallel-RHS chunk does not hold: `exmain` refuses `ncpli/ncplo /= 0` with
+  `OMPParallelPandf1 = 1`, and `OMPPandf1Rhs` refuses `ineudif /= 2` (an RHS called from Python).
 
 ## Verifying a change touches this correctly
 
