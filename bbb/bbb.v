@@ -704,8 +704,11 @@ ncplo(10)  integer  /10*0/   +input #coupling of outer source isor: k > 0 re-inj
                                      #albedo loss of outer source isor at outer source k,
                                      #-k that of INNER source isor at outer source k (times
                                      #cplsoro(k)); |k| <= nwsor, both with wall cells (T194)
-cplsori(10)  real   /10*0./  +input #coeff. giving coupling from inner isor to ncpli
-cplsoro(10)  real   /10*0./  +input #coeff. giving coupling from outer isor to ncpli
+cplsori(10)  real   /10*0./  +input #fraction of the coupled loss re-injected at inner
+                                     #source isor when isor is the target k of an ncpli;
+                                     #cplsori(isor) > 0 also flags isor's cells (iscpli) (T194)
+cplsoro(10)  real   /10*0./  +input #fraction re-injected at outer source isor as the
+                                     #target of an ncplo; > 0 also flags its cells (T194)
 iscpli(0:nx+1)      _integer +maybeinput #(=1) => ix pt involved in inner bndry coupling
 iscplo(0:nx+1)      _integer +maybeinput #(=1) => ix pt involved in outer bndry coupling
 fwsori(0:nx+1,10)    _real   +maybeinput #profile of inner wall source isor (missing igasi)
@@ -983,7 +986,10 @@ albedolb(ngspmx,nxptmx) _real /1./       +input #albedo at inner plate if ndatlb
 albedorb(ngspmx,nxptmx) _real /1./       +input #albedo at outer plate if ndatrb=0
 cfalbedo         real       /2./       +input #coef. for Tg Eq. due to albedo
 ndatlb(ngspmx,nxptmx)    _integer   /0/  +maybeinput #number of recycp data pts on inner plt
+                                         #(points: ndat points make ndat-1 intervals; 1 is
+                                         #refused, T193)
 ndatrb(ngspmx,nxptmx)    _integer   /0/  +maybeinput #number of recycp data pts on outer plt
+                                         #(points, as ndatlb; T193)
 ydatlb(ngspmx,50,nxptmx) _real [m]  /0./ +maybeinput #inner data pt location from sep.
 ydatrb(ngspmx,50,nxptmx) _real [m]  /0./ +maybeinput #outer data pt location from sep.
 rdatlb(ngspmx,50,nxptmx) _real      /0./ +maybeinput #inner recycp data for each ydatlb
@@ -3463,7 +3469,8 @@ resid(t:real,yl:real,yldot:real,cj:real,delta:real,ires:integer,rpar:real,ipar:i
 ueinit()                                         subroutine
 set_var_norm (job, neq, nvars, yl:real, norm_cons:real, \
               floor_cons:real, su:real)          subroutine
-  #  Set su column scale factor
+  #  Set su column scale factor (assumes every cell holds all nvars variables
+  #  in the order of norm_cons; ueinit calls set_var_norm_xy instead, T248)
   #   in    job          methods 0: su=1, 1: global, 2 and 3 (default):local
   #   in    neq          total number of equations
   #   in    nvars        total number of variables

@@ -10,13 +10,13 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
 
 ## How the window works
 
-- **Building the Jacobian.** `jac_calc` builds it column by column (`bbb/oderhs.m:1103-1234`): it perturbs one
-  variable of cell (xc, yc) by `dyl = del·(|y| + dylconst/suscal)` (`bbb/oderhs.m:1164`) and calls
+- **Building the Jacobian.** `jac_calc` builds it column by column (`bbb/oderhs.m:1124-1255`): it perturbs one
+  variable of cell (xc, yc) by `dyl = del·(|y| + dylconst/suscal)` (`bbb/oderhs.m:1185`) and calls
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
 - **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-251`) sets them (`bbb/pandf.m:67-77`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
-  (`bbb/bbb.v:1153-1155`).
-- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1156`), a column with `yc − yinc ≤ 0` uses
+  (`bbb/bbb.v:1159-1161`).
+- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1162`), a column with `yc − yinc ≤ 0` uses
   the **whole** ix range (`bbb/pandf.m:53-66`), because the integrated core-flux boundary condition couples every ix
   there.
 - **What can go wrong.** Any term whose stencil reaches beyond the window misses part of the coupling, and so does any

@@ -1010,6 +1010,7 @@ c------------------------------------------------------------------------
 
 *  -- local scalars --
       integer iy, ix, ifld, igsp, idat, jx
+      character*256 xerrmsg
 
 c...  Initialize plt recycling, albedo; may replace if ndatrlb,rb>0
       do jx = 1, nxpt  # loop over number of X-points
@@ -1038,6 +1039,17 @@ c...  Instead use data arrays on inner plt recycling coeff., albedo if ndatlb>0
         do igsp = 1, ngsp
           if (ndatlb(igsp,jx).gt.50 .or. ndatrb(igsp,jx).gt.50) then
             call xerrab ('*** Exceeding storage for ndatlb,rb (>50)*')
+          endif
+c...      one point makes no interval: before T193 it was read up to the
+c...      unset point (y = 0, R = 0); refuse it rather than drop the table
+          if (ndatlb(igsp,jx) == 1 .or. ndatrb(igsp,jx) == 1) then
+            write (xerrmsg,'(a,4(a,i0),a)')
+     .        'Error in subroutine recyprof: ',
+     .        'ndatlb = ', ndatlb(igsp,jx), ', ndatrb = ',
+     .        ndatrb(igsp,jx), ' for igsp = ', igsp, ', jx = ', jx,
+     .        ': a plate table needs 0 or at least 2 points (ndat counts'//
+     .        ' points; give the end point at the separatrix explicitly)'
+            call xerrab(trim(xerrmsg))
           endif
 c...      ndatlb/ndatrb count data POINTS (bbb.v, manual): ndat points make
 c...      ndat-1 intervals idat..idat+1; the loops ran to ndat and read the
