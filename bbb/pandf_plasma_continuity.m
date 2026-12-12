@@ -956,6 +956,8 @@ c...  Add friction part of Q_e here
              elseif (isgpye == 2) then    # Knoll expression
                t1 = -0.5*( vy(ix,iy  ,ifld)*gpey(ix,iy  ) +
      .                     vy(ix,iy-1,ifld)*gpey(ix,iy-1) )
+c ...          no ion part (t2 was left unset; limiter_tip_work: 0) (T437)
+               t2 = 0.
              endif
              seec(ix,iy) = seec(ix,iy) - fluxfacy*t1 * vol(ix,iy)
              seic(ix,iy) = seic(ix,iy) + fluxfacy*cfvgpy(ifld)*t2*
