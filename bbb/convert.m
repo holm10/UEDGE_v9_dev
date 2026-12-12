@@ -1094,8 +1094,10 @@ c.... cheaper than checking
          endif 
          
       if (is.lt.0 .or. ie.lt.0 .or. ie.gt.nx) goto 45
-c ... A closed core (ixpt1 = 0, ixpt2 = nx, a periodic seam): cells 0 and nx+1 are guard
-c ... cells, so the vertex average takes the four interior cells 1 and nx, each twice (T446)
+c ... A closed core (ixpt1 = 0, ixpt2 = nx, a periodic seam): on the closed row js cells 0
+c ... and nx+1 are T413's zero-gradient copies of cells 1 and nx, so that row takes cells 1
+c ... and nx, each twice; on the SOL row js+1 they are the plates' guard cells and keep
+c ... their plate values, as at every other plate vertex (T446)
       ixv0 = is
       ixv3 = ie+1
       if (is .eq. 0 .and. ie .eq. nx) then
@@ -1104,28 +1106,28 @@ c ... cells, so the vertex average takes the four interior cells 1 and nx, each 
       endif
 c ... Last test (ie.gt.nx) to fix parallel version with mpi - check
       phiv(is,js) = 0.125*( 
-     .              phi(ixv0,js)+phi(is+1,js)+phi(ixv0,js+1)+phi(is+1,js+1)+
-     .              phi(ie,js)+phi(ixv3,js)+phi(ie,js+1)+phi(ixv3,js+1) )
+     .              phi(ixv0,js)+phi(is+1,js)+phi(is,js+1)+phi(is+1,js+1)+
+     .              phi(ie,js)+phi(ixv3,js)+phi(ie,js+1)+phi(ie+1,js+1) )
       phiv(ie,js) = phiv(is,js)
       tiv(is,js) = 0.125*(
-     .              ti(ixv0,js)+ti(is+1,js)+ti(ixv0,js+1)+ti(is+1,js+1)+ 
-     .              ti(ie,js)+ti(ixv3,js)+ti(ie,js+1)+ti(ixv3,js+1) )
+     .              ti(ixv0,js)+ti(is+1,js)+ti(is,js+1)+ti(is+1,js+1)+ 
+     .              ti(ie,js)+ti(ixv3,js)+ti(ie,js+1)+ti(ie+1,js+1) )
       tiv(ie,js) = tiv(is,js)
       tev(is,js) = 0.125*(
-     .              te(ixv0,js)+te(is+1,js)+te(ixv0,js+1)+te(is+1,js+1)+ 
-     .              te(ie,js)+te(ixv3,js)+te(ie,js+1)+te(ixv3,js+1) )
+     .              te(ixv0,js)+te(is+1,js)+te(is,js+1)+te(is+1,js+1)+ 
+     .              te(ie,js)+te(ixv3,js)+te(ie,js+1)+te(ie+1,js+1) )
       tev(ie,js) = tev(is,js)
       prev(is,js) = 0.125*(
-     .              pre(ixv0,js)+pre(is+1,js)+pre(ixv0,js+1)+pre(is+1,js+1)+ 
-     .              pre(ie,js)+pre(ixv3,js)+pre(ie,js+1)+pre(ixv3,js+1) )
+     .              pre(ixv0,js)+pre(is+1,js)+pre(is,js+1)+pre(is+1,js+1)+ 
+     .              pre(ie,js)+pre(ixv3,js)+pre(ie,js+1)+pre(ie+1,js+1) )
       prev(ie,js) = prev(is,js)
       prtv(is,js) = prev(is,js)
 
       do 43 ifld = 1, nisp
       priv(is,js,ifld) = 0.125*(pri(ixv0,js  ,ifld) + pri(is+1,js  ,ifld) 
-     .                        + pri(ixv0,js+1,ifld) + pri(is+1,js+1,ifld)
+     .                        + pri(is,js+1,ifld) + pri(is+1,js+1,ifld)
      .                        + pri(ie,js  ,ifld) + pri(ixv3,js  ,ifld)
-     .                        + pri(ie,js+1,ifld) + pri(ixv3,js+1,ifld) )
+     .                        + pri(ie,js+1,ifld) + pri(ie+1,js+1,ifld) )
       priv(ie,js,ifld) = priv(is,js,ifld)
       if (zi(ifld).ne.0.) 
      .  prtv(is,js) = prtv(is,js) + priv(is,js,ifld)
@@ -1239,8 +1241,10 @@ c.. Now reset x-point values; mostly 8-pt ave
             endif
         endif 
           if (is.lt.0 .or. ie.lt.0 .or. ie.gt.nx) return
-c ... A closed core (ixpt1 = 0, ixpt2 = nx): the interior cells 1 and nx only, each twice; the velocity
-c ... takes the seam face nx for its guard face 0 and the plate face nx for face nx+1 (T446)
+c ... A closed core (ixpt1 = 0, ixpt2 = nx): on the closed row js cells 1 and nx, each twice (cells 0
+c ... and nx+1 are T413's copies of them); the SOL row js+1 keeps its plate guard cells 0 and nx+1. The
+c ... velocity takes the seam face nx for guard face 0 of row js and the plate face nx for face nx+1 of
+c ... row js+1 (T446)
           ixv0 = is
           ixv3 = ie+1
           ixu0 = is
@@ -1253,23 +1257,23 @@ c ... takes the seam face nx for its guard face 0 and the plate face nx for face
           endif
 c ... Last test (ie.gt.nx) to fix parallel version with mpi - check
           tev(is,js) = 0.125*(
-     .              te(ixv0,js)+te(is+1,js)+te(ixv0,js+1)+te(is+1,js+1)+ 
-     .              te(ie,js)+te(ixv3,js)+te(ie,js+1)+te(ixv3,js+1) )
+     .              te(ixv0,js)+te(is+1,js)+te(is,js+1)+te(is+1,js+1)+ 
+     .              te(ie,js)+te(ixv3,js)+te(ie,js+1)+te(ie+1,js+1) )
           tev(ie,js) = tev(is,js)
           tiv(is,js) = 0.125*(
-     .              ti(ixv0,js)+ti(is+1,js)+ti(ixv0,js+1)+ti(is+1,js+1)+ 
-     .              ti(ie,js)+ti(ixv3,js)+ti(ie,js+1)+ti(ixv3,js+1) )
+     .              ti(ixv0,js)+ti(is+1,js)+ti(is,js+1)+ti(is+1,js+1)+ 
+     .              ti(ie,js)+ti(ixv3,js)+ti(ie,js+1)+ti(ie+1,js+1) )
           tiv(ie,js) = tiv(is,js)
           phiv(is,js) = 0.125*( 
-     .              phi(ixv0,js)+phi(is+1,js)+phi(ixv0,js+1)+phi(is+1,js+1)+
-     .              phi(ie,js)+phi(ixv3,js)+phi(ie,js+1)+phi(ixv3,js+1) )
+     .              phi(ixv0,js)+phi(is+1,js)+phi(is,js+1)+phi(is+1,js+1)+
+     .              phi(ie,js)+phi(ixv3,js)+phi(ie,js+1)+phi(ie+1,js+1) )
           phiv(ie,js) = phiv(is,js)
          
           do ifld = 1, nisp
             niv(is,js,ifld) = 0.125*( ni(ixv0,js,ifld)+ni(is+1,js,ifld)+
-     .                                ni(ixv0,js+1,ifld)+ni(is+1,js+1,ifld)+ 
+     .                                ni(is,js+1,ifld)+ni(is+1,js+1,ifld)+ 
      .                                ni(ie,js,ifld)+ni(ixv3,js,ifld)+
-     .                                ni(ie,js+1,ifld)+ni(ixv3,js+1,ifld) )
+     .                                ni(ie,js+1,ifld)+ni(ie+1,js+1,ifld) )
             niv(ie,js,ifld) = niv(is,js,ifld)
             upv(is,js,ifld) = 0.25*( up(ixu0,js,ifld)+up(is,js+1,ifld)+
      .                               up(ie,js,ifld)+up(ixu3,js+1,ifld) )
@@ -1277,9 +1281,9 @@ c ... Last test (ie.gt.nx) to fix parallel version with mpi - check
 
           do igsp = 1, ngsp
             ngv(is,js,igsp) = 0.125*( ng(ixv0,js,igsp)+ng(is+1,js,igsp)+
-     .                                ng(ixv0,js+1,igsp)+ng(is+1,js+1,igsp)+ 
+     .                                ng(is,js+1,igsp)+ng(is+1,js+1,igsp)+ 
      .                                ng(ie,js,igsp)+ng(ixv3,js,igsp)+
-     .                                ng(ie,js+1,igsp)+ng(ixv3,js+1,igsp) )
+     .                                ng(ie,js+1,igsp)+ng(ie+1,js+1,igsp) )
             ngv(ie,js,igsp) = ngv(is,js,igsp)
           enddo
             
