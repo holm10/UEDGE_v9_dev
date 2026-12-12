@@ -64,8 +64,8 @@ CASES = [
                                               "allowed: 0 to 5"),
     ("limiter_d", "islbcn", None, 4, {}, "islbcn = 4 is not a valid option; allowed: 0, 1, 2, 3"),
     ("limiter_d", "islbcu", None, 7, {}, "islbcu = 7 is not a valid option; allowed: 0 to 6"),
-    ("limiter_d", "islbce", None, 3, {}, "islbce = 3" + ENERGY),
-    ("limiter_d", "islbci", None, 3, {}, "islbci = 3" + ENERGY),
+    ("limiter_d", "islbce", None, 3, {"islbcn": 2}, "islbce = 3" + ENERGY),  # the code's default islbcn (deck: 3, T413)
+    ("limiter_d", "islbci", None, 3, {"islbcn": 2}, "islbci = 3" + ENERGY),  # the code's default islbcn (deck: 3, T413)
     ("limiter_d", "islbci", None, 3, {"islbcn": 1}, "islbci = 3" + ENERGY),
     ("limiter_d", "islbce", None, 4, {"islbcn": 3}, "islbce = 4" + ENERGY),
     ("limiter_d", "islbci", None, -1, {"islbcn": 3}, "islbci = -1" + ENERGY),

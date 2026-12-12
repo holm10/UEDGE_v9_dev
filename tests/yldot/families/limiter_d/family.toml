@@ -14,7 +14,7 @@ neq = 1512
 
 [source]
 family = "d_only"  # this suite's family; its [source] records the original case
-input = "d_only's input.py with its grid lines replaced: bbb.mhdgeo = 2, bbb.gengrid = 0, com.islimon = 1, ngrid 1, nxleg 0, nxcore 8/8, nycore 4, nysol 6; com.ix_lim = 8, com.iy_lims = 5 after allocate() (gridue stores neither, T225)"
+input = "d_only's input.py with its grid lines replaced: bbb.mhdgeo = 2, bbb.gengrid = 0, com.islimon = 1, ngrid 1, nxleg 0, nxcore 8/8, nycore 4, nysol 6; com.ix_lim = 8, com.iy_lims = 5 after allocate() (gridue stores neither, T225); bbb.islbcn = 3 (tracker T413)"
 grid = "tools/make_limiter_family.py grid limiter_d --dthlim 0.01 (torangrd/torancomp, Torannulus defaults acore 0.5, rm0 2, edgewid 0.1, bpol0 0.2, btor0 2, ibpmodel 0)"
 grid_sha256 = "3458c632796a30286797aa8f60a5aa39875f816736dacd931198d8ba92b69ee3"
 state = "tools/make_limiter_family.py start limiter_d: UEDGE's restart = 0 profile, one exmain with ftol 1e50 (no Newton step)"
@@ -23,21 +23,21 @@ generator_commit = "b48222dd74cccafb38717f6033d0d7db44f6d9b6"  # the sources bui
 
 [reference_state]
 file = "reference_state.h5"
-origin = "UEDGE's restart = 0 profile (Te 2.2-40 eV, ni 3.1e18-2e19 m^-3, phi 40 V), not relaxed: the suite evaluates yldot at fixed states and no limiter time step converges (T249); owner, 2026-11-29 (T15). Re-saved after one exmain, a round-trip fixed point (AIUE-140)"
+origin = "UEDGE's restart = 0 profile (Te 2.2-40 eV, ni 3.1e18-2e19 m^-3, phi 40 V), not relaxed: the suite evaluates yldot at fixed states; owner, 2026-11-29 (T15). Before T413 no time step from it converged (T249, T395); the states were kept when the deck took islbcn = 3 (T413), which no saved value changes. Re-saved after one exmain, a round-trip fixed point (AIUE-140)"
 norm = "nksol max |sfscal*yldot| <= ftol"
 ftol = 1e-08
 fmax = 1.0000e+00
-fnrm_l2 = 1.3228e+01
+fnrm_l2 = 1.3276e+01
 converged = false  # information only, gates nothing; far from balance on purpose (owner, 2026-11-29, T15)
-build_commit = "b48222dd74cccafb38717f6033d0d7db44f6d9b6"
+build_commit = "b1d2e219202f2645b3c9c5ec0181d6c435becb79"  # T413's fix (the deck's islbcn = 3 at the next commit), make_base_state.py check
 build = "serial"
 uedge_ver = "8.1.2-beta.0"
 
 [perturbation]
-sigma = 0.05  # the smallest of 0.02/0.03/0.05 at which both up blocks pass (0.02: up[1] 5.25)
+sigma = 0.05  # the smallest of 0.02/0.03/0.05 at which both up blocks passed at T15 (0.02: up[1] 5.25); with T413's rows 0.03 would pass too (up[1] 12.8), the states are kept (no saved value moves)
 seed = 81015
 rule = "every (equation, species) block: RMS(raw yldot at base) / RMS(at reference) >= 10"
-min_block_ratio = 21.19  # over the blocks not accepted
+min_block_ratio = 21.18  # over the blocks not accepted (21.19 before T413; the accepted ratios unchanged to 4 digits)
 accepted_ratio = { "idxn[0]" = 1.269, "idxn[1]" = 1.031, "idxte" = 1.283, "idxti" = 1.005, "idxphi" = 3.851 }  # the owner's exceptions to the rule (--accept-ratio): the reference is far from balance (owner, 2026-11-29, T15 Q-B)
 floors = "te, ti >= temin*ev; tg >= tgmin*ev; ng >= 0.1*ngbackg(igsp); impurity ni >= 0.1*nzbackg(ifld)"
 near_floor_factor = 1.1
