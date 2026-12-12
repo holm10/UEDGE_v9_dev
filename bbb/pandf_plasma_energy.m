@@ -1114,18 +1114,8 @@ c                   Ion energy source from mol. drift heating
         end do
 
 
-*  -- Energy transfer to impurity neutrals at tg(,,igsp)
-      if (ngsp >= 2) then   # for now, specialized to igsp=2 only
-        do ifld = nhsp+1, nisp
-          do iy = j2omp, j5omp    # iys,iyf limits dont seem to work(?)
-            do ix = i2omp, i5omp
-              resei(ix,iy) =resei(ix,iy) -cftiimpg*1.5*ni(ix,iy,ifld)*
-     .                      (nucxi(ix,iy,ifld)+nueli(ix,iy,ifld))*
-     .                      (ti(ix,iy) - tg(ix,iy,2))*vol(ix,iy)
-            enddo
-          enddo
-        enddo
-      endif
+*  -- Energy transfer to impurity neutrals (cftiimpg): in seic and segc,
+*  -- engbalg (bbb/pandf_gas_energy.m); was added a second time here (T476)
 
 *  -- impurity radiation --
 

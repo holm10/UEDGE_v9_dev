@@ -18,6 +18,7 @@ c --------------------------------------------------------------------------
       real vt0,vt1,wallfac,lxtgc,dupdx,dupdy,fniy_recy,thetacc
       real vttn,vttp
       integer ifld,iixt,iy1, methgx, methgy, iy2, jx
+      integer jz, igz, ifld_fcs, ifld_lcs
       logical closed_face
       #Former Aux module variables
       integer ix,iy,igsp,iv,iv1,iv2,iv3,ix1,ix2,ix3,ix4,ix5,ix6
@@ -289,19 +290,30 @@ c...  Flux limit with flalftxt even though hcys have parallel FL built in
         enddo
       endif
 
-*  -- Energy transfer to impurity neutrals at tg(,,igsp)
-      if (ngsp >= 2) then   # for now, specialized to igsp=2 only
-        do ifld = nhsp+1, nisp
-          do iy = j2omp, j5omp    # iys,iyf limits dont seem to work(?)
-            do ix = i2omp, i5omp
-              #      possible bugs here? resei is replaced with seic
-	      #      since resei is not defined before this subroutine called
-	      #      more needs to be done here.. e.g. for segc
-              seic(ix,iy) =seic(ix,iy) -cftiimpg*1.5*ni(ix,iy,ifld)*
+*  -- Energy transfer between impurity ions and their own gas, by CX and
+*  -- elastic collisions (nucxi, nueli of the impurity charge states, set
+*  -- with the impurity gas in calc_volumetric_sources): the ions lose
+*  -- cftiimpg*1.5*ni*(nucxi+nueli)*(ti-tg(igz))*vol, the gas igz of the
+*  -- isotope gains it. Was added twice to the ions (here to seic and again
+*  -- to resei in calc_plasma_energy_residuals), not to the gas, and read
+*  -- tg(,,2) whatever the isotope's gas species (T476)
+      if (ngsp > nhgsp) then
+        ifld_lcs = nhsp
+        do jz = 1, size(nzsp)
+          if (nzsp(jz) .le. 0) exit
+          ifld_fcs = ifld_lcs + 1
+          ifld_lcs = ifld_fcs + nzsp(jz) - 1
+          igz = nhgsp + jz
+          if (igz .gt. ngsp) exit
+          do ifld = ifld_fcs, min(ifld_lcs, nisp)
+            do iy = j2omp, j5omp
+              do ix = i2omp, i5omp
+                t0 = cftiimpg*1.5*ni(ix,iy,ifld)*
      .                      (nucxi(ix,iy,ifld)+nueli(ix,iy,ifld))*
-     .                      (ti(ix,iy) - tg(ix,iy,2))*vol(ix,iy)
-              #..zml place holder for things remain to be done for segc
-	      #..    to include neutral-impurity ion collisions
+     .                      (ti(ix,iy) - tg(ix,iy,igz))*vol(ix,iy)
+                seic(ix,iy) = seic(ix,iy) - t0
+                segc(ix,iy,igz) = segc(ix,iy,igz) + t0
+              enddo
             enddo
           enddo
         enddo
