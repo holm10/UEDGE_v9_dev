@@ -133,6 +133,45 @@ c ...       impurity tables, if both are present.
 
 
 c-----------------------------------------------------------------------
+      subroutine chkaphtab
+
+c ... Stop when istabon selects hydrogenic rate tables that were never
+c ... read (T147). With newaph = 0 and no earlier aphread in the process
+c ... the table metadata is zero: delekpt = 0 gives je = int(0/0) in the
+c ... rate look-ups (an index of -2**63+1 on x86-64, wrong zero-table
+c ... rates on arm64). Called by ueinit after the reads.
+
+      implicit none
+
+      Use(Share)        # istabon, nhdf
+      Use(Rtdata)       # htnt
+      Use(Rtdegas)      # delekpt
+      Use(Multicharge)  # rtnsd
+
+      character*8 cist
+
+      write (cist,'(i0)') istabon
+      if ((istabon .eq. 1) .or. (istabon .eq. 2)) then
+         if (htnt .eq. 0) call xerrab('Error in subroutine ueinit: '//
+     .      'istabon='//trim(cist)//' needs the ADPAK/STRAHL rate '//
+     .      'tables, but none were read: set newaph=1')
+      elseif (((istabon .ge. 3) .and. (istabon .le. 6)) .or.
+     .        ((istabon .ge. 8) .and. (istabon .le. 15)) .or.
+     .        (istabon .eq. 17)) then
+         if (delekpt .eq. 0.) call xerrab('Error in subroutine ueinit: '//
+     .      'istabon='//trim(cist)//' needs the hydrogenic rate '//
+     .      'tables, but none were read: set newaph=1')
+      elseif (istabon .eq. 16) then
+         if (rtnsd .eq. 0) call xerrab('Error in subroutine ueinit: '//
+     .      'istabon=16 needs the b2frates hydrogen tables, but none '//
+     .      'were read: set newaph=1, nhdf and hdfilename')
+      endif
+
+      return
+      end
+
+
+c-----------------------------------------------------------------------
       subroutine crumpetread
 
 c ... Set up tables for hydrogenic molecular processes using a CRUMPET
