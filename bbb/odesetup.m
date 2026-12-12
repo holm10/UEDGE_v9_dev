@@ -45,6 +45,7 @@ c-----------------------------------------------------------------------
       Use(Ynorm)               # iscolnorm
       Use(Selec)               # xlinc,xrinc,yinc
       Use(Bcond)               # nwsor,igspsori,ispfbcvsix,iswobcvsix
+      Use(Rccoef)              # npltsor,igspsorlb,igspsorrb (T182)
       Use(Parallv)             # nxg,nyg
       Use(Jac_work_arrays)     # lwp,liwp
       Use(Indices_domain_dcg)  # isddcon
@@ -57,6 +58,7 @@ cc      Use(Rccoef)
 
 * --  local variables
       integer lda, lenk, ngspon, nispon, nuspon, ntgspon, ifld, isor, id
+      integer jx   # plate-source check (T182)
       character*60 runid
       character*256 xerrmsg   # the xerrab message (AIUE-239); a plain local, so per thread under OpenMP
       #Former Aux module variables
@@ -201,11 +203,21 @@ c ... Check that isupcore=2 is not being used
       enddo
 
 
-c ... Check that a gas source and albedo is not assigned to nonexistent gas sp
-      do isor = 1, nwsor
-         if (igspsori(isor).gt. ngsp .or. igspsoro(isor).gt.ngsp) then
-            call remark('*** igspsori,o refers to igsp > ngsp *** ')
-            call xerrab('Error in subroutine allocate: igspsori,o refers to igsp > ngsp')
+c ... Check that a gas source and albedo is not assigned to nonexistent gas sp:
+c ... walsor writes fngysi/fngyso/albedoi/albedoo(ix,igsp) with these
+c ... indices unchecked, so an index below 1 wrote before the array (T182;
+c ... the lower bound was not checked). Entries beyond nwsor are unused.
+c ... The plate sources' igspsorlb/igspsorrb are checked after gchange("Rccoef").
+      do isor = 1, min(nwsor, 10)
+         if (igspsori(isor) < 1 .or. igspsori(isor) > ngsp .or.
+     .       igspsoro(isor) < 1 .or. igspsoro(isor) > ngsp) then
+            write (xerrmsg,'(a,4(a,i0),a)')
+     .         'Error in subroutine allocate: ',
+     .         'wall source isor=', isor,
+     .         ' has igspsori=', igspsori(isor), ' igspsoro=',
+     .         igspsoro(isor), '; each must be in 1..ngsp (ngsp=', ngsp,
+     .         ')'
+            call xerrab(trim(xerrmsg))
          endif
       enddo
 
@@ -476,6 +488,22 @@ ccc         call gallot("Jacobian_part",0)
 cc      if(iscallrccoef==1)      call gallot("Rccoef",0)
 cc      call gallot("Rccoef",0)
       call gchange("Rccoef",0)
+c ... The plate sources' gas species (pltsor writes fngxslb/fngxsrb(iy,igsp,jx)
+c ... with them unchecked; T182). Entries beyond npltsor are unused.
+      do jx = 1, nxpt
+         do isor = 1, min(npltsor, 10)
+            if (igspsorlb(isor,jx) < 1 .or. igspsorlb(isor,jx) > ngsp .or.
+     .          igspsorrb(isor,jx) < 1 .or. igspsorrb(isor,jx) > ngsp) then
+               write (xerrmsg,'(a,5(a,i0),a)')
+     .            'Error in subroutine allocate: ',
+     .            'plate source isor=', isor, ' of region jx=', jx,
+     .            ' has igspsorlb=', igspsorlb(isor,jx), ' igspsorrb=',
+     .            igspsorrb(isor,jx), '; each must be in 1..ngsp (ngsp=',
+     .            ngsp, ')'
+               call xerrab(trim(xerrmsg))
+            endif
+         enddo
+      enddo
       call gchange("Outpwall",0) 
       call gchange("Timary",0)
       call gchange("Compla",0)
