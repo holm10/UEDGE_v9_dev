@@ -1610,8 +1610,12 @@ c ... the anomalous term sits at the corner too: four-cell mean of nm (T303)
                     ng2upyface = 0.25*( ng(ix,iy,2)+
      .                         ng(ix,iyp1,2)+ng(ix2,iy,2)+
      .                         ng(ix3,iyp1,2) )
+c ... atom-atom collisions with the atom density at the face (T450;
+c     was n1upyface, the ion density). The parentheses keep this sum from
+c     sharing kelhihg*n1upyface + kelhghg*ngupyface with the ishymol = 0
+c     branch: shared, -O3 hoists it and ishymol = 0 moves by round-off
                     lmfppar = vtn/(kelhihg*n1upyface +
-     .                     kelhghg*n1upyface + kelhmhg*ng2upyface)
+     .                (kelhghg*ngupyface + kelhmhg*ng2upyface))
                     lmfpperp = vtn/( vtn*sigcx*n1upyface + 
      .                     kelhihg*n1upyface +kelhghg*ngupyface +
      .                     kelhmhg*ng2upyface )
