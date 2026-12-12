@@ -4701,7 +4701,8 @@ ccc islbcn=1:
      .                                    +ni(ix_lim,iy,ifld))/
      .                                                      n0(ifld)
                 elseif (islbcn .eq. 2) then
-ccc islbcn=2:
+ccc islbcn=2: refused by chkbcsel since T431 (an index-2 constraint that
+ccc cannot take a time step); kept for reference
                   yldot(iv) = nurlxs * (-fnix(ix_lim-1,iy,ifld)
      .                                   +fnix(ix_lim+1,iy,ifld))/
      .                             (sx(ix_lim-1,iy)*n0(ifld)*vpnorm)
