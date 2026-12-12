@@ -41,10 +41,10 @@ perturbed cell.
 
 1. **`isnonog = 1`: neutral heat-conductivity 4-point average in `feixy` (ti two cells right).** The `ti` residual at
    dix +2 (diy −1..+1) responds to `ni` (ion and inertial-atom slots) and `ti` at the perturbed cell. Where:
-   `bbb/pandf_plasma_energy.m:492-493`, `cftiexclg*cfneut*cfneutsor_ei*0.25*(hcyn(ix,iy)+hcyn(ix,iy1)+hcyn(ix2,iy)+hcyn(ix4,iy1))`:
+   `bbb/pandf_plasma_energy.m:494-495`, `cftiexclg*cfneut*cfneutsor_ei*0.25*(hcyn(ix,iy)+hcyn(ix,iy1)+hcyn(ix2,iy)+hcyn(ix4,iy1))`:
    the `hcyn(ix4,iy1)` corner reaches ix − 1, so `feix(ix)` depends on ix − 1 and `resei(ix+1)`
-   (`bbb/pandf_plasma_energy.m:1053-1055`) on a cell one beyond `xrinc`; the code says so
-   (`bbb/pandf_plasma_energy.m:474-475`). Active with `com.isnonog = 1` and `cfneutsor_ei`, `cftiexclg` nonzero.
+   (`bbb/pandf_plasma_energy.m:1150-1152`) on a cell one beyond `xrinc`; the code says so
+   (`bbb/pandf_plasma_energy.m:476-477`). Active with `com.isnonog = 1` and `cfneutsor_ei`, `cftiexclg` nonzero.
    Largest score at δ = 1e-6: d_only, d_mols, d_c 15 (all in the band); large_dd2c 87; dnull_imp2 5.5e3 (136 above
    M_loc); imp7 2.4e3 (41). Every entry above M_loc in the owner families has this signature (AIUE-101); ortho and
    slab_phi (`isnonog = 0`) show none. Investigated (AIUE-100 D2: probe chain `feixy` → `feix` → `resei`; with
@@ -126,7 +126,7 @@ perturbed cell.
 
 8. **Drift heating of the neutrals on `isnonog = 1` (bug T191).** The `tg[1]` rows, and with molecules also `ti[1]`,
    respond to a column two cells to the left (dix +2, one cell beyond `xrinc`). Where: the cell speeds
-   `bbb/pandf_plasma_energy.m:732-733` (`vycc`, `v2cc`, in `seik` and `seak`, `bbb/pandf_plasma_energy.m:767`) and
+   `bbb/pandf_plasma_energy.m:753-754` (`vycc`, `v2cc`, in `seik` and `seak`, `bbb/pandf_plasma_energy.m:788`) and
    `bbb/pandf_gas_energy.m:442-452` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
    one cell more (read from the code; the switch responses below are measured). Active with `cfnidhgy`, `cfnidhg2`
    (and, with molecules, `cfnidhdis`, `cfnidhmol`) nonzero, all 0 by default. Default patterns: d_mols_tg 12 entries,

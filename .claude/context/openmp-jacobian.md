@@ -50,7 +50,7 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   below (d3dHsm, 4 threads: 6 of 16 processes wrong before, 0 of 16 after).
 - **R1 (T53, done in T415):** the inertial-neutral loop that sets `hcxn`/`hcyn` runs to `i6pomp`, since `feixy` reads
   `hcyn(ixp1)`; the two lines in it that add to `hcxi`/`hcyi` stay within `i6omp`, as nothing resets those one cell
-  further (`bbb/pandf_plasma_energy.m:1531`). In serial code `i6pomp = i6omp` (`bbb/pandf.m:229-230`), so it
+  further (`bbb/pandf_plasma_energy.m:1628`). In serial code `i6pomp = i6omp` (`bbb/pandf.m:229-230`), so it
   changes nothing there. At a cut `ixp1(xe,iy)` is not `xe+1`, so it does not cure `feixy` there.
 - Jacobian: `jac_calc_omp` / `OMPJacBuilder` (`ppp/omp_parallel.F90:566`, `ppp/omp_parallel.F90:730`) — each thread builds columns with its own copy of
   module state; `Selec` ranges are `copyin`'d (`ppp/omp_parallel.F90:734`, `ppp/omp_parallel.F90:792`).
