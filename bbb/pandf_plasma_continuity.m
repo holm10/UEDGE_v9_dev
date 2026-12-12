@@ -436,6 +436,12 @@ c              +n_(z+1)[ne K^r_(z+1)+ng K^cx_(z+1)]  # cx/r gain to z from z+1
 
                   jg = nhgsp
                   ifld_lcs = nhsp
+c                 the hydrogen gas's CX source with the impurity ions sums over
+c                 every isotope and charge state below: start it here. It was
+c                 assigned (=) in the impurity-gas branch, which dropped the
+c                 earlier isotopes, and never reset without impurity gas, where
+c                 the charge-state loop's -= grew with every RHS call (T476)
+                  psorcxg(ix,iy,1) = 0.
                   do jz = 1, ngspmx-1           # for all impurity isotopes
                      if (nzsp(jz)==0) break
                      ifld_fcs = ifld_lcs + 1
@@ -477,7 +483,7 @@ c              +n_(z+1)[ne K^r_(z+1)+ng K^cx_(z+1)]  # cx/r gain to z from z+1
      .                           ng(ix,iy,jg)*ni(ix,iy,1)*vol(ix,iy)*
      .                                                        kcxrzig
                          psorcxg(ix,iy,jg) = pscx0
-                         psorcxg(ix,iy,1) = -pscx0
+                         psorcxg(ix,iy,1) = psorcxg(ix,iy,1) - pscx0
                          psorrg(ix,iy,jg) = nevol*(ni(ix,iy,ifld_fcs)-
      .                                                   niz_floor)*krecz
                          psorxr(ix,iy,ifld_fcs)= -psorrg(ix,iy,jg) - pscx0 
