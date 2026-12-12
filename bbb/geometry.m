@@ -898,6 +898,8 @@ c ... Jump to here for domain decomposition
             call s2fill (nx+2, ny+2, 0., fymxv(0:nx+1,0:ny+1,iu), 1, nx+2)
             call s2fill (nx+2, ny+2, 0., fypxv(0:nx+1,0:ny+1,iu), 1, nx+2)
          enddo
+c ... Stop before nonorthg's limiter stencils if ix_lim leaves them outside the mesh (T438)
+      call chklimidx
       if (isnonog .ge. 1) then
          call nonorthg   # Sets dist btwn interp pts as dxnog, dynog
                          # Also sets nonorth stencils:fx0,fxm,fy0,fym etc

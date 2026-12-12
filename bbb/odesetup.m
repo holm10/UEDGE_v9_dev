@@ -1234,6 +1234,8 @@ c...  Calculate parallel connection length along B
 c ... Stop if idalg would flag limiter tg rows: limiter_patch has no tg
 c ... boundary condition, so those rows would have no equation. After
 c ... nphygeo, which sets ix_lim for a generated flux grid (setlimindex)
+c ... and if the limiter pair's stencil leaves the mesh (T438)
+      call chklimidx
       if (islimon .ne. 0) then
          do igsp = 1, ngsp
             do iy = 1, ny
@@ -2134,6 +2136,46 @@ c ... the plates (isph_sput) need isimpon 4..7 and so always have it.
      .            ' (syld96 data) ***')
             endif
          enddo
+      endif
+      return
+      end
+
+c----------------------------------------------------------------------c
+
+      subroutine chklimidx
+
+c ... Stop if the limiter pair's stencil leaves the mesh (T438): with
+c ... islimon on, limiter_patch, convsr_aux2 and nonorthg read the cells
+c ... ix_lim-2 .. ix_lim+2 (ix_lim-3 .. ix_lim+3 in nonorthg with
+c ... redopltvtag = 1) with no bounds test, and the arrays run 0:nx+1:
+c ... ix_lim = 1 or nx read outside them (NaN, or a segfault). The pair
+c ... must also not touch a plate cell: ix_lim = nx-1 (pair nx-1, nx),
+c ... the mirror of ix_lim = 1, leaves the atoms' iy = 0 row of cell nx
+c ... with no equation (Jacobian row = 0; cause not traced, W2 T438).
+c ... Called by nphygeo before nonorthg (ix_lim is final there,
+c ... setlimindex for a generated grid) and by ueinit (a deck may change
+c ... ix_lim later). nx is the local nx: with MPI domains this tests
+c ... each domain.
+
+      implicit none
+      Use(Dim)      # nx
+      Use(Share)    # islimon,ix_lim
+      Use(Noggeo)   # redopltvtag
+      integer lo, hi
+      character*256 xerrmsg
+
+      if (islimon .eq. 0) return
+      lo = 2
+      hi = nx - 2
+      if (redopltvtag .eq. 1) lo = 3
+      if (ix_lim .lt. lo .or. ix_lim .gt. hi) then
+         write (xerrmsg,'(a,4(i0,a))')
+     .     'Error in subroutine chklimidx: islimon with ix_lim = ',
+     .     ix_lim, ' (nx = ', nx, ') is not supported: the'//
+     .     ' limiter pair needs ', lo, ' <= ix_lim <= ', hi,
+     .     ' (its stencil reads ix_lim-2..ix_lim+2, -3 with'//
+     .     ' redopltvtag = 1, and must not touch a plate cell)'
+         call xerrab(trim(xerrmsg))
       endif
       return
       end
