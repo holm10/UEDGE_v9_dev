@@ -19,7 +19,9 @@ Intro text.
 
 | T | title | YOLO status | commit | guarded state when taken | findings |
 |---|---|---|---|---|---|
-| T12 | Minimal layout | todo | def5678 | open | - |
+| T12 | Minimal layout | partial | def5678 | open | - |
+| T13 | Todo with a finding | todo | - | open | findings/T13.md |
+| T14 | Todo without a finding | todo | - | open | - |
 EOF
 printf '# T9 finding\nSummary: fixed the demo.\nChecked: compiled\n' > "$B/findings/T9.md"
 P=0; F=0
@@ -33,9 +35,13 @@ printf '%s' "$($Y T9 --tracker "$W")" | grep -q "class: code defect   wave: T468
 printf '%s' "$($Y T9 --tracker "$W")" | grep -q "reason / note: real-layout-note"; ok $? 0 "T9 prints the reason / note"
 printf '%s' "$($Y T9 --tracker "$W")" | grep -q "guarded state when taken: open"; ok $? 0 "T9 guarded state is its own column"
 printf '%s' "$($Y T9 --tracker "$W")" | grep -q "ports-row-note"; [ $? -ne 0 ]; ok $? 0 "T9 not taken from the Ports table"
-printf '%s' "$($Y T12 --tracker "$W")" | grep -q "YOLO status: todo   commit: def5678   guarded state when taken: open"; ok $? 0 "T12 minimal layout"
+printf '%s' "$($Y T12 --tracker "$W")" | grep -q "YOLO status: partial   commit: def5678   guarded state when taken: open"; ok $? 0 "T12 minimal layout"
 [ -z "$($Y '#206' --tracker "$W")" ]; ok $? 0 "a Ports row (#206) is never matched"
-out="$($Y T10 --tracker "$W")"; printf '%s' "$out" | grep -q "YOLO status: skip" && ! printf '%s' "$out" | grep -q "findings/T10.md"; ok $? 0 "T10 row without a findings file"
+[ -z "$($Y T10 --tracker "$W")" ]; ok $? 0 "T10 skip row without a findings file prints nothing"
+out="$($Y T10 --all --tracker "$W")"; printf '%s' "$out" | grep -q "YOLO status: skip" && ! printf '%s' "$out" | grep -q "findings/T10.md"; ok $? 0 "T10 --all prints the row without a findings file"
+[ -z "$($Y T14 --tracker "$W")" ]; ok $? 0 "T14 todo row without a findings file prints nothing"
+printf '# T13 finding\nSummary: researched only.\n' > "$B/findings/T13.md"
+printf '%s' "$($Y T13 --tracker "$W")" | grep -q "findings/T13.md"; ok $? 0 "T13 todo row with a findings file prints"
 [ -z "$($Y T11 --tracker "$W")" ]; ok $? 0 "T11 absent row prints nothing"
 [ -z "$($Y T9 --tracker "$W/none")" ]; ok $? 0 "absent tracker prints nothing"
 rm -f "$B/status.md"; [ -z "$($Y T9 --tracker "$W")" ]; ok $? 0 "absent status.md prints nothing"

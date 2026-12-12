@@ -25,11 +25,13 @@ same key; an argument with other words is a task description), for each one:
    (`ticket-page` skill).
 2b. **The YOLO line's finding** (tracker epic T455, F11b), for a ticket: run `uv run .claude/skills/prime/yolo_finding.py
    T<N>`. It looks T<N> up in `docs/T455-create-a-yolo-branch/yolo/status.md` of the tracker checkout (the sibling of
-   `uedge-wt/` that `.claude/tracker.toml` names) and, when the row exists, prints the label "YOLO finding, not
+   `uedge-wt/` that `.claude/tracker.toml` names) and, when the row shows YOLO work (a status other than `todo` or
+   `skip`, or a `findings/T<N>.md`), prints the label "YOLO finding, not
    verified by the guarded suite", the YOLO status, the commit, the class, wave and reason/note (columns found by name) and the first lines of
    `findings/T<N>.md`. Report it
    under Task context as input for the plan (what was tried, how it was checked, the traps it names), never as
-   evidence: the guarded suite has not run on it. An absent file, row or checkout prints nothing: say nothing.
+   evidence: the guarded suite has not run on it. An absent file, row or checkout, or a row without YOLO work, prints
+   nothing: say nothing.
    Self-test: `.claude/skills/prime/yolo_selftest.sh`.
 3. **An epic** (`issueType` Epic) has no record: its documents sit one level up, in `docs/T<N>-*/`. Read `epic.md`
    there (the approved PRD from `create-prd`; its body is the source of truth, not the issue body, which may still be

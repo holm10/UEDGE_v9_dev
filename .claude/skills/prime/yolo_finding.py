@@ -12,7 +12,7 @@ Looks up T<N> in `docs/T455-create-a-yolo-branch/yolo/status.md` of the tracker 
 the columns are found by name in the nearest header row above the ticket's row (real header: `T | title | class | wave |
 order | YOLO status | commit | guarded state when taken | findings | reason / note`; the epic's minimal layout
 `T | title | YOLO status | commit | guarded state when taken | findings` works too; a missing column prints `-` or is
-left out). Only rows whose first cell is `T<N>` match (the Ports table's `#<PR>` rows never do). When the row exists,
+left out). A `todo` or `skip` row without `findings/T<N>.md` prints nothing (`--all` prints it). Only rows whose first cell is `T<N>` match (the Ports table's `#<PR>` rows never do). When the row exists,
 prints the label, the status, the commit, the class, wave and reason/note and the first lines of `findings/T<N>.md`; when the file, the row or the
 checkout is absent, prints nothing. Always exits 0 (it feeds `prime` and `plan-feature`; it never blocks them).
 A YOLO finding is an input for the plan, never evidence: the guarded suite has not verified it.
@@ -91,6 +91,7 @@ def main():
     ap.add_argument("key", help="ticket key T<N> (t<N>, #<N> and a bare number are the same)")
     ap.add_argument("--tracker", help="the tracker checkout (default: derived from .claude/tracker.toml)")
     ap.add_argument("--lines", type=int, default=12, help="lines of the findings file to print")
+    ap.add_argument("--all", action="store_true", help="print a `todo` or `skip` row without a findings file too")
     a = ap.parse_args()
     key = "T" + re.sub(r"^[Tt#]", "", a.key.strip())
     tracker = a.tracker or default_tracker()
@@ -108,6 +109,11 @@ def main():
     klass = column(header, cells, "class")
     wave = column(header, cells, "wave")
     reason = column(header, cells, "reason")
+    findings = os.path.join(base, "findings", f"{key}.md")
+    # A row the YOLO line has not worked on (`todo` or `skip`, no findings file) is no finding: print nothing, so a
+    # guarded prime or plan sees the block only when there is YOLO work behind it (T459 follow-up, owner 2026-12-11).
+    if not a.all and status.strip().lower() in ("", "todo", "skip") and not os.path.isfile(findings):
+        return 0
     print(f"{LABEL}")
     print(f"  {key}: {title}")
     print(f"  YOLO status: {status or '-'}   commit: {commit or '-'}   guarded state when taken: {guarded or '-'}")
@@ -116,7 +122,7 @@ def main():
     if reason:
         print(f"  reason / note: {reason}")
     try:
-        with open(os.path.join(base, "findings", f"{key}.md")) as f:
+        with open(findings) as f:
             head = [ln.rstrip() for ln in f.read().splitlines()[:max(a.lines, 0)]]
         print(f"  findings/{key}.md (first {len(head)} lines):")
         for ln in head:
