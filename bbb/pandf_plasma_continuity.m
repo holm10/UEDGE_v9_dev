@@ -1053,12 +1053,14 @@ c ... Nested: Fortran need not short-circuit .and., and zi(2) is absent when nis
      .           cfneut * cfneutsor_ni * cnsor * psori(ix,iy,ifld) -
      .           nuvl(ix,iy,ifld)*vol(ix,iy)*ni(ix,iy,ifld) +
      .           voljcsor(ix,iy)/qe
-           endif
+c ... The MC-neutral source only where the row has an ni equation (T481, I3:
+c ... it was added outside the isnionxy test, into a stale resco)
 c           if (ifld .ne. iigsp) then
 	       if(zi(ifld) .ne. 0) then # IJ 2016 skip if neutral zi(ifld)=0
               resco(ix,iy,ifld) = resco(ix,iy,ifld) + cmneut * uesor_ni(ix,iy,ifld)
            else # IJ 2016 zi==0, assume neutral->ifld and ion->ifld-1
               resco(ix,iy,ifld) = resco(ix,iy,ifld) - cmneut * uesor_ni(ix,iy,ifld-1)
+           endif
            endif
           end do
         end do

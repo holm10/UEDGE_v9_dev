@@ -21,7 +21,7 @@ exists before proposing something new.
 
 | Equation | Switch (`bbb/bbb.v`) | Default | Transport / sources | Residual |
 |---|---|---|---|---|
-| Ion continuity | `isnion` `bbb/bbb.v:248` | on | `calc_plasma_transport` `bbb/pandf_plasma_continuity.m:1097`, `calc_volumetric_sources` `bbb/pandf_plasma_continuity.m:143` | `calc_plasma_particle_residuals` `bbb/pandf_plasma_continuity.m:1024` |
+| Ion continuity | `isnion` `bbb/bbb.v:248` | on | `calc_plasma_transport` `bbb/pandf_plasma_continuity.m:1099`, `calc_volumetric_sources` `bbb/pandf_plasma_continuity.m:143` | `calc_plasma_particle_residuals` `bbb/pandf_plasma_continuity.m:1024` |
 | Parallel ion momentum | `isupon` `bbb/bbb.v:249` | on | `calc_plasma_momentum` `bbb/pandf_plasma_momentum.m:155`, `calc_friction` `bbb/pandf_plasma_momentum.m:587`, `calc_plasma_viscosities` `bbb/pandf_plasma_momentum.m:1527` | `calc_plasma_momentum_residuals` `bbb/pandf_plasma_momentum.m:386` |
 | Electron energy | `isteon` `bbb/bbb.v:253` | on | `calc_plasma_energy` `bbb/pandf_plasma_energy.m:7`, `calc_plasma_heatconductivities` `bbb/pandf_plasma_energy.m:1360` (YOLO line: the radial v·∇p_e work in `calc_srcmod` takes each radial face's own `vey`, T435, moves defaults; `jhswitch = 1`'s limiter is `(tebg·ev/te)**iteb`, T436; `isgpye = 2` sets `t2 = 0`, T437; feex/feix are recomputed whatever `isteon`/`istion`, T137) | `calc_plasma_energy_residuals` `bbb/pandf_plasma_energy.m:1083` |
 | Ion energy | `istion` `bbb/bbb.v:254` | on | as electron energy, plus `calc_plasma_equipartition` `bbb/pandf_plasma_energy.m:1677` | `calc_plasma_energy_residuals` |
