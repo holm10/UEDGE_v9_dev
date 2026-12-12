@@ -2581,10 +2581,7 @@ c ...  First case is the default geometry=snull
                      ixp1(ix,iy) = ix+1
                      if (ixcut3 .eq. ixcut2+1) ixp1(ix,iy) = ixcut4+1
                   elseif ((iy .le. iycut3) .and. (ix .eq. ixcut3)) then
-                     ixm1(ix,iy) = ix-1
-                     if ((ixcut3 .eq. ixcut2+1) .and. (iy.le.iycut2)) then
-                        ixm1(ix,iy) = ixcut1
-                     endif
+                     ixm1(ix,iy) = ix-1   # adjacent cuts, iy<=iycut2: branch ixcut2+1 above (T298)
                      ixp1(ix,iy) = ixcut4+1
                   elseif ((iy .le. iycut3) .and. (ix .eq. ixcut3+1)) then
                      ixm1(ix,iy) = ixcut4
@@ -2876,6 +2873,38 @@ c...  never end).
             endif
          enddo
       enddo
+
+c...  Refuse a snowflake grid whose neighbour graph is not symmetric (T298):
+c...  ixp1(ix,iy) = j /= ix needs ixm1(j,iy) = ix, and ixm1(ix,iy) = j /= ix
+c...  needs ixp1(j,iy) = ix (plate guard cells point to themselves and are
+c...  skipped). The snowflake blocks above wire adjacent cuts (ixcut2 =
+c...  ixcut1+1, ixcut4 = ixcut3+1) for one radial order of the two
+c...  separatrices only; an INGRID SF135 or SF165 grid with adjacent cuts in
+c...  the other order (T238 gE135_adj, gE165_adj) gets one-way links at four
+c...  cells. The indices are inside 0:nx+1 (checked above).
+      if ((ndomain==1 .or. isddcon==2 .or. isglobal==1) .and.
+     .    geometry(1:9)=="snowflake") then
+         do iy = 0, ny+1
+            do ix = 0, nx+1
+               if ((ixp1(ix,iy) /= ix .and. ixm1(ixp1(ix,iy),iy) /= ix)
+     .             .or. (ixm1(ix,iy) /= ix .and.
+     .                   ixp1(ixm1(ix,iy),iy) /= ix)) then
+                  write (xerrmsg,'(a,a,a,a,6(a,i0),a)')
+     .               'Error in subroutine set_indirect_address: ',
+     .               'the neighbour graph of geometry ', trim(geometry),
+     .               ' is not symmetric', ' at ix=', ix, ' iy=', iy,
+     .               ' (ixp1=', ixp1(ix,iy), ' whose ixm1=',
+     .               ixm1(ixp1(ix,iy),iy), '; ixm1=', ixm1(ix,iy),
+     .               ' whose ixp1=', ixp1(ixm1(ix,iy),iy),
+     .               '): the cut order of this grid (ixpt1, ixpt2,'//
+     .               ' iysptrx1, iysptrx2) does not fit the wiring of'//
+     .               ' this geometry (adjacent cuts in the other'//
+     .               ' radial order?)'
+                  call xerrab(trim(xerrmsg))
+               endif
+            enddo
+         enddo
+      endif
 
       return
       end  # end of subroutine set_indirect_address
