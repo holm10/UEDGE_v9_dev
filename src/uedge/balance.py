@@ -160,10 +160,13 @@ class UeBalance():
                     up[:,:,0] + up[bbb.ixm1,self.yy,0]
                 )**2*bbb.ng[:,:,0]*bbb.nucx[:,:,0]*com.vol
                     
-        if ((bbb.ishymol == 0) or (ig != 1)):
-            self.iion -= bbb.cnsor*bbb.qe*bbb.psorg
-            self.irecomb -= bbb.cnsor*bbb.qe*bbb.psorrg
-            self.icxgas -= bbb.qe*bbb.psorcxg
+        # Per gas species, skipping the molecules (Python index 1) when ishymol = 1, as engbal in
+        # bbb/oderhs.m does (igsp .ne. 2)
+        for ig in range(com.ngsp):
+            if (bbb.ishymol == 0) or (ig != 1):
+                self.iion[:,:,ig] -= bbb.cnsor*bbb.qe*bbb.psorg[:,:,ig]
+                self.irecomb[:,:,ig] -= bbb.cnsor*bbb.qe*bbb.psorrg[:,:,ig]
+                self.icxgas[:,:,ig] -= bbb.qe*bbb.psorcxg[:,:,ig]
         self.pradrc += bbb.cnsor*bbb.erlrc
         self.pradiz += (bbb.eeli - bbb.ebind*bbb.ev) * bbb.psor[:,:,0]
         self.pbinde += bbb.ebind*bbb.ev*bbb.psor[:,:,0]
@@ -174,7 +177,7 @@ class UeBalance():
             bbb.ceisor*bbb.eion*bbb.ev*bbb.psordis[:,:,1] \
             - bbb.ccoldsor*bbb.ng[:,:,0]*( \
                 1.5*bbb.ti - bbb.eion*bbb.ev \
-            )*bbb.nucx[ix,iy,0]*com.vol) + bbb.ismolcrm*( \
+            )*bbb.nucx[:,:,0]*com.vol) + bbb.ismolcrm*( \
                 bbb.ceisor*bbb.cmesore*(  \
                     bbb.emolia[:,:,0] + bbb.emolia[:,:,1]
                 ) - bbb.ccoldsor*bbb.ng[:,:,0]*(
