@@ -28,7 +28,8 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
   - `tg` (T229, YOLO line; the refusal in `ueinit` is gone): on closed field lines the pair follows `islbcg` (0: both
     cells the mean of the outer neighbours; else `ix_lim` the mean, `ix_lim+1` a copy); on the SOL faces `ix_lim` takes
     `istgrb` and `ix_lim+1` `istglb`, forms 0, 1 and 5 only (`chkbcsel` refuses 2-4 with `islimon`). limiter_d with
-    `istgon = 1` assembles no empty row but its first step fails (ILUT zero row at small dtreal, as T419's).
+    `istgon = 1` is accepted but takes no first step: forms 0 and 1 end iterm 4 at dtreal 1e-8, and with
+    `islbci = islbce = 3` the outer-wall row `tg(1, ny+1)` falls onto `convert`'s `tgmin` floor (zero row, ILUT ierr -5).
   - Still empty: the SOL `ng` rows at `iy < ny` of a gas species `igsp > nhgsp`, unless `isimpon` is 4..7 with
     `nzspt ≥ 1` (T225 plan review).
   - Tested by the yldot family `limiter_d` (T15): d_only's deck on the circular annulus (`mhdgeo = 2`) read from
@@ -71,8 +72,10 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
     `isflxvar = 0` and `isrscalf = 1`), minus its own time term as `islbcn = 3`'s; the `ix_lim+1` rows are value 2's
     copies. They read plasma quantities and `ylodt`, never the solution vector `yl`. `jhswitch = 1`'s Joule heating
     through the tip face is kept. They need `islbcn = 3` (Values outside an option list, below). `islbcg = 3` (T419, YOLO line) is the
-    same merged-pair balance for a diffusive gas (`resng`, time term, ix_lim+1 copy; needs `islbcn = 3`); its first step
-    on a diffusive-gas limiter_d variant stops in ILUT (two empty Jacobian rows, T419 findings).
+    same merged-pair balance for a diffusive gas (`resng`, time term, ix_lim+1 copy, the tip add-back weighted as `resng`
+    weights `fngy` for each `ineudif`; needs `islbcn = 3`). On a diffusive-gas limiter_d variant it steps with
+    `islbci = islbce = 3`; with `islbci = 2` the ti pair falls onto `convert`'s `temin` floor in the first Newton
+    iteration, whose zero derivative empties Jacobian rows (ILUT ierr -5; T419 findings).
 - Each option writes the guard row of `yldot`, as `nurlx*·(target − value)/norm` or as a flux balance.
 - In a Jacobian evaluation a wall row is built only when the window reaches it: `j3`/`isextr*`, `j7`, and
   `xcnearlb`/`xcnearrb`/`openbox`.
