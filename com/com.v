@@ -247,7 +247,7 @@ nxcore(30,2)	integer	/0, 59*4/	+regrid +gridgen
 nxomit		integer /0/ +gridgen
    # number of x-cells to omit from ix=0; if <0, omit from ix=nx for fluid eqns
    # done typically for isfixlb=1,2 cases with reflection b.c. at left boundary
-nxxpt +gridgen
+nxxpt		integer /0/ +gridgen
    # number of extra poloidal cells at x-point (per quadrant)
 nyomitmx	integer /0/ +gridgen
    # number of y-cells to omit from iy=ny; used to do core only for fluid eqns

@@ -176,7 +176,7 @@ ineudif   integer  /2/  +input
 		        #=3 gas sub. neudifl use log_ng, tg for gas vel
 		       #otherwise, old case has ug=ui (strong cx coupling)
 thetar    real    /0./  +input #rotate (R,Z) coordinates by angle theta (degrees)
-isbcwdt   integer /0/   +solver #include dtreal in B.C. if isbcwdt=1
+isbcwdt   integer /0/   +solver +input #include dtreal in B.C. if isbcwdt=1
                                         #=0 (AIUE-254 D1): add_timestep skips the time term -(yl-ylodt)/dtuse and
                                         #the (1-fdt*xy) factor on every algebraic row (iseqalg=1: guard cells,
                                         #internal BC rows such as cuts, limiter, symmetry, and every phi row), and
@@ -1071,7 +1071,7 @@ feiyexto(0:nx+1)                _real [J/s]+maybeinput #outer wall external ener
 
 ***** Fixsrc:
 #Variables for including a fix-source at (xxsrc,yysrc) with int.=a*
-ifixsrc     integer         /0/        #=1 turns on fixed Gaussian source
+ifixsrc     integer         /0/        +input #=1 turns on fixed Gaussian source
 ifixpsor    integer         /0/        #=1 freezes part. source to initial val.
 xxsrc       real            /3./
 yysrc       real            /0.2/
@@ -1143,10 +1143,10 @@ j6omp       integer +threadprivate
 j6pomp      integer +threadprivate
 j7omp       integer +threadprivate
 j8omp       integer +threadprivate
-xlinc       integer /2/ +threadprivate
-xrinc       integer /1/ +threadprivate
-yinc        integer /2/ +threadprivate
-isjaccorall integer /1/ #if=1 uses all ix cells for iy=0 Jac
+xlinc       integer /2/ +threadprivate +input +solver #Jacobian window: pandf(xc,yc) evaluates ix from xc-xlinc
+xrinc       integer /1/ +threadprivate +input +solver #Jacobian window: ... to xc+xrinc
+yinc        integer /2/ +threadprivate +input +solver #Jacobian window: iy from yc-yinc to yc+yinc
+isjaccorall integer /1/ +input +solver #if=1 uses all ix cells for iy=0 Jac
 ixm1(0:nx+1,0:ny+1)       _integer
 ixp1(0:nx+1,0:ny+1)       _integer
 iym1a(0:nx+1,0:ny+1)      _integer  # for mdsplus use only
@@ -1330,10 +1330,10 @@ vsf_phi           real  /1.e0/  #var_scale_floor factor for phi eqns
 n0(nispmx)        real  [m**-3] /nispmx*1.e20/ #normalization ion density
 n0g(ngspmx)       real  [m**-3] /ngspmx*1.e20/ #normalization gas density
 temp0           real  [eV]     /100./    #normalization temperature
-isflxvar        integer        /0/       #sets variables for ODE, Jacobian
+isflxvar        integer        /0/       +input +solver #sets variables for ODE, Jacobian
                                          #=1 for yl=n,nv,nT; =0 for yl=n,v,T
                                          #=2 for yl=n,v,nT
-isrscalf        integer        /1/       #rescales ODE rhs if isflxvar.ne.1
+isrscalf        integer        /1/       +input +solver #rescales ODE rhs if isflxvar.ne.1
 dx0             real  [m]      /30./     #norm. grid spacing factor for phi eqn
 nnorm           real  [m**-3]            #normalization density(calc)
 ennorm          real  [J/m**3]           #normalization energy density(calc)
@@ -2370,7 +2370,7 @@ nmcsp	integer		/1/
 
 ***** MCN_sources:
 # plasma source terms from Monte-Carlo-Neutrals model
-ismcnon		integer		/0/
+ismcnon		integer		/0/ +input
 # flag for turning on plasma source terms from Monte-Carlo-Neutrals
 # ismcnon=0  --> MCN plasma source terms are OFF (default)
 # ismcnon=1  --> MCN-only is used for both Jac'n and RHS in pandf
