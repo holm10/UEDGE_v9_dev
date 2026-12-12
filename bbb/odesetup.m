@@ -1343,36 +1343,55 @@ c...  set flux-limit arrays and account for turning-off at boundaries
 ccc      call sfill(nx+2, flalftgxy, flalftgxya(0:), 1)
       call sfill(ny+2, flalftgy, flalftgya(0:), 1)
 
+c ... The plate faces only: with ixmnbcl = 0 or ixmxbcl = 0 (a generated annulus,
+c     a core-only case, a domain edge) ixlb/ixrb is no plate and keeps the
+c     interior limit, as fgtdx above (T445)
       do jx = 1, nxpt  #loop over x-points
-        if (isplflxl==0) then
-          flalfea(ixlb(jx)) = 1.e20
-          flalfia(ixlb(jx)) = 1.e20
-          flalfea(ixrb(jx)) = 1.e20
-          flalfia(ixrb(jx)) = 1.e20
+        if (ixmnbcl==1) then
+          if (isplflxl==0) then
+            flalfea(ixlb(jx)) = 1.e20
+            flalfia(ixlb(jx)) = 1.e20
+          endif
+          if (isplflxlv==0) then   # stagger mesh ==> ixlb+1 is bndry visc
+            flalfva(ixlb(jx)+1) = 1.e20
+          endif
+          if (isplflxlgx==0) then
+            do igsp = 1, 10
+              flalfgxa(ixlb(jx),igsp) = 1.e20
+              flalfgxya(ixlb(jx),igsp) = 1.e20
+            enddo
+          endif
+          if (isplflxlvgx==0) then
+            flalfvgxa(ixlb(jx)+1) = 1.e20
+            flalfvgxya(ixlb(jx)+1) = 1.e20
+          endif
+          if (isplflxltgx==0) then
+            flalftgxa(ixlb(jx)) = 1.e20
+            flalftgxya(ixlb(jx)) = 1.e20
+          endif
         endif
-        if (isplflxlv==0) then   # stagger mesh ==> ixlb+1 is bndry visc
-          flalfva(ixlb(jx)+1) = 1.e20
-          flalfva(ixrb(jx)+1) = 1.e20
-        endif
-        if (isplflxlgx==0) then
-          do igsp = 1, 10
-            flalfgxa(ixlb(jx),igsp) = 1.e20    
-            flalfgxya(ixlb(jx),igsp) = 1.e20    
-            flalfgxa(ixrb(jx),igsp) = 1.e20    
-            flalfgxya(ixrb(jx),igsp) = 1.e20    
-          enddo
-        endif
-        if (isplflxlvgx==0) then
-          flalfvgxa(ixlb(jx)+1) = 1.e20    
-          flalfvgxya(ixlb(jx)+1) = 1.e20    
-          flalfvgxa(ixrb(jx)+1) = 1.e20    
-          flalfvgxya(ixrb(jx)+1) = 1.e20    
-        endif
-        if (isplflxltgx==0) then
-          flalftgxa(ixlb(jx)) = 1.e20    
-          flalftgxya(ixlb(jx)) = 1.e20    
-          flalftgxa(ixrb(jx)) = 1.e20    
-          flalftgxya(ixrb(jx)) = 1.e20    
+        if (ixmxbcl==1) then
+          if (isplflxl==0) then
+            flalfea(ixrb(jx)) = 1.e20
+            flalfia(ixrb(jx)) = 1.e20
+          endif
+          if (isplflxlv==0) then
+            flalfva(ixrb(jx)+1) = 1.e20
+          endif
+          if (isplflxlgx==0) then
+            do igsp = 1, 10
+              flalfgxa(ixrb(jx),igsp) = 1.e20
+              flalfgxya(ixrb(jx),igsp) = 1.e20
+            enddo
+          endif
+          if (isplflxlvgx==0) then
+            flalfvgxa(ixrb(jx)+1) = 1.e20
+            flalfvgxya(ixrb(jx)+1) = 1.e20
+          endif
+          if (isplflxltgx==0) then
+            flalftgxa(ixrb(jx)) = 1.e20
+            flalftgxya(ixrb(jx)) = 1.e20
+          endif
         endif
       enddo  # end of loop over x-point indices (ixpt)
 

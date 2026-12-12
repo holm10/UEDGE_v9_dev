@@ -17,10 +17,13 @@ c ... Return true if cell (ix,iy) is a guard cell, otherwise false.
       end
 c-----------------------------------------------------------------------
       logical function closed_face (ix, iy)
-c ... True if face ix of row iy is the closing face of a closed core row of a limiter geometry (T413): mhdgeo = 2,
-c ... one X-point index set, plate boundaries on both sides (ixmnbcl = ixmxbcl = 1), a SOL (iysptrx < ny), no fixed
-c ... boundary, ix = ixrb(1), and face ixrb leads to cell ixlb+1 (the row closes on itself). There the code that asks
-c ... only ix == ixrb must not apply its plate form. Read-only (no state is written).
+c ... True if face ix of row iy is the closing face of a closed core row of a limiter geometry (T413): a
+c ... toroidal or cylindrical grid (mhdgeo >= 0: the gridue limiter of mhdgeo = 2 and a periodic-core grid file of
+c ... mhdgeo = 1, T445; slab and mirror excluded), one X-point index set, plate boundaries on both sides (ixmnbcl =
+c ... ixmxbcl = 1), a SOL (iysptrx < ny), no fixed boundary, ix = ixrb(1), and face ixrb leads to cell ixlb+1 (the
+c ... row closes on itself). There the code that asks only ix == ixrb must not apply its plate form. A grid without
+c ... plates (ixmxbcl = 0: the generated annulus, a core-only case) is not tested here: its callers test ixmxbcl.
+c ... Read-only (no state is written).
       implicit none
       Use(Dim)                 # nx,ny,nxpt
       Use(Selec)               # ixp1
@@ -32,7 +35,7 @@ c ... only ix == ixrb must not apply its plate form. Read-only (no state is writ
       integer ix,iy
 
       closed_face = .false.
-      if (mhdgeo .ne. 2 .or. nxpt .ne. 1) return
+      if (mhdgeo .lt. 0 .or. nxpt .ne. 1) return
       if (ixmnbcl .ne. 1 .or. ixmxbcl .ne. 1) return
       if (iysptrx .ge. ny) return
       if (isfixlb(1) .ne. 0 .or. isfixrb(1) .ne. 0) return

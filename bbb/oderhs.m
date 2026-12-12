@@ -2432,7 +2432,8 @@ c ... special new section for adjustable timesteps
                endif
             enddo
 
-            if(ix.ne.nx+2*isbcwdt .or. closed_face(nx,iy)) then
+            if(ix.ne.nx+2*isbcwdt .or. ixmxbcl.eq.0 .or.
+     .                                  closed_face(nx,iy)) then
                            # nx test - for algebr. eq. unless isbcwdt=1 or a closed core row (T413 S19)
                do ifld = 1, nusp
                   if(isuponxy(ix,iy,ifld).eq.1) then
@@ -2560,7 +2561,8 @@ ccc
                   endif
                endif
             enddo
-            if(ix.ne.nx+2*isbcwdt .or. closed_face(nx,iy)) then
+            if(ix.ne.nx+2*isbcwdt .or. ixmxbcl.eq.0 .or.
+     .                                  closed_face(nx,iy)) then
                            # nx test - for algebr. eq. unless isbcwdt=1 or a closed core row (T413 S19)
                do ifld = 1, nusp
                   if(isuponxy(ix,iy,ifld).eq.1) then

@@ -21,7 +21,7 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
   SOL up to `ny-1`. Since T225 it closes `iy = ny` with a zero radial gradient, `y(ny) = y(ny-1)`, for `ni`, `up`, `te`,
   `ti` and `ng` (`bbb/pandf_boundary.m:5317`). `phi` at `iy = ny` keeps the interior potential equation, which
   `calc_rhs` does not mask. Whether `iy = ny` should get the SOL limiter equations again, as before 37ba8249, is T228.
-  - `chklimidx` (`bbb/odesetup.m:2145`, called by `nphygeo` and `ueinit`) refuses `ix_lim` outside 2..nx-2 (3..nx-2
+  - `chklimidx` (`bbb/odesetup.m:2164`, called by `nphygeo` and `ueinit`) refuses `ix_lim` outside 2..nx-2 (3..nx-2
     with `redopltvtag = 1`): the pair's stencil reads `ix_lim-2..ix_lim+2` unguarded, and a pair touching a plate
     cell (`ix_lim = 1` or `nx-1`) leaves the atoms' iy = 0 row of that cell empty (T438, YOLO line).
   - `limiter_patch` has no `tg` condition, so `ueinit` refuses `islimon` with an evolved `tg` (`bbb/odesetup.m:1234`;
@@ -38,13 +38,17 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
     right guard-cell atom density its own row (its Jacobian column was empty); the right plate loop also ran
     through the periodic core's rows (a Bohm row on the interior face `nx`, sheath rows at `nx+1`), T413.
   - **Closed core rows (T413, YOLO line):** `closed_face(ix,iy)` (`bbb/geometry.m:19`) is true at `ix = ixrb(1)` of a
-    row that closes on itself (`mhdgeo = 2`, `nxpt = 1`, `ixmnbcl = ixmxbcl = 1`, `iysptrx < ny`, no `isfixlb`/`isfixrb`,
+    row that closes on itself (`mhdgeo >= 0`: the gridue limiter and, since T445, a periodic-core grid file of
+    `mhdgeo = 1`; `nxpt = 1`, `ixmnbcl = ixmxbcl = 1`, `iysptrx < ny`, no `isfixlb`/`isfixrb`,
     `ixp1(ixrb,iy) = ixlb+1`; limiter_d's iy 0..4). There no site takes its plate form: `up(nx)` is the momentum
     balance with its time term (not algebraic in `idalg`, `add_timestep`, `set_dt`), the guard cells 0 and nx+1 get
     zero-gradient rows (`closed_row_guard`, `bbb/pandf_boundary.m`; ni in the density loops' first branch), and fqp, ex,
     the flux limits, the face averages and the plate-only corrections at face nx are the interior ones. limiter_d then
-    takes its first step with `islbcn = 3` (not with the default 2, T431). The atoms' per-column flux limits
-    (`odesetup.m` arrays) stay the plate's (T439); the other geometries with a closed core are T445.
+    takes its first step with `islbcn = 3` (the default since T431). The atoms' per-column flux limits
+    (`odesetup.m` arrays) stay the plate's (T439). A grid without plates (`ixmxbcl = 0`: the generated annulus, a
+    core-only case) is not `closed_face`; since T445 its face nx keeps the interior flux limits (`odesetup.m` sets the
+    plate's 1e20 only where `ixmnbcl`/`ixmxbcl = 1`) and up(nx) its time term. `isfixlb = 1` on a closed core is
+    left as it was (T445 findings).
   - `islbcn = 3` (T249, `bbb/pandf_boundary.m:4711`; `docs/physics_specs/T249-limiter-conservative-pair-bc.md`): on
     the closed field lines the `ix_lim` ni row is the merged pair's particle balance,
     `(resco(ix_lim)+resco(ix_lim+1))/((vol(ix_lim)+vol(ix_lim+1))·n0)` minus its own time term
@@ -64,7 +68,7 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
 - Each option writes the guard row of `yldot`, as `nurlx*·(target − value)/norm` or as a flux balance.
 - In a Jacobian evaluation a wall row is built only when the window reaches it: `j3`/`isextr*`, `j7`, and
   `xcnearlb`/`xcnearrb`/`openbox`.
-- The set-up routines run once, from `bbb/odesetup.m:1395-1401`:
+- The set-up routines run once, from `bbb/odesetup.m:1414-1420`:
   - `walsor` (`bbb/pandf_boundary.m:413`): wall gas sources `igasi`/`igaso`, albedos `albdsi`, material walls `matwsi`.
     PF sources skip every core cell (`isixcore = 1`, `bbb/pandf_boundary.m:560`, `bbb/pandf_boundary.m:560`; `wsmodi`
     likewise, `bbb/pandf_boundary.m:661`, `bbb/pandf_boundary.m:661`; the second X-point's core too since T329).
@@ -168,17 +172,17 @@ The selectors with no `else` are listed under issue #14 below; all are refused s
 | `ibctepl`/`ibctipl` (and `r`) (`bbb/pandf_boundary.m:3360`, `bbb/pandf_boundary.m:3391`) | 1 sheath transmission; 0 `tepltl`/`tipltl`; 2 zero gradient; other values refused by `ueinit` (T122) |
 | `isph_sput`/`sputtlb` (`bbb/pandf_boundary.m:3503`, `bbb/pandf_boundary.m:3538`) | 1 physical, 2 + chemical from ions, 3 + chemical from H neutrals; sputt ≥ 0 flux balance, [−9.9, 0) albedo, < −9.9 `ngplatlb` (with physical sputtering on too since T135, #26) |
 | `istglb`/`istgrb` (`bbb/pandf_boundary.m:3567`, `bbb/pandf_boundary.m:4332`) | 0 `tgwall`; 1 extrapolation; 2 `xerrab`; 3 Maxwellian; 4 half-Maxwellian (needs `isupgon`, else refused by `ueinit`, T122); 5 `cftgtipltl` (`+threadprivate`, not `+input`) |
-| `isfixlb`/`isfixrb` (`bbb/pandf_boundary.m:3015`, `bbb/pandf_boundary.m:3738`) | 1 fixed profiles, 2 symmetry plane. Family-level: `isfixlb` 2 in `slab_fixlb2`, 1 in `slab_fixlb1` (half slab, T16; coverage: the block for ni, up, te, ti, phi, gas and tg taken, with its rlimiter branches and `is1D_gbx = 1` (the gas and tg ones through slab_fixlb2's `set:isfixlb2-*` sets), `testing.md` → Coverage); `isfixrb` 2 in `slab_fixrb2`, 1 in `slab_fixrb1` (their mirrors, read from a `gridue.hdf5`, T236; `set:isfixrb2-*` sets, `set:isfixrb2-ng-rlimiter-is1dgbx` included). Since T301 (batch T107-B4) the two sides are coded as mirrors: `= 2` sets up = 0 on face 0 / face nx (rlimiter: `-cs` / `cs`), `= 1` sets `up(0) = upb*upbprof` / `up(nx) = -upb*upbprof` (a positive `upb` flows in on both sides; the dummy `up(nx+1)` keeps its own row), the gas rows loop over `ngsp` with the right plate's index `nxpt`, `is1D_gbx` acts on both sides, and the closed cut's up = 0 rows (face `ixpt2(1)` left, `ixpt1(1)` right, every core row, no `isupcore` gate) are written in `bouncon` after both plate routines (`bbb/pandf_boundary.m:36-68`), with `uug` = 0 on the cut face at the four gas sites (`bbb/pandf_gas_continuity.m:407`) and `sx` scaled there (`bbb/odesetup.m:1207`). A half slab with a core (`ixpt1 < 0`, or `ixpt2 > nx`, with `iysptrx1 > 0`) closes its cut for every `isfix` value and is wired singly connected (`bbb/odesetup.m:2724`; T230; `tests/yldot/test_setup_refusals.py`); a one-legged single null, an X-point on a plate (`ixpt1 = 0` or `ixpt2 = nx`, not both: both is the periodic core) with its cut wired, is refused in `set_indirect_address` since T443 on the YOLO line (`walsor`'s iy = 0 walk never reached `ixrb`). By design: a value outside 0-2 is refused by `ueinit` (T122; before, the left plate took a negative one as 1 and the right ignored it), the albedo `albrb(iy,igsp,nxpt)`, the fy/dxnog reset at `ix2 = nx` (x-face arrays: face nx mirrors face 0), and the start profile for `isfixlb > 0` only (`restart = 0`). Known issues: `nibprof`/`upbprof`/`tebprof`/`tibprof` come from `yylb` only (`bbb/pandf_boundary.m:483`), so `isfixrb = 1` uses the left plate's radial distances (equal on a mirrored slab); the `iflcore = 1` core power walk included guard cell 0 on a left half slab but not nx+1 on a right one (T390; the sums run over `isixcore` since T409 on the YOLO line). Table and dispositions: T301's record (`isfix-table.md`), `tests/yldot/tools/mirror_check.py` |
+| `isfixlb`/`isfixrb` (`bbb/pandf_boundary.m:3015`, `bbb/pandf_boundary.m:3738`) | 1 fixed profiles, 2 symmetry plane. Family-level: `isfixlb` 2 in `slab_fixlb2`, 1 in `slab_fixlb1` (half slab, T16; coverage: the block for ni, up, te, ti, phi, gas and tg taken, with its rlimiter branches and `is1D_gbx = 1` (the gas and tg ones through slab_fixlb2's `set:isfixlb2-*` sets), `testing.md` → Coverage); `isfixrb` 2 in `slab_fixrb2`, 1 in `slab_fixrb1` (their mirrors, read from a `gridue.hdf5`, T236; `set:isfixrb2-*` sets, `set:isfixrb2-ng-rlimiter-is1dgbx` included). Since T301 (batch T107-B4) the two sides are coded as mirrors: `= 2` sets up = 0 on face 0 / face nx (rlimiter: `-cs` / `cs`), `= 1` sets `up(0) = upb*upbprof` / `up(nx) = -upb*upbprof` (a positive `upb` flows in on both sides; the dummy `up(nx+1)` keeps its own row), the gas rows loop over `ngsp` with the right plate's index `nxpt`, `is1D_gbx` acts on both sides, and the closed cut's up = 0 rows (face `ixpt2(1)` left, `ixpt1(1)` right, every core row, no `isupcore` gate) are written in `bouncon` after both plate routines (`bbb/pandf_boundary.m:36-68`), with `uug` = 0 on the cut face at the four gas sites (`bbb/pandf_gas_continuity.m:407`) and `sx` scaled there (`bbb/odesetup.m:1207`). A half slab with a core (`ixpt1 < 0`, or `ixpt2 > nx`, with `iysptrx1 > 0`) closes its cut for every `isfix` value and is wired singly connected (`bbb/odesetup.m:2743`; T230; `tests/yldot/test_setup_refusals.py`); a one-legged single null, an X-point on a plate (`ixpt1 = 0` or `ixpt2 = nx`, not both: both is the periodic core) with its cut wired, is refused in `set_indirect_address` since T443 on the YOLO line (`walsor`'s iy = 0 walk never reached `ixrb`). By design: a value outside 0-2 is refused by `ueinit` (T122; before, the left plate took a negative one as 1 and the right ignored it), the albedo `albrb(iy,igsp,nxpt)`, the fy/dxnog reset at `ix2 = nx` (x-face arrays: face nx mirrors face 0), and the start profile for `isfixlb > 0` only (`restart = 0`). Known issues: `nibprof`/`upbprof`/`tebprof`/`tibprof` come from `yylb` only (`bbb/pandf_boundary.m:483`), so `isfixrb = 1` uses the left plate's radial distances (equal on a mirrored slab); the `iflcore = 1` core power walk included guard cell 0 on a left half slab but not nx+1 on a right one (T390; the sums run over `isixcore` since T409 on the YOLO line). Table and dispositions: T301's record (`isfix-table.md`), `tests/yldot/tools/mirror_check.py` |
 
 ## Time term on BC rows
 
-Under nksol (`yl(neq+1) < 0`) or petsc, with `dtreal < 1e15` (`bbb/pandf.m:744`), `add_timestep` adds
+Under nksol (`yl(neq+1) < 0`) or petsc, with `dtreal < 1e15` (`bbb/pandf.m:746`), `add_timestep` adds
 `-(yl - ylodt)/dtuse` and the `(1 - fdt*xy)` factor to each row. With `isbcwdt = 0`, the default, it skips both on every
 algebraic row (`iseqalg = 1`: guard cells, internal BC rows such as cuts, limiter and symmetry, and every phi row,
 `bbb/pandf_boundary.m:189`), and the Jacobian skips their `-1/dtuse` (`bbb/oderhs.m:1172`); `set_dt` sets `dtuse = 1e20`
-there through `set_dt_algebraic` (`bbb/oderhs.m:2650`, the one copy of the rule). With `isbcwdt = 0` it also skips the
-`up` rows at `ix = nx` (`bbb/pandf.m:453`), except on a closed core row (`closed_face`, T413), where up(nx) is a
-differential row. So `fdt*xy` acts on BC rows only with `isbcwdt = 1` (AIUE-254 D1, kept by
+there through `set_dt_algebraic` (`bbb/oderhs.m:2652`, the one copy of the rule). With `isbcwdt = 0` it also skips the
+`up` rows at `ix = nx` (`bbb/pandf.m:454`), except on a closed core row (`closed_face`, T413) or with no plate at ixrb
+(`ixmxbcl = 0`, T445), where up(nx) is a differential row. So `fdt*xy` acts on BC rows only with `isbcwdt = 1` (AIUE-254 D1, kept by
 T136 (b); `bbb/bbb.v:179`). `get_fnrm(dt)` (`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, by the
 same helper since T249, so it leaves `dtuse` as nksol's step has it; its return value is the same as with
 `dtuse = dt` on the algebraic rows, since no row reads `dtuse` where the rule sets 1e20. The exception (T249, T400): with

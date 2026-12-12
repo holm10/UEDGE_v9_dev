@@ -450,7 +450,9 @@ c  internal b.c. rows (cut, limiter, symmetry): skipped by iseqalg below
                 endif
               enddo
 c ...          nx: alg. eq. if isbcwdt=0, unless a closed core row (T413 S2)
-               if(ix.ne.nx+2*isbcwdt .or. closed_face(nx,iy)) then
+c ...          or no plate at ixrb (ixmxbcl = 0: annulus, core only; T445)
+               if(ix.ne.nx+2*isbcwdt .or. ixmxbcl.eq.0 .or.
+     .                                  closed_face(nx,iy)) then
                   do ifld = 1, nusp
                     if(isuponxy(ix,iy,ifld).eq.1) then
                       iv = idxu(ix,iy,ifld)

@@ -70,7 +70,7 @@ perturbed cell.
      plate-face `frice` keeps its unperturbed value.
 
    Active with `isimpon = 6` or `7` (not 5: `mombal` sets `fqp` itself and `calc_fqp2` is skipped) and
-   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:616`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
+   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:618`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
    the geometry, as long as `cfnetap` and `frfqpn` are nonzero (both 1 by default); the iy ±1 part needs
    `isfdiax ≠ 0` too (sf105_imp6, large_dd2c and imp7 set 1). Stored default entries at δ = 1e-6 in te plate rows:
    sf105_imp6 81 of 326, 2 above M_loc (`te(59,14) → te(58,14)` 646 and `ni(59,14) → te(58,14)` 357, half 2's left
