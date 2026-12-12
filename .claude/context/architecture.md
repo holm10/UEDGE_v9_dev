@@ -24,7 +24,7 @@
 | `odesetup.m` (~8k lines) | Problem setup, allocation (`gchange`), indexing `yl`↔(ix,iy,eq), `exmain` prelims |
 | `odesolve.m` | `exmain`/`uedriv` — solver loop, time stepping |
 | `oderhs.m` | Rates, sources, MC-neutral glue, misc RHS helpers |
-| `pandf.m` | **RHS driver** `pandf(xc,yc,neq,time,yl,yldot)` (`bbb/pandf.m:521`), `initialize_ranges` (`bbb/pandf.m:31`), `calc_rhs` (`bbb/pandf.m:254`), `add_timestep` (`bbb/pandf.m:394`) |
+| `pandf.m` | **RHS driver** `pandf(xc,yc,neq,time,yl,yldot)` (`bbb/pandf.m:516`), `initialize_ranges` (`bbb/pandf.m:31`), `calc_rhs` (`bbb/pandf.m:254`), `add_timestep` (`bbb/pandf.m:389`) |
 | `pandf_plasma_{continuity,momentum,energy}.m` | Ion continuity, parallel momentum, Te/Ti equations |
 | `pandf_gas_{continuity,energy}.m` | Neutral gas equations |
 | `pandf_potencur.m` | Potential & currents (`calc_currents`, `calc_fqp`) |
@@ -34,7 +34,7 @@
 | `convert.m` | `convsr_vo`/`convsr_aux`: unpack `yl` → `ni`, `up`, `te`, … |
 | `turbulence.m`, `ext_neutrals.m` | Anomalous-transport models; external/MC neutrals coupling |
 
-## RHS evaluation order (`bbb/pandf.m:521-755`)
+## RHS evaluation order (`bbb/pandf.m:516-750`)
 
 `initialize_ranges(xc,yc,…)` → (`jacobian_store_*` if local) → `convsr_vo` / `convsr_aux` (unpack `yl`) →
 `calc_plasma_diffusivities` → `initialize_driftterms` / `calc_driftterms` → `calc_currents`, `calc_fqp` (if `isphion`) →

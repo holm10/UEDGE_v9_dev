@@ -3,13 +3,13 @@
 Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point boundaries for RHS OMP",
 "Fixes RHS padding for arbitrary chunking", "Fixes core boundary X-pt cut padding").
 
-## Two evaluation modes of `pandf` (`bbb/pandf.m:521`)
+## Two evaluation modes of `pandf` (`bbb/pandf.m:516`)
 
 - **Full RHS:** `xc = yc = -1`.
 - **Local (Jacobian column):** `xc, yc ≥ 0` — `initialize_ranges` (`bbb/pandf.m:31-251`) shrinks loop bounds
   `i1..i8`, `j1..j8` (module `Selec`) to a stencil box around the perturbed cell using `xlinc`, `xrinc`, `yinc`.
   Every loop in the `pandf` tree must use these ranges, or the Jacobian is either wrong (too small) or slow (too big).
-- `jacobian_store_momentum` / `jacobian_store_volsources` save/restore state between columns (`bbb/pandf.m:573-576`).
+- `jacobian_store_momentum` / `jacobian_store_volsources` save/restore state between columns (`bbb/pandf.m:568-571`).
 
 ## OpenMP parallelism (`ppp/`)
 
@@ -76,7 +76,7 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   `remark` calls (`convert.m`, `pandf_boundary.m`, `oderhs.m`, …) that run on workers: a SIGSEGV instead of a message
   if one fires there (open).
 - **Clip rule, serial vs parallel.** `LocalJacBuilder` keeps an entry when `abs(jacelem*sfscal(ii)) > jaccliplim`
-  with `ii` the row (equation), as `jac_calc` does (`ppp/parallel.F90:328`, `bbb/oderhs.m:1187`; AIUE-60 fixed a
+  with `ii` the row (equation), as `jac_calc` does (`ppp/parallel.F90:328`, `bbb/oderhs.m:1195`; AIUE-60 fixed a
   column index there). Keep the two loops in step. Known remaining differences (not races): the parallel builder
   subtracts the diagonal `1/dtuse` for every `svrpkg` and `nufak` also for `cvode`; both agree for `nksol`. The
   PETSc path (`svr/petsc-uedge.F90`) still clips with `sfscal(iv)` (AIUE-69).
@@ -94,7 +94,7 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   equal to serial on macOS arm64: it differs at round-off in the C2 rows.
   - The guarantee holds only where a full Jacobian-mode `pandf` resets all state and no shared variable carries
     results. `exmain` already refuses OpenMP with `ismcnon≠0` or `isimpon` not in {0, 2, 6, 7}
-    (`bbb/odesetup.m:7232-7250`). Not validated: `nxpt=2` and coupled walls (still racy, AIUE-69, see "Known
+    (`bbb/odesetup.m:7307-7325`). Not validated: `nxpt=2` and coupled walls (still racy, AIUE-69, see "Known
     OpenMP-unsafe paths"), limiter sputtering and `istabon=5,6` (made thread-safe by AIUE-60, not tested here).
   - The three inputs take effect at the next `exmain` (`InitOMPJac` runs from `allocate`).
   - Cost: the full problem (64 chunks) is within about 3 % of the old partition at 2-8 threads. Smaller problems get
@@ -112,9 +112,9 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
 
 `bbb.jac` after `exmain` is not the matrix `jac_calc` returned: `sfsetnk` scales its columns by `1/suscal`,
 and `psetnk` also scales rows by `sfscal`, normalises rows and factorises it. To get the unscaled matrix, set
-`bbb.jaccapture = K` (group `Jacobian_capture`, `bbb/bbb.v:4266`). `jac_calc_interface` (`bbb/oderhs.m:4835`) then
-copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/oderhs.m:4875`, routine
-`jac_capture` at `bbb/oderhs.m:4897`) into slots `1..bbb.jaccapn`:
+`bbb.jaccapture = K` (group `Jacobian_capture`, `bbb/bbb.v:4266`). `jac_calc_interface` (`bbb/oderhs.m:4843`) then
+copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/oderhs.m:4883`, routine
+`jac_capture` at `bbb/oderhs.m:4905`) into slots `1..bbb.jaccapn`:
 
 - What is captured is the `jac_calc`/`jac_calc_parallel` output: finite-difference `d(yldot)/d(yl)` including the
   `-1/dtuse`, `-1/dtphi` and `-nufak` diagonal terms, with entries `|J*sfscal| <= jaccliplim` dropped (`sfscal`
@@ -169,7 +169,7 @@ copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/ode
 ## Known OpenMP-unsafe paths
 
 - `exmain` stops OpenMP runs with `isimpon` other than 0/2/6/7, `ismcnon>0`, `ishosor>0`, `ispsorave>0` or
-  `cfvisxneoq/v≠0` (`bbb/odesetup.m:7232-7277`). Behind it: the `isimpon=5` reduced-ion path (`mombal`/`fmombal`:
+  `cfvisxneoq/v≠0` (`bbb/odesetup.m:7307-7352`). Behind it: the `isimpon=5` reduced-ion path (`mombal`/`fmombal`:
   shared `Reduced_ion_*` arrays and SAVE locals) and the Monte Carlo neutral coupling write shared state in `pandf`.
 - The parallel RHS (`OMPPandf`, `OMPPandf_XPT`) calls `neudifpg`, the `ineudif = 2` routine, whatever `ineudif` is:
   `exmain` refuses `ineudif /= 2` with `OMPParallelPandf1 = 1` (T70, YOLO line).
