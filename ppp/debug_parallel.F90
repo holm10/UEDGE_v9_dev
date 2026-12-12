@@ -161,6 +161,8 @@ subroutine DebugHelper(FileName)
       call WriteArrayReal(ey,size(ey),iunit)
       write(iunit,*) "fcdif"
       write(iunit,*) fcdif
+      write(iunit,*) "fcdifu"
+      write(iunit,*) fcdifu
       write(iunit,*) "fdiaxlb"
       call WriteArrayReal(fdiaxlb,size(fdiaxlb),iunit)
       write(iunit,*) "fdiaxrb"

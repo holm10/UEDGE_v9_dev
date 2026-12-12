@@ -30,6 +30,7 @@ What it does:
 Exit 0; with --strict 1 when a lint finding or a window shortfall is reported.
 """
 import argparse
+import glob
 import json
 import os
 import re
@@ -53,7 +54,8 @@ def logical_lines(path):
                 continue
             if "#" in line:
                 line = line[:line.index("#")]
-            if len(line) > 5 and line[5] not in " 0" and line[:5].strip() == "" and cur is not None:
+            if (len(line) > 5 and "\t" not in line[:6] and line[5] not in " 0" and line[:5].strip() == ""
+                    and cur is not None):
                 cur[1] += " " + line[6:].strip()
                 continue
             if line.lstrip().startswith("&") and cur is not None:
@@ -209,27 +211,47 @@ def calls_in(root):
 
 def threadprivate(root):
     tp, allv = set(), set()
-    with open(os.path.join(root, "bbb", "bbb.v"), errors="replace") as f:
-        for line in f:
-            m = re.match(r"^(\w+)", line)
-            if m and not line.startswith("*"):
-                nm = m.group(1).lower()
-                allv.add(nm)
-                if "+threadprivate" in line:
-                    tp.add(nm)
+    for v in sorted(glob.glob(os.path.join(root, "*", "*.v"))):
+        with open(v, errors="replace") as f:
+            for line in f:
+                m = re.match(r"^(\w+)", line)
+                if m and not line.startswith("*"):
+                    nm = m.group(1).lower()
+                    allv.add(nm)
+                    if "+threadprivate" in line:
+                        tp.add(nm)
     return tp, allv
 
 
+def _call(s, fn):
+    """'fn(a,b)' -> [a, b] (top-level split), else None."""
+    if not (s.startswith(fn + "(") and s.endswith(")")):
+        return None
+    inner = s[len(fn) + 1:-1]
+    depth = 0
+    for ch in inner:
+        depth += ch == "("
+        depth -= ch == ")"
+        if depth < 0:
+            return None
+    return split_top(inner)
+
+
 def offsets_x(sub, locals_x):
+    """x hops of a subscript relative to ix: ix, ix+-k, a local, ixp1/ixm1 nested to any depth; None if unknown."""
     s = sub.replace(" ", "").lower()
-    if re.fullmatch(r"ix", s):
+    if s == "ix":
         return 0
     if s in locals_x:
         return locals_x[s]
-    if s.startswith("ixp1("):
-        return 1
-    if s.startswith("ixm1("):
-        return -1
+    m = re.fullmatch(r"ix([+-])(\d+)", s)
+    if m:
+        return int(m.group(2)) * (1 if m.group(1) == "+" else -1)
+    for fn, hop in (("ixp1", 1), ("ixm1", -1)):
+        args = _call(s, fn)
+        if args and len(args) == 2:
+            inner = offsets_x(args[0], locals_x)
+            return None if inner is None else inner + hop
     return None
 
 
@@ -242,25 +264,26 @@ def offsets_y(sub, locals_y):
     m = re.fullmatch(r"iy([+-])(\d+)", s)
     if m:
         return int(m.group(2)) * (1 if m.group(1) == "+" else -1)
+    for fn in ("max", "min"):
+        args = _call(s, fn)
+        if args and len(args) == 2:
+            for x in args:
+                v = offsets_y(x, locals_y)
+                if v is not None:
+                    return v
     return None
 
 
-def lint_body(r, decl):
-    """L2: offsets at which each declared input is indexed, against its declared box."""
+def lint_body(r, decl, unresolved=None):
+    """L2: offsets at which each declared input is indexed, against its declared box. Flow-sensitive: a local's
+    offset is the one of its last assignment above the read. Subscripts it cannot resolve are counted in
+    unresolved (routine, line, array, subscripts) and reported, never passed silently (review I1-M2)."""
     locals_x, locals_y = {}, {}
-    for n, t in r["body"]:
-        m = re.match(r"^\s*(\w+)\s*=\s*(ixp1|ixm1)\s*\(\s*ix\s*,\s*iy\s*\)\s*$", t, re.I)
-        if m:
-            locals_x[m.group(1).lower()] = 1 if m.group(2).lower() == "ixp1" else -1
-        m = re.match(r"^\s*(\w+)\s*=\s*(?:min|max)\s*\(\s*\w+\+?\d*\s*,\s*iy\s*([+-])\s*(\d+)\s*\)\s*$", t, re.I)
-        if m:
-            locals_y[m.group(1).lower()] = int(m.group(3)) * (1 if m.group(2) == "+" else -1)
-        m = re.match(r"^\s*(\w+)\s*=\s*iy\s*([+-])\s*(\d+)\s*$", t, re.I)
-        if m:
-            locals_y[m.group(1).lower()] = int(m.group(3)) * (1 if m.group(2) == "+" else -1)
     found = []
-    for name, boxes in decl.items():
-        for n, t in r["body"]:
+    for n, t in r["body"]:
+        if re.match(r"^\s*(real|integer|logical|character|double|dimension|type)\b", t, re.I):
+            continue    # a declaration: its bounds are not reads
+        for name, boxes in decl.items():
             for m in re.finditer(r"\b%s\s*\(" % re.escape(name), t, re.I):
                 s = t[m.end():]
                 depth, end = 1, None
@@ -277,11 +300,25 @@ def lint_body(r, decl):
                     continue
                 dx, dy = offsets_x(subs[0], locals_x), offsets_y(subs[1], locals_y)
                 if dx is None or dy is None:
+                    if unresolved is not None:
+                        unresolved.append((r["name"], r["file"], n, name, subs[0].strip(), subs[1].strip()))
                     continue
                 ok = any(inside(dx, b[0]) and inside(dy, b[1]) for b in boxes)
                 if not ok:
                     found.append("L2 %s %s:%d reads %s at x %+d y %+d outside its REACH" % (
                         r["name"], r["file"], n, name, dx, dy))
+        # assignments after the reads of the line (the right-hand side is read first)
+        m = re.match(r"^\s*(\w+)\s*=\s*(.+?)\s*$", t)
+        if m and "(" not in m.group(1):
+            lhs, rhs = m.group(1).lower(), m.group(2)
+            if lhs not in ("ix", "iy"):
+                ox, oy = offsets_x(rhs, locals_x), offsets_y(rhs, locals_y)
+                locals_x.pop(lhs, None)
+                locals_y.pop(lhs, None)
+                if ox is not None:
+                    locals_x[lhs] = ox
+                elif oy is not None:
+                    locals_y[lhs] = oy
     return found
 
 
@@ -371,6 +408,7 @@ def main():
         if "error" not in e:
             by_routine.setdefault(e["routine"], []).append(e)
     # L1, L2
+    l2u = []
     for nm, es in sorted(by_routine.items()):
         r = routines.get(nm)
         if r is None:
@@ -382,7 +420,7 @@ def main():
         for d in r["args"]:
             if r["intent"].get(d) == "in" and d in r["arrays"] and d not in declared:
                 findings.append("L1 %s (%s:%d): intent(in) array %s has no REACH" % (nm, r["file"], r["line"], d))
-        findings += lint_body(r, declared)
+        findings += lint_body(r, declared, l2u)
     # L3, L4
     tp, allv = threadprivate(a.root)
     ncalls = 0
@@ -400,7 +438,7 @@ def main():
                 if r["intent"].get(d) in ("inout", "out"):
                     base = re.match(r"\s*(\w+)", act)
                     if base and base.group(1).lower() in allv and base.group(1).lower() not in tp:
-                        findings.append("L4 %s:%d call %s writes %s (dummy %s), not +threadprivate in bbb.v" % (
+                        findings.append("L4 %s:%d call %s writes %s (dummy %s), not +threadprivate in its .v" % (
                             f, n, callee, act, d))
     # compose
     edges, unresolved = {}, set()
@@ -444,6 +482,8 @@ def main():
               "Non-local (ring, row, column; § 6.4): %s" % (", ".join(nonlocal_pairs) or "none"), "",
               "## Lint (%d)" % len(findings), ""]
     lines += ["- " + x for x in findings] or ["none"]
+    lines += ["", "## L2 subscripts not resolved (%d; not checked, listed so none passes silently)" % len(l2u), ""]
+    lines += ["- %s %s:%d %s(%s, %s)" % u for u in l2u] or ["none"]
     txt = "\n".join(lines) + "\n"
     print(txt)
     if a.out:

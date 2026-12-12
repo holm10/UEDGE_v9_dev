@@ -1138,8 +1138,9 @@ END SUBROUTINE OMPSplitIndex
     iyf6 = j8omp
 
 
-    ! A chunk that starts at a left plate is near the left boundary, one that ends at a right plate near the right
-    ! one, as initialize_ranges sets them (T481 I18: the two were swapped; masked while OMPPandf sets openbox)
+    ! A chunk that starts at a left plate is near the left boundary (xcnearlb), one that ends at a right plate near
+    ! the right one (xcnearrb): the flags' meaning in initialize_ranges, which tests the Jacobian window's overlap
+    ! with the plates instead of a chunk's ends (T481 I18: the two were swapped; masked while OMPPandf sets openbox)
     xcnearrb = .FALSE.
     xcnearlb = .FALSE.
     do ixpt = 1, nxpt

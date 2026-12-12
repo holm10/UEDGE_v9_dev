@@ -2,7 +2,7 @@
 """RHS and Jacobian wall time of two builds, interleaved (T481 C0; interface-layer.md § 10.1, budget D12).
 
   rhstime.py run --a PY_A --b PY_B --out DIR [--mode serial|omp] [--cases standin_dnull_imp2,input_example]
-                 [--rounds 2] [--nrhs 200] [--batches 5] [--threads 4] [--newton 3] [--budget 3]
+                 [--rounds 3] [--nrhs 200] [--batches 5] [--threads 4] [--newton 3] [--budget 3]
   rhstime.py report --out DIR [--mode serial|omp] [--budget 3]
 
 One fresh process per (build, case, round): the deck, the start state (yldot_bit.py's states), one exmain with
@@ -10,10 +10,11 @@ itermx = 1, ftol = 1e20 (the OpenMP workers initialised), then
   - RHS: nrhs calls of bbb.pandf(-1,-1) (mode serial; one thread) or bbb.ffun with OMPParallelPandf1 = 1 (mode omp;
     --threads threads), in --batches batches; the best batch, per call;
   - Jacobian: --newton forced Newton iterations from the restored state (ftol and stptol 1e-30; incpset at its
-    default 5, so one Jacobian; OMPParallelJac = 1 with --threads threads in mode omp): com.ttotjf (time in the
-    Jacobian's f evaluations) and the wall time of the exmain.
+    default 5, so one Jacobian; OMPParallelJac = 1 with --threads threads in mode omp): com.ttotjf (the whole
+    Jacobian evaluation, jac_calc: its f evaluations and the assembly) and the wall time of the exmain.
 A and B run interleaved (A B A B ...), one process at a time, so they see the same machine load; the minima over the
-rounds are compared. Report: per case the four numbers of A and B and B/A - 1 in percent; a timing above +budget %
+rounds are compared. Report: per case the three numbers of A and B, B/A - 1 in percent and each side's spread
+(max/min - 1 over the rounds, the noise to read the change against); a timing above +budget %
 is flagged. Exit 0 within budget, 1 above, 2 a child failed.
 """
 import argparse
@@ -116,21 +117,25 @@ def report(out, budget, mode):
     data = json.load(open(os.path.join(out, "times-%s.json" % mode)))
     lines = ["# rhstime (%s), A = %s, B = %s" % (data["mode"], data["a"], data["b"]), "",
              "Minimum over %d rounds; B/A - 1 in percent; budget +%g %% per timing." % (data["rounds"], budget), "",
-             "| case | timing | A | B | B/A-1 % | flag |", "|---|---|---|---|---|---|"]
+             "| case | timing | A | B | B/A-1 % | spread A % | spread B % | flag |",
+             "|---|---|---|---|---|---|---|---|"]
     over = False
     for case, per in data["cases"].items():
         for k in KEYS:
             va = [r[k] for r in per["A"] if r]
             vb = [r[k] for r in per["B"] if r]
             if not va or not vb:
-                lines.append("| %s | %s | - | - | - | missing |" % (case, k))
+                lines.append("| %s | %s | - | - | - | - | - | missing |" % (case, k))
                 over = True
                 continue
             ma, mb = min(va), min(vb)
             pct = 100.0 * (mb / ma - 1.0) if ma > 0 else 0.0
             flag = "OVER" if pct > budget else ""
             over = over or bool(flag)
-            lines.append("| %s | %s | %.4g | %.4g | %+.2f | %s |" % (case, k, ma, mb, pct, flag))
+            sa = 100.0 * (max(va) / ma - 1.0) if ma > 0 else 0.0
+            sb = 100.0 * (max(vb) / mb - 1.0) if mb > 0 else 0.0
+            lines.append("| %s | %s | %.4g | %.4g | %+.2f | %.2f | %.2f | %s |" % (case, k, ma, mb, pct, sa, sb,
+                                                                            flag))
     lines.append("")
     lines.append("Verdict: " + ("OVER BUDGET" if over else "within budget"))
     txt = "\n".join(lines) + "\n"
@@ -148,7 +153,7 @@ def main():
     r.add_argument("--out", required=True)
     r.add_argument("--mode", choices=["serial", "omp"], default="serial")
     r.add_argument("--cases", default="standin_dnull_imp2,input_example")
-    r.add_argument("--rounds", type=int, default=2)
+    r.add_argument("--rounds", type=int, default=3)
     r.add_argument("--nrhs", type=int, default=200)
     r.add_argument("--batches", type=int, default=5)
     r.add_argument("--threads", type=int, default=4)

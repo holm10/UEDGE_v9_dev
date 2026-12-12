@@ -1,15 +1,21 @@
 #!/bin/bash
-# The per-step check of a YOLO interface-layer refactor step (T481 C0; interface-layer.md §§ 7.2-7.4, § 10.1).
+# The per-step check of a YOLO interface-layer refactor step (T481 C0; interface-layer.md § 7.2 tools, § 7.4 accept
+# criteria, § 10.1 budget).
 #
 #   tools/yolo/stepcheck.sh <A python> <B python> <out dir> [--variants v1,v2] [--set stmt]... [--notime]
 #                           [--omp-a <A omp python> --omp-b <B omp python>]
 #
 #   1. yldot_bit.py: start-state yldot and Jacobian, A against B, on the five cases and the step's variants
-#      (level B: BITWISE; levels N and R: the round-off bound is printed for every differing case);
-#   2. reach.py on the B tree (lint, window), when the B python's tree is this worktree;
-#   3. rhstime.py serial (and omp when --omp-a/--omp-b are given): ABAB, the +3 % per-step budget;
-#   4. with --omp-a/--omp-b also yldot_bit.py on the OpenMP builds (before/after on the default build, § 7.4).
-# Writes <out dir>/{bit,bit-omp,reach,time}/ and <out dir>/summary.txt. Exit 0 when every part passed.
+#      (level B: BITWISE; a differing case prints the round-off bound, which covers yldot only);
+#   2. with --omp-a/--omp-b: yldot_bit.py on the OpenMP builds (their serial pandf and Jacobian, one thread), and
+#      rhsomp.py on both OpenMP builds (parallel RHS against serial in one process, 1, 2 and 4 threads, the default
+#      chunk layout and Nxchunks = Nychunks = 3 with Nxptchunks = 1). B passes when every case that passes on A
+#      passes on B (a case failing on A, the T53 standin_dnull_imp2 race, is listed for both);
+#   3. reach.py on this worktree (lint, window);
+#   4. rhstime.py serial (and omp with the OpenMP builds): ABAB, the +3 % per-step budget.
+# Not run here: the level-N rerun with --nofma builds (build both with --nofma, then run this script on them) and the
+# OpenMP Jacobian against serial (rhsomp's steps include the parallel Jacobian only through jaccheck; § 7.4 at the
+# ticket end). Writes <out dir>/{bit,bit-omp,rhsomp-*,reach,time}/ and summary.txt. Exit 0 when every part passed.
 set -eu
 if [ $# -lt 3 ]; then
   echo "usage: stepcheck.sh <A python> <B python> <out dir> [--variants LIST] [--set STMT]... [--notime] [--omp-a PY --omp-b PY]" >&2
@@ -45,6 +51,38 @@ if [ -n "$OMPA" ] && [ -n "$OMPB" ]; then
   if python3 "$HERE/yldot_bit.py" --a "$OMPA" --b "$OMPB" --out "$OUT/bit-omp" ${SETS[@]+"${SETS[@]}"} --jobs 6 \
       > "$OUT/bit-omp.stdout" 2>&1; then :; else RC=1; fi
   grep -v '^$' "$OUT/bit-omp/summary.txt" | tee -a "$SUM" || true
+fi
+if [ -n "$OMPA" ] && [ -n "$OMPB" ]; then
+  ST=/Users/holma/Documents/uedge/src/uedge-wt/data/T455/v2.0/states
+  LIM=limiter_d=/Users/holma/Documents/uedge/src/uedge-wt/data/T455/v1.0/states-lim/limiter_d/prepare/start_state.h5
+  for lay in default c33x1; do
+    LS=()
+    if [ $lay = c33x1 ]; then LS=(--set ppp.Nxchunks=3 --set ppp.Nychunks=3 --set ppp.Nxptchunks=1); fi
+    for side in a b; do
+      if [ $side = a ]; then PY=$OMPA; else PY=$OMPB; fi
+      python3 "$HERE/rhsomp.py" run --omp "$PY" --out "$OUT/rhsomp-$lay-$side" --threads 1,2,4 --repeats 1 \
+          --states "$ST" --state "$LIM" ${LS[@]+"${LS[@]}"} ${SETS[@]+"${SETS[@]}"} --jobs 1 \
+          > "$OUT/rhsomp-$lay-$side.stdout" 2>&1 || true
+    done
+    echo "## rhsomp $lay (A then B)" | tee -a "$SUM"
+    if python3 - "$OUT/rhsomp-$lay-a/report.md" "$OUT/rhsomp-$lay-b/report.md" <<'PYEOF' | tee -a "$SUM"
+import sys
+def fails(p):
+    bad, seen = set(), set()
+    for ln in open(p):
+        c = [x.strip() for x in ln.split("|")]
+        if len(c) > 7 and c[2].isdigit():
+            seen.add(c[1])
+            if c[4] != "0" or c[6] != "0":
+                bad.add(c[1])
+    return seen, bad
+sa, fa = fails(sys.argv[1]); sb, fb = fails(sys.argv[2])
+new = sorted((fb - fa) | (sa - sb))
+print("A fails: %s; B fails: %s; new on B: %s" % (sorted(fa) or "none", sorted(fb) or "none", new or "none"))
+sys.exit(1 if new else 0)
+PYEOF
+    then :; else RC=1; fi
+  done
 fi
 echo "## reach.py" | tee -a "$SUM"
 python3 "$HERE/reach.py" --out "$OUT/reach" > "$OUT/reach.stdout" 2>&1 || RC=1

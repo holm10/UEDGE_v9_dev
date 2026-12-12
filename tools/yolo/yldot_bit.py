@@ -135,7 +135,7 @@ def magnitude(np, A):
 def compare(np, case, fa, fb, bound):
     A, B = np.load(fa), np.load(fb)
     ya, yb = A["yldot"], B["yldot"]
-    d = (ya != yb) & ~((ya == 0) & (yb == 0))
+    d = (ya != yb) & ~((ya == 0) & (yb == 0)) & ~(np.isnan(ya) & np.isnan(yb))
     n = int(d.sum())
     mx = float(np.max(np.abs(ya - yb) * A["sfscal"])) if n else 0.0
     same_jac = (len(A["jv"]) == len(B["jv"]) and np.array_equal(A["jv"], B["jv"])
@@ -150,8 +150,9 @@ def compare(np, case, fa, fb, bound):
     if n:
         m = magnitude(np, A)
         ratio = np.abs(ya - yb)[d] / np.maximum(m[d], 1e-300)
-        res["max_ratio"] = float(ratio.max())
-        res["n_beyond"] = int((ratio > bound).sum())
+        res["max_ratio"] = float(np.nanmax(ratio)) if np.isfinite(ratio).any() else float("nan")
+        # a non-finite difference or magnitude never passes (NaN > bound is False: review I1-M1)
+        res["n_beyond"] = int((~(ratio <= bound)).sum())
         res["worst_rows"] = [int(i) + 1 for i in np.nonzero(d)[0][np.argsort(-ratio)[:5]]]
         res["max_rel_to_row"] = float(np.max(np.abs(ya - yb)[d] / np.maximum(np.abs(ya[d]), 1e-300)))
     if n == 0 and same_jac:
@@ -175,7 +176,10 @@ def line(r):
     if r["ndiff"]:
         s += "; max |dA-B|/M %.3e (beyond bound %d; max rel to row %.2e)" % (
             r["max_ratio"], r["n_beyond"], r["max_rel_to_row"])
-    return s + "  -> " + r["verdict"]
+    s += "  -> " + r["verdict"]
+    if r["verdict"] == "WITHIN-BOUND" and not r["jac_bitwise"]:
+        s += " (the bound covers yldot only: check the Jacobian with a --nofma pair, level N, or jaccheck, level R)"
+    return s
 
 
 def main():
