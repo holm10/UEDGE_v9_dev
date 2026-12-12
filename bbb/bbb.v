@@ -1358,6 +1358,12 @@ isflxvar        integer        /0/       +input +solver #sets variables for ODE,
                                          #=1 for yl=n,nv,nT; =0 for yl=n,v,T
                                          #=2 for yl=n,v,nT
 isrscalf        integer        /1/       +input +solver #rescales ODE rhs if isflxvar.ne.1
+isrscalfodt     integer        /0/       +input +solver #=1: in a real time step (nksol/petsc, dtreal<1e15)
+                                         #rscalf's -T*dn/dt and -u*dn/dt terms take the old
+                                         #step's T, u (ylodt): energy and momentum change by
+                                         #exactly dt*R per step where the n and T rows share
+                                         #the step (model_dt=0, fdt*xy=0); =0 the new T, u
+                                         #(leaves out dn*dT per cell, second order; T421)
 dx0             real  [m]      /30./     #norm. grid spacing factor for phi eqn
 nnorm           real  [m**-3]            #normalization density(calc)
 ennorm          real  [J/m**3]           #normalization energy density(calc)
