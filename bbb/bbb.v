@@ -764,11 +764,11 @@ isupwo(nispmx) integer /nispmx*2/ +input #options for up BC on outer (main-chamb
               			#=2 sets dup/dy=0 on outer wall
               			#=3 sets (1/up)dup/dy=1/lyupix(2,ix,ifld) scale length
 isupwoix(0:nx+1,nispmx) _integer +input #pol depend BC for isupwo if iswobcvsix=1
-islbcn    integer      /2/	+input 
+islbcn    integer      /3/	+input 
                 # b.c. for ni at limiter guard cells;
 				# =0,1 set ni in 2 cells
-				# =2 set ni in 1 cell, fnix at interface
-				# =3 ni in 1 cell (copy), merged-pair particle balance with time term, tip face closed, on closed field lines (T249)
+				# =2 set ni in 1 cell, fnix at interface: cannot take a time step with inflow from both sides, ueinit stops (T431)
+				# =3 (default since T431) ni in 1 cell (copy), merged-pair particle balance with time term, tip face closed, on closed field lines (T249)
 islbcu    integer      /5/	+input 
                 # b.c. for up at limiter guard cells;
 				# =0,1 set up in 3 cells

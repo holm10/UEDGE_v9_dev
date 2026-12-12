@@ -2317,9 +2317,12 @@ c ... allowed and means no ion sputtering
 
 c ... limiter (limiter_patch, closed field lines), per equation that is on
       if (islimon /= 0) then
+c ...    islbcn = 2 (the pair's flux-in = flux-out row) cannot take a time step with inflow from
+c ...    both sides (an index-2 constraint): refused since T431, the default is 3
          if (maxval(isnion(1:nisp))==1 .and.
-     .       (islbcn < 0 .or. islbcn > 3))
-     .      call bcselstop('islbcn', islbcn, '', 0, 0, 0, '0, 1, 2, 3')
+     .       (islbcn < 0 .or. islbcn > 3 .or. islbcn == 2))
+     .      call bcselstop('islbcn', islbcn, '', 0, 0, 0,
+     .            '0, 1, 3 (2 cannot take a time step, T431)')
          if (maxval(isupon(1:nusp))==1 .and.
      .       (islbcu < 0 .or. islbcu > 6))
      .      call bcselstop('islbcu', islbcu, '', 0, 0, 0, '0 to 6')
