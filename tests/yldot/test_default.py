@@ -89,6 +89,8 @@ def test_default(tol, runner, family, config):
 # The family's deck in a fresh process, run as the harness runs it (harness/state.py step 1: the family directory as
 # cwd; HOME elsewhere, so no .uedgerc.py): the settings limiter_patch's own time terms depend on.
 DECK = r'''import json, os, sys
+import uedge  # before the chdir: import uedge would run a .uedgerc.py of the family directory
+assert not os.path.exists(os.path.join(sys.argv[1], ".uedgerc.py")), "the family holds .uedgerc.py"
 os.chdir(sys.argv[1])
 exec(compile(open("input.py").read(), os.path.abspath("input.py"), "exec"), {"__name__": "__family_input__"})
 from uedge import bbb, com
@@ -139,7 +141,7 @@ def own_time_term_rows(family, data, deck):
 @pytest.mark.parametrize("family", REFERENCED)
 def test_timestep_exercised(tol, family, tmp_path):
     """The stored timestep default is the steady one plus the time-step term, exactly: add_timestep acts under the -1
-    flag only (bbb/pandf.m:735-742) and is the only difference between the configurations, so the timestep run's +1
+    flag only (bbb/pandf.m:742-745) and is the only difference between the configurations, so the timestep run's +1
     evaluation equals the steady default and timestep - steady is minus the stored timestep flag difference bit for
     bit (IEEE subtraction is antisymmetric, fl(a - b) = -fl(b - a)). The defaults then differ beyond tolerance exactly
     where that term exceeds tol_i. A time-step term below tol_i is possible where the base state's perturbation draw
@@ -149,7 +151,8 @@ def test_timestep_exercised(tol, family, tmp_path):
     algebraic and writes its own time term in limiter_patch under both flags, so add_timestep skips it and its flag
     difference is 0 while timestep - steady is that term. Those rows (own_time_term_rows, from the deck's settings and
     the stored index arrays) are left out of the exactness check and of the comparison of the rows beyond tolerance;
-    their flag difference must be 0. Every other row stays exact."""
+    their flag difference must be 0, and timestep - steady must differ from -jflag there (so the exception covers only
+    rows that need it). Every other row stays exact."""
     with open_store(family) as s:
         steady, timestep = s.default("steady"), s.default("timestep")
         t = tolerance(s, "steady", tol, s.imap)
@@ -162,6 +165,10 @@ def test_timestep_exercised(tol, family, tmp_path):
                                   "(first {})".format(family, flagged.size, listed(flagged[:20] + 1)))
         exact = np.ones(steady.size, dtype=bool)
         exact[own] = False
+        exact_own = own[(timestep - steady)[own] == -jflag[own]]
+        assert not exact_own.size, ("{}: timestep - steady is minus the timestep flag difference at {} limiter-pair "
+                                    "rows left out of the exactness check (first {}): the exception is too wide".format(
+                                        family, exact_own.size, listed(exact_own[:20] + 1)))
         off = np.flatnonzero(((timestep - steady) != -jflag) & exact)
         assert not off.size, ("{}: timestep - steady is not minus the timestep flag difference at {} rows (first {}): "
                               "something besides add_timestep differs between the configurations".format(

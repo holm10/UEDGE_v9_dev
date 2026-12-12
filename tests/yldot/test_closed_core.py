@@ -31,6 +31,8 @@ CORE = [1, 2, 3, 4]  # the closed core rows inside the domain (iy = 0 is the cor
 DECK = r'''import json, os, sys
 import numpy as np
 job = json.loads(sys.argv[1])
+import uedge  # before the chdir: import uedge would run a .uedgerc.py of the family directory
+assert not os.path.exists(os.path.join(job["family_dir"], ".uedgerc.py")), "the family holds .uedgerc.py"
 os.chdir(job["family_dir"])
 from uedge import bbb, com, grd, aph, api
 from uedge.hdf5 import hdf5_restore

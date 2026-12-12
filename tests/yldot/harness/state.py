@@ -158,8 +158,8 @@ def diagnostics(bbb):
 def live_residuals(bbb, com, neq, captured):
     """Which entries of the residual arrays reach yldot (owner, 2026-11-11, AIUE-176 D1: empirical, in the child).
 
-    pandf once more as in step 8b (yl[neq] = +1: no add_timestep, bbb/pandf.m:737-743), with isrscalf = 0 so that
-    rscalf (its only use, bbb/pandf.m:724) leaves the rows as calc_rhs and bouncon left them. An entry is live when its
+    pandf once more as in step 8b (yl[neq] = +1: no add_timestep, bbb/pandf.m:742-745), with isrscalf = 0 so that
+    rscalf (its only use, bbb/pandf.m:728) leaves the rows as calc_rhs and bouncon left them. An entry is live when its
     yldot row equals calc_rhs's copy of it bit for bit (bbb/pandf.m:272-359: residual / its normalisation), NaN on both
     sides included; an algebraic row (0 from calc_rhs) or a row bouncon overwrote is dead. captured: the diagnostics
     of step 8b, which the repeated call must reproduce bit for bit. Returns ({name: bool array}, [names left
