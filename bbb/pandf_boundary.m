@@ -1543,13 +1543,12 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
      .                          (rm(ixp1(ix,0),0,2)*ni(ix,0,ifld)) )/vpnorm
                     if (ix.eq.ix_fl_bc) then # not all Jac elems included
                       # sum core parallel momentum flux:
-                      ii = ixc1
-                      fmiytotc = rm(ii,0,0)*fmiy(ii,0,ifld)
-                      sytotc = sy(ii,0)
-                      uztotc = uz(ii,0,ifld)/gxf(ii,0)
-                      xtotc = dx(ii,0)
-                      do    # loop over ii as changed by ii=ixp1 statement
-                        ii = ixp1(ii,0)
+                      fmiytotc = 0.
+                      sytotc = 0.
+                      uztotc = 0.
+                      xtotc = 0.
+                      do ii = 0, nx+1   # every core-boundary cell (T409)
+                        if (isixcore(ii) /= 1) cycle
                         if (isudsym==1 .and. (ii==nxc .or. ii==nxc+1)) then
                           continue  # skip m.p. guard cells
                         else
@@ -1558,7 +1557,6 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
                           uztotc = uztotc + uz(ii,0,ifld)/gxf(ii,0)
                           xtotc = xtotc + dx(ii,0)
                         endif
-                        if (ii==ix_fl_bc) break
                       enddo
                       uztotc = uztotc/xtotc   # divide by total core distance
                       if (isupcore(ifld)==4) then
@@ -1709,18 +1707,16 @@ c    if flux energy condition, precompute feeytotc & feiytotc for use
         feiytotc = 0.
         do ix = i4+1-ixmnbcl, i8-1+ixmxbcl
           if (iymnbcl==1 .and. isixcore(ix)==1) then  # domain part of core bdry
-            ii = ixc1
-            feeytotc = feey(ii,0)-feeycbo(ii)
-            feiytotc = feiy(ii,0)-feiycbo(ii)
-            do    # loop over ii as changed by ii=ixp1 statement
-              ii = ixp1(ii,0)
+            feeytotc = 0.
+            feiytotc = 0.
+            do ii = 0, nx+1   # every core-boundary cell (T409)
+              if (isixcore(ii) /= 1) cycle
               if (isudsym==1 .and.(ii==nxc .or. ii==nxc+iexclnxc1)) then
                  continue  # skip m.p. guard cells
               else
                  feeytotc = feeytotc+feey(ii,0)-feeycbo(ii)
                  feiytotc = feiytotc+feiy(ii,0)-feiycbo(ii)
               endif
-              if (ii==ix_fl_bc) break
             enddo
           endif
         enddo
@@ -1751,16 +1747,14 @@ c ... Set Te and Ti BCs
                  yldot(iv1) = -nurlxe*(te(ix,0)-te(ixp1(ix,0),0))*n0(1)/ennorm
                  if (ix.eq.ix_fl_bc) then # not all Jac elems included
                     # sum core power:
-                    ii = ixc1
-                    feeytotc = feey(ii,0)-feeycbo(ii)
-                    do    # loop over ii as changed by ii=ixp1 statement
-                       ii = ixp1(ii,0)
+                    feeytotc = 0.
+                    do ii = 0, nx+1   # every core-boundary cell (T409)
+                       if (isixcore(ii) /= 1) cycle
                        if (isudsym==1 .and. (ii==nxc .or. ii==nxc+iexclnxc1)) then
                           continue  # skip m.p. guard cells
                        else
                           feeytotc = feeytotc+feey(ii,0)-feeycbo(ii)
                        endif
-                       if (ii==ix_fl_bc) break
                     enddo
                     yldot(iv1)= -nurlxe*(feeytotc-pcoree)/(vpnorm*ennorm)
                  endif
@@ -1799,16 +1793,14 @@ c ... Set Te and Ti BCs
      .                                                     n0(1) /ennorm
                  if (ix.eq.ix_fl_bc) then # not all Jac elems included
                     # sum core power:
-                    ii = ixc1
-                    feiytotc = feiy(ii,0)-feiycbo(ii)
-                    do
-                       ii = ixp1(ii,0)
+                    feiytotc = 0.
+                    do ii = 0, nx+1   # every core-boundary cell (T409)
+                       if (isixcore(ii) /= 1) cycle
                        if (isudsym==1 .and. (ii==nxc .or. ii==nxc+iexclnxc1)) then
                           continue  # skip m.p. guard cells
                        else
                           feiytotc = feiytotc+feiy(ii,0)-feiycbo(ii)
                        endif
-                       if (ii==ix_fl_bc) break
                     enddo
                     yldot(iv2)= -nurlxi*(feiytotc-pcorei)/(vpnorm*ennorm)
                  endif
@@ -2116,12 +2108,9 @@ c           the same rows again (same gate: phi on at iy = 0 and 1)
                      yldot(iv3) = -nurlxp*(phi(ix,0)-phi(ixp1(ix,0),0))/temp0
                   elseif (ix==ix_fl_bc) then # total core current = icoreelec
                      fqytotc = 0.
-                     ii=ixc1
-                     fqytotc=fqyao(ii,0)
-                     do
-                        ii=ixp1(ii,0)
+                     do ii = 0, nx+1   # every core-boundary cell (T409)
+                        if (isixcore(ii) /= 1) cycle
                         fqytotc = fqytotc + fqyao(ii,0)
-                        if (ii==ix_fl_bc) break
                      enddo
                      yldot(iv3) = -nurlxp*(fqytotc - icoreelec)/
      .                                     (qe*n0(1)*vpnorm*sy(ixc1,0))
@@ -2281,29 +2270,20 @@ c  ####################################################################
 	         uztotc1 = 0.
                  uztotc2 = 0.
 c NOTE: total poloidal distance around the core:
-                 ii=ixc1
-                 xtotc = dx(ii,0)
-                 do
-                    ii=ixp1(ii,1)
+                 xtotc = 0.
+                 do ii = 0, nx+1   # every core-boundary cell (T409)
+                    if (isixcore(ii) /= 1) cycle
                     xtotc = xtotc + dx(ii,0)
-                    if (ii==ix_fl_bc) break
                  enddo
-                 ii=ixc1
 c NOTE: bndry surface flux should exclude fqyb and include fqyd
-                 fqytotc = fqya(ii,1)+ cfqyn*fqyn(ii,1) + cfqym*fqym(ii,1) 
-     .                     + cfqybbo*fqyb(ii,1) + cfqydbo*fqyd(ii,1)
-                 uztotc  = uz(ii,0,1) / ( gxf(ii,0)*xtotc )
-                 uztotc1 = uz(ii,1,1) / ( gxf(ii,1)*xtotc )
-                 uztotc2 = uz(ii,2,1) / ( gxf(ii,2)*xtotc )
-                 do
-                    ii=ixp1(ii,1)
+                 do ii = 0, nx+1   # every core-boundary cell (T409)
+                    if (isixcore(ii) /= 1) cycle
                     fqytotc = fqytotc +
      .                        fqya(ii,1) + cfqyn*fqyn(ii,1) + cfqym*fqym(ii,1) 
      .                           + cfqybbo*fqyb(ii,1) + cfqydbo*fqyd(ii,1)
                     uztotc  = uztotc  + uz(ii,0,1) / ( gxf(ii,0)*xtotc )
                     uztotc1 = uztotc1 + uz(ii,1,1) / ( gxf(ii,1)*xtotc )
                     uztotc2 = uztotc2 + uz(ii,2,1) / ( gxf(ii,2)*xtotc )
-                    if (ii==ix_fl_bc) break
                  enddo
 c ... Midplane phi(ixmp,0) BC is always to set rad current to icoreelec
                  yldot(iv)=-nurlxp*(fqytotc - icoreelec)/
