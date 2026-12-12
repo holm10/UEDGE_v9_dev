@@ -91,11 +91,12 @@ those guard rows, and the run stopped at the first Jacobian with `*** Error: Jac
 names no input. Since T122, `ueinit` calls `chkbcsel` (`bbb/odesetup.m`, after `setwallbcarrays` and any user
 edit), which stops with `xerrab` naming the variable, the cell or species, the value and the allowed values, where the
 equation is on and for active species: the per-cell PF/outer `istepfcix`, `istipfcix`, `istewcix`, `istiwcix` (0-4),
-`istgpfcix`, `istgwcix` (0-5), `iphibcwiix`, `iphibcwoix` (0, 1, 3, 4); diffusive `isngcore` (0, 1, 3, 4);
+`istgpfcix`, `istgwcix` (0-5), `iphibcwiix`, `iphibcwoix` (0, 1, 3, 4); `isnwconiix` (non-core PF cells) and
+`isnwconoix` (0-3, every ion species but the inertial atoms, since T410 on the YOLO line); diffusive `isngcore` (0, 1, 3, 4);
 `istglb`/`istgrb = 4` without `isupgon`; `ibctepl`/`ipl`/`epr`/`ipr` (0-2); `ikapmod` (0, 1); `isfixlb`/`isfixrb`
 (0-2); with `islimon /= 0` `islbcn` (0-3 since T249), `islbce`/`islbci` (0-3 since T400; 3 is refused
 unless `islbcn = 3`), `islbcg`/`islbcp` (0-2) and `islbcu` (0-6).
-`tests/yldot/test_bc_selectors.py` runs one case per check. Not checked: `isnwconi`/`isnwcono` (issue 14), the catch-all selectors and the ones that
+`tests/yldot/test_bc_selectors.py` runs one case per check. Not checked: the catch-all selectors and the ones that
 stop by themselves.
 
 Probe on d_only before T122, AIUE-257 (unwritten rows):
@@ -110,7 +111,7 @@ Probe on d_only before T122, AIUE-257 (unwritten rows):
 | `isupwi=7` (falls to up = 0) | 0 |
 | `isngcore=7` with inertial atoms (falls to zero gradient) | 0 |
 
-The selectors with no `else` are listed under issue #14 below; all but `isnwconi`/`isnwcono` are refused since T122.
+The selectors with no `else` are listed under issue #14 below; all are refused since T122 (`isnwconi`/`isnwcono` since T410, YOLO line).
 
 ## Options (value: model). Lines are `bbb/pandf_boundary.m`
 
@@ -152,7 +153,7 @@ The selectors with no `else` are listed under issue #14 below; all but `isnwconi
 | `ibctepl`/`ibctipl` (and `r`) (`bbb/pandf_boundary.m:3339`, `bbb/pandf_boundary.m:3370`) | 1 sheath transmission; 0 `tepltl`/`tipltl`; 2 zero gradient; other values refused by `ueinit` (T122) |
 | `isph_sput`/`sputtlb` (`bbb/pandf_boundary.m:3482`, `bbb/pandf_boundary.m:3517`) | 1 physical, 2 + chemical from ions, 3 + chemical from H neutrals; sputt ≥ 0 flux balance, [−9.9, 0) albedo, < −9.9 `ngplatlb` (with physical sputtering on too since T135, #26) |
 | `istglb`/`istgrb` (`bbb/pandf_boundary.m:3546`, `bbb/pandf_boundary.m:4294`) | 0 `tgwall`; 1 extrapolation; 2 `xerrab`; 3 Maxwellian; 4 half-Maxwellian (needs `isupgon`, else refused by `ueinit`, T122); 5 `cftgtipltl` (`+threadprivate`, not `+input`) |
-| `isfixlb`/`isfixrb` (`bbb/pandf_boundary.m:3002`, `bbb/pandf_boundary.m:3710`) | 1 fixed profiles, 2 symmetry plane. Family-level: `isfixlb` 2 in `slab_fixlb2`, 1 in `slab_fixlb1` (half slab, T16; coverage: the block for ni, up, te, ti, phi, gas and tg taken, with its rlimiter branches and `is1D_gbx = 1` (the gas and tg ones through slab_fixlb2's `set:isfixlb2-*` sets), `testing.md` → Coverage); `isfixrb` 2 in `slab_fixrb2`, 1 in `slab_fixrb1` (their mirrors, read from a `gridue.hdf5`, T236; `set:isfixrb2-*` sets, `set:isfixrb2-ng-rlimiter-is1dgbx` included). Since T301 (batch T107-B4) the two sides are coded as mirrors: `= 2` sets up = 0 on face 0 / face nx (rlimiter: `-cs` / `cs`), `= 1` sets `up(0) = upb*upbprof` / `up(nx) = -upb*upbprof` (a positive `upb` flows in on both sides; the dummy `up(nx+1)` keeps its own row), the gas rows loop over `ngsp` with the right plate's index `nxpt`, `is1D_gbx` acts on both sides, and the closed cut's up = 0 rows (face `ixpt2(1)` left, `ixpt1(1)` right, every core row, no `isupcore` gate) are written in `bouncon` after both plate routines (`bbb/pandf_boundary.m:36-68`), with `uug` = 0 on the cut face at the four gas sites (`bbb/pandf_gas_continuity.m:407`) and `sx` scaled there (`bbb/odesetup.m:1207`). A half slab with a core (`ixpt1 < 0`, or `ixpt2 > nx`, with `iysptrx1 > 0`) closes its cut for every `isfix` value and is wired singly connected (`bbb/odesetup.m:2640`; T230; `tests/yldot/test_setup_refusals.py`). By design: a value outside 0-2 is refused by `ueinit` (T122; before, the left plate took a negative one as 1 and the right ignored it), the albedo `albrb(iy,igsp,nxpt)`, the fy/dxnog reset at `ix2 = nx` (x-face arrays: face nx mirrors face 0), and the start profile for `isfixlb > 0` only (`restart = 0`). Known issues: `nibprof`/`upbprof`/`tebprof`/`tibprof` come from `yylb` only (`bbb/pandf_boundary.m:482`), so `isfixrb = 1` uses the left plate's radial distances (equal on a mirrored slab); the `iflcore = 1` core power walk includes guard cell 0 on a left half slab but not nx+1 on a right one (T390). Table and dispositions: T301's record (`isfix-table.md`), `tests/yldot/tools/mirror_check.py` |
+| `isfixlb`/`isfixrb` (`bbb/pandf_boundary.m:3002`, `bbb/pandf_boundary.m:3710`) | 1 fixed profiles, 2 symmetry plane. Family-level: `isfixlb` 2 in `slab_fixlb2`, 1 in `slab_fixlb1` (half slab, T16; coverage: the block for ni, up, te, ti, phi, gas and tg taken, with its rlimiter branches and `is1D_gbx = 1` (the gas and tg ones through slab_fixlb2's `set:isfixlb2-*` sets), `testing.md` → Coverage); `isfixrb` 2 in `slab_fixrb2`, 1 in `slab_fixrb1` (their mirrors, read from a `gridue.hdf5`, T236; `set:isfixrb2-*` sets, `set:isfixrb2-ng-rlimiter-is1dgbx` included). Since T301 (batch T107-B4) the two sides are coded as mirrors: `= 2` sets up = 0 on face 0 / face nx (rlimiter: `-cs` / `cs`), `= 1` sets `up(0) = upb*upbprof` / `up(nx) = -upb*upbprof` (a positive `upb` flows in on both sides; the dummy `up(nx+1)` keeps its own row), the gas rows loop over `ngsp` with the right plate's index `nxpt`, `is1D_gbx` acts on both sides, and the closed cut's up = 0 rows (face `ixpt2(1)` left, `ixpt1(1)` right, every core row, no `isupcore` gate) are written in `bouncon` after both plate routines (`bbb/pandf_boundary.m:36-68`), with `uug` = 0 on the cut face at the four gas sites (`bbb/pandf_gas_continuity.m:407`) and `sx` scaled there (`bbb/odesetup.m:1207`). A half slab with a core (`ixpt1 < 0`, or `ixpt2 > nx`, with `iysptrx1 > 0`) closes its cut for every `isfix` value and is wired singly connected (`bbb/odesetup.m:2654`; T230; `tests/yldot/test_setup_refusals.py`). By design: a value outside 0-2 is refused by `ueinit` (T122; before, the left plate took a negative one as 1 and the right ignored it), the albedo `albrb(iy,igsp,nxpt)`, the fy/dxnog reset at `ix2 = nx` (x-face arrays: face nx mirrors face 0), and the start profile for `isfixlb > 0` only (`restart = 0`). Known issues: `nibprof`/`upbprof`/`tebprof`/`tibprof` come from `yylb` only (`bbb/pandf_boundary.m:482`), so `isfixrb = 1` uses the left plate's radial distances (equal on a mirrored slab); the `iflcore = 1` core power walk includes guard cell 0 on a left half slab but not nx+1 on a right one (T390). Table and dispositions: T301's record (`isfix-table.md`), `tests/yldot/tools/mirror_check.py` |
 
 ## Time term on BC rows
 
@@ -196,8 +197,8 @@ Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. 
 13. AIUE-272: `bbb/pandf_boundary.m:1332` inertial `isngcore=2` stops with `xerrab`. The diffusive-gas code for 2
     (`bbb/pandf_boundary.m:1873`) is unreachable too: `allocate` refuses `isngcore=2` for every gas (`bbb/odesetup.m:195`;
     corrected 2026-11-12, AIUE-272 comment 10361), so `.v`'s "refused by allocate (every gas)" (T131) holds for both.
-14. AIUE-273: **fixed** (T122, T107-B3) except `isnwconi`/`isnwcono` (checking them moves stored entries of the owner
-    families; open with the owner, T107): `ueinit`'s `chkbcsel` refuses the other values. The selectors with no `else` were `isnwconi`/`o`, `istepfc`/`istipfc`/
+14. AIUE-273: **fixed** (T122, T107-B3; `isnwconi`/`isnwcono` by T410 on the YOLO line, which on the guarded line moves
+    stored entries of the owner families): `ueinit`'s `chkbcsel` refuses the other values. The selectors with no `else` were `isnwconi`/`o`, `istepfc`/`istipfc`/
     `istewc`/`istiwc`, `iphibcwo`, `ibctep*`/`ibctip*`, diffusive `isngcore`, `istgpfc`/`istgwc` < 0, `istglb=4`
     without `isupgon`, and `ikapmod`.
 15. AIUE-274: **fixed** (T123, T107-B3): `iphibcwi` acts on PF cells for every `isnewpot`, as `iphibcwo`; before, it needed
