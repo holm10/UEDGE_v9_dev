@@ -659,7 +659,7 @@ c REACH vygtan <- logtg x 0:+1 y -1:+1 ; tg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixp1, stretcx
       use Share, only: isnonog, islimon, ix_lim, iy_lims, cutlo
-      use UEpar, only: temin, qfl, csh, isupgon, iigsp, qsh
+      use UEpar, only: temin, isupgon, iigsp
       use Xpoint_indices, only: ixrb, ixlb
       integer, intent(in) :: ixs, ixe, iys, iye, igsp, methgx
       real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
@@ -672,6 +672,7 @@ c REACH vygtan <- logtg x 0:+1 y -1:+1 ; tg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0
       real, intent(inout) :: vygtan(0:nx+1,0:ny+1,1:ngsp)
       real, intent(inout) :: conxg(0:nx+1,0:ny+1)
       real, intent(inout) :: floxg(0:nx+1,0:ny+1)
+      real qfl, csh, qsh   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix, iy1, iy2, ix2, ix4, ix6, jx
       real t0, t1, vtn, vtnp, nu1, nu2, qtgf, grdnv, nconv, qr
       real flxlimpl
@@ -796,7 +797,7 @@ c REACH floyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixm1, ixp1
       use Share, only: isnonog, cutlo
-      use UEpar, only: temin, qfl, csh, isintlog, qsh
+      use UEpar, only: temin, isintlog
       integer, intent(in) :: ixs, ixe, iys, iye, igsp, methgy
       real, intent(in) :: tg(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: logtg(0:nx+1,0:ny+1,1:ngsp)
@@ -807,6 +808,7 @@ c REACH floyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
       real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
       real, intent(inout) :: conyg(0:nx+1,0:ny+1)
       real, intent(inout) :: floyg(0:nx+1,0:ny+1)
+      real qfl, csh, qsh   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix
       real t0, t1, vtn, vtnp, nu1, nu2, qtgf, ty0, ty1, nconv, qr
       real ave
@@ -907,7 +909,7 @@ c REACH fngxy <- ng x 0:+1 y -1:+1 ; logng x 0:+1 y -1:+1 ; tg x 0:+1 y 0:0 ; nu
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixm1, ixp1
       use Share, only: cutlo
-      use UEpar, only: temin, qfl
+      use UEpar, only: temin
       use Xpoint_indices, only: ixlb, ixrb
       integer, intent(in) :: ixs, ixe, iys, iye, igsp, methgx
       real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
@@ -916,6 +918,7 @@ c REACH fngxy <- ng x 0:+1 y -1:+1 ; logng x 0:+1 y -1:+1 ; tg x 0:+1 y 0:0 ; nu
       real, intent(in) :: nuix(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: nuiz(0:nx+1,0:ny+1,1:ngsp)
       real, intent(inout) :: fngxy(0:nx+1,0:ny+1,1:ngsp)
+      real qfl   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, iy1, ix, ix1, ix2, ix3, ix4, ix5, ix6, jx
       real t0, t1, vtn, vtnp, nu1, nu2, grdnv, difgx2
       logical isxyfl
@@ -1028,12 +1031,13 @@ c REACH fngx <- ng x 0:+1 y 0:0 ; tg x 0:+1 y 0:0 ; fngxy x 0:0 y 0:0
       use Comtra, only: flalfgnx
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixp1
-      use UEpar, only: temin, qfl, nlimgx
+      use UEpar, only: temin, nlimgx
       integer, intent(in) :: ixs, ixe, iys, iye, igsp
       real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: tg(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: fngxy(0:nx+1,0:ny+1,1:ngsp)
       real, intent(inout) :: fngx(0:nx+1,0:ny+1,1:ngsp)
+      real qfl   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix, ix2
       real t0, t1, vtn, vtnp
             do iy = iys, iye
@@ -1069,13 +1073,14 @@ c REACH fngy <- ng x 0:0 y 0:+1 ; tg x 0:0 y 0:+1 ; ngy0 x 0:0 y 0:0 ; ngy1 x 0:
       use Compla, only: mg
       use Comtra, only: flalfgny
       use Phyvar, only: ev, rt8opi
-      use UEpar, only: nlimgy, temin, qfl
+      use UEpar, only: nlimgy, temin
       integer, intent(in) :: ixs, ixe, iys, iye, igsp
       real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: tg(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: ngy0(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: ngy1(0:nx+1,0:ny+1,1:ngsp)
       real, intent(inout) :: fngy(0:nx+1,0:ny+1,1:ngsp)
+      real qfl   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix
       real t0, t1, vtn, vtnp
             do iy = iys, iye
@@ -1199,8 +1204,8 @@ c REACH vygtan <- logtg x 0:+1 y -1:+1 ; tg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixp1
       use Share, only: isnonog, islimon, ix_lim, iy_lims, cutlo
-      use UEpar, only: temin, cflbg, ngbackg, inflbg, qfl, csh
-      use UEpar, only: isupgon, iigsp, qsh, ishymol
+      use UEpar, only: temin, cflbg, ngbackg, inflbg
+      use UEpar, only: isupgon, iigsp, ishymol
       use Xpoint_indices, only: ixrb, ixlb
       integer, intent(in) :: ixs, ixe, iys, iye, igsp, methgx
       real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
@@ -1214,6 +1219,7 @@ c REACH vygtan <- logtg x 0:+1 y -1:+1 ; tg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0
       real, intent(inout) :: vygtan(0:nx+1,0:ny+1,1:ngsp)
       real, intent(inout) :: conxg(0:nx+1,0:ny+1)
       real, intent(inout) :: floxg(0:nx+1,0:ny+1)
+      real qfl, csh, qsh   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix, iy1, iy2, ix2, ix4, ix6, jx, ifld
       real ngxface, t0, t1, vtn, vtnp, nu1, nu2, tgf, flalfgx_adj, qtgf, grdnv, nconv, qr
       real flxlimpl
@@ -1348,8 +1354,8 @@ c REACH floyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixm1, ixp1
       use Share, only: isnonog, cutlo
-      use UEpar, only: tgmin, cflbg, ngbackg, inflbg, qfl, csh
-      use UEpar, only: isintlog, qsh, ishymol
+      use UEpar, only: tgmin, cflbg, ngbackg, inflbg
+      use UEpar, only: isintlog, ishymol
       integer, intent(in) :: ixs, ixe, iys, iye, igsp, methgy
       real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: tg(0:nx+1,0:ny+1,1:ngsp)
@@ -1363,6 +1369,7 @@ c REACH floyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
       real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
       real, intent(inout) :: conyg(0:nx+1,0:ny+1)
       real, intent(inout) :: floyg(0:nx+1,0:ny+1)
+      real qfl, csh, qsh   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix, ifld
       real ngyface, t0, t1, vtn, vtnp, nu1, nu2, tgf, flalfgy_adj, qtgf, ty0, ty1, nconv, qr
       real ave
@@ -1478,7 +1485,7 @@ c REACH fngxy <- pg x 0:+1 y -1:+1 ; logpg x 0:+1 y -1:+1 ; ng x 0:+1 y 0:0 ; tg
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixm1, ixp1
       use Share, only: cutlo
-      use UEpar, only: temin, cflbg, ngbackg, inflbg, qfl
+      use UEpar, only: temin, cflbg, ngbackg, inflbg
       use Xpoint_indices, only: ixlb, ixrb
       integer, intent(in) :: ixs, ixe, iys, iye, igsp, methgx
       real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
@@ -1488,6 +1495,7 @@ c REACH fngxy <- pg x 0:+1 y -1:+1 ; logpg x 0:+1 y -1:+1 ; ng x 0:+1 y 0:0 ; tg
       real, intent(in) :: nuix(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: nuiz(0:nx+1,0:ny+1,1:ngsp)
       real, intent(inout) :: fngxy(0:nx+1,0:ny+1,1:ngsp)
+      real qfl   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, iy1, ix, ix1, ix2, ix3, ix4, ix5, ix6, jx
       real t0, t1, vtn, vtnp, nu1, nu2, grdnv, difgx2, ngxface, flalfgxy_adj
       logical isxyfl
@@ -1782,7 +1790,7 @@ c REACH vygtan <- logtg x 0:+1 y -1:+1 ; nuix x 0:+1 y 0:0
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixp1, stretcx
       use Share, only: isnonog, islimon, ix_lim, iy_lims, cutlo
-      use UEpar, only: temin, qfl, csh, isupgon, iigsp, qsh
+      use UEpar, only: temin, isupgon, iigsp
       use Xpoint_indices, only: ixrb, ixlb
       integer, intent(in) :: ixs, ixe, iys, iye, igsp
       real, intent(in) :: tg(0:nx+1,0:ny+1,1:ngsp)
@@ -1795,6 +1803,7 @@ c REACH vygtan <- logtg x 0:+1 y -1:+1 ; nuix x 0:+1 y 0:0
       real, intent(inout) :: vygtan(0:nx+1,0:ny+1,1:ngsp)
       real, intent(inout) :: conxg(0:nx+1,0:ny+1)
       real, intent(inout) :: floxg(0:nx+1,0:ny+1)
+      real qfl, csh, qsh   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix, iy1, iy2, ix2, ix4, ix6, jx
       real t0, t1, vtn, vtnp, qtgf, grdnv, qr
       real flxlimpl
@@ -1910,7 +1919,7 @@ c REACH floyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixm1, ixp1
       use Share, only: isnonog, cutlo
-      use UEpar, only: temin, qfl, csh, isintlog, qsh
+      use UEpar, only: temin, isintlog
       integer, intent(in) :: ixs, ixe, iys, iye, igsp, methgy
       real, intent(in) :: tg(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: logtg(0:nx+1,0:ny+1,1:ngsp)
@@ -1922,6 +1931,7 @@ c REACH floyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
       real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
       real, intent(inout) :: conyg(0:nx+1,0:ny+1)
       real, intent(inout) :: floyg(0:nx+1,0:ny+1)
+      real qfl, csh, qsh   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix
       real t0, t1, vtn, vtnp, qtgf, ty0, ty1, nconv, qr
       real ave
@@ -2022,7 +2032,7 @@ c REACH flngxy <- lng x 0:+1 y -1:+1 ; tg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0 ; nui
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixm1, ixp1
       use Share, only: cutlo
-      use UEpar, only: temin, qfl
+      use UEpar, only: temin
       use Xpoint_indices, only: ixlb, ixrb
       integer, intent(in) :: ixs, ixe, iys, iye, igsp
       real, intent(in) :: lng(0:nx+1,0:ny+1,1:ngsp)
@@ -2030,6 +2040,7 @@ c REACH flngxy <- lng x 0:+1 y -1:+1 ; tg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0 ; nui
       real, intent(in) :: nuix(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: nuiz(0:nx+1,0:ny+1,1:ngsp)
       real, intent(inout) :: flngxy(0:nx+1,0:ny+1,1:ngsp)
+      real qfl   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, iy1, ix, ix1, ix2, ix3, ix4, ix5, ix6, jx
       real grdnv, difgx2, t0, t1, vtn, vtnp
       logical isxyfl
@@ -2226,7 +2237,7 @@ c REACH vygtan <- tg x 0:+1 y -1:+1 ; logtg x 0:+1 y -1:+1 ; nuix x 0:+1 y 0:0
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixp1, stretcx
       use Share, only: isnonog, islimon, ix_lim, iy_lims, cutlo
-      use UEpar, only: temin, qfl, csh, isintlog, isupgon, qsh
+      use UEpar, only: temin, isintlog, isupgon
       use Xpoint_indices, only: ixrb, ixlb
       integer, intent(in) :: ixs, ixe, iys, iye, igsp, methgx
       real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
@@ -2238,6 +2249,7 @@ c REACH vygtan <- tg x 0:+1 y -1:+1 ; logtg x 0:+1 y -1:+1 ; nuix x 0:+1 y 0:0
       real, intent(inout) :: vygtan(0:nx+1,0:ny+1,1:ngsp)
       real, intent(inout) :: conxg(0:nx+1,0:ny+1)
       real, intent(inout) :: floxg(0:nx+1,0:ny+1)
+      real qfl, csh, qsh   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix, iy1, iy2, ix2, ix4, ix6, jx
       real t0, t1, vtn, vtnp, qtgf, grdnv, nconv, qr
       real flxlimpl
@@ -2366,7 +2378,7 @@ c REACH floyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
       use Phyvar, only: ev, rt8opi
       use Selec, only: ixm1, ixp1
       use Share, only: isnonog, cutlo
-      use UEpar, only: temin, qfl, csh, isintlog, qsh
+      use UEpar, only: temin, isintlog
       integer, intent(in) :: ixs, ixe, iys, iye, igsp, methgy
       real, intent(in) :: tg(0:nx+1,0:ny+1,1:ngsp)
       real, intent(in) :: logtg(0:nx+1,0:ny+1,1:ngsp)
@@ -2377,6 +2389,7 @@ c REACH floyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
       real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
       real, intent(inout) :: conyg(0:nx+1,0:ny+1)
       real, intent(inout) :: floyg(0:nx+1,0:ny+1)
+      real qfl, csh, qsh   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix
       real t0, t1, vtn, vtnp, qtgf, ty0, ty1, nconv, qr
       real ave
