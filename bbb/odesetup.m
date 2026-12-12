@@ -2732,10 +2732,16 @@ c...  Refuse a one-legged single null (T443): an X-point on a plate
 c...  (ixpt1 = 0 with ixpt2 < nx, or ixpt2 = nx with ixpt1 > 0) with its
 c...  cut wired above. The closed cut then sends the iy = 0 walk of walsor
 c...  around the core (ixp1(ixpt2,0) = 1) or onto the guard cell nx+1,
-c...  and it never reaches ixrb. ixpt1 = 0 with ixpt2 = nx is the
-c...  periodic core (limiter) and passes; a half slab passes as above.
-      if (nxpt==1 .and. iysptrx1(1) > 0 .and. isfixlb(1) /= 2 .and.
+c...  and it never reaches ixrb; and even without wall sources (nwsor = 0)
+c...  a plate guard cell is wired into the core (ixp1(0,iy) = 1 is a core
+c...  cell while the PF cell ixpt2+1 takes ixm1 = 0). ixpt1 = 0 with
+c...  ixpt2 = nx is the periodic core (limiter) and passes; so do a half
+c...  slab (as above), ixpt1 = ixpt2 (no core between the X-points) and a
+c...  local domain of a decomposed mesh (no cut wired there).
+      if ((ndomain==1 .or. isddcon==2 .or. isglobal==1) .and.
+     .    nxpt==1 .and. iysptrx1(1) > 0 .and. isfixlb(1) /= 2 .and.
      .    isfixrb(1) /= 2 .and. ixpt1(1) >= 0 .and. ixpt2(1) <= nx
+     .    .and. ixpt1(1) < ixpt2(1)
      .    .and. ((ixpt1(1)==0 .and. ixpt2(1) < nx) .or.
      .           (ixpt2(1)==nx .and. ixpt1(1) > 0))) then
          write (xerrmsg,'(a,3(a,i0),a)')
