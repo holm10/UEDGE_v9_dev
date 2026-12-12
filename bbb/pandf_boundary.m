@@ -1117,7 +1117,9 @@ c   Compute fluxes along left (inner divertor - need to change sign)
             ue_part_fluxh2p1lb(iy,jx) = -fnix(ixlb(jx),iy,1)/sxcos
             ue_ion_flux_sum = ue_ion_flux_sum-fnix(ixlb(jx),iy,ifld)/sxcos
           enddo
-          ue_part_fluxelb(iy,jx) = ue_ion_flux_sum - fqx(ixlb(jx),iy)/
+c ... fqx is the current in +x; outward at the left plate is -x, so the
+c     outward electron flux is -fnix/A + fqx/(qe A) (T452: the sign was -)
+          ue_part_fluxelb(iy,jx) = ue_ion_flux_sum + fqx(ixlb(jx),iy)/
      .                                                        qe/sxcos
           ue_part_fluxh2lb(iy,jx) = 0.25*sqrt(8*tg(ixlb(jx),iy,1)/
      .                                   (pi*mg(1)))*ng(ixlb(jx),iy,1)
