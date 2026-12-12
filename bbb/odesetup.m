@@ -7178,6 +7178,13 @@ c... Roadblockers for  call to pandf through openmp structures (added by J.Guter
             call xerrab("Invalid cfvisxneoq/cfvisxneov")
       endif
 
+c ... The parallel RHS (OMPPandf, OMPPandf_XPT) calls neudifpg, the ineudif = 2
+c ... routine, whatever ineudif is (T70); the OpenMP Jacobian runs the serial pandf
+      if ((ineudif.ne.2) .and. (ParallelPandf1.gt.0)) then
+            call xerrab('Error in subroutine exmain: the OpenMP '//
+     .         'parallel RHS (OMPParallelPandf1 = 1) needs ineudif = 2')
+      endif
+
 
 
 
