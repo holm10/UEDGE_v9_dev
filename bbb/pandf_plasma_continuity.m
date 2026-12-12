@@ -151,7 +151,9 @@ c     perturbed cell's nuiz, nurc, nucx, nuix, nuelg, nucxi, nueli, psorc,
 c     psorxr, psordis, psorgc, psorrgc and psorcxgc (bbb/pandf_jacobian.m).
 c     This stage owns the source accumulators and zeroes them on the whole
 c     array (§ 2.3 H3, H4).
-c STAGE 14 OUT nuiz,nurc,nucx,nuix,nucxi,nueli,nuelg,rtau,psor,psorxr,psorg,psorrg,psorcxg,psordis,msor,msorxr,nuvl IN ni,ng,te,ti,ne,up
+c STAGE 14 OUT nuiz,nurc,nucx,nuix,nucxi,nueli,nuelg,rtau,rtaux,rtauy,psor,psorxr,psorg,psorrg,psorcxg,psordis,psordisg,psorc,psorxrc,psorgc,psorrgc,psorbgg,psorbgz,msor,msorxr,nuvl IN ni,ng,te,ti,ne,up
+c     (also zeroed here: snic, sniv, psori, smoc, smov, seec, seev, seic,
+c     seiv, seik, seid, seidh; and calc_curr_cx's outputs when cfqyn > 0)
       IMPLICIT NONE
       Use(Selec)
       Use(Dim)
@@ -696,7 +698,11 @@ c     The hydrogen molecules' (gas 2) dissociation and ionization rate
 c     nuiz(,,2) (rsa/svdiss, or the CRM rate with ismolcrm = 1) and nuix(,,2)
 c     with the elastic collisions on ions and atoms. ne_sgvi is
 c     co_rates_h's last value (§ 11 I8). Stored and restored in a local
-c     evaluation: nuiz, nuix
+c     evaluation: nuiz, nuix. Non-local reach not in the REACH lines
+c     (documented as co_rtau's, review I1-m1): with ishymol = 1 and
+c     ifxnsgi = 0, nuiz(,,2) and nuix(,,2) read ne at the last cell
+c     (ixe,iye) of the source region through ne_sgvi, which is one cell
+c     in a local evaluation (the I8 lag)
 c REACH nuiz <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; rtau x 0:0 y 0:0
 c REACH nuix <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; rtau x 0:0 y 0:0 ; ni x 0:0 y 0:0 ; ng x 0:0 y 0:0
       implicit none

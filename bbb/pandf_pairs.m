@@ -110,7 +110,8 @@ c     a model switch tested once per look-up, outside any loop here; the
 c     look-up dominates the cost (choices.md, T481 C4)
       implicit none
       integer, intent(in) :: ismctab, iscx, izch, nzmax
-      real, intent(in) :: cfcx, ne, te, tim, zn
+      integer, intent(in) :: zn
+      real, intent(in) :: cfcx, ne, te, tim
       real, intent(inout) :: kion, krec, kcx
       select case (ismctab)
       case (1)
@@ -149,6 +150,13 @@ c REACH psorcxg <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ni x 0:0 y
 c REACH msor <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ni x 0:0 y 0:0 ; up x 0:0 y 0:0
 c REACH msorxr <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ni x 0:0 y 0:0 ; ng x 0:0 y 0:0 ; up x 0:0 y 0:0
 c REACH nuix <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ni x 0:0 y 0:0 ; ng x 0:0 y 0:0
+c REACH nuiz <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0
+c REACH nucx <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ni x 0:0 y 0:0
+c REACH nucxi <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ng x 0:0 y 0:0
+c REACH nueli <- ti x 0:0 y 0:0 ; ni x 0:0 y 0:0
+c REACH nuelg <- ti x 0:0 y 0:0 ; ng x 0:0 y 0:0
+c REACH psorbgg <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0
+c REACH psorbgz <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0
       implicit none
       use Dim, only: nx, ny, nisp, ngsp, nhsp, nhgsp, nzsp
       use UEpar, only: nzbackg, ngbackg, inzb, ingb
@@ -159,7 +167,7 @@ c REACH nuix <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ni x 0:0 y 0:
       real, intent(in) :: sigvi_floor, cfcximp1, cfcximp2, cfmassfac
       real, intent(in) :: fnuizx
       real, intent(in) :: mi(1:nisp), mg(1:ngsp), zi(1:nisp)
-      real, intent(in) :: znucl(1:nisp)
+      integer, intent(in) :: znucl(1:nisp)    # _integer in bbb.v (review I1-B1)
       real, intent(in) :: ne(0:nx+1,0:ny+1), te(0:nx+1,0:ny+1)
       real, intent(in) :: ti(0:nx+1,0:ny+1)
       real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
