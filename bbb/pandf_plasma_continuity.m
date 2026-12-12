@@ -1285,9 +1285,9 @@ c ...    other faces (the complement list: they write fnixcb too)
          else
             call ni_fx_kern(nrect, irect, ifld, methnx)
          endif
-         call bc_fx_zero(nbz, ibz, ifld, fnix)
-         call bc_fx_zero(nsym, isym, ifld, uu)
-         call bc_fx_zero(nsym, isym, ifld, vytan)
+         call bc_fx_zero(nbz, ibz, ifld, nisp, fnix)
+         call bc_fx_zero(nsym, isym, ifld, nisp, uu)
+         call bc_fx_zero(nsym, isym, ifld, nisp, vytan)
 
 c ...    y faces: inertial atoms follow the gas index (fngy(,,ifld-1))
          if (zi(ifld).eq.0.) then
@@ -1534,12 +1534,14 @@ c REACH fnix <- fngx x 0:0 y 0:0
       END SUBROUTINE ni_fx_from_gas
 
 
-      SUBROUTINE bc_fx_zero(nf, iface, ifld, a)
-c     Zeroes a(ix,iy,ifld) on a face list iface(1:2,1:nf) = (ix, iy)
+      SUBROUTINE bc_fx_zero(nf, iface, ifld, nsp, a)
+c     Zeroes a(ix,iy,ifld) on a face list iface(1:2,1:nf) = (ix, iy); nsp
+c     is the species dimension of a (nisp for the ion faces, ngsp for the
+c     gas faces of stage 32)
       implicit none
-      use Dim, only: nx, ny, nisp
-      integer, intent(in) :: nf, iface(2,*), ifld
-      real, intent(inout) :: a(0:nx+1,0:ny+1,1:nisp)
+      use Dim, only: nx, ny
+      integer, intent(in) :: nf, iface(2,*), ifld, nsp
+      real, intent(inout) :: a(0:nx+1,0:ny+1,1:nsp)
       integer i
       do i = 1, nf
          a(iface(1,i),iface(2,i),ifld) = 0.
