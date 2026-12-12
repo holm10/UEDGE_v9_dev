@@ -94,6 +94,13 @@ TOGGLES = [
     dict(key="visc", name="viscous heating (cfvisx, cfvisy)", toggles={"cfvisx": 0.0, "cfvisy": 0.0},
          excl={"ti", "tg"}, kind3=True, p=2,
          stencil="eta (dup/dx)^2 central (p = 2); dup/dy one-sided on the X-point rows (isxpty = 0/-1): p = 1 there"),
+    # the two parts of the viscous heating separately (T477: which part does not converge); they overlap "visc"
+    dict(key="visc_x", name="viscous heating, poloidal part visx (dup/dx)^2 (cfvisx)", toggles={"cfvisx": 0.0},
+         excl=set(), kind3=True, p=2, stencil="eta (dup/dx)^2, dup/dx across the cell from its two faces: p = 2"),
+    dict(key="visc_y", name="viscous heating, radial part visy (dup/dy)^2 - sin(theta) visy dup/dx dup/dy (cfvisy)",
+         toggles={"cfvisy": 0.0}, excl=set(), kind3=True, p=2,
+         stencil="dup/dy: average of the two radial face gradients (p = 2); one-sided on the four cells at each "
+                 "X-point (isxpty = 0/-1): p = 1 there"),
     dict(key="cftgeqp", name="gas-ion thermal equipartition (cftgeqp)", toggles={"cftgeqp": 0.0}, excl={"ti", "tg"}),
     dict(key="cfneutsor_ee", name="atomic energy terms, electron side (cfneutsor_ee: vsoree = ionization, "
                                   "recombination, H radiation, dissociation)", toggles={"cfneutsor_ee": 0.0},
@@ -660,6 +667,25 @@ def analyse(np, bbb, com, spec):
         k3.append(dict(key="fric", name=ARRNAMES["fric"], p=2, p_expected=min(2, meta["p_scheme"]),
                        stencil="face averages of frice and (upe - upi) at the cell centre: p = 2",
                        eqs={"te": dict(regions=rr, dD=0.0)}))
+    # ----- per-cell kind-3 arrays (T477): refine.py localize maps them between refinement levels -----
+    if spec.get("rundir"):
+        cells = dict(vol=vol, gx=np.array(com.gx), gy=np.array(com.gy), part=part, labels=np.array(labels),
+                     ixm1=ixm1, ixp1=ixp1, nx=nx, ny=ny, ixpt1=np.array(meta["ixpt1"]),
+                     ixpt2=np.array(meta["ixpt2"]), ixlb=np.array(meta["ixlb"]), ixrb=np.array(meta["ixrb"]),
+                     iysptrx=meta["iysptrx"], isxpty=np.array(_get(bbb, com, "isxpty")),
+                     isfixlb=np.array(bbb.isfixlb),
+                     isfixrb=np.array(bbb.isfixrb))
+        for nm in ("ni", "up", "te", "ti", "ng", "upi", "visx", "pri", "pre"):
+            if _has(bbb, com, nm):
+                cells["sol|" + nm] = np.array(getattr(bbb, nm))
+        for t in k3:
+            if t.get("inactive"):
+                continue
+            for q in t["eqs"]:
+                a = arr[q]["fric"] if t["key"] == "fric" else tog[t["key"]]["dV"][q]
+                cells["k3|%s|%s" % (t["key"], q)] = np.where(E[q]["mask"], a, 0.0)
+                cells["mask|" + q] = E[q]["mask"]
+        np.savez_compressed(os.path.join(spec["rundir"], "kind3_cells.npz"), **cells)
     termnames = {t["key"]: t["name"] for t in TOGGLES}
     termnames.update({"arr:" + k: v for k, v in ARRNAMES.items()})
     toggled_dD = {k: {q: x for q, x in t["dD"].items() if x} for k, t in tog.items() if not t.get("inactive")}
@@ -1108,9 +1134,11 @@ def order(runs):
         if any(v is None for v in seq):
             continue
         d = [seq[i + 1] - seq[i] for i in range(len(seq) - 1)]
-        pobs = None
-        if len(d) >= 2 and d[-1] != 0 and d[-2] != 0 and d[-2] / d[-1] > 0:
-            pobs = math.log(abs(d[-2] / d[-1]), 2)
+        # every three successive levels give one observed order (T477: four levels and more)
+        pall = [math.log(abs(d[i] / d[i + 1]), 2) if d[i] != 0 and d[i + 1] != 0 and d[i] / d[i + 1] > 0 else None
+                for i in range(len(d) - 1)]
+        pobs = pall[-1] if pall else None
+        monotone = bool(d) and (all(x > 0 for x in d) or all(x < 0 for x in d))
         pu = pobs if (pobs is not None and pobs > 0.2) else pexp
         err = abs(d[-1]) / (2 ** pu - 1) if d else None
         budget = runs[-1][1]["kind3"]
@@ -1125,9 +1153,32 @@ def order(runs):
         else:
             verdict = "consistent with expected order"
         res["terms"].append(dict(key=key, name=name, eq=q, region=rn, p=p, p_expected=pexp, values=seq, diffs=d,
-                                 p_observed=pobs, err_fine=err, budget_max=bmax, verdict=verdict,
+                                 p_observed=pobs, p_observed_all=pall, monotone=monotone, err_fine=err,
+                                 budget_max=bmax, verdict=verdict,
                                  rel_change_last=abs(d[-1]) / abs(seq[-1]) if d and seq[-1] else None,
                                  rel_err_fine=err / abs(seq[-1]) if err is not None and seq[-1] else None))
+    # controls (T477): the solution's own boundary fluxes (kind 1, whole domain) at the same levels; a kind-3 term
+    # that converges like them is limited by the solution, not by its own stencil
+    res["controls"] = []
+    first = runs[0][1].get("equations", {})
+    for q in sorted(first):
+        if "regions" not in first[q] or "whole" not in first[q]["regions"]:
+            continue
+        by0 = first[q]["regions"]["whole"]["phi_by"]
+        big = max([abs(v) for v in by0.values()] or [0.0])
+        for lab in sorted(by0):
+            if not (lab.startswith("plate_") or lab in ("core_bdry", "wall", "pfr_bdry")):
+                continue
+            seq = [b.get("equations", {}).get(q, {}).get("regions", {}).get("whole", {}).get("phi_by", {}).get(lab)
+                   for _, b in runs]
+            if any(v is None for v in seq) or max(abs(v) for v in seq) <= 1e-6 * big:
+                continue
+            d = [seq[i + 1] - seq[i] for i in range(len(seq) - 1)]
+            pall = [math.log(abs(d[i] / d[i + 1]), 2) if d[i] != 0 and d[i + 1] != 0 and d[i] / d[i + 1] > 0
+                    else None for i in range(len(d) - 1)]
+            res["controls"].append(dict(eq=q, face=lab, values=seq, diffs=d, p_observed_all=pall,
+                                        monotone=bool(d) and (all(x > 0 for x in d) or all(x < 0 for x in d)),
+                                        rel_change_last=abs(d[-1]) / abs(seq[-1]) if d and seq[-1] else None))
     return res
 
 
@@ -1136,17 +1187,30 @@ def order_md(o):
          "p_observed = log2(d1/d2) of the last two differences (three levels); err = |last difference| / "
          "(2^p - 1) with p_observed (or p expected when it is not defined): the Richardson estimate of the "
          "discretization error of the finest value.", "",
-         "| term | eq | region | p stencil | p expected | values | rel change last doubling | p observed | "
-         "err (finest) | rel err | verdict |",
-         "|---|---|---|---|---|---|---|---|---|---|---|"]
+         "| term | eq | region | p stencil | p expected | values | monotone | rel change last doubling | "
+         "p observed (each triple) | err (finest) | rel err | verdict |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for t in o["terms"]:
         if t["region"] not in ("whole", "core", "sol"):
             continue
-        L.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
+        pall = t.get("p_observed_all") or [t["p_observed"]]
+        L.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
             t["name"], t["eq"], t["region"], t["p"], t["p_expected"], ", ".join(fmt(v) for v in t["values"]),
-            fmt(t.get("rel_change_last"), "{:.1e}"), fmt(t["p_observed"], "{:.2f}"), fmt(t["err_fine"]),
+            {True: "yes", False: "no", None: "-"}[t.get("monotone")],
+            fmt(t.get("rel_change_last"), "{:.1e}"), ", ".join(fmt(x, "{:.2f}") for x in pall), fmt(t["err_fine"]),
             fmt(t["rel_err_fine"], "{:.1e}"), t.get("verdict", "")))
     L.append("")
+    if o.get("controls"):
+        L += ["Controls: the solution's boundary fluxes (whole domain, outflow through the faces behind which the "
+              "label lies; kind 1) at the same levels. A kind-3 term that converges like them is limited by the "
+              "solution's convergence, not by its own stencil.", "",
+              "| eq | face | values | monotone | rel change last doubling | p observed (each triple) |",
+              "|---|---|---|---|---|---|"]
+        for t in o["controls"]:
+            L.append("| {} | {} | {} | {} | {} | {} |".format(
+                t["eq"], t["face"], ", ".join(fmt(v) for v in t["values"]), "yes" if t["monotone"] else "no",
+                fmt(t.get("rel_change_last"), "{:.1e}"), ", ".join(fmt(x, "{:.2f}") for x in t["p_observed_all"])))
+        L.append("")
     return L
 
 
