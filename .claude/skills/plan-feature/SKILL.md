@@ -71,6 +71,11 @@ Each ticket gets its own branch and worktree (`.claude/context/branching.md`). D
   ticket, the scope and acceptance criteria as filed are in the `## Ticket` section of its `record.md` and in the
   issue (`gh issue view <N> -R <owner>/<repo> --json number,title,body,state,issueType,labels,comments`, owner and
   repo from `.claude/tracker.toml`; never `--comments` alone, `prime` Step 0, T35); `prime` reads both.
+- **YOLO finding** (tracker epic T455, F11b): for a tracker ticket, run `uv run .claude/skills/prime/yolo_finding.py
+  T<N>` (`prime` Step 0, 2b) unless `prime` already printed it. When it prints a row, the plan's Context references
+  cite it as **input, never as evidence**: it is "YOLO finding, not verified by the guarded suite". Use it to find
+  the defect's location, the options tried and the traps, then re-check each claim against the code and the guarded
+  tests, and never use it for an acceptance criterion or as the reason a result is right. Nothing printed: no step.
 - Affected packages and equations (`isnion`, `isupon`, `isteon`, `istion`, `isngon`, `istgon`, `isphion`).
 - Whether default results are expected to change, and if so which cases. A change that moves them on purpose follows
   `.claude/context/physics-change.md`: propose its kind (its table; the owner confirms it as a Findings and decisions

@@ -40,6 +40,9 @@ Path classes
 Branch classes
   protected main, develop, v9-main, v9-develop            -> no commits at all
   ai        feature/v9-ai-*, v9-agentic                   -> process only
+  yolo      yolo/*                                        -> product and process together (the YOLO line of tracker
+                                                              epic T455: no ticket/AI-layer split; working documents
+                                                              and the protected names still refused)
   ticket    every other branch                            -> product;
             CLAUDE.md and .claude/context/** only with the commit trailer `AI-layer: code-facts`
             (= the edit only keeps the AI layer factually in line with the code this branch changes);
@@ -66,6 +69,7 @@ import sys
 PROTECTED_BRANCHES = {"main", "develop", "v9-main", "v9-develop"}
 V9_DEVELOP = "origin/v9-develop"  # the base a merge is judged against (T404)
 AI_BRANCH = re.compile(r"^(feature/v9-ai-.+|v9-agentic)$")
+YOLO_BRANCH = re.compile(r"^yolo/.+$")  # the YOLO line (tracker epic T455, F11a): product and process files together
 CODE_FACTS_TRAILER = "AI-layer: code-facts"
 
 # Ticket and epic working documents: the local working folder and the legacy paths they used to be committed under.
@@ -132,6 +136,8 @@ def branch_kind(branch: str) -> str:
         return "protected"
     if AI_BRANCH.match(branch):
         return "ai"
+    if YOLO_BRANCH.match(branch):
+        return "yolo"
     return "ticket"
 
 
@@ -166,7 +172,9 @@ def violations(branch: str, paths, message: str = "", deleted=(), renamed=None):
                    f"documents are never committed; if this file really belongs in the repo (for example a physics "
                    f"spec), add it as a new file on purpose and say why in the commit message, and delete the old "
                    f"one in a separate step")
-    if kind == "ai":
+    if kind == "yolo":
+        pass  # product and process files may be committed together; working documents were refused above
+    elif kind == "ai":
         bad = by_kind.get("product", [])
         if bad:
             out.append(f"'{branch}' is an AI-layer branch; it may not carry product files. Move these to a ticket "
