@@ -278,19 +278,32 @@ c ... Function:
 
 c     local variables --
       integer i, ios, kstart, n, nget, rtnt_old, rtnn_old, rtnsd_old, kk,
-     .        stringlen1, stringlen2, iprt_imp_file
+     .        stringlen1, stringlen2
       character idcod*8, idtyp*8, id1*32, mcfnuse*256
-      integer nmlen, nmlen2   # file-name lengths up to the first NUL, for xerrab (AIUE-239)
+      integer nmlen   # file-name length up to the first NUL, for xerrab (AIUE-239)
+      character*512 xerrmsg
+c ... The grids of the tables already in memory, compared with each new file's (T403)
+      real, dimension(:), allocatable :: rtt_old, rtn_old, rtlt_old, rtln_old
+      logical griddiff
 
 c     procedures --
       external freeus, gchange, xerrab
 
-c ... Initialize iprt_imp_file on
-      data iprt_imp_file/1/
+c ... All tables share one grid and the per-file arrays have 12 entries (T403)
+      if ((nzdf .lt. 0) .or. (nzdf .gt. 12)) then
+         write (xerrmsg,'(a,i0,a)') 'Error in subroutine readmc: ',
+     .      nzdf,' rate files, but at most 12 can be read'
+         call xerrab(trim(xerrmsg))
+      endif
 
 c----------------------------------------------------------------------c
 c     Read rate data from 'un*formatted' files.
 c           (file format from b2.5 code by B. Braams)
+c     Every file is appended to the tables already in memory (rtnsd > 0:
+c     an earlier file of this call, or an earlier call that ueinit did
+c     not empty, such as the hydrogen tables for istabon=16 before the
+c     impurity tables). The tables have one temperature and one density
+c     grid, so a file whose sizes or grid differ is refused (T403).
 c----------------------------------------------------------------------c
 
       do i=1,nzdf
@@ -299,6 +312,8 @@ c----------------------------------------------------------------------c
          rtnsd_old = rtnsd
 
       mcfnuse = mcfilename(i)
+c ... A name set from Python is NUL-padded, which trim keeps and which ends the C string
+      nmlen = index(mcfilename(i)//char(0), char(0)) - 1
       call freeus(nget)
       fname = TRIM(apidir) //'/'//TRIM(mcfnuse)
       open (nget, file=TRIM(apidir)//'/'//TRIM(mcfnuse),
@@ -307,27 +322,27 @@ c----------------------------------------------------------------------c
          write(*,*)
      .     '*** Input file mcfilename = "', mcfilename(i),
      .     '" not found.'
-c ...    A name set from Python is NUL-padded, which trim keeps and which ends the C string
-         nmlen = index(mcfilename(i)//char(0), char(0)) - 1
          call xerrab('Error in subroutine readmc: input file '//
      .               trim(mcfilename(i)(1:nmlen))//' not found')
       endif
 
 c     read header --
 *     un*formatted read for header data
+c ... The format flag comes from each file's own header (T403; it was set
+c ... for the first file read in the process only)
       read (nget,'(2a8,i12,4x,a32)') idcod, idtyp, n, id1
-      if (n .lt. 0 .and. iprt_imp_file == 1) then  
+      if (n .lt. 0) then
         if (iprint .ne. 0) then
-            write(*,*) '***Impurity file using new 2012 format is ',mcfilename(i)
+            write(*,*) '***Impurity file using new 2012 format is ',
+     .                 trim(mcfilename(i)(1:nmlen))
         endif
         mcfformat(i) = 1
-        iprt_imp_file = 0
-      elseif (iprt_imp_file == 1) then
+      else
         if (iprint .ne. 0) then
-            write(*,*) '***Impurity file using pre-2012 format is ',mcfilename(i)
+            write(*,*) '***Impurity file using pre-2012 format is ',
+     .                 trim(mcfilename(i)(1:nmlen))
         endif
         mcfformat(i) = 0
-        iprt_imp_file = 0
       endif
       read (nget,'(1x,1a120)') labelrt(i)
 
@@ -336,17 +351,28 @@ c     read dimensions --
       read (nget,'(2a8,i12,4x,a32)') idcod, idtyp, n, id1
       read (nget,*) rtnt,rtnn,rtns
 
-c     Test for compatibility of (rtnt,rtnn) from different tables:
-      if ( (i .gt. 1) .and.
+c     Test for compatibility of (rtnt,rtnn) with the tables already read:
+      if ( (rtnsd_old .gt. 0) .and.
      .     ((rtnt .ne. rtnt_old) .or. (rtnn .ne. rtnn_old)) ) then
-         write(*,*)
-     .      '*** subroutine readmc: incompatible table dimensions in ',
-     .      mcfilename(i),' and ',mcfilename(i-1)
-         nmlen = index(mcfilename(i)//char(0), char(0)) - 1
-         nmlen2 = index(mcfilename(i-1)//char(0), char(0)) - 1
-         call xerrab('Error in subroutine readmc: incompatible table '//
-     .               'dimensions in '//trim(mcfilename(i)(1:nmlen))//
-     .               ' and '//trim(mcfilename(i-1)(1:nmlen2)))
+         close (nget)
+         write (xerrmsg,'(a,i0,a,i0,a,i0,a,i0,a)')
+     .      'Error in subroutine readmc: rate table '//
+     .      trim(mcfilename(i)(1:nmlen))//' has rtnt=',rtnt,
+     .      ', rtnn=',rtnn,', but the tables already read have rtnt=',
+     .      rtnt_old,', rtnn=',rtnn_old,'; all tables need one grid'
+         rtnt = rtnt_old
+         rtnn = rtnn_old
+         call xerrab(trim(xerrmsg))
+      endif
+
+c     keep the grids of the tables already read --
+      if (rtnsd_old .gt. 0) then
+         allocate(rtt_old(0:rtnt), rtn_old(0:rtnn), rtlt_old(0:rtnt),
+     .            rtln_old(0:rtnn))
+         rtt_old = rtt(0:rtnt)
+         rtn_old = rtn(0:rtnn)
+         rtlt_old = rtlt(0:rtnt)
+         rtln_old = rtln(0:rtnn)
       endif
 
 c     allocate storage --
@@ -362,6 +388,31 @@ c     read abscissae and rates --
       call readmc1 (nget, kstart)
 
       close (nget)
+
+c     Test that the grid is the one of the tables already read (relative
+c     1e-10 on the logarithms, the values the look-ups use):
+      if (rtnsd_old .gt. 0) then
+         griddiff = any(abs(rtlt(0:rtnt)-rtlt_old) .gt.
+     .                  1.e-10*max(1., abs(rtlt_old))) .or.
+     .              any(abs(rtln(0:rtnn)-rtln_old) .gt.
+     .                  1.e-10*max(1., abs(rtln_old)))
+         if (griddiff) then
+c ...       put the tables back as they were before this file
+            rtt(0:rtnt) = rtt_old
+            rtn(0:rtnn) = rtn_old
+            rtlt(0:rtnt) = rtlt_old
+            rtln(0:rtnn) = rtln_old
+            rtnsd = rtnsd_old
+            call gchange("Multicharge",0)
+         endif
+         deallocate(rtt_old, rtn_old, rtlt_old, rtln_old)
+         if (griddiff) then
+            call xerrab('Error in subroutine readmc: the temperature '//
+     .        'or density grid of rate table '//
+     .        trim(mcfilename(i)(1:nmlen))//' differs from that of '//
+     .        'the tables already read; all tables need one grid')
+         endif
+      endif
 
       enddo
 
