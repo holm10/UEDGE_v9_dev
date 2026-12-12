@@ -2102,9 +2102,11 @@ c ... impurity wall sources that depend on these indices.
 ccc     call imp_sorc_walls (nx, nzspt, xcpf, xcwo, sy(0,0), sy(0,ny),
 ccc     .                        ixp1(0,0), ixp1(0,ny), fnzysi, fnzyso)
 
-c ... Set variable-normalization array.
-      call set_var_norm (iscolnorm, neq, numvar, yl, norm_cons,
-     .                   floor_cons, suscal)
+c ... Set variable-normalization array, per variable as convert numbers
+c ... them (T248; set_var_norm assumed every cell holds all numvar
+c ... variables in the order of norm_cons)
+      call set_var_norm_xy (iscolnorm, neq, numvar, yl, norm_cons,
+     .                      floor_cons, suscal)
 c...  Need sfscal initialized in jac_calc if not continuing
       if (icntnunk .eq. 0) call sfill (neq, 1., sfscal(1:), 1)
 
@@ -3183,6 +3185,180 @@ c ... Local variables:
       return
       end
 c ****** End of subroutine set_var_norm ******************************
+c-----------------------------------------------------------------------
+      subroutine set_var_norm_xy (job, neq, nvars, yl, norm_cons,
+     .                            floor_cons, su)
+
+c ... set_var_norm (same jobs, same formulas) for the variables as convert
+c ... numbers them (T248). set_var_norm walks neq/nvars cells of nvars
+c ... variables each, in the order of norm_cons; that holds only when every
+c ... cell carries every variable and the gas variables come in the order
+c ... of norm_cons. With an is*offxy cell, neq is not a multiple of nvars:
+c ... the last neq mod nvars entries of su stayed 0 (sfsetnk: "Jacobian
+c ... row = 0") or, when it is a multiple, later variables took another
+c ... variable's constant. And convert numbers a cell's gas variables as
+c ... ng(1..ngsp) then tg(1..ngsp) while norm_cons interleaves ng and tg
+c ... per species, so ngsp >= 2 with istgon on mis-scaled them too. Here
+c ... each variable takes the constant of its own type through the idx*
+c ... arrays; the result equals set_var_norm's whenever its assumptions
+c ... hold (the same arithmetic per variable).
+      implicit none
+
+c ... Input arguments:
+      integer job
+      integer neq     # total number of equations (and variables)
+      integer nvars   # number of variable types (numvar)
+      real yl(neq)    # variables used with solver packages
+      real norm_cons(nvars)    # normalization constants, per type
+      real floor_cons(nvars)   # floor constants, per type
+
+c ... Output argument:
+      real su(neq)    # array of variable normalizations
+
+      Use(Dim)                  # nx,ny,nisp,nusp,ngsp
+      Use(UEpar)                # isnion,..,isphion; isnionxy,..,isphionxy
+      Use(Indexes)              # idxn,idxu,idxte,idxti,idxg,idxtg,idxphi
+      Use(Indices_domain_dcl)   # ixmnbcl,ixmxbcl,iymnbcl,iymxbcl
+
+c ... Local variables:
+      integer i, ifld, igsp, ix, iy, iv, nset
+      real var_norm1
+      external var_norm1
+      character*256 xerrmsg
+
+      if (job .eq. 0) then
+         call sfill (neq, 1., su, 1)
+         return
+      endif
+      i = 0
+      nset = 0
+      do ifld = 1, nisp
+         if (isnion(ifld) .eq. 1) then
+            i = i + 1
+            do iy = 1-iymnbcl, ny+iymxbcl
+               do ix = 1-ixmnbcl, nx+ixmxbcl
+                  if (isnionxy(ix,iy,ifld) .eq. 1) then
+                     iv = idxn(ix,iy,ifld)
+                     su(iv) = var_norm1(job, yl(iv), norm_cons(i),
+     .                                  floor_cons(i))
+                     nset = nset + 1
+                  endif
+               enddo
+            enddo
+         endif
+      enddo
+      do ifld = 1, nusp
+         if (isupon(ifld) .eq. 1) then
+            i = i + 1
+            do iy = 1-iymnbcl, ny+iymxbcl
+               do ix = 1-ixmnbcl, nx+ixmxbcl
+                  if (isuponxy(ix,iy,ifld) .eq. 1) then
+                     iv = idxu(ix,iy,ifld)
+                     su(iv) = var_norm1(job, yl(iv), norm_cons(i),
+     .                                  floor_cons(i))
+                     nset = nset + 1
+                  endif
+               enddo
+            enddo
+         endif
+      enddo
+      if (isteon .eq. 1) then
+         i = i + 1
+         do iy = 1-iymnbcl, ny+iymxbcl
+            do ix = 1-ixmnbcl, nx+ixmxbcl
+               if (isteonxy(ix,iy) .eq. 1) then
+                  iv = idxte(ix,iy)
+                  su(iv) = var_norm1(job, yl(iv), norm_cons(i),
+     .                               floor_cons(i))
+                  nset = nset + 1
+               endif
+            enddo
+         enddo
+      endif
+      if (istion .eq. 1) then
+         i = i + 1
+         do iy = 1-iymnbcl, ny+iymxbcl
+            do ix = 1-ixmnbcl, nx+ixmxbcl
+               if (istionxy(ix,iy) .eq. 1) then
+                  iv = idxti(ix,iy)
+                  su(iv) = var_norm1(job, yl(iv), norm_cons(i),
+     .                               floor_cons(i))
+                  nset = nset + 1
+               endif
+            enddo
+         enddo
+      endif
+c ... gas: norm_cons holds ng(igsp) then tg(igsp) for each igsp in turn
+      do igsp = 1, ngsp
+         if (isngon(igsp) .eq. 1) then
+            i = i + 1
+            do iy = 1-iymnbcl, ny+iymxbcl
+               do ix = 1-ixmnbcl, nx+ixmxbcl
+                  if (isngonxy(ix,iy,igsp) .eq. 1) then
+                     iv = idxg(ix,iy,igsp)
+                     su(iv) = var_norm1(job, yl(iv), norm_cons(i),
+     .                                  floor_cons(i))
+                     nset = nset + 1
+                  endif
+               enddo
+            enddo
+         endif
+         if (istgon(igsp) .eq. 1) then
+            i = i + 1
+            do iy = 1-iymnbcl, ny+iymxbcl
+               do ix = 1-ixmnbcl, nx+ixmxbcl
+                  if (istgonxy(ix,iy,igsp) .eq. 1) then
+                     iv = idxtg(ix,iy,igsp)
+                     su(iv) = var_norm1(job, yl(iv), norm_cons(i),
+     .                                  floor_cons(i))
+                     nset = nset + 1
+                  endif
+               enddo
+            enddo
+         endif
+      enddo
+      if (isphion .eq. 1) then
+         i = i + 1
+         do iy = 1-iymnbcl, ny+iymxbcl
+            do ix = 1-ixmnbcl, nx+ixmxbcl
+               if (isphionxy(ix,iy) .eq. 1) then
+                  iv = idxphi(ix,iy)
+                  su(iv) = var_norm1(job, yl(iv), norm_cons(i),
+     .                               floor_cons(i))
+                  nset = nset + 1
+               endif
+            enddo
+         enddo
+      endif
+      if (i .ne. nvars .or. nset .ne. neq) then
+         write (xerrmsg,'(a,4(a,i0))')
+     .     'Error in subroutine set_var_norm_xy: ',
+     .     'variable types ', i, ' (numvar ', nvars,
+     .     '), variables set ', nset, ' (neq ', neq
+         call xerrab(trim(xerrmsg)//')')
+      endif
+
+      return
+      end
+c ****** End of subroutine set_var_norm_xy ***************************
+c-----------------------------------------------------------------------
+      real function var_norm1 (job, y, ncon, fcon)
+
+c ... One element of set_var_norm's su for job 1, 2 or 3 (T248)
+      implicit none
+      integer job
+      real y, ncon, fcon
+
+      if (job .eq. 1) then
+         var_norm1 = 1. / ncon
+      elseif (job .eq. 2) then
+         var_norm1 = 1. / max(abs(y), fcon)
+      else
+         var_norm1 = 1. / max(abs(y), fcon/ncon)
+      endif
+      return
+      end
+c ****** End of function var_norm1 ***********************************
 c --------------------------------------------------------------------c
       subroutine domain_dc
 
