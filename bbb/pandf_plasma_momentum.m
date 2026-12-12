@@ -25,8 +25,7 @@ c!include "../sptodp.h"
       Use(Phyvar)
       Use(Comtra)
       Use(Rhsides)
-      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, iysepu, k, k1, 
-     .k2, ixpt1u, ixpt2u
+      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, k, k1, k2
       real uuv, grdnv, vtn, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
      .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col, 
      .  t0, t1
@@ -78,39 +77,17 @@ ccc Distance between veloc. cell centers:
          end do
 
 *  -- evaluate floy and cony without averaging over two ix cells --
+c ... The cell above the face's right half is ix2's upper neighbour, the cell
+c     above ix2 = ixp1(ix,iy) (T304): at a cut ixp1(ix,iy+1) is a cell that does
+c     not touch ix2. Elsewhere the two are the same cell. The special case at
+c     iysepu/ixpt1u/ixpt2u (floy from cell ix only) is gone: it sat on faces
+c     that are not cuts with two X-points and missed real cuts.
 
          do  iy = j1omp1, j5omp
-            if (nxpt == 1 .or. iy <= iysptrx1(1)) then
-              iysepu = iysptrx1(1)
-              if (ndomain > 1) iysepu = iysptrxg(mype+1)  # and ixpt1,2u??
-              ixpt1u = ixpt1(1)
-              ixpt2u = ixpt2(1)
-            else  # nxpt=2 and iy > iysptrx1(1), use second separatrix
-              iysepu = iysptrx1(2)
-              ixpt1u = ixpt1(2)
-              ixpt2u = ixpt2(2)
-            endif
             do ix = i4omp, i8omp
                ix2 = ixp1(ix,iy)
-               ix4 = ixp1(ix,iy+1)
-               cony(ix,iy,ifld) = .5 * syv(ix,iy) *
-     .                       (ave(visy(ix,iy,ifld)*gy(ix,iy),
-     .                           visy(ix,iy+1,ifld)*gy(ix,iy+1)) +
-     .                        ave(visy(ix2,iy,ifld)*gy(ix2,iy),
-     .                            visy(ix4,iy+1,ifld) * gy(ix4,iy+1)))
-               if (iy==iysepu .and. (ix==ixpt1u .or. ix==ixpt2u)) then
-                 cony(ix,iy,ifld) = syv(ix,iy) *
-     .                       ( ave(visy(ix,iy,ifld)*gy(ix,iy),
-     .                             visy(ix,iy+1,ifld)*gy(ix,iy+1)) )
-                 floy(ix,iy,ifld) = (cmfy/2) * syv(ix,iy) *(
-     .                    ave(nm(ix,iy,ifld),nm(ix,iy+1,ifld)) )*
-     .                                         vy(ix,iy,ifld)
-                 if (ifld==1) then  # add user-specified convection
-                   floy(ix,iy,ifld) = floy(ix,iy,ifld)+(cmfy/2)*syv(ix,iy) *(
-     .                    ave(nm(ix,iy,ifld),nm(ix,iy+1,ifld)) )*
-     .                                                 vyup_use(ix,iy)
-                 endif
-               elseif(isugfm1side == 1 .and. zi(ifld) == 0.) then
+               ix4 = ix2
+               if(isugfm1side == 1 .and. zi(ifld) == 0.) then
                  floy(ix,iy,ifld) = (cmfy/4) * syv(ix,iy) *(
      .                    ave(nm(ix,iy,ifld),nm(ix,iy+1,ifld)) +
      .                    ave(nm(ix2,iy,ifld),nm(ix4,iy+1,ifld))) *
