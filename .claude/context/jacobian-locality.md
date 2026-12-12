@@ -10,10 +10,10 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
 
 ## How the window works
 
-- **Building the Jacobian.** `jac_calc` builds it column by column (`bbb/oderhs.m:1154-1287`): it perturbs one
-  variable of cell (xc, yc) by `dyl = del·(|y| + dylconst/suscal)` (`bbb/oderhs.m:1215`) and calls
+- **Building the Jacobian.** `jac_calc` builds it column by column (`bbb/oderhs.m:1154-1288`): it perturbs one
+  variable of cell (xc, yc) by `dyl = del·(|y| + dylconst/suscal)` (`bbb/oderhs.m:1216`) and calls
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
-- **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-251`) sets them (`bbb/pandf.m:67-77`): poloidal
+- **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-254`) sets them (`bbb/pandf.m:67-80`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
   (`bbb/bbb.v:1175-1177`).
 - **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1178`), a column with `yc − yinc ≤ 0` uses
@@ -50,7 +50,15 @@ perturbed cell.
    slab_phi (`isnonog = 0`) show none. Investigated (AIUE-100 D2: probe chain `feixy` → `feix` → `resei`; with
    `cfneutsor_ei = 0` or `cftiexclg = 0` every column is bit-identical). **By design** (owner, 2026-10-22, AIUE-100
    D2): stored and asserted as the expected pattern; entries near M_loc are accepted as this signature (owner,
-   2026-10-25, AIUE-101).
+   2026-10-25, AIUE-101). **Covered on the YOLO line (T478):** `xrinc_jac` (item 8) also gives `jac_calc` `xrinc = 2`
+   while `isnonog = 1`, `isupgon(1) = 1` and `cftiexclg·cfneut·cfneutsor_ei` is nonzero; `isxrincauto = 0` turns
+   every such widening off. The reach is not the `hcyn(ix4,iy1)` corner named above (`ix4 = ixp1(ix,iy1)`) but `hcyn`
+   itself: its non-orthogonal y-face values (`interptg`'s `fxm` term, `bbb/convert.m:686-691`) read `ixm1`. Stored
+   Jacobian against the full evaluation (jaccheck, every column, entries above 1e-6): input_example 12 → 0,
+   standin_dnull_imp2 11,179 → 0. Cost on standin_dnull_imp2's ramp step (10 Newton iterations): Jacobian 47.0 →
+   49.1 s, Krylov iterations 638 → 492, final fnrm 0.36 → 0.097; nnz 1,388,529 → 1,416,275 of `nnzmx` 1,622,880.
+   A YOLO-line choice against the owner's "by design": it widens by default; `tests/yldot`'s locality harness still
+   evaluates with `bbb.xrinc` and still sees the pattern.
 2. **`isimpon = 6, 7` with the potential on: the plate-face electron friction in the te row of a plate cell (bug
    T291, fixed in T107-B1).** Before the fix, the `te` row of a plate cell (`ixlb+1`, `ixrb`) responds to `ni` and `te` one cell further in (`ixlb+2`,
    `ixrb−1`, dix ∓1) and, where the plate-face current is saturated, to `phi` (and `ni`, `te`) at iy ±1. The cells
@@ -66,11 +74,11 @@ perturbed cell.
      `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:930-934`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
      `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:690-758`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
-     yc`, `bbb/pandf.m:175-191`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
+     yc`, `bbb/pandf.m:178-194`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
      plate-face `frice` keeps its unperturbed value.
 
    Active with `isimpon = 6` or `7` (not 5: `mombal` sets `fqp` itself and `calc_fqp2` is skipped) and
-   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:613`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
+   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:616`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
    the geometry, as long as `cfnetap` and `frfqpn` are nonzero (both 1 by default); the iy ±1 part needs
    `isfdiax ≠ 0` too (sf105_imp6, large_dd2c and imp7 set 1). Stored default entries at δ = 1e-6 in te plate rows:
    sf105_imp6 81 of 326, 2 above M_loc (`te(59,14) → te(58,14)` 646 and `ni(59,14) → te(58,14)` 357, half 2's left
@@ -109,7 +117,12 @@ perturbed cell.
    Where: `bbb/pandf_gas_continuity.m:952-966` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux; since T447 on the YOLO line its neighbours
    come from `ixm1`/`ixp1`, so it crosses the cuts, `initialize_ranges` widens its `i2p`/`i5m` to 1..nx-1 with `xccuts`, and `ueinit` refuses it with `nxpt > 1`). Active with
    `difgx4order(igsp) ≠ 0` and `isngon(igsp) = 1` (default 0). d_mols with `difgx4order = 1`: 2008 new entries, 1584
-   above M_loc (AIUE-101 preview). **Not investigated**; open: widen the window when it is on, as `isjaccorall` does?
+   above M_loc (AIUE-101 preview). **Covered on the YOLO line (T478):** two reaches. Left: `initialize_ranges` set
+   `fngx4ord`'s first face `i2p` from `xrinc` (`xc-xrinc-1`), so the face `xc-xlinc-1` that feeds row `xc-xlinc` was
+   left out; it is `xc-xlinc-1` now (`bbb/pandf.m:73`). Right: the face ix+1 reads `ng(ixm1(ix+1))`, so the `ng` row
+   of ix+2 responds to ix (dix +2); `xrinc_jac` gives `xrinc = 2` while `difgx4order(igsp) ≠ 0` and
+   `isngon(igsp) = 1`. d3dHsm with `difgx4order = 1`: 47 entries above 1e-8 (35 above 1e-6, all `ng ← ng`, dix +2)
+   → 0 in the stored Jacobian; `isxrincauto = 0` brings them back.
 5. **`ispsorave > 0`: 5-point average of the particle sources.** `ni` rows at diy −1, dix −1..+1 respond to
    `ni`/`up`, inside the window, so the averaged source apparently uses values the local evaluation does not
    recompute. Where: `bbb/pandf_plasma_continuity.m:347-398` (`psorg`, `psor` averaged over the neighbours;
@@ -138,16 +151,33 @@ perturbed cell.
    and restored on the master, never inside `pandf`. With `cfnidhgy = cfnidhg2 = 1` (the rows are `ti` there, via
    `seik`) the stored Jacobian's misses went from 15563 to 0 on standin_dnull_imp2 and from 38 to 8 on input_example
    (the 8 are `phi` rows outside the band, item 2 of jaccheck's report). `tests/yldot`'s locality harness evaluates
-   with `bbb.xrinc` (1), not `xrinc_jac`, so it still reports the pattern for d_only_tg and d_mols_tg. Item 9's `cfrd`
-   coupling is not covered.
+   with `bbb.xrinc` (1), not `xrinc_jac`, so it still reports the pattern for d_only_tg and d_mols_tg. Since T478
+   `xrinc_jac` also covers items 1, 4 and 9, and `isxrincauto` (`bbb/bbb.v`, Selec, default 1) set to 0 keeps
+   `xrinc` as set.
 9. **`cfrd ≠ 0`: the resistive drift reads the cell value of loglambda (YOLO line, T302).** Since T302 the statement
    function `etaper` (`calc_driftterms1`, `calc_driftterms2` in `bbb/pandf_potencur.m`) averages loglambda over the
    cell's two x-faces, so `etaper(ix)` reads `te(ixm1(ix))`. `v2rd` at face ix reads `etaper(ix)` and `etaper(ix2)`
    and feeds the rows of cells ix and ix + 1: those rows respond to `te` (and `ne`) two cells to the left (dix +2, one
    beyond `xrinc`). `vyrd` (dix +1) and `ctaui` → `visx` (dix +1) stay inside the window. Active with `cfrd ≠ 0`
-   (default 0, `bbb/bbb.v:401`). Read from the code (YOLO review of T302), not measured. In an OpenMP chunk `vyrd` at
+   (default 0, `bbb/bbb.v:401`). Read from the code (YOLO review of T302). Measured (T478, input_example with
+   `cfrd = 1`): small here, `ni`, `te`, `ti`, `up` rows at dix +2 between 1e-10 and 1e-8 of the row scale, none above
+   1e-8 beyond item 1's. **Covered on the YOLO line (T478):** `xrinc_jac` gives `xrinc = 2` while `cfrd ≠ 0` (stored
+   misses above 1e-8: 22 → 0). In an OpenMP chunk `vyrd` at
    the top row ye reads `etaper(ix,ye+1)`, one row above the loglambda loop's `j6omp` (older than T302; only with
    `cfrd ≠ 0`).
+
+10. **`isphion = 1` without `isnewpot`: `phi` rows outside `jac_calc`'s row band (YOLO line, T465-A).** `jac_calc`
+   keeps rows `iv-ubw..iv+lbw` of each column (`bbb/odesetup.m:351-352`: `(numvar+numvarbwpad)·(nx+…+4)`, about one
+   row of cells plus a few). The `phi` rows respond to `phi`, `ni`, `ti` two rows of cells away (diy ±2, `yinc`), which
+   is outside that band: input_example (`lbw` 128 at the time) dropped 338 nonzero entries, 8 above 1e-6 (largest
+   5.3e-6, `phi(ix,2) ← (ix,0)`). The local evaluation had them; the band cut them. **Fixed on the YOLO line (T478):**
+   with `isphion = 1` the band holds `yinc + 1` whole rows of cells, `numvar·(yinc+1)·(nx+2)` (`bbb/odesetup.m:356-363`);
+   input_example: 0 dropped, Jacobian nnz 8264 → 8675, Newton and Krylov counts unchanged. The extrapolation-BC
+   range (`isextr*`) now widens the band only, no longer cuts it back (`bbb/oderhs.m`, `ppp/parallel.F90`). With
+   `premeth = 'banded'` the banded storage grows with the band (about 3x). **Open:** the 4th-order radial terms
+   (`kye4order`, `kyi4order`, `difgy4order`; faces read iy−1..iy+2, `bbb/pandf_plasma_energy.m:405-430`,
+   `bbb/pandf_gas_continuity.m:929-940`) couple at diy ±2 too and keep the default band when `isphion = 0` (all off
+   by default; not measured).
 
 **Not a stencil issue, but it blocks the check:** `isupgon(1)` 1 → 0 after the restore makes `pandf` not repeatable
 (the `up[2]` residual grows on every call), so no locality comparison is possible; left out of the 8x4 families'
@@ -157,9 +187,8 @@ locality scope (owner, 2026-10-25). Bug AIUE-208 (Jira archive).
 
 | # | Item | Suggested next step |
 |---|---|---|
-| 4 | `difgx4order` stencil beyond the window | Decide: widen the window when on, or document as a known approximation |
 | 5 | `ispsorave` misses inside the window | Probe the averaging range in the local evaluation |
-| 7 | `xlinc = 3` creates new misses at the window edge | Probe an edge cell; check the `i1`/`i2p` bounds (`bbb/pandf.m:67-77`) |
+| 7 | `xlinc = 3` creates new misses at the window edge | Probe an edge cell; check the `i1`/`i2p` bounds (`bbb/pandf.m:67-80`) |
 
 Data: the probes, tables and scripts are in `../uedge-wt/data/AIUE-100/` and `../uedge-wt/data/AIUE-101/calibrate/`
 (`d3_table.txt`, `near_attr.txt`, `coupling_geometry.txt`, the Linux-image preview `linux-small/`); catalogue 2's

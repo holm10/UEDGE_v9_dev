@@ -353,6 +353,13 @@ c...  yields uniform BCs versus ix and 1 utilizes array values set by user
       if (isphion*isnewpot == 1) then  #phi eqn  4th order in y; larger bandw
          ubw = 4*numvar*nx
 	 lbw = 4*numvar*nx
+      elseif (isphion == 1) then
+c ...    The phi rows respond to columns yinc rows away (phi(ix,2) <- phi,
+c ...    ni, ti at (ix,0)): jac_calc keeps rows iv-ubw..iv+lbw only, which
+c ...    dropped them (T478, T465-A: input_example, lbw 128). The band
+c ...    now holds yinc+1 whole rows of cells
+         ubw = max(ubw, numvar*(yinc+1)*(nx+2))
+         lbw = max(lbw, numvar*(yinc+1)*(nx+2))
       endif
       if (xlinc.gt.20 .and. xrinc.gt.20 .and. yinc.gt.20) then
          ubw = neq       # use full matrix & search full range for Jacobian

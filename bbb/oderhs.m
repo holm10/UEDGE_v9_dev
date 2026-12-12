@@ -1190,9 +1190,10 @@ c... Option added to keep extended Jacobian when phi eq. is on (Added by J.Guter
 
 c ... Reset range if extrapolation boundary conditions are used
 cc  This reset of ii1,2 may also cause storage prob.; see just above
+c ... widen only: a band set wider above (isphion, T478) is kept
          if (isextrnpf+isextrtpf+isextrngc+isextrnw+isextrtw.gt.0) then
-            ii1 = max(iv-2*numvar*(nx+3), 1)      # guess to include extrap. bc
-            ii2 = min(iv+2*numvar*(nx+3), neq)    # guess to include extrap. bc
+            ii1 = max(min(ii1, iv-2*numvar*(nx+3)), 1)  # guess to include extrap. bc
+            ii2 = min(max(ii2, iv+2*numvar*(nx+3)), neq) # guess to include extrap. bc
          endif
 
 c ... Initialize all of those right-hand sides to their unperturbed
@@ -1312,17 +1313,43 @@ c ... vy, v2, vyg read their own ixm1 neighbour, so a row responds to the
 c ... column two cells to its left: one beyond the default xrinc = 1.
 c ... Called on the master only, outside any parallel region.
 
+c ... T478 adds the other couplings that reach dix +2 (jacobian-locality.md):
+c ... - isnonog = 1 with inertial atoms: feixy's 4-point average of hcyn;
+c ...   hcyn(ix) itself reads ixm1 through its non-orthogonal y-face
+c ...   values (interptg's fxm term), so resei(ix+1) responds to ix-1
+c ...   (catalogue 1; T465: 11,179 entries on standin_dnull_imp2, up to
+c ...   8e-2 of the row norm);
+c ... - cfrd /= 0: etaper averages loglambda over the cell's two x-faces
+c ...   and v2rd at face ix reads etaper(ix2) (catalogue 9, T302);
+c ... - difgx4order /= 0: fngx4ord at face ix+1 reads ng(ixm1(ix+1)), so
+c ...   the ng row of ix+2 responds to ix (catalogue 4, T447-1).
+c ... isxrincauto = 0 turns every widening off (xrinc as set).
+
       implicit none
       Use(Share)     # isnonog
-      Use(Selec)     # xrinc
-      Use(UEpar)     # ishymol
-      Use(Coefeq)    # cfnidhgy, cfnidhg2, cfnidhdis, cfnidhmol
+      Use(Selec)     # xrinc, isxrincauto
+      Use(UEpar)     # ishymol, isupgon, isngon
+      Use(Coefeq)    # cfnidhgy, cfnidhg2, cfnidhdis, cfnidhmol, cfneut,
+                     # cftiexclg, cfrd
+      Use(MCN_sources)   # cfneutsor_ei
+      Use(Dim)       # ngsp
+      Use(Comtra)    # difgx4order
+
+      integer igsp
 
       xrinc_jac = xrinc
+      if (isxrincauto .eq. 0) return
       if (isnonog .eq. 1 .and. (cfnidhgy .ne. 0. .or. cfnidhg2 .ne. 0.
      .    .or. (ishymol .eq. 1 .and. cfnidhdis*cfnidhmol .ne. 0.))) then
          xrinc_jac = max(xrinc, 2)
       endif
+      if (isnonog .eq. 1 .and. isupgon(1) .eq. 1 .and.
+     .    cftiexclg*cfneut*cfneutsor_ei .ne. 0.) xrinc_jac = max(xrinc, 2)
+      if (cfrd .ne. 0.) xrinc_jac = max(xrinc, 2)
+      do igsp = 1, ngsp
+         if (abs(difgx4order(igsp)) > 1.e-50 .and. isngon(igsp) == 1)
+     .      xrinc_jac = max(xrinc, 2)
+      enddo
       return
       end
 c-----------------------------------------------------------------------

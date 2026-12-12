@@ -67,7 +67,10 @@ c     Dim) is shared by OpenMP threads: write it only when it changes (AIUE-60).
       else
          i1 = max(0, xc-xlinc_loc-1)
          i2 = max(1, xc-xlinc_loc)
-         i2p = max(1, xc-xrinc_loc-1)
+c ...    face xc-xlinc-1 of fngx4ord feeds the row xc-xlinc (T478, T447-1:
+c ...    xrinc_loc here left that face's 4th-order part out of the local
+c ...    evaluation)
+         i2p = max(1, xc-xlinc_loc-1)
          i3 = xc-xlinc_loc     # not used as loop indice (can be < 0)
          i4 = max(0, xc-xlinc_loc)
          i5 = min(nx, xc+xrinc_loc)

@@ -31,7 +31,7 @@ c     Full-line comment: 'c' in column 1
 
 - `Use(Group)` → `use Group` (`Use2use`, `setup.py:174`). Groups are defined in `.v` files.
 - Declarations may be written before or after `Use(...)`; `MoveDecs` (`setup.py:231`) reorders them.
-- Continuation: non-blank char (convention `.`) in column 6 (`bbb/pandf.m:576-578`).
+- Continuation: non-blank char (convention `.`) in column 6 (`bbb/pandf.m:579-581`).
 - Preprocessor: `c!ifdef`/`c!else`/`c!endif`/`c!include` → `#ifdef`/… (`setup.py:651,657,658,667`).
 - Conditional lines: `c!omp …` enabled only when building with OpenMP (`Omp`, `setup.py:223-229`);
   `cpetsc`/`cunipetsc` for PETSc; `c!nopdb` when no PACT.
@@ -79,7 +79,7 @@ module, not them.
 - Never a bare `call xerrab("")`: the message is the Python `RuntimeError`'s text (Forthon `kaboom`) and a yldot
   INVALID reason. `tests/yldot/test_inventory.py` refuses a bare one outside `grd/` and `flx/`.
 - Message: `call remark('...')` (`bbb/convert.m:345`). Gate chatty output on `com.iprint` (`com/com.v:716`).
-- Interrupt points already exist in `pandf` (`check_kaboom`, `ruthere`, `bbb/pandf.m:551-555`); do not add more.
+- Interrupt points already exist in `pandf` (`check_kaboom`, `ruthere`, `bbb/pandf.m:554-558`); do not add more.
 
 ## Numerics conventions
 

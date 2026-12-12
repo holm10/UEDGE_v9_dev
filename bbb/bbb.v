@@ -1176,6 +1176,9 @@ xlinc       integer /2/ +threadprivate +input +solver #Jacobian window: pandf(xc
 xrinc       integer /1/ +threadprivate +input +solver #Jacobian window: ... to xc+xrinc
 yinc        integer /2/ +threadprivate +input +solver #Jacobian window: iy from yc-yinc to yc+yinc
 isjaccorall integer /1/ +input +solver #if=1 uses all ix cells for iy=0 Jac
+isxrincauto integer [ ] /1/ +input +solver # [0/1] 1: jac_calc widens xrinc to 2 where a known coupling
+                            # reaches two cells to the right (xrinc_jac in oderhs.m: drift heating, T191;
+                            # isnonog feixy hcyn average; cfrd /= 0; difgx4order /= 0; T478); 0: xrinc as set
 ixm1(0:nx+1,0:ny+1)       _integer
 ixp1(0:nx+1,0:ny+1)       _integer
 iym1a(0:nx+1,0:ny+1)      _integer  # for mdsplus use only
