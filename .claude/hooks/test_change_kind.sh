@@ -271,5 +271,20 @@ stage .claude/skills/x/SKILL.md; pre 'git commit -m x'; ok $? 2 "M8 a normal com
 stage bbb/pandf.m; pre 'git commit -m x'; ok $? 0 "M8 a normal commit after the merge: product allowed (unchanged)"
 clean
 
+echo "== Y. yolo/* branches (T458, tracker epic T455)"
+git -C "$R" checkout -q -b yolo/main v9-develop
+stage bbb/pandf.m .claude/skills/x/SKILL.md CLAUDE.md; ck --staged; ok $? 0 "Y1 yolo/main: product + skill + CLAUDE.md together allowed"
+grep -q '^branch: yolo/main (yolo)' "$W/out.txt"; ok $? 0 "Y1 the branch kind is yolo"
+stage .claude/work/T-1/plan.md; ck --staged; ok $? 1 "Y2 yolo/main: a working document still refused"; clean
+pre 'git add bbb/pandf.m .claude/skills/x/SKILL.md && git commit -m x'; ok $? 0 "Y3 hook: a product + skill commit on yolo/main not refused"
+pre 'git add .claude/work/T-1/plan.md && git commit -m x'; ok $? 2 "Y4 hook: a working document on yolo/main blocked"
+pre 'cat .env'; ok $? 2 "Y5 hook: a secrets read still blocked on yolo/main"
+git -C "$R" checkout -q -b yolo/T1-x yolo/main
+stage bbb/pandf.m .claude/hooks/pre_tool_use.py; ck --staged; ok $? 0 "Y6 yolo/T1-x: product + hook allowed"
+git -C "$R" checkout -q -b yoloish/x v9-develop; stage .claude/skills/x/SKILL.md; ck --staged; ok $? 1 "Y7 yoloish/x is a ticket branch: a skill refused (unchanged)"
+git -C "$R" checkout -q -b feature/v9-T-77-nonyolo v9-develop; stage bbb/pandf.m; ck --staged; ok $? 0 "Y8 ticket branch: product allowed (unchanged)"
+stage bbb/pandf.m .claude/skills/x/SKILL.md; ck --staged; ok $? 1 "Y8 ticket branch: product + skill refused (unchanged)"
+clean
+
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

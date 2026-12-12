@@ -126,6 +126,13 @@ branch.
 | GitHub issue | `bugfix/v9-issue-<N>-<slug>` | `v9-develop` | product |
 | Batch of an epic's tickets | `feature/v9-T<E>-B<k>-<slug>`, e.g. `feature/v9-T107-B1-gas-walls` (or `bugfix/v9-T<E>-B<k>-<slug>` when every ticket is a bug), `<E>` the epic, `B<k>` the batch in its `## Batches` | `v9-develop` (never stacked) | product, one commit per ticket (Batched PRs, below) |
 | AI-layer batch of an epic's tickets | `feature/v9-ai-T<E>-B<k>-<slug>`, e.g. `feature/v9-ai-T361-B1-guard-text` | `v9-develop` (never stacked) | process, one commit per ticket (Batched PRs, below) |
+| YOLO line (tracker epic T455) | `yolo/main`, `yolo/T<N>-<slug>` | `yolo/main` is cut from tag `src/v9.0.0-beta.2-pre-T107`, never from `v9-develop` | product and process together, one commit per ticket |
+
+The YOLO line (`yolo/*`, tracker epic T455, F11a) is its own branch kind in `change_kind.py` (`branch: yolo/main (yolo)`):
+product and process files may be committed together, so a session in any checkout of the repository can commit there.
+Everything else still holds on it: the protected names, working documents (never committed) and the secret, environment
+and `rm -rf` guards. It is not guarded work: no PR to `v9-develop`, and no yldot, impact or coverage evidence. Its rules
+and record are in epic T455 in the tracker (`docs/T455-create-a-yolo-branch/`).
 
 An epic has no branch of its own (no planning branch; see above).
 
