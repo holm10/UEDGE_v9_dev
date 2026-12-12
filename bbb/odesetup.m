@@ -2883,9 +2883,11 @@ c...  cells. The indices are inside 0:nx+1 (checked above).
       if ((ndomain==1 .or. isddcon==2 .or. isglobal==1) .and.
      .    geometry(1:9)=="snowflake") then
          do iy = 0, ny+1
-c...        the core-only special fix above links row ny+1 one way
-            if (nyomitmx >= nysol(1) .and. iy == ny+1) cycle
             do ix = 0, nx+1
+c...           the core-only special fix above links ixm1(1,ny+1) and
+c...           ixp1(nx,ny+1) one way: skip the four cells they touch
+               if (nyomitmx >= nysol(1) .and. iy == ny+1 .and.
+     .             (ix <= 1 .or. ix >= nx)) cycle
                if ((ixp1(ix,iy) /= ix .and. ixm1(ixp1(ix,iy),iy) /= ix)
      .             .or. (ixm1(ix,iy) /= ix .and.
      .                   ixp1(ixm1(ix,iy),iy) /= ix)) then
