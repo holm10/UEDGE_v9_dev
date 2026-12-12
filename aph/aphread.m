@@ -140,16 +140,20 @@ c ... Stop when istabon selects hydrogenic rate tables that were never
 c ... read (T147). With newaph = 0 and no earlier aphread in the process
 c ... the table metadata is zero: delekpt = 0 gives je = int(0/0) in the
 c ... rate look-ups (an index of -2**63+1 on x86-64, wrong zero-table
-c ... rates on arm64). Called by ueinit after the reads.
+c ... rates on arm64). Called by ueinit after the reads. It checks that
+c ... tables were read, not that they are the ones istabon reads (a
+c ... change of istabon with newaph = 0 keeps the old tables).
 
       implicit none
 
       Use(Share)        # istabon, nhdf
       Use(Rtdata)       # htnt
       Use(Rtdegas)      # delekpt
-      Use(Multicharge)  # rtnsd
+      Use(Multicharge)  # rtnsd, rtzn
 
-      character*8 cist
+      character*24 cist
+      integer k
+      logical hyd
 
       write (cist,'(i0)') istabon
       if ((istabon .eq. 1) .or. (istabon .eq. 2)) then
@@ -163,9 +167,14 @@ c ... rates on arm64). Called by ueinit after the reads.
      .      'istabon='//trim(cist)//' needs the hydrogenic rate '//
      .      'tables, but none were read: set newaph=1')
       elseif (istabon .eq. 16) then
-         if (rtnsd .eq. 0) call xerrab('Error in subroutine ueinit: '//
-     .      'istabon=16 needs the b2frates hydrogen tables, but none '//
-     .      'were read: set newaph=1, nhdf and hdfilename')
+         hyd = .false.
+         do k = 0, rtnsd-1
+            if (nint(rtzn(k)) .eq. 1) hyd = .true.
+         enddo
+         if (.not. hyd) call xerrab('Error in subroutine ueinit: '//
+     .      'istabon=16 needs the b2frates hydrogen tables (nuclear '//
+     .      'charge 1), but none were read: set newaph=1, nhdf and '//
+     .      'hdfilename')
       endif
 
       return

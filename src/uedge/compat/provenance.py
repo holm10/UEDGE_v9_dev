@@ -33,9 +33,9 @@ HEADER_CHARS = 120
 # The _build_info.json fields copied as written (setup.py build_info), and its options as build_options
 BUILD_FIELDS = ("git_sha", "git_branch", "git_commit_date_iso", "git_dirty")
 
-# aph/aphread.m:33-127: the file aphread reads per com.istabon, and where its header is. "label": the line readrt
-# keeps as aph.labelht (line 2 after one column, '(1x,1a120)', aph/aphread.m:279); "first": a text line readehr1 or
-# readehr2 reads and discards before the data (aph/aphread.m:479-484, 579-580); None: the data start at once (readeh,
+# aph/aphread.m:33-128: the file aphread reads per com.istabon, and where its header is. "label": the line readrt
+# keeps as aph.labelht (line 2 after one column, '(1x,1a120)', aph/aphread.m:328); "first": a text line readehr1 or
+# readehr2 reads and discards before the data (aph/aphread.m:528-533, 628-629); None: the data start at once (readeh,
 # readatmc, readnw). istabon 16 reads com.hdfilename through readmc (below); 0 and 7 read no file.
 APH_FILES = {1: (("rates.adpak", "label"),), 2: (("rates.strahl", "label"),),
              3: (("eh.dat", None), ("atmc.dat", None)), 4: (("nwfits", None),), 5: (("nwfits", None),),
@@ -150,7 +150,7 @@ def _entry(var, path, header=None):
 
 
 def _find_file(base, dir1, dir2, flag):
-    """aph/aphread.m:213-251 findFile: with flag 1, dir1/base, dir2/base, then base, the first that exists (the
+    """aph/aphread.m:262-300 findFile: with flag 1, dir1/base, dir2/base, then base, the first that exists (the
     directories as written, so an empty one gives /base); otherwise base itself. None when flag is 1 and none
     exists (findFile then leaves its result unset and the reader stops)."""
     if flag != 1:
@@ -221,7 +221,7 @@ def file_inputs(mods):
         add("aeqdsk", "com.aeqdskfname", get("com", "aeqdskfname") or "", _first_line)
         add("geqdsk", "com.geqdskfname", get("com", "geqdskfname") or "", _first_line)
 
-    # Hydrogenic rates: aphread's branch on istabon (aph/aphread.m:33-127), through findFile from aphdir,
+    # Hydrogenic rates: aphread's branch on istabon (aph/aphread.m:33-128), through findFile from aphdir,
     # data_directory and the current directory
     istabon = ints("com", "istabon", 7)
     aphdir, ddir, isaphdir = get("aph", "aphdir") or "", get("aph", "data_directory") or "", ints("aph", "isaphdir", 1)
@@ -230,9 +230,9 @@ def file_inputs(mods):
         header = _first_or_label(labelht) if kind == "label" else _first_line if kind == "first" else None
         add("aph_" + base, "com.istabon", _find_file(base, aphdir, ddir, isaphdir), header, name=base)
 
-    # b2frates tables (api/fimp.m:265-370 readmc: apidir/<name>, header line 2 kept as com.labelrt(i)): hydrogenic
+    # b2frates tables (api/fimp.m:265-426 readmc: apidir/<name>, header line 2 kept as com.labelrt(i)): hydrogenic
     # ones for istabon = 16, impurity ones for ismctab = 2 with isimpon 4..7 and impurity species
-    # (bbb/odesetup.m:1145-1178); the impurity read comes second and overwrites labelrt(1:nzdf)
+    # (bbb/odesetup.m:1170-1203); the impurity read comes second and overwrites labelrt(1:nzdf)
     apidir = get("api", "apidir") or ""
     isimpon, nzspt, ismctab = ints("bbb", "isimpon"), ints("com", "nzspt"), ints("bbb", "ismctab", 1)
     impurity_mc = 4 <= isimpon <= 7 and nzspt > 0 and ismctab == 2
@@ -255,7 +255,7 @@ def file_inputs(mods):
     # Post coronal tables (api/apip93.m readpost, isimpon = 2 or 7): four text lines read and discarded first
     if isimpon in (2, 7):
         add("coronal", "com.coronalimpfname", get("com", "coronalimpfname") or "", _first_line)
-    # CRUMPET (aph/aphread.m:136-200 crumpetread, ismolcrm != 0 and ishymol = 1): findFile from crmdir then aphdir,
+    # CRUMPET (aph/aphread.m:185-249 crumpetread, ismolcrm != 0 and ishymol = 1): findFile from crmdir then aphdir,
     # a text line first (readcrumpetn/readcrumpete)
     try:
         crm = float(get("bbb", "ismolcrm", 0.0)) != 0.0
