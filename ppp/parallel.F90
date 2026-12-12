@@ -4,12 +4,14 @@
 SUBROUTINE InitParallel
 
     USE ParallelSettings,ONLY: OMPParallelJac,OMPParallelPandf1,ParallelWARNING
-    USE ParallelEval, ONLY: ParallelJac,ParallelPandf1,OMPWorkersStale
+    USE ParallelEval, ONLY: ParallelJac,ParallelPandf1,OMPWorkersStale,ParallelPandfCall
     USE OMPPandf1, ONLY: neq_old
     IMPLICIT NONE
 
     ! allocate (every exmain) runs this: the workers' threadprivate state no longer matches the master's (T53)
     OMPWorkersStale = 1
+    ! An xerrab inside an earlier parallel RHS leaves ParallelPandfCall = 1, which changes the ranges of pandf (T53)
+    ParallelPandfCall = 0
 
     if (OMPParallelJac==1) then
         if (ParallelWARNING.gt.0) then
@@ -328,6 +330,9 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
                     write(*,*) 'nnz=',nnz,'nnzmxperchunk=',nnzmxperchunk
                     write(*,*) 'chunk',ichunk,'*** jac_calc -- More storage needed for Jacobian. Increase omplenpfac.'
                     ierr = 1
+                    ! Leave this thread's yl and state unperturbed for its next chunks (T53)
+                    yl(iv) = yold
+                    call pandf (xc, yc, neq, t, yl, wk)
                     return
                 endif
                 iJacCol(nnz)=ii
@@ -336,10 +341,10 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
             endif storage
 
             check: if (istopjac.gt.0 .and. ii.eq.irstop .and. iv.eq.icstop) then
-                if (istopjac == 2) then
-                    yl(iv) = yold
-                    call pandf (xc, yc, neq, t, yl, wk)
-                endif
+                ! istopjac == 2 recomputes the unperturbed RHS (as before); every case restores yl and the
+                ! state for this thread's next chunks (T53)
+                yl(iv) = yold
+                call pandf (xc, yc, neq, t, yl, wk)
                 call remark("***** non-zero jac_elem at irstop,icstop")
                 write(*,*) 'irstop = ', irstop, ', icstop = ', icstop
                 ierr = 2
