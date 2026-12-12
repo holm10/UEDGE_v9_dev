@@ -1170,8 +1170,8 @@ c*******************************************************************
 c  Returns the norm nksol sees for a step dtreal_try with model_dt = 0: sqrt(sum((yldot*sfscal)**2))
 c  with dtuse = dtreal_try, and 1e20 on the algebraic rows (iseqalg = 1) when isbcwdt = 0, as
 c  set_dt does (set_dt_algebraic, shared with set_dt), except the merged limiter-pair rows (ni with
-c  islbcn = 3, te with islbce = 3, ti with islbci = 3), which keep dtreal_try for their own time
-c  term (T249, T400). pandf adds the time term only
+c  islbcn = 3, te with islbce = 3, ti with islbci = 3, ng with islbcg = 3), which keep dtreal_try
+c  for their own time term (T249, T400, T419). pandf adds the time term only
 c  for dtreal < 1e15 under nksol with yl(neq+1) < 0, or petsc. dtreal is restored; dtuse is
 c  left set (ueinit resets it to 1e20 at each exmain) (T136).
 
@@ -1191,7 +1191,7 @@ c ... Local variables:
       dtreal=dtreal_try
       dtuse=dtreal_try
 c ... As set_dt: algebraic rows get no time step unless isbcwdt = 1
-c ... (except the merged limiter-pair rows, islbcn, islbce or islbci = 3, T249, T400)
+c ... (except the merged limiter-pair rows, islbcn, islbce, islbci or islbcg = 3, T249, T400, T419)
       call set_dt_algebraic(neq)
 c      call convert() #convert ni,up, ti... to yl
       call pandf(-1, -1, neq, 1., yl, yldot)

@@ -183,8 +183,8 @@ isbcwdt   integer /0/   +solver #include dtreal in B.C. if isbcwdt=1
                                         #the Jacobian skips their -1/dtuse; dtphi<1e10 still relaxes phi rows;
                                         #the time term enters only for dtreal<1e15 under nksol (yl(neq+1)<0) or petsc;
                                         #set_dt and get_fnrm give algebraic rows dtuse=1e20, except the merged
-                                        #limiter-pair rows (islbcn, islbce or islbci=3), which keep a differential
-                                        #row's dtuse and carry their own time term (T249, T400)
+                                        #limiter-pair rows (islbcn, islbce, islbci or islbcg=3), which keep a differential
+                                        #row's dtuse and carry their own time term (T249, T400, T419)
 ishosor   integer /0/   +input #if=1, integrate hydr. sources over cell; full RHS only
 iseesorave real   /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave elec eng sors
 ispsorave real    /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave of psorg,psor,etc.
@@ -3854,8 +3854,8 @@ get_fnrm(dtreal_try:real)					real function
 	# Returns the norm nksol sees for a step dtreal_try with model_dt = 0:
 	# sqrt(sum((yldot*sfscal)**2)) with dtuse = dtreal_try, and 1e20 on the
 	# algebraic rows (iseqalg = 1) when isbcwdt = 0, as set_dt does, except
-	# the merged limiter-pair rows, islbcn, islbce or islbci = 3 (dtreal_try,
-	# T249, T400). pandf adds the time term only for dtreal < 1e15 under nksol
+	# the merged limiter-pair rows, islbcn, islbce, islbci or islbcg = 3 (dtreal_try,
+	# T249, T400, T419). pandf adds the time term only for dtreal < 1e15 under nksol
 	# with yl(neq+1) < 0, or petsc. dtreal is restored; dtuse is left set (ueinit resets it to 1e20
 	# at each exmain)
 

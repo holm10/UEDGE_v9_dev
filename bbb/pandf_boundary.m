@@ -4663,7 +4663,7 @@ c...  Do boundary condition for impurities along ix=nxc
      .  nzsp_rt, ixtr, ixtr1, igsp2, ihyd, iimp, nzsp_rt
       real csfac, totfeex, totfeix, hflux, zflux_chm, eng_sput,
      .  yld96, flx_incid, yld_chm, t0p, t0, vxn, zflux
-      real vpair, ppair, wdiv, nold, tipon, epair, gpair, wgas, dpair, wpair  # islbcn, islbce, islbci = 3 (T249, T400)
+      real vpair, ppair, wdiv, nold, tipon, epair, gpair, wgas, dpair, wpair, wtip  # islbcn, islbce, islbci = 3 (T249, T400)
       real worke, worki                       # the closed tip face's work (T400)
       real tbnd                               # tg rows (T229)
 
@@ -5003,13 +5003,23 @@ ccc as islbcn = 3 for the ions (T419; T400 spec Appendix A): the pair is
 ccc one control volume, G = (resng(ix_lim)+resng(ix_lim+1) + tip add-back)
 ccc /(V_p*n0g), in which fngx(ix_lim) cancels; the add-back removes the
 ccc radial flux to the limiter's SOL guard cells at iy = iy_lims-1 with the
-ccc weight resng gives it. T = (ng - n_old)/(n0g*dtuse(iv)) for isbcwdt = 0
+ccc weight resng gives it, which depends on ineudif (neudif, neudifl:
+ccc fluxfacy; neudifpg: cfneutdiv*cfneutdiv_fng*fluxfacy; neudifo: 1).
+ccc T = (ng - n_old)/(n0g*dtuse(iv)) for isbcwdt = 0
 ccc (set_dt_algebraic keeps the row's dtuse). ix_lim+1 copies ix_lim.
                   vpair = vol(ix_lim,iy) + vol(ix_lim+1,iy)
                   ppair = resng(ix_lim,iy,igsp) + resng(ix_lim+1,iy,igsp)
-                  if (iy.eq.iy_lims-1 .and. iy_lims.le.ny)
-     .              ppair = ppair + cfneutdiv*cfneutdiv_fng*fluxfacy*
+                  if (iy.eq.iy_lims-1 .and. iy_lims.le.ny) then
+                    if (ineudif.eq.1 .or. ineudif.eq.3) then
+                      wtip = fluxfacy
+                    elseif (ineudif.eq.2) then
+                      wtip = cfneutdiv*cfneutdiv_fng*fluxfacy
+                    else
+                      wtip = 1.
+                    endif
+                    ppair = ppair + wtip*
      .                  (fngy(ix_lim,iy,igsp) + fngy(ix_lim+1,iy,igsp))
+                  endif
                   yldot(iv) = ppair/(vpair*n0g(igsp))
                   if (isbcwdt.eq.0 .and. dtreal.lt.1.e15 .and.
      .                (svrpkg.eq.'nksol' .or. svrpkg.eq.'petsc')) then
