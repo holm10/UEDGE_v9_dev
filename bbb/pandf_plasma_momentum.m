@@ -25,6 +25,7 @@ c!include "../sptodp.h"
       Use(Phyvar)
       Use(Comtra)
       Use(Rhsides)
+      Use(Bcond)
       integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, k, k1, k2
       real uuv, grdnv, vtn, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
      .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col, 
@@ -117,6 +118,15 @@ c     cony reads it once, with each branch's own mean of gy (T303)
      .                  visy(ix,iy,ifld) * ( gy(ix,iy) + gy(ix,iy+1) +
      .                                       gy(ix2,iy) + gy(ix4,iy+1) )
                endif
+c ... A zero-gradient up BC on a wall (isupwi/isupwo = 2) means no viscous
+c     flux through that face. With isnonog = 1 fd2tra's face values mix in
+c     the poloidal neighbours, so up(,0) = up(,1) alone does not zero it, and
+c     the unlimited corner visy there (qsh = 0) made a wall momentum source
+c     (the T303 fold of input_example)
+               if ((iy == 0 .and. isixcore(ix) == 0 .and.
+     .              isupwiix(ix,ifld) == 2) .or.
+     .             (iy == ny .and. isupwoix(ix,ifld) == 2))
+     .            cony(ix,iy,ifld) = 0.
 	     elseif(ishavisy == 1) then
                cony(ix,iy,ifld) = .5 * syv(ix,iy) *
      .                       (ave(visy(ix,iy,ifld)*gy(ix,iy),
