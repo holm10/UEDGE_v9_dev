@@ -10,16 +10,16 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
 ## Dispatch and guard cells
 
 - `bouncon` (`bbb/pandf_boundary.m:4`) calls:
-  - `iwall_boundary` (`bbb/pandf_boundary.m:1237`, iy = 0: the core where `isixcore(ix)=1`, the PF wall elsewhere);
-  - `owall_boundary` (`bbb/pandf_boundary.m:2373`, iy = ny+1);
-  - `left_boundary` (`bbb/pandf_boundary.m:2962`) and `right_boundary` (`bbb/pandf_boundary.m:3675`): the plates `ixlb(jx)` and `ixrb(jx)+1`;
-  - `dnull_patch` (`bbb/pandf_boundary.m:4427`: `isudsym=1` or `dnXtarget`), `limiter_patch` (`bbb/pandf_boundary.m:4571`: `islimon`), `igas_patch`
-    (`bbb/pandf_boundary.m:5414`: `igas=1`).
+  - `iwall_boundary` (`bbb/pandf_boundary.m:1239`, iy = 0: the core where `isixcore(ix)=1`, the PF wall elsewhere);
+  - `owall_boundary` (`bbb/pandf_boundary.m:2375`, iy = ny+1);
+  - `left_boundary` (`bbb/pandf_boundary.m:2964`) and `right_boundary` (`bbb/pandf_boundary.m:3677`): the plates `ixlb(jx)` and `ixrb(jx)+1`;
+  - `dnull_patch` (`bbb/pandf_boundary.m:4429`: `isudsym=1` or `dnXtarget`), `limiter_patch` (`bbb/pandf_boundary.m:4573`: `islimon`), `igas_patch`
+    (`bbb/pandf_boundary.m:5421`: `igas=1`).
 - `idalg` (`bbb/pandf_boundary.m:90`) marks the guard-cell equations algebraic.
 - The limiter (`islimon`): `idalg` marks `ix_lim` and `ix_lim+1` algebraic for `iy = 1..ny` (`bbb/pandf_boundary.m:327`),
   and `up` at `ix_lim±1` for `iy ≥ iy_lims`. `limiter_patch` fills the closed field lines up to `iy_lims-1` and the
   SOL up to `ny-1`. Since T225 it closes `iy = ny` with a zero radial gradient, `y(ny) = y(ny-1)`, for `ni`, `up`, `te`,
-  `ti` and `ng` (`bbb/pandf_boundary.m:5250`). `phi` at `iy = ny` keeps the interior potential equation, which
+  `ti` and `ng` (`bbb/pandf_boundary.m:5252`). `phi` at `iy = ny` keeps the interior potential equation, which
   `calc_rhs` does not mask. Whether `iy = ny` should get the SOL limiter equations again, as before 37ba8249, is T228.
   - `limiter_patch` has no `tg` condition, so `ueinit` refuses `islimon` with an evolved `tg` (`bbb/odesetup.m:1234`;
     T229; tested in `tests/yldot/test_limiter_setup.py`).
@@ -34,18 +34,18 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
     With `islimon = 0` the annulus takes no first step either (T395's probe P3b, in its record): T395 gave the
     right guard-cell atom density its own row (its Jacobian column was empty); the right plate loop still runs
     through the periodic core's rows (a Bohm row on the interior face `nx`, sheath rows at `nx+1`), T413.
-  - `islbcn = 3` (T249, `bbb/pandf_boundary.m:4644`; `docs/physics_specs/T249-limiter-conservative-pair-bc.md`): on
+  - `islbcn = 3` (T249, `bbb/pandf_boundary.m:4646`; `docs/physics_specs/T249-limiter-conservative-pair-bc.md`): on
     the closed field lines the `ix_lim` ni row is the merged pair's particle balance,
     `(resco(ix_lim)+resco(ix_lim+1))/((vol(ix_lim)+vol(ix_lim+1))·n0)` minus its own time term
     `(ni − n_old)/(n0·dtuse)` (`isbcwdt = 0`, `dtreal < 1e15`, nksol or petsc), with the tip face closed: at
     `iy = iy_lims-1` (`iy_lims ≤ ny`) the row adds back the `fniy(ix_lim..ix_lim+1, iy_lims-1)` that `resco` subtracts,
     so no flux to the limiter's SOL guard cells enters it. The `ix_lim+1` row is the copy `n(ix_lim+1) = n(ix_lim)`.
     The row stays algebraic (`idalg` unchanged); its `dtuse` is a differential row's (Time term on BC rows, below).
-  - `islbce = 3` and `islbci = 3` (T400, `bbb/pandf_boundary.m:4768`, `bbb/pandf_boundary.m:4845`; spec
+  - `islbce = 3` and `islbci = 3` (T400, `bbb/pandf_boundary.m:4770`, `bbb/pandf_boundary.m:4847`; spec
     `docs/physics_specs/T400-limiter-pair-energy-gas-balance.md` on the guarded line, PR #221): the `ix_lim` te and ti
     rows are the same merged pair's energy balance, `resee` (`resei`) summed over the pair, with the tip face closed
     (adding back `feey`, `feiy`, and taking out that face's work and the tip row's radial viscous heating:
-    `limiter_tip_work`, `bbb/pandf_boundary.m:5345`, which repeats formulas of `calc_srcmod` and the `wvh` loop, so a
+    `limiter_tip_work`, `bbb/pandf_boundary.m:5347`, which repeats formulas of `calc_srcmod` and the `wvh` loop, so a
     change there belongs in it too), less `1.5·T` times the pair's particle rate from `resco` (`rscalf`'s rescaling,
     `isflxvar = 0` and `isrscalf = 1`), minus its own time term as `islbcn = 3`'s; the `ix_lim+1` rows are value 2's
     copies. They read plasma quantities and `ylodt`, never the solution vector `yl`. `jhswitch = 1`'s Joule heating
@@ -123,41 +123,41 @@ The selectors with no `else` are listed under issue #14 below; all are refused s
 
 | Selector | Values |
 |---|---|
-| `isnicore` (ions; `bbb/pandf_boundary.m:1411`) | 1 `ncore`; 0 flux `curcore`; 2 as 0 + `ncore` on `ixfixnc..+incixc`; 3 const ni + integral balance at `ix_fl_bc`: ion outflux = `curcore`/qe + `recycc(1)`·atom influx + 2·`recycc(2)`·molecule influx (`ishymol=1`, T331; a second hydrogenic ion: no neutral term; impurities: with `isrecyccimp = 1` (default 0) and `isimpon` ≥ 5 the highest charge state of impurity jz adds `recycc(nhgsp+jz)`·its own gas influx, T398 on the YOLO line; the sums run over the `isixcore` cells since T398/T409); 5 `lynicore`/`ncoremin`; 4 impurity-only `fnzysi`; else `xerrab`. With `isimpon` 5-7 the first loop skips the impurity slots (`bbb/pandf_boundary.m:1314`), which the impurity loop (`bbb/pandf_boundary.m:1598`) writes alone, every option into its own row (T110, T111, T133) |
-| `isngcore` (inertial atoms `bbb/pandf_boundary.m:1325`; diffusive gas `bbb/pandf_boundary.m:1887`) | 0 albedo `albedoc`; 1 `ngcore`; 2 refused by `allocate` for every gas (#13; the diffusive gradient-length code is unreachable); 3 limited extrapolation; 4 zero gradient (diffusive); else zero gradient (inertial) or no equation (diffusive) |
-| `isupcore` (`bbb/pandf_boundary.m:1529`) | 0 `upcore`; 1 dup/dy = 0; 2 d²up/dy² = 0; 3 `fmiy` = 0; 4 `lzflux`; 5 `utorave`; else `xerrab` |
-| `iflcore` (`bbb/pandf_boundary.m:1768`) | 0 `tcoree`/`tcorei`; 1 `pcoree`/`pcorei`; −1 zero gradient. Since T409 (YOLO line) the core sums of `iflcore = 1`, `isupcore` 4/5 and `isnewpot` −2/1 run over the `isixcore` cells (`do ii = 0, nx+1`), no longer the `ixp1` walk from `ixc1` to `ix_fl_bc`; same cells and order where the two agree (all local cases), and the right half slab's guard cell nx+1 now counts |
-| `istgcore` (`bbb/pandf_boundary.m:2016`) | 0 ti·`cftgticore`; 1 `tgcore`; 2 `cfalbedo` flux; else zero gradient |
-| phi (`bbb/pandf_boundary.m:2100`, `bbb/pandf_boundary.m:2245`) | `lyphiix(1,ix)` scale length on core cells for every `isnewpot` (PF cells: `iphibcwiix`, below); `isnewpot` −1 (`bbb/pandf_boundary.m:2116`), −2 (`bbb/pandf_boundary.m:2127`); `isnewpot*isphion=1`: `iphibcc` 1-3 + midplane `icoreelec`/`eycore`; `isphicore0=1` sends core cells to `iphibcwi` |
+| `isnicore` (ions; `bbb/pandf_boundary.m:1413`) | 1 `ncore`; 0 flux `curcore`; 2 as 0 + `ncore` on `ixfixnc..+incixc`; 3 const ni + integral balance at `ix_fl_bc`: ion outflux = `curcore`/qe + `recycc(1)`·atom influx + 2·`recycc(2)`·molecule influx (`ishymol=1`, T331; a second hydrogenic ion: no neutral term; impurities: with `isrecyccimp = 1` (default 0) and `isimpon` ≥ 5 the highest charge state of impurity jz adds `recycc(nhgsp+jz)`·its own gas influx, T398 on the YOLO line; the sums run over the `isixcore` cells since T398/T409); 5 `lynicore`/`ncoremin`; 4 impurity-only `fnzysi`; else `xerrab`. With `isimpon` 5-7 the first loop skips the impurity slots (`bbb/pandf_boundary.m:1316`), which the impurity loop (`bbb/pandf_boundary.m:1600`) writes alone, every option into its own row (T110, T111, T133) |
+| `isngcore` (inertial atoms `bbb/pandf_boundary.m:1327`; diffusive gas `bbb/pandf_boundary.m:1889`) | 0 albedo `albedoc`; 1 `ngcore`; 2 refused by `allocate` for every gas (#13; the diffusive gradient-length code is unreachable); 3 limited extrapolation; 4 zero gradient (diffusive); else zero gradient (inertial) or no equation (diffusive) |
+| `isupcore` (`bbb/pandf_boundary.m:1531`) | 0 `upcore`; 1 dup/dy = 0; 2 d²up/dy² = 0; 3 `fmiy` = 0; 4 `lzflux`; 5 `utorave`; else `xerrab` |
+| `iflcore` (`bbb/pandf_boundary.m:1770`) | 0 `tcoree`/`tcorei`; 1 `pcoree`/`pcorei`; −1 zero gradient. Since T409 (YOLO line) the core sums of `iflcore = 1`, `isupcore` 4/5 and `isnewpot` −2/1 run over the `isixcore` cells (`do ii = 0, nx+1`), no longer the `ixp1` walk from `ixc1` to `ix_fl_bc`; same cells and order where the two agree (all local cases), and the right half slab's guard cell nx+1 now counts |
+| `istgcore` (`bbb/pandf_boundary.m:2018`) | 0 ti·`cftgticore`; 1 `tgcore`; 2 `cfalbedo` flux; else zero gradient |
+| phi (`bbb/pandf_boundary.m:2102`, `bbb/pandf_boundary.m:2247`) | `lyphiix(1,ix)` scale length on core cells for every `isnewpot` (PF cells: `iphibcwiix`, below); `isnewpot` −1 (`bbb/pandf_boundary.m:2118`), −2 (`bbb/pandf_boundary.m:2129`); `isnewpot*isphion=1`: `iphibcc` 1-3 + midplane `icoreelec`/`eycore`; `isphicore0=1` sends core cells to `iphibcwi` |
 
 **PF wall (iy = 0)**
 
 | Selector | Values |
 |---|---|
-| `isnwconiix` (`bbb/pandf_boundary.m:1471`) | 0 zero flux (`ifluxni`) or zero gradient (impurities: `fnzysi`); 1 `nwalli`; 2 extrapolation; 3 `lyniix` + `nwimin` |
-| `isupwiix` (`bbb/pandf_boundary.m:1576`) | 1 `fmiy` = 0; 2 dup/dy = 0; 3 `lyupix(1,ix,ifld)` (T119); else up = 0 |
-| `istepfcix`/`istipfcix` (`bbb/pandf_boundary.m:1787`, `bbb/pandf_boundary.m:1838`) | 0 zero flux; 1 `tewalli`/`tiwalli`; 2 extrapolation ≥ `tbmin`; 3 `lyteix`/`lytiix`; 4 `bceew`/`bceiw` sheath-like (Ti: ion flux + `bcenw`, `cgengw`) |
-| `istgpfcix` (`bbb/pandf_boundary.m:2040`) | 0 `tgwall`; 1 extrapolation; 2 `lytg(1,)`; 3 Maxwellian `cgengmw`; 4 half-Maxwellian; 5 `cftgtipfc` |
-| `iphibcwiix` (`bbb/pandf_boundary.m:2106`, `bbb/pandf_boundary.m:2350`) | every `isnewpot` on PF cells with phi on at iy = 0 and 1 (T123; before, only `isnewpot=1`): 0 dphi/dy = 0; 1 `phintewi`·Te; 3 `lyphiix` (≡ 0 at 1e20); 4 `phiwi`; core cells only with `isphicore0 = isnewpot = 1` |
-| gas (`bbb/pandf_boundary.m:1872`) | albedo `albedoi`; chemical sputtering `isch_sput`/`chemsputi`; ion sputtering `isi_sputpf`; `matwalli` + `recycwit(ix,·,jx)` > 0 recycling, < −1 `ngbackg`, ≤ 0 albedo, with `jx` the mesh region that holds the cell (`jxregion`, `bbb/pandf_boundary.m:5440`; T329); a puff without a material wall adds the source and puff fluxes to the row and keeps its albedo and sputtering terms (T129) |
+| `isnwconiix` (`bbb/pandf_boundary.m:1473`) | 0 zero flux (`ifluxni`) or zero gradient (impurities: `fnzysi`); 1 `nwalli`; 2 extrapolation; 3 `lyniix` + `nwimin` |
+| `isupwiix` (`bbb/pandf_boundary.m:1578`) | 1 `fmiy` = 0; 2 dup/dy = 0; 3 `lyupix(1,ix,ifld)` (T119); else up = 0 |
+| `istepfcix`/`istipfcix` (`bbb/pandf_boundary.m:1789`, `bbb/pandf_boundary.m:1840`) | 0 zero flux; 1 `tewalli`/`tiwalli`; 2 extrapolation ≥ `tbmin`; 3 `lyteix`/`lytiix`; 4 `bceew`/`bceiw` sheath-like (Ti: ion flux + `bcenw`, `cgengw`) |
+| `istgpfcix` (`bbb/pandf_boundary.m:2042`) | 0 `tgwall`; 1 extrapolation; 2 `lytg(1,)`; 3 Maxwellian `cgengmw`; 4 half-Maxwellian; 5 `cftgtipfc` |
+| `iphibcwiix` (`bbb/pandf_boundary.m:2108`, `bbb/pandf_boundary.m:2352`) | every `isnewpot` on PF cells with phi on at iy = 0 and 1 (T123; before, only `isnewpot=1`): 0 dphi/dy = 0; 1 `phintewi`·Te; 3 `lyphiix` (≡ 0 at 1e20); 4 `phiwi`; core cells only with `isphicore0 = isnewpot = 1` |
+| gas (`bbb/pandf_boundary.m:1874`) | albedo `albedoi`; chemical sputtering `isch_sput`/`chemsputi`; ion sputtering `isi_sputpf`; `matwalli` + `recycwit(ix,·,jx)` > 0 recycling, < −1 `ngbackg`, ≤ 0 albedo, with `jx` the mesh region that holds the cell (`jxregion`, `bbb/pandf_boundary.m:5447`; T329); a puff without a material wall adds the source and puff fluxes to the row and keeps its albedo and sputtering terms (T129) |
 
-**Outer wall (iy = ny+1).** Mirrors the PF wall: `isnwconoix` `bbb/pandf_boundary.m:2481`, `isupwoix` `bbb/pandf_boundary.m:2536`, `istewcix`/`istiwcix`
-`bbb/pandf_boundary.m:2616`/`bbb/pandf_boundary.m:2639`, `istgwcix` `bbb/pandf_boundary.m:2773`, `iphibcwoix` `bbb/pandf_boundary.m:2832`. The differences:
+**Outer wall (iy = ny+1).** Mirrors the PF wall: `isnwconoix` `bbb/pandf_boundary.m:2483`, `isupwoix` `bbb/pandf_boundary.m:2538`, `istewcix`/`istiwcix`
+`bbb/pandf_boundary.m:2618`/`bbb/pandf_boundary.m:2641`, `istgwcix` `bbb/pandf_boundary.m:2775`, `iphibcwoix` `bbb/pandf_boundary.m:2834`. The differences:
 - `iphibcwo` is read for every `isnewpot` (as `iphibcwi` on PF cells since T123); a value outside 0, 1, 3, 4 is refused by `ueinit` (T122).
 
 **Plates**
 
 | Selector | Values |
 |---|---|
-| `isextrnp` (`bbb/pandf_boundary.m:3175`) | 0 zero gradient; 1 extrapolation |
-| `recylb`/`recyrb` (atoms `bbb/pandf_boundary.m:3141`, gas `bbb/pandf_boundary.m:3429`) | > 0 recycling; [−1, 0] albedo; (−2, −1) `nglfix`/`ngrfix`; ≤ −2 zero gradient. Also `is1D_gbx` and `isnglf`/`isngrf`. On a periodic core (`ixp1(nx,iy) = 1`, no plate in that row) the right inertial-atom row with `recyrb > 0` is the zero gradient (`bbb/pandf_boundary.m:3870`, T395); the diffusive-gas rows there still read only `nx` (T413) |
-| `isbohmms`/`isupss` (`bbb/pandf_boundary.m:3236`) | Bohm or multispecies Bohm; `isupss` 1 supersonic, −1 slip, −2 extrapolation, −3 soft Bohm: plate-face up + ueb = 2 cs w/(cs + w), w = max(interior-face up + its ueb toward the plate, 0), both plates alike (T124) |
-| `recycmlb` (`bbb/pandf_boundary.m:3216`) | > −9.9 up = −Rm·up(ion); (−10.1, −9.9] zero gradient; < −10.1 thermal flux |
-| sheath (`bbb/pandf_boundary.m:3276`) | `ikapmod` 0 log κ / 1 `kappa()`; `isphilbc=1` phi = `phi0l`, else phi0 + κ·Te (`bctype`); `isnewpot=100` skips iy = 1, ny |
-| `ibctepl`/`ibctipl` (and `r`) (`bbb/pandf_boundary.m:3347`, `bbb/pandf_boundary.m:3378`) | 1 sheath transmission; 0 `tepltl`/`tipltl`; 2 zero gradient; other values refused by `ueinit` (T122) |
-| `isph_sput`/`sputtlb` (`bbb/pandf_boundary.m:3490`, `bbb/pandf_boundary.m:3525`) | 1 physical, 2 + chemical from ions, 3 + chemical from H neutrals; sputt ≥ 0 flux balance, [−9.9, 0) albedo, < −9.9 `ngplatlb` (with physical sputtering on too since T135, #26) |
-| `istglb`/`istgrb` (`bbb/pandf_boundary.m:3554`, `bbb/pandf_boundary.m:4305`) | 0 `tgwall`; 1 extrapolation; 2 `xerrab`; 3 Maxwellian; 4 half-Maxwellian (needs `isupgon`, else refused by `ueinit`, T122); 5 `cftgtipltl` (`+threadprivate`, not `+input`) |
-| `isfixlb`/`isfixrb` (`bbb/pandf_boundary.m:3008`, `bbb/pandf_boundary.m:3719`) | 1 fixed profiles, 2 symmetry plane. Family-level: `isfixlb` 2 in `slab_fixlb2`, 1 in `slab_fixlb1` (half slab, T16; coverage: the block for ni, up, te, ti, phi, gas and tg taken, with its rlimiter branches and `is1D_gbx = 1` (the gas and tg ones through slab_fixlb2's `set:isfixlb2-*` sets), `testing.md` → Coverage); `isfixrb` 2 in `slab_fixrb2`, 1 in `slab_fixrb1` (their mirrors, read from a `gridue.hdf5`, T236; `set:isfixrb2-*` sets, `set:isfixrb2-ng-rlimiter-is1dgbx` included). Since T301 (batch T107-B4) the two sides are coded as mirrors: `= 2` sets up = 0 on face 0 / face nx (rlimiter: `-cs` / `cs`), `= 1` sets `up(0) = upb*upbprof` / `up(nx) = -upb*upbprof` (a positive `upb` flows in on both sides; the dummy `up(nx+1)` keeps its own row), the gas rows loop over `ngsp` with the right plate's index `nxpt`, `is1D_gbx` acts on both sides, and the closed cut's up = 0 rows (face `ixpt2(1)` left, `ixpt1(1)` right, every core row, no `isupcore` gate) are written in `bouncon` after both plate routines (`bbb/pandf_boundary.m:36-68`), with `uug` = 0 on the cut face at the four gas sites (`bbb/pandf_gas_continuity.m:407`) and `sx` scaled there (`bbb/odesetup.m:1207`). A half slab with a core (`ixpt1 < 0`, or `ixpt2 > nx`, with `iysptrx1 > 0`) closes its cut for every `isfix` value and is wired singly connected (`bbb/odesetup.m:2679`; T230; `tests/yldot/test_setup_refusals.py`); a one-legged single null, an X-point on a plate (`ixpt1 = 0` or `ixpt2 = nx`, not both: both is the periodic core) with its cut wired, is refused in `set_indirect_address` since T443 on the YOLO line (`walsor`'s iy = 0 walk never reached `ixrb`). By design: a value outside 0-2 is refused by `ueinit` (T122; before, the left plate took a negative one as 1 and the right ignored it), the albedo `albrb(iy,igsp,nxpt)`, the fy/dxnog reset at `ix2 = nx` (x-face arrays: face nx mirrors face 0), and the start profile for `isfixlb > 0` only (`restart = 0`). Known issues: `nibprof`/`upbprof`/`tebprof`/`tibprof` come from `yylb` only (`bbb/pandf_boundary.m:482`), so `isfixrb = 1` uses the left plate's radial distances (equal on a mirrored slab); the `iflcore = 1` core power walk included guard cell 0 on a left half slab but not nx+1 on a right one (T390; the sums run over `isixcore` since T409 on the YOLO line). Table and dispositions: T301's record (`isfix-table.md`), `tests/yldot/tools/mirror_check.py` |
+| `isextrnp` (`bbb/pandf_boundary.m:3177`) | 0 zero gradient; 1 extrapolation |
+| `recylb`/`recyrb` (atoms `bbb/pandf_boundary.m:3143`, gas `bbb/pandf_boundary.m:3431`) | > 0 recycling; [−1, 0] albedo; (−2, −1) `nglfix`/`ngrfix`; ≤ −2 zero gradient. Also `is1D_gbx` and `isnglf`/`isngrf`. On a periodic core (`ixp1(nx,iy) = 1`, no plate in that row) the right inertial-atom row with `recyrb > 0` is the zero gradient (`bbb/pandf_boundary.m:3872`, T395); the diffusive-gas rows there still read only `nx` (T413) |
+| `isbohmms`/`isupss` (`bbb/pandf_boundary.m:3238`) | Bohm or multispecies Bohm; `isupss` 1 supersonic, −1 slip, −2 extrapolation, −3 soft Bohm: plate-face up + ueb = 2 cs w/(cs + w), w = max(interior-face up + its ueb toward the plate, 0), both plates alike (T124) |
+| `recycmlb` (`bbb/pandf_boundary.m:3218`) | > −9.9 up = −Rm·up(ion); (−10.1, −9.9] zero gradient; < −10.1 thermal flux |
+| sheath (`bbb/pandf_boundary.m:3278`) | `ikapmod` 0 log κ / 1 `kappa()`; `isphilbc=1` phi = `phi0l`, else phi0 + κ·Te (`bctype`); `isnewpot=100` skips iy = 1, ny |
+| `ibctepl`/`ibctipl` (and `r`) (`bbb/pandf_boundary.m:3349`, `bbb/pandf_boundary.m:3380`) | 1 sheath transmission; 0 `tepltl`/`tipltl`; 2 zero gradient; other values refused by `ueinit` (T122) |
+| `isph_sput`/`sputtlb` (`bbb/pandf_boundary.m:3492`, `bbb/pandf_boundary.m:3527`) | 1 physical, 2 + chemical from ions, 3 + chemical from H neutrals; sputt ≥ 0 flux balance, [−9.9, 0) albedo, < −9.9 `ngplatlb` (with physical sputtering on too since T135, #26) |
+| `istglb`/`istgrb` (`bbb/pandf_boundary.m:3556`, `bbb/pandf_boundary.m:4307`) | 0 `tgwall`; 1 extrapolation; 2 `xerrab`; 3 Maxwellian; 4 half-Maxwellian (needs `isupgon`, else refused by `ueinit`, T122); 5 `cftgtipltl` (`+threadprivate`, not `+input`) |
+| `isfixlb`/`isfixrb` (`bbb/pandf_boundary.m:3010`, `bbb/pandf_boundary.m:3721`) | 1 fixed profiles, 2 symmetry plane. Family-level: `isfixlb` 2 in `slab_fixlb2`, 1 in `slab_fixlb1` (half slab, T16; coverage: the block for ni, up, te, ti, phi, gas and tg taken, with its rlimiter branches and `is1D_gbx = 1` (the gas and tg ones through slab_fixlb2's `set:isfixlb2-*` sets), `testing.md` → Coverage); `isfixrb` 2 in `slab_fixrb2`, 1 in `slab_fixrb1` (their mirrors, read from a `gridue.hdf5`, T236; `set:isfixrb2-*` sets, `set:isfixrb2-ng-rlimiter-is1dgbx` included). Since T301 (batch T107-B4) the two sides are coded as mirrors: `= 2` sets up = 0 on face 0 / face nx (rlimiter: `-cs` / `cs`), `= 1` sets `up(0) = upb*upbprof` / `up(nx) = -upb*upbprof` (a positive `upb` flows in on both sides; the dummy `up(nx+1)` keeps its own row), the gas rows loop over `ngsp` with the right plate's index `nxpt`, `is1D_gbx` acts on both sides, and the closed cut's up = 0 rows (face `ixpt2(1)` left, `ixpt1(1)` right, every core row, no `isupcore` gate) are written in `bouncon` after both plate routines (`bbb/pandf_boundary.m:36-68`), with `uug` = 0 on the cut face at the four gas sites (`bbb/pandf_gas_continuity.m:407`) and `sx` scaled there (`bbb/odesetup.m:1207`). A half slab with a core (`ixpt1 < 0`, or `ixpt2 > nx`, with `iysptrx1 > 0`) closes its cut for every `isfix` value and is wired singly connected (`bbb/odesetup.m:2679`; T230; `tests/yldot/test_setup_refusals.py`); a one-legged single null, an X-point on a plate (`ixpt1 = 0` or `ixpt2 = nx`, not both: both is the periodic core) with its cut wired, is refused in `set_indirect_address` since T443 on the YOLO line (`walsor`'s iy = 0 walk never reached `ixrb`). By design: a value outside 0-2 is refused by `ueinit` (T122; before, the left plate took a negative one as 1 and the right ignored it), the albedo `albrb(iy,igsp,nxpt)`, the fy/dxnog reset at `ix2 = nx` (x-face arrays: face nx mirrors face 0), and the start profile for `isfixlb > 0` only (`restart = 0`). Known issues: `nibprof`/`upbprof`/`tebprof`/`tibprof` come from `yylb` only (`bbb/pandf_boundary.m:482`), so `isfixrb = 1` uses the left plate's radial distances (equal on a mirrored slab); the `iflcore = 1` core power walk included guard cell 0 on a left half slab but not nx+1 on a right one (T390; the sums run over `isixcore` since T409 on the YOLO line). Table and dispositions: T301's record (`isfix-table.md`), `tests/yldot/tools/mirror_check.py` |
 
 ## Time term on BC rows
 
@@ -182,24 +182,24 @@ checks `set_dt`'s exception on the T249 reproducer.
 Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. Lines are
 `bbb/pandf_boundary.m`.
 
-1. AIUE-260: **fixed** (T109, T107-B3; it writes the gas zero gradient now): `bbb/pandf_boundary.m:3407` at 8d2f2ea9: the left plate, gas `recylb ≤ −2`, wrote `yldot(iv1)` (the Te row) with an ion-density difference; the gas
-   row was unwritten. The right plate (`bbb/pandf_boundary.m:4211`) is correct. The stale `ifld` is 3 in d_mols (`nisp = 2`):
+1. AIUE-260: **fixed** (T109, T107-B3; it writes the gas zero gradient now): `bbb/pandf_boundary.m:3409` at 8d2f2ea9: the left plate, gas `recylb ≤ −2`, wrote `yldot(iv1)` (the Te row) with an ion-density difference; the gas
+   row was unwritten. The right plate (`bbb/pandf_boundary.m:4213`) is correct. The stale `ifld` is 3 in d_mols (`nisp = 2`):
    the `--checkbounds` audit stopped there (AIUE-257, run 43355786083; AIUE-260 comment 10364), so d_mols
    `set:plate-mol-zerograd` was stored INVALID until yldot-data-v56.
 2. AIUE-261: **fixed** (T110, T107-B2): impurity core `isnicore=3` wrote the stale `yldot(iv1)`, with the opposite sign to the hydrogen version; it showed only in local evaluations with `isjaccorall = 0` (d_c's locality pattern).
 3. AIUE-262: **fixed** (T111, T107-B2): impurity core `isnicore=5` wrote a zero gradient into the stale `iv1`, normalised by `n0(ifld)`; it now writes the documented `lynicore`/`ncoremin` rows into its own row.
-4. AIUE-263: **fixed** (T112, T107-B1): `bbb/pandf_boundary.m:2457` outer wall, `ishymol` atoms used `sy(ix,0)` where `sy(ix,ny)` is meant.
-5. AIUE-264: **fixed** (T113, T107-B1): `bbb/pandf_boundary.m:2458` used `recycwot(ix,1)` where the PF wall uses the molecules' `recycwit(ix,2,jx)`.
-6. AIUE-265: **fixed** (T114, T107-B1): `bbb/pandf_boundary.m:1971` the molecular `nharmave` used `ng(ix,0,1)` twice.
+4. AIUE-263: **fixed** (T112, T107-B1): `bbb/pandf_boundary.m:2459` outer wall, `ishymol` atoms used `sy(ix,0)` where `sy(ix,ny)` is meant.
+5. AIUE-264: **fixed** (T113, T107-B1): `bbb/pandf_boundary.m:2460` used `recycwot(ix,1)` where the PF wall uses the molecules' `recycwit(ix,2,jx)`.
+6. AIUE-265: **fixed** (T114, T107-B1): `bbb/pandf_boundary.m:1973` the molecular `nharmave` used `ng(ix,0,1)` twice.
 7. AIUE-266: **fixed** (T115, T107-B2): the outer Tg extrapolation used `gyf(ix,ny)/gyf(ix,ny)`; it now uses
-   `gyf(ix,ny-1)/gyf(ix,ny)`, as every other outer-wall extrapolation (Te `bbb/pandf_boundary.m:2622`).
-8. AIUE-267: **fixed** (T116, T107-B2): the left Tg extrapolation used the radial `gyf`; it now uses `gxf`, as the right plate (`bbb/pandf_boundary.m:4309`).
-9. AIUE-268: **fixed** (T117, T107-B1): `bbb/pandf_boundary.m:3535`, `bbb/pandf_boundary.m:4286`, `bbb/pandf_boundary.m:5146`, `bbb/pandf_boundary.m:5228` impurity gas was normalised by `n0(igsp)` instead of `n0g`.
+   `gyf(ix,ny-1)/gyf(ix,ny)`, as every other outer-wall extrapolation (Te `bbb/pandf_boundary.m:2624`).
+8. AIUE-267: **fixed** (T116, T107-B2): the left Tg extrapolation used the radial `gyf`; it now uses `gxf`, as the right plate (`bbb/pandf_boundary.m:4311`).
+9. AIUE-268: **fixed** (T117, T107-B1): `bbb/pandf_boundary.m:3537`, `bbb/pandf_boundary.m:4288`, `bbb/pandf_boundary.m:5148`, `bbb/pandf_boundary.m:5230` impurity gas was normalised by `n0(igsp)` instead of `n0g`.
 10. AIUE-269: **fixed** (T118, T107-B2): option 5 of `istgpfc`/`istgwc` tested the scalar, not the per-cell array.
 11. AIUE-270: **fixed** (T119, T107-B3): `lyupix` is read by `isupwiix`/`isupwoix = 3`; `isulyupx` is removed.
-12. AIUE-271: `bbb/pandf_boundary.m:2266` `iphibcc` outside 1-3 stops with `xerrab`, so `dphi_iy1` and `isutcore` (`bbb/pandf_boundary.m:2322-2333`) are unreachable. Kept on purpose (T120, owner decision #15 delegated): the `> 3` branch set the non-`ixmp` core rows to `dphi_iy1`, rows that do not depend on phi, so the Jacobian was singular there (T332); `bbb.v` says so.
-13. AIUE-272: `bbb/pandf_boundary.m:1337` inertial `isngcore=2` stops with `xerrab`. The diffusive-gas code for 2
-    (`bbb/pandf_boundary.m:1887`) is unreachable too: `allocate` refuses `isngcore=2` for every gas (`bbb/odesetup.m:195`;
+12. AIUE-271: `bbb/pandf_boundary.m:2268` `iphibcc` outside 1-3 stops with `xerrab`, so `dphi_iy1` and `isutcore` (`bbb/pandf_boundary.m:2324-2335`) are unreachable. Kept on purpose (T120, owner decision #15 delegated): the `> 3` branch set the non-`ixmp` core rows to `dphi_iy1`, rows that do not depend on phi, so the Jacobian was singular there (T332); `bbb.v` says so.
+13. AIUE-272: `bbb/pandf_boundary.m:1339` inertial `isngcore=2` stops with `xerrab`. The diffusive-gas code for 2
+    (`bbb/pandf_boundary.m:1889`) is unreachable too: `allocate` refuses `isngcore=2` for every gas (`bbb/odesetup.m:195`;
     corrected 2026-11-12, AIUE-272 comment 10361), so `.v`'s "refused by allocate (every gas)" (T131) holds for both.
 14. AIUE-273: **fixed** (T122, T107-B3; `isnwconi`/`isnwcono` by T410 on the YOLO line, which on the guarded line moves
     stored entries of the owner families): `ueinit`'s `chkbcsel` refuses the other values. The selectors with no `else` were `isnwconi`/`o`, `istepfc`/`istipfc`/
@@ -208,41 +208,41 @@ Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. 
 15. AIUE-274: **fixed** (T123, T107-B3): `iphibcwi` acts on PF cells for every `isnewpot`, as `iphibcwo`; before, it needed
     `isnewpot=1`, which is why `iphibcwi=1/4` were INERT in the `isnewpot=0` families.
 16. AIUE-275: **fixed** (T124, T107-B3): `isupss=−3` had a pole on the left and `rrv` only on the right; both plates now take the
-    soft Bohm form (`bbb/pandf_boundary.m:3251`, `bbb/pandf_boundary.m:3994`).
-17. AIUE-276: **fixed** (T125, T107-B1): Ti option 4 uses the ion flux on the PF wall (`bbb/pandf_boundary.m:1855`) and now on the outer wall
-    too (`bbb/pandf_boundary.m:2656`; it used the electron flux).
-18. AIUE-277: **fixed** (T126, T107-B1): the outer-wall atom albedo (`bbb/pandf_boundary.m:2470`) now uses the harmonic mean.
+    soft Bohm form (`bbb/pandf_boundary.m:3253`, `bbb/pandf_boundary.m:3996`).
+17. AIUE-276: **fixed** (T125, T107-B1): Ti option 4 uses the ion flux on the PF wall (`bbb/pandf_boundary.m:1857`) and now on the outer wall
+    too (`bbb/pandf_boundary.m:2658`; it used the electron flux).
+18. AIUE-277: **fixed** (T126, T107-B1): the outer-wall atom albedo (`bbb/pandf_boundary.m:2472`) now uses the harmonic mean.
 19. AIUE-278: Relaxation factors. **Fixed by T127** (batch T107-B0): every row below now uses its own equation's
-    factor, bit-identical at `cnur* = 1`. `isupcore=4/5` uses `nurlxu` (`bbb/pandf_boundary.m:1543`); Ti `iflcore=−1`
-    uses `nurlxi` (`bbb/pandf_boundary.m:1830`); the diffusive gas `isngcore=3/4` uses `nurlxg`
-    (`bbb/pandf_boundary.m:1910`); PF and outer-wall Tg options 1-2 use `nurlxg` (`bbb/pandf_boundary.m:2047`,
-    `bbb/pandf_boundary.m:2780`); the `dnull_patch` phi rows use `nurlxp` (`bbb/pandf_boundary.m:4538`). Left as
-    they are: the dead `isngcore=2` row (`bbb/pandf_boundary.m:1901`, T333), and, until T387 (YOLO line), the inertial-atom
+    factor, bit-identical at `cnur* = 1`. `isupcore=4/5` uses `nurlxu` (`bbb/pandf_boundary.m:1545`); Ti `iflcore=−1`
+    uses `nurlxi` (`bbb/pandf_boundary.m:1832`); the diffusive gas `isngcore=3/4` uses `nurlxg`
+    (`bbb/pandf_boundary.m:1912`); PF and outer-wall Tg options 1-2 use `nurlxg` (`bbb/pandf_boundary.m:2049`,
+    `bbb/pandf_boundary.m:2782`); the `dnull_patch` phi rows use `nurlxp` (`bbb/pandf_boundary.m:4540`). Left as
+    they are: the dead `isngcore=2` row (`bbb/pandf_boundary.m:1903`, T333), and, until T387 (YOLO line), the inertial-atom
     density rows, which mixed `nurlxg` and `nurlxn` under one selector. Since T387 every inertial-atom density row takes
     `nurlxg`: the atom branches directly, the species-generic rows (corner resets, `isfixlb`/`isfixrb`, `dnull_patch`,
     `limiter_patch`) through a local `nurlxs` set per `ifld`; bit-identical at `cnurn = cnurg`.
 20. AIUE-279: the PF corner at `ixrb` checked the `ixrb` cell's switch but wrote the `ixrb+1` row. **Fixed by T128**
-    (batch T107-B0): the `ng`, `tg` and second `up` rows test their own cell, `ixrb+1` (`bbb/pandf_boundary.m:2199`,
-    `bbb/pandf_boundary.m:2222`, `bbb/pandf_boundary.m:2230`); results differ only where the per-cell switches of the two cells differ.
+    (batch T107-B0): the `ng`, `tg` and second `up` rows test their own cell, `ixrb+1` (`bbb/pandf_boundary.m:2201`,
+    `bbb/pandf_boundary.m:2224`, `bbb/pandf_boundary.m:2232`); results differ only where the per-cell switches of the two cells differ.
 21. AIUE-280: **fixed** (T129, T107-B1): a wall puff without a material wall replaced the whole equation; it now adds to the default row
-    (`bbb/pandf_boundary.m:1406`, `bbb/pandf_boundary.m:2002`, `bbb/pandf_boundary.m:2476`, `bbb/pandf_boundary.m:2766`).
+    (`bbb/pandf_boundary.m:1408`, `bbb/pandf_boundary.m:2004`, `bbb/pandf_boundary.m:2478`, `bbb/pandf_boundary.m:2768`).
 22. AIUE-282: Question: `bcel` weights by `isphion+isphiofft`, which could be 2. **Answered by T130**: ueinit refuses
     `isphion` with `isphiofft` (`bbb/odesetup.m:908`), so the sum is 0 or 1; a comment says so at both plates
-    (`bbb/pandf_boundary.m:3325`, `bbb/pandf_boundary.m:3325`).
+    (`bbb/pandf_boundary.m:3327`, `bbb/pandf_boundary.m:3327`).
 23. AIUE-285: `.v` documentation errors. **Fixed by T131** (batch T107-B0): the `istgcore` label and its "any other
     value", `isngcore` (2 refused, 4 zero gradient, "any other value"), the `tepltr`/`tipltr` selector names and
     `isphicore0`. `isupss` values and `iphibcwi` needing `isnewpot` fixed by T124 and T123 (batch T107-B3); still open: T120's text.
 24. AIUE-286: Dead code. **T132** (batch T107-B0) removed `fluxsurfav2`/`fluxsurfav1` and the second fills of
-    `isupwiix`/`isupwoix` in `setwallbcarrays`. The `isnewpot*isphion=1000` block (`bbb/pandf_boundary.m:2942`) stays
+    `isupwiix`/`isupwoix` in `setwallbcarrays`. The `isnewpot*isphion=1000` block (`bbb/pandf_boundary.m:2944`) stays
     for now (coordinator decision, owner away); its removal is T384.
 25. AIUE-292: **fixed** (T133, T107-B2): impurity core `isnicore=4` was refused when the impurities are ion species (`isimpon`
     6, 7): the first core-ni loop ran over every ion and stopped on 4 before the impurity loop that codes it. The first loop
     now skips the impurity slots; the impurity loop ends in the same `xerrab` for other values. Seen in d_c (AIUE-257
     prototype, a62f121).
-26. AIUE-295: **fixed** (T135, T107-B1; the test is now `sputtlb >= 0`, `bbb/pandf_boundary.m:3525`, right
-    `bbb/pandf_boundary.m:4276`, and the limiter twins): the flux-balance test `sputtlb >= 0 .or. abs(sputflxlb) > 0` was always true with physical sputtering on (`isph_sput >= 1`), so a negative `sputtr` never reached the
-    albedo (`bbb/pandf_boundary.m:3536`) or fixed-density (`bbb/pandf_boundary.m:3542`) branch and acted as a negative sputtering
+26. AIUE-295: **fixed** (T135, T107-B1; the test is now `sputtlb >= 0`, `bbb/pandf_boundary.m:3527`, right
+    `bbb/pandf_boundary.m:4278`, and the limiter twins): the flux-balance test `sputtlb >= 0 .or. abs(sputflxlb) > 0` was always true with physical sputtering on (`isph_sput >= 1`), so a negative `sputtr` never reached the
+    albedo (`bbb/pandf_boundary.m:3538`) or fixed-density (`bbb/pandf_boundary.m:3544`) branch and acted as a negative sputtering
     coefficient. Shown in d_c (AIUE-257 preview, 30c420d).
-27. AIUE-298: **fixed** (T134, T107-B1; now `tg(ix,0,1)`, `bbb/pandf_boundary.m:1858`, signs kept): PF-wall Ti option 4 read `tg(ix,0,iigsp)`: `iigsp` is an ion index (`bbb/bbb.v:160`),
-    `tg` is indexed by gas, and the outer wall uses gas 1 (`bbb/pandf_boundary.m:2659`). With one gas the read was out of bounds
+27. AIUE-298: **fixed** (T134, T107-B1; now `tg(ix,0,1)`, `bbb/pandf_boundary.m:1860`, signs kept): PF-wall Ti option 4 read `tg(ix,0,iigsp)`: `iigsp` is an ion index (`bbb/bbb.v:160`),
+    `tg` is indexed by gas, and the outer wall uses gas 1 (`bbb/pandf_boundary.m:2661`). With one gas the read was out of bounds
     (`--checkbounds` stopped; d_only, ortho, slab_phi); with two it took gas 2's temperature (d_mols, d_c). AIUE-257 run 43355786083.

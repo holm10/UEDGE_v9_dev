@@ -22,15 +22,15 @@ exists before proposing something new.
 | Equation | Switch (`bbb/bbb.v`) | Default | Transport / sources | Residual |
 |---|---|---|---|---|
 | Ion continuity | `isnion` `bbb/bbb.v:225` | on | `calc_plasma_transport` `bbb/pandf_plasma_continuity.m:1087`, `calc_volumetric_sources` `bbb/pandf_plasma_continuity.m:143` | `calc_plasma_particle_residuals` `bbb/pandf_plasma_continuity.m:1014` |
-| Parallel ion momentum | `isupon` `bbb/bbb.v:226` | on | `calc_plasma_momentum` `bbb/pandf_plasma_momentum.m:153`, `calc_friction` `bbb/pandf_plasma_momentum.m:564`, `calc_plasma_viscosities` `bbb/pandf_plasma_momentum.m:1480` | `calc_plasma_momentum_residuals` `bbb/pandf_plasma_momentum.m:366` |
-| Electron energy | `isteon` `bbb/bbb.v:230` | on | `calc_plasma_energy` `bbb/pandf_plasma_energy.m:7`, `calc_plasma_heatconductivities` `bbb/pandf_plasma_energy.m:1246` | `calc_plasma_energy_residuals` `bbb/pandf_plasma_energy.m:969` |
-| Ion energy | `istion` `bbb/bbb.v:231` | on | as electron energy, plus `calc_plasma_equipartition` `bbb/pandf_plasma_energy.m:1546` | `calc_plasma_energy_residuals` |
+| Parallel ion momentum | `isupon` `bbb/bbb.v:226` | on | `calc_plasma_momentum` `bbb/pandf_plasma_momentum.m:143`, `calc_friction` `bbb/pandf_plasma_momentum.m:551`, `calc_plasma_viscosities` `bbb/pandf_plasma_momentum.m:1467` | `calc_plasma_momentum_residuals` `bbb/pandf_plasma_momentum.m:353` |
+| Electron energy | `isteon` `bbb/bbb.v:230` | on | `calc_plasma_energy` `bbb/pandf_plasma_energy.m:7`, `calc_plasma_heatconductivities` `bbb/pandf_plasma_energy.m:1253` | `calc_plasma_energy_residuals` `bbb/pandf_plasma_energy.m:969` |
+| Ion energy | `istion` `bbb/bbb.v:231` | on | as electron energy, plus `calc_plasma_equipartition` `bbb/pandf_plasma_energy.m:1553` | `calc_plasma_energy_residuals` |
 | Neutral gas density | `isngon` `bbb/bbb.v:232` | on | `neudif` `bbb/pandf_gas_continuity.m:19`, `neudifpg` `bbb/pandf_gas_continuity.m:500` | `calc_gas_continuity_residuals` `bbb/pandf_gas_continuity.m:1029` |
-| Neutral gas energy | `istgon` `bbb/bbb.v:233` | off | `calc_gas_energy` `bbb/pandf_gas_energy.m:556`, `engbalg` `bbb/pandf_gas_energy.m:11` | `calc_gas_energy_residuals` `bbb/pandf_gas_energy.m:315` |
+| Neutral gas energy | `istgon` `bbb/bbb.v:233` | off | `calc_gas_energy` `bbb/pandf_gas_energy.m:563`, `engbalg` `bbb/pandf_gas_energy.m:11` | `calc_gas_energy_residuals` `bbb/pandf_gas_energy.m:315` |
 | Potential | `isphion` `bbb/bbb.v:234` | off | `calc_currents` `bbb/pandf_potencur.m:39`, `calc_fqp` `bbb/pandf_potencur.m:313` | `calc_potential_residuals` `bbb/pandf_potencur.m:650` |
 
 Boundary conditions for all equations: `bouncon` `bbb/pandf_boundary.m:4`, which dispatches to
-`iwall_boundary`, `owall_boundary`, `left_boundary` and `right_boundary` (`bbb/pandf_boundary.m:1237`).
+`iwall_boundary`, `owall_boundary`, `left_boundary` and `right_boundary` (`bbb/pandf_boundary.m:1239`).
 Every selector, its options and the known issues: `boundary-conditions.md`.
 
 ## Models
@@ -41,18 +41,18 @@ Every selector, its options and the known issues: `boundary-conditions.md`.
 | Molecular hydrogen | `ishymol` `bbb/bbb.v:152` (needs `nhgsp=2`); CRUMPET rates `ismolcrm` `bbb/bbb.v:269` | off; CRUMPET on | `bbb/pandf_gas_*.m`, `bbb/pandf_plasma_energy.m`, `bbb/oderhs.m` | pre-spec |
 | Impurities (fixed fraction / multi-charge-state) | `isimpon` `bbb/bbb.v:3915` | off | `api/` (rates, sputtering, `fmombal`), `bbb/pandf_plasma_momentum.m`, `bbb/pandf_plasma_energy.m` | pre-spec |
 | Volume recombination | `isrecmon` `bbb/bbb.v:62`, `cfrecom` `bbb/bbb.v:65` | off | `bbb/pandf_plasma_continuity.m`, `bbb/pandf_plasma_energy.m` | pre-spec |
-| Drifts: E×B, ∇B, diamagnetic, B×∇T | `cf2ef` `bbb/bbb.v:369`, `cfyef` `bbb/bbb.v:370`, `cftef` `bbb/bbb.v:371`, `cf2bf` `bbb/bbb.v:372`, `cfydd` `bbb/bbb.v:383`, `cfbgt` `bbb/bbb.v:365` | off (0.) | `calc_driftterms` `bbb/pandf_potencur.m:1254` | pre-spec |
+| Drifts: E×B, ∇B, diamagnetic, B×∇T | `cf2ef` `bbb/bbb.v:369`, `cfyef` `bbb/bbb.v:370`, `cftef` `bbb/bbb.v:371`, `cf2bf` `bbb/bbb.v:372`, `cfydd` `bbb/bbb.v:383`, `cfbgt` `bbb/bbb.v:365` | off (0.) | `calc_driftterms` `bbb/pandf_potencur.m:1261` | pre-spec |
 | Potential from toroidal momentum balance | `isnewpot` `bbb/bbb.v:241` | off | `bbb/pandf_potencur.m`, `bbb/pandf_boundary.m` | pre-spec |
 | Sheath energy transmission | `bcee` `bbb/bbb.v:2075`, `bcei` `bbb/bbb.v:2077` | 4.0 / 2.5 | `bbb/pandf_boundary.m` | pre-spec |
 | Parallel heat-flux limits | `flalfe` `bbb/bbb.v:1396`, `flalfi` `bbb/bbb.v:1397` | 0.21 | `calc_plasma_heatconductivities` | pre-spec |
-| Anomalous radial transport | `kye` `bbb/bbb.v:1420`, `kyi` `bbb/bbb.v:1427`, `dif_use` `bbb/bbb.v:2213`, `isbohmcalc` `bbb/bbb.v:1384` | constant | `calc_plasma_diffusivities` `bbb/pandf_plasma_momentum.m:1261` | pre-spec |
+| Anomalous radial transport | `kye` `bbb/bbb.v:1420`, `kyi` `bbb/bbb.v:1427`, `dif_use` `bbb/bbb.v:2213`, `isbohmcalc` `bbb/bbb.v:1384` | constant | `calc_plasma_diffusivities` `bbb/pandf_plasma_momentum.m:1248` | pre-spec |
 | Turbulence-based transport | `isturbnloc` `bbb/bbb.v:1577` (group `Turbulence`) | 1, only used when the turbulence model is active | `turbdif` `bbb/turbulence.m:306` | pre-spec |
-| Interspecies friction / thermal force | `isofric` `bbb/bbb.v:218`, `cfgti` `bbb/bbb.v:2141` | new form / 1.0 | `calc_friction`, `mombal` `bbb/pandf_plasma_momentum.m:925` | pre-spec |
-| Viscosity | `cfvisx` `bbb/bbb.v:346`, `cfvisy` `bbb/bbb.v:347` | 1.0 | `calc_plasma_viscosities` | pre-spec |
+| Interspecies friction / thermal force | `isofric` `bbb/bbb.v:218`, `cfgti` `bbb/bbb.v:2141` | new form / 1.0 | `calc_friction`, `mombal` `bbb/pandf_plasma_momentum.m:912` | pre-spec |
+| Viscosity | `cfvisx` `bbb/bbb.v:346`, `cfvisy` `bbb/bbb.v:347` | 1.0 | `calc_plasma_viscosities` (YOLO line: the ion viscosity and `etaper` read loglambda, an x-face value, as the mean of the cell's two faces, T302; the inertial atoms' `visy` is the value at the face corner (ix+1/2, iy+1/2): `cony` reads it once, T303, the viscous heating `wvh` and the `fety` diagnostic as corner means, T449; at a cut the cells above the face are those above ix and ix2, T304; `fmixy` subtracts its orthogonal part over the velocity-cell distance for every `isgxvon`, T457) | pre-spec |
 | Monte-Carlo neutral coupling | `ismcnon` `bbb/bbb.v:2371` | off | `bbb/ext_neutrals.m`, `initialize_ismcnon` `bbb/pandf_plasma_continuity.m:7` | pre-spec |
 | Neoclassical transport (NCLASS) | `ncl/ncl.v` | off | `ncl/ncl_driver.m` | pre-spec |
-| Limiter pair, closed field lines: merged-pair particle and energy balances (`com.islimon = 1`) | `islbcn` `bbb/bbb.v:767` (guard, on at 3); `islbce` `bbb/bbb.v:778` and `islbci` `bbb/bbb.v:784` (guards, on at 3; need `islbcn = 3`) | 2, 2, 2 | `limiter_patch` `bbb/pandf_boundary.m:4571` (the `islbcn = 3` branch `bbb/pandf_boundary.m:4644`, `islbce = 3` `bbb/pandf_boundary.m:4768`, `islbci = 3` `bbb/pandf_boundary.m:4845`); the closed tip face's work, left out of the energy rows, in `limiter_tip_work` `bbb/pandf_boundary.m:5345`; the merged rows' `dtuse` in `set_dt_algebraic` `bbb/oderhs.m:2649` (called by `set_dt` and `get_fnrm`); the refusal in `chkbcsel` `bbb/odesetup.m:2143` | `docs/physics_specs/T249-limiter-conservative-pair-bc.md`, `docs/physics_specs/T400-limiter-pair-energy-gas-balance.md` (guarded line) |
-| Impurity own-gas core recycling, `isnicore = 3` (highest charge state) | `isrecyccimp` `bbb/bbb.v:971` (guard, on at 1; with `recycc(nhgsp+jz)`, `isimpon` ≥ 5) | 0 | the impurity `isnicore = 3` row of `iwall_boundary` (`bbb/pandf_boundary.m:1631`) | `docs/physics_specs/T398-impurity-core-own-gas-recycling.md` (guarded line, untracked there; YOLO findings T398) |
+| Limiter pair, closed field lines: merged-pair particle and energy balances (`com.islimon = 1`) | `islbcn` `bbb/bbb.v:767` (guard, on at 3); `islbce` `bbb/bbb.v:778` and `islbci` `bbb/bbb.v:784` (guards, on at 3; need `islbcn = 3`) | 2, 2, 2 | `limiter_patch` `bbb/pandf_boundary.m:4573` (the `islbcn = 3` branch `bbb/pandf_boundary.m:4646`, `islbce = 3` `bbb/pandf_boundary.m:4770`, `islbci = 3` `bbb/pandf_boundary.m:4847`); the closed tip face's work, left out of the energy rows, in `limiter_tip_work` `bbb/pandf_boundary.m:5347`; the merged rows' `dtuse` in `set_dt_algebraic` `bbb/oderhs.m:2649` (called by `set_dt` and `get_fnrm`); the refusal in `chkbcsel` `bbb/odesetup.m:2143` | `docs/physics_specs/T249-limiter-conservative-pair-bc.md`, `docs/physics_specs/T400-limiter-pair-energy-gas-balance.md` (guarded line) |
+| Impurity own-gas core recycling, `isnicore = 3` (highest charge state) | `isrecyccimp` `bbb/bbb.v:971` (guard, on at 1; with `recycc(nhgsp+jz)`, `isimpon` ≥ 5) | 0 | the impurity `isnicore = 3` row of `iwall_boundary` (`bbb/pandf_boundary.m:1633`) | `docs/physics_specs/T398-impurity-core-own-gas-recycling.md` (guarded line, untracked there; YOLO findings T398) |
 
 ## Adding a row
 
