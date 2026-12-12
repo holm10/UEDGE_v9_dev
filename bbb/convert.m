@@ -465,7 +465,8 @@ c... Added the following for OMPPandf1rhs call (added by .J.Guterl)
                   t2 = mi(ifld)*n0(ifld)
                 endif
 c ...           the ixm1 neighbour's up only if it has an equation: an off
-c ...           one (isupoffxy, idxu = 0) keeps its frozen value (T195)
+c ...           one (isupoffxy; its idxu is unset or stale, so the flag is
+c ...           tested, not idxu) keeps its frozen value (T195)
                 if (isuponxy(ix2,iy,ifld) .eq. 1)
      .            up(ix2,iy,ifld) = yl(idxu(ix2,iy,ifld))*fnorm(ifld)/t1
                 up(ix,iy,ifld) = yl(idxu(ix,iy,ifld))*fnorm(ifld)/t2

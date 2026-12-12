@@ -610,15 +610,16 @@ c...    be the first ones in the nisp series, so probably ok.
                   iv2 = idxu(ix,iy,ifld)
 		if (iseqalg(iv2)== 0.and.isnionxy(ix,iy,ifld)==1) then 
                   iv = idxn(ix,iy,ifld)
-c ...             The ixp1 neighbour's ni may have no variable (idxn = 0;
-c ...             iseqalg(0) and yldot(0) were read, T195): an interior
-c ...             cell with ni off (isnioffxy) is frozen, no time
-c ...             derivative and not algebraic; a guard cell outside the
-c ...             variable range (ixmxbcl = 0: an annulus SOL row, an MPI
-c ...             domain edge) keeps its resco derivative, not algebraic
+c ...             The ixp1 neighbour's ni may have no variable (its idxn
+c ...             is 0, unset or stale: test the flag and the range, not
+c ...             idxn; iseqalg(0) and yldot(0) were read, T195): an
+c ...             interior cell with ni off (isnioffxy) is frozen, no time
+c ...             derivative and not algebraic; so is a guard cell outside
+c ...             the variable range (ixmxbcl = 0: an annulus SOL row, an
+c ...             MPI domain edge), whose resco pandf never sets
                   if (ix1 .lt. 1-ixmnbcl .or. ix1 .gt. nx+ixmxbcl) then
                      iv1 = 0
-                     yldot_np1 = resco(ix1,iy,ifld)/(vol(ix1,iy)*n0(ifld))
+                     yldot_np1 = 0.
                      ialg1 = 0
                   elseif (isnionxy(ix1,iy,ifld) .eq. 1) then
                      iv1 = idxn(ix1,iy,ifld)
@@ -2471,7 +2472,8 @@ c ... special new section for adjustable timesteps
                     ixp1u = min(nx+ixmxbcl, ixp1(ix,iy))
                     iv = idxu(ix,iy,ifld)
 c ...               mean over the neighbours whose up is on: an off one
-c ...               has idxu = 0 (T195); same sum order as before
+c ...               has no row (idxu unset or stale: test the flag, T195);
+c ...               same sum order as before
                     up_5ca = abs(ylodt(iv))
                     nup5 = 1
                     if (isuponxy(ixm1u,iy,ifld) .eq. 1) then

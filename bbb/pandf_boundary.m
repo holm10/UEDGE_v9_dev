@@ -292,7 +292,10 @@ c ... Check for double-null symmetry boundaries
             endif
           enddo
           do ifld = 1, nusp
-            if (isuponxy(nxc,iy,ifld)==1) then
+c ...       all three, as the rows written (T195 review: idxu of an off
+c ...       nxc-1 or nxc+1 was used)
+            if (isuponxy(nxc-1,iy,ifld)*isuponxy(nxc,iy,ifld)*
+     .          isuponxy(nxc+1,iy,ifld)==1) then
               iseqalg(idxu(nxc-1,iy,ifld)) = 1
               iseqalg(idxu(nxc,iy,ifld)) = 1
               iseqalg(idxu(nxc+1,iy,ifld)) = 1
@@ -4052,7 +4055,12 @@ c       (not on a closed core row: up(nx) keeps its momentum balance, T413 S5)
 	    iv = idxu(ixt,iy,ifld)    #ixt ~ nx+1
             cs = csfacrb(ifld,jx)*sqrt( (te(ixt,iy)+
      .                                  csfacti*ti(ixt,iy))/mi(ifld) )
-            if (isupgon(1)==1 .and. zi(ifld)==0.0) then  ## neutrals
+c ...       the plate-face row ixt1 ~ nx only if its up is on (T195
+c ...       review: an off ixt1, isupoffxy, has no row); the guard row
+c ...       ixt is set either way
+            if (isuponxy(ixt1,iy,ifld)==0) then
+              yldot(iv) =nurlxu*(up(ixt1,iy,ifld)-up(ixt,iy,ifld))/vpnorm
+            elseif (isupgon(1)==1 .and. zi(ifld)==0.0) then  ## neutrals
               if (recycmrb(iy,1,jx) > -9.9) then  # backscatter with recycm
                 yldot(iv2) = -nurlxu*(recycmrb(iy,1,jx)*up(ixt1,iy,1) + 
      .                                       up(ixt1,iy,ifld))/vpnorm
