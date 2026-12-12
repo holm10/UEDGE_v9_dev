@@ -5364,7 +5364,7 @@ c ... too. Reads no seec, seic or wvh: each pandf zeroes them outside its range.
       Use(Noggeo)
       integer ix, ix1, ix2, ix3, ifld
       real t0, t1, t2, gtip, gbot, sinth, wgt, dupdx, dupdy, ave
-      real upp, up0, upm
+      real upp, up0, upm, visyc
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
       worke = 0.
       worki = 0.
@@ -5398,9 +5398,14 @@ c ... too. Reads no seec, seic or wvh: each pandf zeroes them outside its range.
      .         2.*up0*upm*(up0+upm)/((up0+upm)**2 + upvhflr**2) )
           if (isxpty(ix,iy) .eq. 0) dupdy = (up0-upm)*gyf(ix,iy-1)
           if (isxpty(ix,iy) .eq. -1) dupdy = (upp-up0)*gyf(ix,iy)
+c ... the inertial atoms' corner visy as a cell value, as wvh (T449)
+          visyc = visy(ix,iy,ifld)
+          if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) visyc = 0.25*(
+     .         visy(ix,iy,ifld) + visy(ix1,iy,ifld) +
+     .         visy(ix,iy-1,ifld) + visy(ix3,iy-1,ifld) )
           worke = worke - fluxfacy*t1*vol(ix,iy)
           worki = worki + (fluxfacy*cfvgpy(ifld)*t2 +
-     .              wgt*cfvcsy(ifld)*cfvisy*visy(ix,iy,ifld)*
+     .              wgt*cfvcsy(ifld)*cfvisy*visyc*
      .                    dupdy*(dupdy - sinth*dupdx))*vol(ix,iy)
         enddo
         if (isupgon(1) .eq. 1) then

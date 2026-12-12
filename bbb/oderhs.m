@@ -2890,10 +2890,18 @@ c ... Implicit function:
             do id = 1, nusp
 	       thetaix =  0.5*(angfx(ix1,iy) + angfx(ix,iy))
                thetaix2 = 0.5*(angfx(ix,iy) + angfx(ix2,iy))
+               if (isupgon(1).eq.1 .and. zi(id).eq.0.) then
+c ...            inertial atoms: visy is a corner value, so the face
+c                (ix,iy+1/2) takes the mean of its two corners (T449)
+                 eta_dup2dy = 0.25*0.5*(visy(ix,iy,id)+visy(ix1,iy,id))*
+     .                     ( (upi(ix1,iy+1,id)+upi(ix,iy+1,id))**2 -
+     .                       (upi(ix1,iy  ,id)+upi(ix,iy  ,id))**2 )
+               else
                eta_dup2dy = 0.25*( visy(ix,iy+1,id)*
      .                       (upi(ix1,iy+1,id)+upi(ix,iy+1,id))**2 -
      .                             visy(ix,iy  ,id)*
      .                       (upi(ix1,iy  ,id)+upi(ix,iy  ,id))**2 )
+               endif
                fety(ix,iy) = fety(ix,iy) + (mi(id)/32)*( upi(ix1,iy,id)+
      .                         upi(ix,iy,id)+upi(ix1,iy+1,id)+
      .                         upi(ix,iy+1,id) )**2*fniy(ix,iy,id) -

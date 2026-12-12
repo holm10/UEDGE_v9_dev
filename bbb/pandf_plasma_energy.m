@@ -993,6 +993,7 @@ c******************************************************************
       Use(Timing)
       Use(Gradients)
       integer xc, yc
+      real visyc
       integer iy, ix, iy1, ix1, ix2, ix3, ix4, ix5, ix6, jx, jfld, jz, 
      .  igsp, iy_min, iy_max, j2pwr, j5pwr, i2pwr, i5pwr, ifld, nsm1, zn,
      .  znuc, zmax
@@ -1214,11 +1215,17 @@ c ... of wvh (dupdy): a change here belongs there
      .                           upi(ix,iy-1,ifld)-upi(ix3,iy-1,ifld))*
      .                                                     gyf(ix,iy-1) )
                endif
+c ... The inertial atoms' visy(ix,iy) is a corner value (ix+1/2,iy+1/2): the
+c     cell's value is the mean of its four corners (T449). Ions: a cell value.
+               visyc = visy(ix,iy,ifld)
+               if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) visyc = 0.25*(
+     .              visy(ix,iy,ifld) + visy(ix1,iy,ifld) +
+     .              visy(ix,iy-1,ifld) + visy(ix3,iy-1,ifld) )
                wvh(ix,iy,ifld) = wvh(ix,iy,ifld) + cfvcsy(ifld)*cfvisy*
-     .                                   visy(ix,iy,ifld)*dupdy**2
+     .                                   visyc*dupdy**2
 	           wvh(ix,iy,ifld) = wvh(ix,iy,ifld) -
      .                             sin(thetacc)*cfvcsy(ifld)*cfvisy*
-     .                                   visy(ix,iy,ifld)*dupdx*dupdy
+     .                                   visyc*dupdx*dupdy
             if (zi(ifld)==0.0 .and. ifld.eq.iigsp) then 
               resei(ix,iy) = resei(ix,iy) + cftiexclg*wvh(ix,iy,ifld)*vol(ix,iy)
             else

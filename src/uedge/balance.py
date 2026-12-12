@@ -70,6 +70,15 @@ class UeBalance():
 #           implementation or not...
 #            (bbb.visy*(upim1 + upi)**2)[:,1:] \
             - (bbb.visy*(upim1 + upi)**2)[:,:-1])
+        # Inertial atoms: visy is a corner value (ix+1/2, iy+1/2), so the face (ix, iy+1/2)
+        # takes the mean of its two corners, as oderhs.m does (T449)
+        if bbb.isupgon[0] == 1:
+            for ii in range(com.nusp):
+                if bbb.zi[ii] == 0:
+                    visyf = 0.5*(bbb.visy[:,:-1,ii] + bbb.visy[bbb.ixm1, self.yy][:,:-1,ii])
+                    eta_dup2dy[:,:,ii] = 0.25*visyf*(
+                        (upi[bbb.ixm1[:,:-1], self.yy[:,1:]] + upi[:,1:])[:,:,ii]**2
+                        - (upim1 + upi)[:,:-1,ii]**2)
         for ii in range(com.nusp):
             self.fety[:,:-1] += (bbb.mi[ii]/32)*(
                 (upim1 + upi)[:,:-1,ii] + \

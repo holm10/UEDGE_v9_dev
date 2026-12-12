@@ -330,6 +330,7 @@ c-----------------------------------------------------------------------
       integer igsp, iy, iy1, ix, ix1, ifld, ix2, ix3, jfld
       real uuxgcc, vygcc, v2gcc, upgcc, vycc, v2cc, dupdx, dupdy, thetacc,
      .      upf0, upfm1, upxave0, upxavem1, upxavep1
+      real visyc
 *  ---------------------------------------------------------------------
 *  compute the energy residuals.
 *  ---------------------------------------------------------------------
@@ -535,11 +536,17 @@ c                   Atom kinetic energy source from mol. drift heating
      .                           upi(ix,iy-1,ifld)-upi(ix3,iy-1,ifld))*
      .                                                     gyf(ix,iy-1) )
                endif
+c ... The inertial atoms' visy(ix,iy) is a corner value (ix+1/2,iy+1/2): the
+c     cell's value is the mean of its four corners (T449). Ions: a cell value.
+               visyc = visy(ix,iy,ifld)
+               if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) visyc = 0.25*(
+     .              visy(ix,iy,ifld) + visy(ix1,iy,ifld) +
+     .              visy(ix,iy-1,ifld) + visy(ix3,iy-1,ifld) )
                wvh(ix,iy,ifld) = wvh(ix,iy,ifld) + cfvcsy(ifld)*cfvisy*
-     .                                   visy(ix,iy,ifld)*dupdy**2
+     .                                   visyc*dupdy**2
 	           wvh(ix,iy,ifld) = wvh(ix,iy,ifld) -
      .                             sin(thetacc)*cfvcsy(ifld)*cfvisy*
-     .                                   visy(ix,iy,ifld)*dupdx*dupdy
+     .                                   visyc*dupdx*dupdy
             if (zi(ifld)==0.0 .and. ifld.eq.iigsp) then 
               reseg(ix,iy,1) = reseg(ix,iy,1) + wvh(ix,iy,ifld)*vol(ix,iy)
             endif
