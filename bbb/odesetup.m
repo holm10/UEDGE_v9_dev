@@ -2100,11 +2100,9 @@ c ... Enable Jac stencil comp if not parallel
 c...  Set eymask1d to give ey=0 in core+sep for 1d SOL pot (isphicore0=1)
       eymask1d = 1.  #2D array initialization
       if (isphicore0 == 1) then  #only solve pot eqn in SOL; phi_core const
-        do jx = 1, nxpt
-          do iy = 0, iysptrx
-            do ix = ixpt1(jx)+1, ixpt2(jx)
-              eymask1d(ix,iy) = 0.
-            enddo
+        do iy = 0, iysptrx       # core columns: isixcore, as pandf (T317)
+          do ix = 0, nx+1
+            if (isixcore(ix) == 1) eymask1d(ix,iy) = 0.
           enddo
         enddo
       endif

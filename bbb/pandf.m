@@ -343,17 +343,12 @@ c ... subroutine bouncon.
             endif
 cc    If isphicore0=1, eset core potential everywhere to midplane pot
 cc    just outside separatrix (phi(ixmp,iysptrx+1) 
+cc    The core columns are isixcore = 1, not (ixpt1(jx),ixpt2(jx)] (T317)
             if (isphicore0 == 1) then
-                do jx = 1, nxpt
-                    if (
-     .                  (ix.ge.ixpt1(jx)+1) .and.
-     .                  (ix.le.ixpt2(jx))   .and.
-     .                  (iy.le.iysptrx)
-     .              ) then
-                      iv3 = idxphi(ix,iy)
-                      yldot(iv3) = -nurlxp*(phi(ix,iy)-phi(ixmp,iysptrx+1))/temp0
-                    endif
-                end do
+                if (isixcore(ix) == 1 .and. iy .le. iysptrx) then
+                  iv3 = idxphi(ix,iy)
+                  yldot(iv3) = -nurlxp*(phi(ix,iy)-phi(ixmp,iysptrx+1))/temp0
+                endif
             endif
           end do
         end do
