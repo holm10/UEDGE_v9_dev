@@ -1027,6 +1027,7 @@ END SUBROUTINE OMPSplitIndex
     &   TotTimeNeudif
     USE OMPTiming, ONLY: ParaTime, SerialTime
     USE ParallelEval, ONLY: ParallelPandfCall
+    USE OMPPandf1, ONLY: neq_old
 
     USE UEpar, ONLY: igas
     USE Xpoint_indices, ONLY: ixrb, ixlb
@@ -1051,6 +1052,8 @@ END SUBROUTINE OMPSplitIndex
     real tick, tock
     external tick, tock
 
+    ! The chunking was marked stale by allocate (T55): rebuild it now that igyl is filled
+    if ((ijactot.gt.0).and.(neq_old.ne.neq)) call InitOMPPandf1(1)
     ParallelPandfCall = 1
     ylcopy = yl
     yldotcopy = yldot
