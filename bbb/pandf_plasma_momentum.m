@@ -1521,6 +1521,7 @@ c ... If isybdrywd = 1, make vey diffusive, just like vy
       SUBROUTINE calc_plasma_viscosities
       IMPLICIT NONE
       real flxlimplv   # T439
+      Use(Noggeo)      # fxm, fx0, fxp, fxmy, fxpy (isqshcons, T478)
       Use(Dim)
       Use(UEpar)
       Use(Compla)
@@ -1535,7 +1536,8 @@ c ... If isybdrywd = 1, make vey diffusive, just like vy
       integer ifld, iy, iyp1, ix, ix1, ix2, ix3, jfld
       real vtn, lmfpn, lmfppar, lmfpperp, rrfac, tgupyface, nmxface, 
      .  ngupyface, n1upyface, ng2upyface, tv, lambda, tv2, 
-     .  epstmp, visxtmp, rt2nus, t0, a
+     .  epstmp, visxtmp, rt2nus, t0, a, gmean, py0, py1, ave
+      ave(t0,a) = 2*t0*a / (cutlo+t0+a)
 *****************************************************************
 *  Other physics coefficients. (old PHYVIS)
 *****************************************************************
@@ -1638,6 +1640,39 @@ c     branch: shared, -O3 hoists it and ishymol = 0 moves by round-off
  		  qfl = flalfvgya(iy)*ngupyface*mi(ifld)*vtn**2
                   qsh = csh * (up(ix,iy,ifld)-up(ix,iyp1,ifld)) * 
      .                                                        gyf(ix,iy)
+c ... isqshcons = 1 (T478, T303-2): limit the flux cony carries, not the
+c     orthogonal difference: the metric is cony's mean of gy over the
+c     face's four cells and the difference fd2tra's (non-orthogonal with
+c     isnonog = 1), so a flux the limiter sees is the one it limits.
+c     As fd2tra, the density-cell weights fxm.. are used for up (which sits
+c     at ix+1/2; Noggeo's velocity weights fxmv.. are not used there either);
+c     the meth-3 face values (methu's y digit 6-8 interpolate logs instead),
+c     and without cfaccony (ishavisy = 0)
+                  if (isqshcons .eq. 1 .and. iy .le. ny) then
+                     if (ishavisy .eq. 1) then
+                        gmean = 0.5*(ave(gy(ix,iy), gy(ix,iy+1)) +
+     .                               ave(gy(ix2,iy), gy(ix2,iy+1)))
+                     else
+                        gmean = 0.25*(gy(ix,iy) + gy(ix,iy+1) +
+     .                                gy(ix2,iy) + gy(ix2,iy+1))
+                     endif
+                     if (isnonog .eq. 1) then
+                        py0 = fxm (ix,iy,0)*up(ixm1(ix,iy)  ,iy  ,ifld) +
+     .                        fx0 (ix,iy,0)*up(ix           ,iy  ,ifld) +
+     .                        fxp (ix,iy,0)*up(ixp1(ix,iy)  ,iy  ,ifld) +
+     .                        fxmy(ix,iy,0)*up(ixm1(ix,iy+1),iy+1,ifld) +
+     .                        fxpy(ix,iy,0)*up(ixp1(ix,iy+1),iy+1,ifld)
+                        py1 = fxm (ix,iy,1)*up(ixm1(ix,iy+1),iy+1,ifld) +
+     .                        fx0 (ix,iy,1)*up(ix           ,iy+1,ifld) +
+     .                        fxp (ix,iy,1)*up(ixp1(ix,iy+1),iy+1,ifld) +
+     .                        fxmy(ix,iy,1)*up(ixm1(ix,iy)  ,iy  ,ifld) +
+     .                        fxpy(ix,iy,1)*up(ixp1(ix,iy)  ,iy  ,ifld)
+                     else
+                        py0 = up(ix,iy,ifld)
+                        py1 = up(ix,iy+1,ifld)
+                     endif
+                     qsh = csh * (py0 - py1) * gmean
+                  endif
                   visy(ix,iy,ifld)= cfvisyn*csh / 
      .               (1 + (abs(qsh/(qfl+cutlo))**flgamvg))**(1./flgamvg)
      .               + cfanomvisyg*travis(ifld)*nmxface

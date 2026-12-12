@@ -22,15 +22,15 @@ name   type  [units]  /default/  +attrs  # doc string (shown in Python help)
 
 | Kind | Example | Ref |
 |---|---|---|
-| Scalar input w/ default | `isteon integer /1/ +input #user:turns on (=1) electron energy eqn.` | `bbb/bbb.v:248` |
-| Fixed-size array | `isnion(nispmx) integer /nispmx*1/ +input #...` | `bbb/bbb.v:243` |
-| Coefficient | `cfneut real /1./ +input #Coef for fluid neutrals contrib's to resid's` | `bbb/bbb.v:312` |
-| Dynamic array (note `_`) | `ni(0:nx+1,0:ny+1,1:nisp) _real [m^-3] +threadprivate #ion density...` | `bbb/bbb.v:1711` |
-| Dynamic, computed | `isnionxy(0:nx+1,0:ny+1,nisp) _integer #calc:=1 for ni eqn on` | `bbb/bbb.v:262` |
-| Subroutine | `convsr_vo(i,j,yl:real) subroutine` (+ `# in i` arg doc lines) | `bbb/bbb.v:3466` |
-| Function | `ebindz(za:integer, zn:integer) real function` | `bbb/bbb.v:3668` |
+| Scalar input w/ default | `isteon integer /1/ +input #user:turns on (=1) electron energy eqn.` | `bbb/bbb.v:253` |
+| Fixed-size array | `isnion(nispmx) integer /nispmx*1/ +input #...` | `bbb/bbb.v:248` |
+| Coefficient | `cfneut real /1./ +input #Coef for fluid neutrals contrib's to resid's` | `bbb/bbb.v:317` |
+| Dynamic array (note `_`) | `ni(0:nx+1,0:ny+1,1:nisp) _real [m^-3] +threadprivate #ion density...` | `bbb/bbb.v:1716` |
+| Dynamic, computed | `isnionxy(0:nx+1,0:ny+1,nisp) _integer #calc:=1 for ni eqn on` | `bbb/bbb.v:267` |
+| Subroutine | `convsr_vo(i,j,yl:real) subroutine` (+ `# in i` arg doc lines) | `bbb/bbb.v:3471` |
+| Function | `ebindz(za:integer, zn:integer) real function` | `bbb/bbb.v:3673` |
 
-Routines live in `***** Subs:` (`bbb/bbb.v:3457`). Untyped args default to integer; annotate reals `x:real`.
+Routines live in `***** Subs:` (`bbb/bbb.v:3462`). Untyped args default to integer; annotate reals `x:real`.
 
 ## Attributes in use (lines of `bbb.v` that carry them)
 
@@ -38,12 +38,12 @@ Routines live in `***** Subs:` (`bbb/bbb.v:3457`). Untyped args default to integ
 `+maybeinput` (108) · `+mcinput` (33) MC-neutrals inputs · `+work`, `+hyd`, `+solver`, `+neut`, `+setup` (rare).
 These are grep counts of lines, not of variables. To count variables, use Forthon's own parser
 (`Forthon.interfaceparser.processfile`, with the `--macros` of `Makefile.Forthon`) or the built module's
-`getvarattr`: grep also counts `#` comment lines, `$` private remarks (`bbb/bbb.v:422`) and a `+attr` on a
-continuation line, which Forthon attaches to the variable above (`bbb/bbb.v:1512`). Over all packages, 978 variables
+`getvarattr`: grep also counts `#` comment lines, `$` private remarks (`bbb/bbb.v:427`) and a `+attr` on a
+continuation line, which Forthon attaches to the variable above (`bbb/bbb.v:1517`). Over all packages, 978 variables
 carry `+input` or `+maybeinput` (`getvarattr`, YOLO T239; 968 by Forthon's parser and `getvarattr` in AIUE-93), where a
 line grep for either tag (`git ls-files '*.v' | xargs grep -hE '\+(input|maybeinput)\b' | wc -l`) finds 983.
 Extra words in a group header become an attribute on every variable in that group (Forthon `interfaceparser.py`; only `hidden` is special-cased).
-Seven `bbb` groups carry `restart`: `Model_choice`, `Coefeq`, `Bcond`, `Err_msg_out`, `Comtra`, `Variable_perturbation`, `Jacobian_clipping` (`bbb/bbb.v:301,305,457,1200,1407,3404,3411`).
+Seven `bbb` groups carry `restart`: `Model_choice`, `Coefeq`, `Bcond`, `Err_msg_out`, `Comtra`, `Variable_perturbation`, `Jacobian_clipping` (`bbb/bbb.v:306,310,462,1205,1412,3409,3416`).
 Nothing in UEDGE's Python or in Forthon reads this attribute (Forthon's `pydump` selects on `dump`), so it is inert in the Python build. Put new input variables in these groups as usual; the tag has no effect.
 
 ## Adding a variable — checklist
