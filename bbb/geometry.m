@@ -1281,7 +1281,14 @@ c...  range, half its core, as before)
           voltot = voltot + vol(ix,iy)*dx(ix,iy)
         enddo
       enddo
+c...  A mesh without core cells (nycore = 0, iysptrx1 = 0) has no average:
+c...  the factors then stay 1, as for isrozhfac = 0 (T247; bsqrave was read
+c...  uninitialised before)
+      bsqrave = 0.
       if (voltot > 0.) bsqrave = bsqrvoltot/voltot
+      if (isrozhfac == 1 .and. voltot <= 0.) call remark(
+     .   '*** isrozhfac = 1 needs core cells (iysptrx1 > 0): '//
+     .   'the Rozhansky factors stay 1 ***')
 
       do iy = 0, ny+1
         do ix = 0, nx+1
@@ -1289,7 +1296,7 @@ c...  range, half its core, as before)
           b_xface = 0.5*(b(ix,iy,2) + b(ix,iy,4))
           bfacyrozh(ix,iy) = 1.
           bfacxrozh(ix,iy) = 1.
-          if (isrozhfac == 1) then
+          if (isrozhfac == 1 .and. voltot > 0.) then
             bfacyrozh(ix,iy) = (1. - b_yface**2/bsqrave)
             bfacxrozh(ix,iy) = (1. - b_xface**2/bsqrave)
           endif
