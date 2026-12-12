@@ -425,9 +425,9 @@ hxv(0:nx+1,0:ny+1)  _real   [1/m]   #harmonic average of neighboring gx's
 syv(0:nx+1,0:ny+1)  _real
 sygytotc             real  [m] #sum of sy*gyf over the iy=0 core cells (isixcore=1); normalises curcore
 area_core            real  [1/m**3] #area of core boundary at iy=0
-ghxpt                real   [m^-1]  #1/(horiz dist.) between x-pt velocity centers
-gvxpt                real   [m^-1]  #1/(vert. dist.) between x-pt velocity centers
-sxyxpt               real   [m^2]   #average velocity cell area touching x-point
+ghxpt                real   [m^-1]  #1/(horiz dist.) between x-pt velocity centers (one X-point; nxpt = 2 uses _lower, _upper)
+gvxpt                real   [m^-1]  #1/(vert. dist.) between x-pt velocity centers (one X-point; nxpt = 2 uses _lower, _upper)
+sxyxpt               real   [m^2]   #average velocity cell area touching x-point (one X-point; nxpt = 2 uses _lower, _upper)
 ghxpt_lower          real   [m^-1]  #1/(horiz dist.) between x-pt velocity centers
 gvxpt_lower          real   [m^-1]  #1/(vert. dist.) between x-pt velocity centers
 sxyxpt_lower         real   [m^2]   #average velocity cell area touching x-point
