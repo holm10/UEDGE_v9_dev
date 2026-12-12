@@ -78,11 +78,17 @@ SUBROUTINE jac_calc_parallel(neq, t, yl, yldot00, ml, mu, wk,nnzmx, jac, ja, ia)
     ! ... Work-array argument:
     real wk(neq)     ! work space available to this subroutine
     if (exmain_aborted) call xerrab('exmain aborted...')
+    ! jac_calc_omp exists only in an OpenMP build (ppp/omp_parallel.F90); a serial build keeps no reference to it
+    ! or to the OpenMP runtime (T64)
+#ifdef _OPENMP
     if (OMPParallelJac==1) then
         call jac_calc_omp (neq, t, yl, yldot00, ml, mu, wk,nnzmx, jac, ja, ia)
     else
         call xerrab('Cannot call calc_jac_parallel OMP jac calc is not enabled')
     endif
+#else
+    call xerrab('Cannot call calc_jac_parallel: UEDGE was built without OpenMP')
+#endif
 
     if (DumpFullJac.gt.0) then
         write(*,*) 'Dumping full serial jacobian for analysis of bandwidth'
@@ -148,11 +154,13 @@ SUBROUTINE jac_calc_parallel(neq, t, yl, yldot00, ml, mu, wk,nnzmx, jac, ja, ia)
                     iidebugprint=ja(i)
                     ivdebugprint=iv-1
                     write(*,*) 'recalculating jacobian to dump debug data for iv=',ivdebugprint,' ii=',iidebugprint
+#ifdef _OPENMP
                     if (OMPParallelJac==1) then
                         call jac_calc_omp (neq, t, yl, yldot00, ml, mu, wk,nnzmx, jac, ja, ia)
                     else
                         call xerrab('Cannot call calc_jac_parallel OMP jac calc is not enabled')
                     endif
+#endif
                     call jac_calc (neq, t, yl, yldot00, ml, mu, wk,nnzmx, jaccopy, jacopy, iacopy)
                 endif
                 call xerrab('Parallel evaluation of Jacobian differs from serial evaluation... ')
@@ -188,7 +196,9 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
     USE OMPJacSettings,ONLY: OMPTimingJacRow
     USE ParallelDebug, ONLY: iidebugprint,ivdebugprint
     USE Jacaux, ONLY: ExtendedJacPhi
+#ifdef _OPENMP
     USE omp_lib
+#endif
     IMPLICIT NONE
 
     integer,intent(in):: ichunk,nnzmxperchunk,ivmin,ivmax,neq
@@ -228,7 +238,9 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
     if (ifresh.gt.0) call pandf (-1, -1, neq, t, yl, wk)
     loopiv: do iv=ivmin,ivmax
 
+#ifdef _OPENMP
         if (OMPTimingJacRow.gt.0) Time=omp_get_wtime()
+#endif
         ii1 = max(iv-mu, 1)
         ii2 = min(iv+ml, neq)
         ! ... Reset range if this is a potential perturbation with isnewpot=1
@@ -301,7 +313,11 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
 
             ! Debug
             debug: if (ii==iidebugprint.and.iv==ivdebugprint) then
+#ifdef _OPENMP
                 tid=omp_get_thread_num()
+#else
+                tid=0
+#endif
                 write(*,'(a,i3,a,i7,i7,i7, E20.12,E20.12,E20.12,E20.12,E20.12,E20.12)') '#', tid,&
                     ' : ',iv,nnz,ii,jacelem,wk(ii),yldot00(ii),sfscal(ii),jaccliplim,nufak
                 call DebugHelper('dumpomp.txt') ! See at the end of this file
@@ -358,10 +374,12 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
 
             enddo
         endif reset
+#ifdef _OPENMP
         if (OMPTimingJacRow.gt.0) then
             Time=omp_get_wtime()-Time
             TimeJacRow(iv)=Time
         endif
+#endif
     enddo loopiv
 ! ... End loop over dependent variables and finish Jacobian storage.
 END SUBROUTINE LocalJacBuilder
