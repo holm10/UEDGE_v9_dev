@@ -397,7 +397,7 @@ c----------------------------------------------------------------------c
          a = 3*t0 / (10*ev_aph)
          rcx = 1.7e-14 * a**0.333
          if (issgvcxc.eq.1) rcx = sgvcxc # use fixed sig-v 
-         if (issgvcxc.eq.2) rcx = sgvcxc*sqrt(t0/m_prot) # fixed sig
+         if (issgvcxc.eq.2) rcx = sigcxfix*sqrt(t0/m_prot) # fixed sig (T336)
 
 c----------------------------------------------------------------------c
       endif
@@ -1485,5 +1485,28 @@ Use(Physical_constants)   # m_prot
       real mpb
       m_prot = mpb
       mpb = m_prot
+      return
+      end
+c-----------------------------------------------------------------------
+      subroutine aphchkcx
+c ... Stop if issgvcxc = 2 comes with sgvcxc changed from its default: up
+c ... to T336 issgvcxc = 2 read sgvcxc as a cross-section; it is a rate
+c ... now, and issgvcxc = 2 reads sigcxfix [m^2]. Stop also on issgvcxc
+c ... outside 0 to 2 (those gave the analytic rate). Called from ueinit.
+      implicit none
+Use(Data_input)   # issgvcxc,sgvcxc,sigcxfix
+      external xerrab
+      if (issgvcxc .lt. 0 .or. issgvcxc .gt. 2) then
+         write (*,*) '*** aph.issgvcxc = ', issgvcxc
+         call xerrab('Error in subroutine ueinit: aph.issgvcxc must '//
+     .     'be 0, 1 or 2')
+      endif
+      if (issgvcxc .eq. 2 .and. sgvcxc .ne. 2.e-14) then
+         write (*,*) '*** aph.issgvcxc = 2, aph.sgvcxc = ', sgvcxc,
+     .               ', aph.sigcxfix = ', sigcxfix
+         call xerrab('Error in subroutine ueinit: aph.sgvcxc is a CX '//
+     .     'rate (issgvcxc = 1); with issgvcxc = 2 set the cross-'//
+     .     'section in aph.sigcxfix [m^2] and leave sgvcxc at 2e-14')
+      endif
       return
       end

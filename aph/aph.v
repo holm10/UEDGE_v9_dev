@@ -6,10 +6,15 @@ m_prot  real [kg] /1.67262192369e-27/  # proton mass; set from bbb.mp in ueinit 
 
 ***** Data_input:
 # type of data and directory where it is located
-issgvcxc integer       /0/    #=1 fixes sig-v_cx; =2 fixes sig=sfvcxc
-sgvcxc   real [m^2/s] /2.e-14/# const. value of sigv_cx for issgvcxc=1; 
-                              # const. sig for issgvcxc=2, sig-v=sig*sqrt(T/mi)
-			      # with units now [m^2]
+issgvcxc integer [ ]   /0/    #fixed CX rate in rcx's analytic branch (istabon not
+                              #1, 2, 3 or 16; tables 4-15, 17 do not hold CX): =1 rcx = sgvcxc (a rate); =2 rcx =
+                              #sigcxfix*sqrt(T/m_prot), the caller passing
+                              #T/(mi/mp), so sigcxfix*sqrt(T/mi) (a cross-
+                              #section; T336); =0 the analytic rate
+sgvcxc   real [m^3/s] /2.e-14/# const. <sigma v>_cx for issgvcxc=1 (a rate only
+                              # since T336; issgvcxc=2 reads sigcxfix)
+sigcxfix real [m^2]   /1.e-18/ +input # const. CX cross-section for issgvcxc=2 (T336);
+                              # bbb.sigcx is the separate icnucx=2 input
 isaphdir integer       /1/    #=1 uses aphdir; =0 uses explicit rate file names
 crmnfname character*120 /"crumpet_nrates.dat"/ # Name of CRM rate data file
 crmefname character*120 /"crumpet_Erates.dat"/ # Name of CRM E-sink data file

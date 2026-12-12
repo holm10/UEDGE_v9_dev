@@ -959,6 +959,7 @@ c     call sscal (nisp, mp, mi, 1)
       call chkziin
       call chkneutslot
       call setmprot
+      call aphchkcx
       do 1 ifld = 1, nhsp    # determine mi, zi, iigsp, and mg for hydrogen
 	 mi(ifld) = minu(ifld)*mp
          zi(ifld) = ziin(ifld)
