@@ -7030,6 +7030,7 @@ c ---------------------------------------------------------------------c
       Use(UEpar)
       Use(MCN_sources)
       Use(Imprad)
+      Use(Bcond)               # nwsor,ncpli,ncplo
 c_mpi      Use(MpiVars)  #module defined in com/mpivarsmod.F.in
 
       integer ifake  #forces Forthon scripts to put implicit none above here
@@ -7183,6 +7184,17 @@ c ... routine, whatever ineudif is (T70); the OpenMP Jacobian runs the serial pa
       if ((ineudif.ne.2) .and. (ParallelPandf1.gt.0)) then
             call xerrab('Error in subroutine exmain: the OpenMP '//
      .         'parallel RHS (OMPParallelPandf1 = 1) needs ineudif = 2')
+      endif
+c ... Coupled wall sources: wsmodi/wsmodo sum ng over whole source segments, which a
+c ... chunk of the parallel RHS does not hold (T65)
+      if (ParallelPandf1.gt.0) then
+         do ixx = 1, min(nwsor, 10)
+            if ((ncpli(ixx).ne.0) .or. (ncplo(ixx).ne.0)) then
+               call xerrab('Error in subroutine exmain: the OpenMP '//
+     .            'parallel RHS (OMPParallelPandf1 = 1) cannot run '//
+     .            'coupled wall sources (ncpli, ncplo)')
+            endif
+         enddo
       endif
 
 
