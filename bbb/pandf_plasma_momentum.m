@@ -1539,7 +1539,9 @@ c
 
 c    Now do y-direction; use ni on up y-face
                   ix2 = ixp1(ix,iy)
-                  ix3 = ixp1(ix,iyp1)
+c ... the corner's upper right cell is the one above ix2 (T304 Q5): at a cut
+c     ixp1(ix,iyp1) does not touch ix2; elsewhere it is the same cell
+                  ix3 = ix2
                   tgupyface = 0.25*( tg(ix,iy,1)+
      .                         tg(ix,iyp1,1)+tg(ix2,iy,1)+
      .                         tg(ix3,iyp1,1) )
