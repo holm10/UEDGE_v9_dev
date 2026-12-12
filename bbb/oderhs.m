@@ -552,6 +552,7 @@ c...  variables are used, i.e., n,nv,nT, or n,v,T, or n,v,nT
                      # isteonxy,istionxy,isngonxy,isphionxy
       Use(Rhsides)   # resco
       Use(Comgeo)    # vol
+      Use(Time_dep_nwt)   # dtreal, ylodt
 
       Use(ParallelEval)
 *  -- Input parameters
@@ -562,6 +563,18 @@ c...  variables are used, i.e., n,nv,nT, or n,v,T, or n,v,nT
       #Former Aux module variables
       integer ix,iy,iv,iv1,iv2,ix1,igsp
       real nbv, nbvdot, nbidot, nbedot, nbgdot, yldot_np1, nbg2dot(ngsp)
+      real tv
+      logical lodtrs
+
+c...  isrscalfodt = 1 (T421): in a real time step the -T*dn/dt (-u*dn/dt)
+c...  term takes the old step's T (u), ylodt: n1*(T1-T0) + T0*(n1-n0) =
+c...  n1*T1 - n0*T0, so a step changes the energy (momentum) by exactly dt*R
+c...  when the n and T rows share the step (model_dt = 0, fdt*xy = 0; else
+c...  T0*(n1-n0)*(dt_T/dt_n - 1) is left). With the new T the step leaves
+c...  out (n1-n0)*(T1-T0) per cell.
+c...  (not named use*: setup.py moves lines that start with "use")
+      lodtrs = isrscalfodt.eq.1 .and. dtreal.lt.1.e15
+      if (svrpkg.ne.'nksol' .and. svrpkg.ne.'petsc') lodtrs = .false.
 
 c...  If isflxvar=0, we use ni,v,Te,Ti,ng as variables, and the ODEs need
 c...  to be modified as original equations are for d(nv)/dt, etc
@@ -630,7 +643,9 @@ c ....            Fix limiter case with algebraic eqns, not ODEs
                         endif
                          nbv = 0.5*(ni(ix,iy,ifld) + ni(ix1,iy,ifld))
                      endif
-                     yldot(iv2) = (yldot(iv2)*n0(ifld) - yl(iv2)*nbvdot)
+                     tv = yl(iv2)
+                     if (lodtrs) tv = ylodt(iv2)
+                     yldot(iv2) = (yldot(iv2)*n0(ifld) - tv*nbvdot)
      .                                                              /nbv
                 endif
                endif
@@ -639,19 +654,23 @@ c ....            Fix limiter case with algebraic eqns, not ODEs
                if(isteonxy(ix,iy) == 1) then
                  iv =  idxte(ix,iy)
 	         if(iseqalg(iv) == 0) then
+                   tv = yl(iv)
+                   if (lodtrs) tv = ylodt(iv)
                    yldot(iv) = ( yldot(iv)*nnorm - 
-     .                                       yl(iv)*nbedot ) / ne(ix,iy)
+     .                                       tv*nbedot ) / ne(ix,iy)
                  endif
                endif
 	       if(istionxy(ix,iy) == 1) then
                  iv1 = idxti(ix,iy)
                  if (iseqalg(iv1) == 0) then
+                   tv = yl(iv1)
+                   if (lodtrs) tv = ylodt(iv1)
                    if(isupgon(1)==1) then
                      yldot(iv1) = ( yldot(iv1)*nnorm - 
-     .                              yl(iv1)*(nbidot + cftiexclg*nbgdot) ) /
+     .                              tv*(nbidot + cftiexclg*nbgdot) ) /
      .                               (nit(ix,iy) + cftiexclg*ni(ix,iy,2) )
                    else
-                     yldot(iv1) = ( yldot(iv1)*nnorm - yl(iv1)*
+                     yldot(iv1) = ( yldot(iv1)*nnorm - tv*
      .                             ( nbidot + cngtgx(1)*nbg2dot(1) ) ) /
      .                            (nit(ix,iy) + cngtgx(1)*ng(ix,iy,1))
                    endif
@@ -666,8 +685,10 @@ c ....            Fix limiter case with algebraic eqns, not ODEs
 #     .                              yl(iv)*yldot(idxn(ix,iy,iigsp))*n0(ifld) )
 #     .                               /ni(ix,iy,iigsp)
                        #..the above one causes problem when turning off ni(:,:,2)
+                        tv = yl(iv)
+                        if (lodtrs) tv = ylodt(iv)
                         yldot(iv) = ( yldot(iv)*n0g(igsp) -
-     .                               yl(iv)*nbgdot ) / ni(ix,iy,iigsp)
+     .                               tv*nbgdot ) / ni(ix,iy,iigsp)
                      endif
                    endif
                  else
@@ -678,8 +699,10 @@ c ....            Fix limiter case with algebraic eqns, not ODEs
 #     .                         yl(iv)*yldot(idxg(ix,iy,igsp))*n0g(igsp) )
 #     .                               /ng(ix,iy,igsp)
                        #..the above one causes problem when turning off ng(:,:,2)
+                        tv = yl(iv)
+                        if (lodtrs) tv = ylodt(iv)
                         yldot(iv) = ( yldot(iv)*n0g(igsp) -
-     .                               yl(iv)*nbg2dot(igsp) ) / ng(ix,iy,igsp)
+     .                               tv*nbg2dot(igsp) ) / ng(ix,iy,igsp)
                      endif
                    endif
                  endif
