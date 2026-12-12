@@ -1169,8 +1169,11 @@ c******************************************************************
      .                                (phi(ix,iy+1)+phi(ix,iy))
      .                          + 0.5*fqygp(ix,iy-1)*
      .                                (phi(ix,iy)+phi(ix,iy-1))
-               resee(ix,iy) = resee(ix,iy) + wjdote(ix,iy) / ( 1. +
-     .                             cfwjdotelim*(te(ix,iy)/tebg)**iteb )
+c ...          limited where te < tebg, as the background source; wjdote
+c ...          holds what resee gets, as ptjdote and balance.py read (T436)
+               wjdote(ix,iy) = wjdote(ix,iy) / ( 1. +
+     .                        cfwjdotelim*(tebg*ev/te(ix,iy))**iteb )
+               resee(ix,iy) = resee(ix,iy) + wjdote(ix,iy)
              enddo
            enddo
          else  # for jhswitch > 1
