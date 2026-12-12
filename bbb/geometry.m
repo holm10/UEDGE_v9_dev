@@ -1267,8 +1267,9 @@ ccc          endif
       bsqrvoltot = 0.
       voltot = 0.
 c...  over the core cells (ixpt1(1),ixpt2(1)]; a snowflake takes its core
-c...  ring isixcore = 1 instead, which for 105/135 is not that range (T318;
-c...  double null keeps the first range, half its core, as before)
+c...  ring isixcore = 1 instead: for 105/135 not that range, for 15/165 that
+c...  range plus (ixpt1(2),ixpt2(2)] (T318; double null keeps the first
+c...  range, half its core, as before)
       do iy = 1, iysptrx1(1)
         do ix = 0, nx+1
           if (geometry(1:9)=="snowflake") then

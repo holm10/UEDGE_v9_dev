@@ -273,7 +273,7 @@ isugfm1side               integer /0/   +input
 isnupdot1sd               integer /0/   +input 
                                         #=0, use 2-pt ndot for (n*up)_dot;
                                         #=1, use 1-sided n_dot for (n*up)_dot
-isphicore0		  integer /0/  +input #=1: ey=0 in the core region (ixpt1+1..ixpt2, iy<=iysptrx); with isphion=1
+isphicore0		  integer /0/  +input #=1: ey=0 in the core region (isixcore=1 columns, iy<=iysptrx); with isphion=1
                                         #phi there (iy>=1) is held at phi(ixmp,iysptrx+1), and with isnewpot=1 the
                                         #core cells at iy=0 take the PF-wall phi BC (iphibcwiix) instead of the core
                                         #phi BCs (uniform phi, icoreelec); the iy=1 row stays held
