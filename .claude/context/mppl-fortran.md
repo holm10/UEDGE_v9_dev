@@ -78,7 +78,7 @@ module, not them.
   ones use the form above.
 - Never a bare `call xerrab("")`: the message is the Python `RuntimeError`'s text (Forthon `kaboom`) and a yldot
   INVALID reason. `tests/yldot/test_inventory.py` refuses a bare one outside `grd/` and `flx/`.
-- Message: `call remark('...')` (`bbb/convert.m:345`). Gate chatty output on `com.iprint` (`com/com.v:710`).
+- Message: `call remark('...')` (`bbb/convert.m:345`). Gate chatty output on `com.iprint` (`com/com.v:716`).
 - Interrupt points already exist in `pandf` (`check_kaboom`, `ruthere`, `bbb/pandf.m:551-555`); do not add more.
 
 ## Numerics conventions

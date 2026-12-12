@@ -266,6 +266,12 @@ geometry	character*16 /"snull"/ +input
 				# ='snowflake135' for Ryutov's theta~135 deg
 				# ='snowflake165' for Ryutov's theta~165 deg
 				# ='dnXtarget' for dnbot with Xtarget
+				# ='slab' with bbb.mhdgeo = 1 and gengrid = 0: a slab
+				#  read from gridue (1 m deep, no curvature or grad-B
+				#  drift; bbb.mhdgeoe = -1) (T426, YOLO line)
+				# ='annulus' with bbb.mhdgeo = 1 and gengrid = 0: an
+				#  annulus read from gridue (2 pi R deep, drifts on,
+				#  as mhdgeo = 0; bbb.mhdgeoe = 0) (T426)
 nxc		integer	/4/	# center index of x-grid, normally nx/2,
                                 # OR
                                 # guard cell index for 'dnbot' symmetry b.c.

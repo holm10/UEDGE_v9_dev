@@ -3145,6 +3145,14 @@ mhdgeo         integer  /-1/  +input #flag for grid geometry
                               #mhdgeo =  0 ==> cylindrical geometry
                               #mhdgeo = -1 ==> cartesian geometry
                               #mhdgeo = -2 ==> mag mirror (FRC-annulus)
+                              #mhdgeo =  1 with com.geometry = "slab" or "annulus"
+                              #  and gengrid = 0: a mesh from the gridue file taken
+                              #  as a slab (1 m deep, no curvature or grad-B drift,
+                              #  as -1) or as an annulus (2 pi R deep, drifts on,
+                              #  as 0); see mhdgeoe (T426, YOLO line)
+mhdgeoe        integer  /-1/  #geometry the physics sees (calc. by setmhdgeoe in
+                              #ueinit and nphygeo): mhdgeo, or -1 for "slab" and 0
+                              #for "annulus" with mhdgeo = 1 (T426)
 gengrid        integer   /1/  +input #flag to generate grid, else read from file GridFileName
 manualgrid     integer   /0/  +setup #flag whether to read grid values from gridue or memory
 isgindx        integer   /1/  #=1 for interpolating grid based on indices

@@ -1254,6 +1254,9 @@ c ... If isimpon > 0 and isph_sput = 1, init. DIVIMP data for physical sputt.
 c ... Stop if yld96 can run without the data syld96 sets up (AIUE-225)
       call chksputt
 
+c ... The geometry the physics sees, also with newgeo = 0 (T426)
+      call setmhdgeoe
+
 c ... Set up new grid geometry, if desired.
       if(newgeo .eq. 1) then
          call nphygeo

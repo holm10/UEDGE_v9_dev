@@ -35,7 +35,7 @@ c ... Read-only (no state is written).
       integer ix,iy
 
       closed_face = .false.
-      if (mhdgeo .lt. 0 .or. nxpt .ne. 1) return
+      if (mhdgeoe .lt. 0 .or. nxpt .ne. 1) return   # mhdgeoe: T426
       if (ixmnbcl .ne. 1 .or. ixmxbcl .ne. 1) return
       if (iysptrx .ge. ny) return
       if (isfixlb(1) .ne. 0 .or. isfixrb(1) .ne. 0) return
@@ -108,6 +108,46 @@ c ... ixlb+1 (flalfvgxa, flalfvgxya; T439). Read-only.
       return
       end
 c-----------------------------------------------------------------------
+      subroutine setmhdgeoe
+
+c ... Sets mhdgeoe, the geometry the physics sees (T426, YOLO line):
+c ... mhdgeo, except that a mesh read from a gridue file with mhdgeo = 1
+c ... and com.geometry = "slab" is a slab (mhdgeoe = -1: 1 m deep, no
+c ... curvature or grad-B drift, no closed core rows), and with "annulus"
+c ... a cylinder-like annulus (mhdgeoe = 0: 2 pi R deep, the curvature and
+c ... grad-B factors computed, epsneo = 1e-100; the owner, 2026-12-11).
+c ... Refuses the two names with a generated mesh (gengrid = 1), and a
+c ... slab with two X-points (not validated; the owner, 2026-12-10).
+      implicit none
+      Use(Dim)        # nxpt
+      Use(UEint)      # mhdgeo,mhdgeoe,gengrid
+      Use(Share)      # geometry
+      character*256 xerrmsg
+
+      mhdgeoe = mhdgeo
+      if (mhdgeo == 1 .and. (geometry == "slab" .or.
+     .                       geometry == "annulus")) then
+         if (gengrid == 1) then
+            call xerrab('Error in subroutine setmhdgeoe: com.geometry = '//
+     .        '"'//trim(geometry)//'" with mhdgeo = 1 reads its mesh '//
+     .        'from a gridue file: set gengrid = 0')
+         endif
+         if (geometry == "slab") then
+            mhdgeoe = -1
+         else
+            mhdgeoe = 0
+         endif
+      endif
+      if (mhdgeoe == -1 .and. nxpt == 2) then
+         write(xerrmsg,'(a,i0,a,a,a)') 'Error in subroutine setmhdgeoe: '//
+     .     'a slab (mhdgeo = ', mhdgeo, ', com.geometry = "',
+     .     trim(geometry), '") with two X-points (nxpt = 2) has not '//
+     .     'been validated'
+         call xerrab(trim(xerrmsg))
+      endif
+      return
+      end
+c ----------------------------------------------------------------------
       subroutine guardc
       implicit none
       Use(Dim)            # nx,nxm,ny
@@ -561,6 +601,8 @@ c  ---------------------------------------------------------------------
 *=======================================================================
 *//computation//
 
+      call setmhdgeoe   # mhdgeoe (T426): area_core's depth below
+
       if ((geometry.eq."dnbot").or.((geometry(1:9).eq."snowflake")
      .     .and.isudsym==1)) then
         isudsym=1
@@ -690,7 +732,7 @@ c...  Compute surface area of core boundary
            dxc = sqrt((rm(ix+nj,1,2)-rm(ix+nj,1,1))**2
      .              + (zm(ix+nj,1,2)-zm(ix+nj,1,1))**2)
            dz = 2 * pi * 0.5*(rm(ix+nj,1,2)+rm(ix+nj,1,1))
-           if (mhdgeo .le. -1) dz = 1.
+           if (mhdgeoe .le. -1) dz = 1.   # mhdgeoe: a "slab" gridue too (T426)
            dacore = dxc * dz
            area_core = area_core + dacore
         endif
@@ -748,6 +790,8 @@ c-----------------------------------------------------------------------
 
 *=======================================================================
 *//computation//
+
+      call setmhdgeoe   # mhdgeoe and the slab/annulus checks (T426)
 
 c ... Generate grid information or read it from file 'gridue'.
 
@@ -1020,7 +1064,7 @@ c              Effectively, use angfx(ix-1,iy)=angfx(ix,iy) at left boundaries
             endif
             dz = 2 * pi * 0.25 * (rm(ix+nj,iy,1)+rm(ix+nj,iy,2)
      .                           +rm(ix+nj,iy,3)+rm(ix+nj,iy,4))
-            if (mhdgeo == -1) dz = 1.
+            if (mhdgeoe == -1) dz = 1.   # T426
             gx(ix,iy) = 1/dx(ix,iy)
             gy(ix,iy) = 1/dy(ix,iy)
             vol(ix,iy) = dx(ix,iy)*dy(ix,iy)*dz
@@ -1052,7 +1096,7 @@ c              Effectively, use angfx(ix-1,iy)=angfx(ix,iy) at left boundaries
      .               cosangfx(ix,iy)
             gyc(ix,iy) = 1/dyc
             dz = 2 * pi * 0.5*(rm(ix+nj,iy,4)+rm(ix+nj,iy,2))
-            if (mhdgeo == -1) dz = 1.
+            if (mhdgeoe == -1) dz = 1.   # T426
             sx(ix,iy) = dyc * dz
 	    sxnp(ix,iy) = sx(ix,iy)/(cosangfx(ix,iy))
 ctdr .. Special case - xgbx is used as reduction factor - not related to G.B.
@@ -1066,7 +1110,7 @@ ccc            endif
      .              + (zm(ix+nj,iy,4)-zm(ix+nj,iy,3))**2)
             gxc(ix,iy) = 1/dxc
             dz = 2 * pi * 0.5*(rm(ix+nj,iy,4)+rm(ix+nj,iy,3))
-            if (mhdgeo == -1) dz = 1.
+            if (mhdgeoe == -1) dz = 1.   # T426
             sy(ix,iy) = dxc * dz
 
  301     continue
@@ -1166,7 +1210,7 @@ c        special cases --
      .                            (bpol(ix+nj,iy,2)/b(ix+nj,iy,2)+
      .                             bpol(ix+nj,iy,4)/b(ix+nj,iy,4))
             dz = 2 * pi * rm(ix+nj,iy,4)
-            if (mhdgeo == -1) dz = 1.
+            if (mhdgeoe == -1) dz = 1.   # T426
             syv(ix,iy) = dx(ix,iy) * dz
             hxv(ix,iy) = 1/dx(ix,iy)
             dxvf(nx,iy) = 0.75*dx(nx,iy)
@@ -1234,7 +1278,10 @@ c...  same condition as its call), so those cells are left out (T241).
 *----------------------------------------------------------------------
 *  -- Calculate geometrical factors needed for curvature and grad_B drifts
 
-      if (mhdgeo .ge. 0) then   #skip the slab case, or add r0slab
+c...  mhdgeoe (T426): a "slab" gridue skips it as mhdgeo = -1 (no curvature or
+c...  grad-B drift: R is no major radius there); an "annulus" one takes it,
+c...  as mhdgeo = 0
+      if (mhdgeoe .ge. 0) then   #skip the slab case, or add r0slab
       do iy = 0, ny+1
         do ix = 0, nx+1
           s_bphi = sign(1.,bphi(1,1,1))
@@ -1860,7 +1907,7 @@ cc ------------------------------------------------------------------
         enddo
         do ix = 0, nx+1
           lconneo(ix,iy) = lcon_wk1/(2.*pi)
-          if (mhdgeo > 0) then
+          if (mhdgeoe > 0) then   # T426
             epsneo(ix,iy) = eps_wk2**2/eps_wk1
           else  #cylinder or slab
             epsneo(ix,iy) = 1.e-100
@@ -1872,7 +1919,7 @@ ccc  Radially smooth, very ad hoc correction for PF region
         rfac = (float(iy+1)/float(iyso+1))**2
         do ix = 0, ixpt1(1)
           lconneo(ix,iy) = lconneo(ix,iyso+1)*rfac
-          if (mhdgeo > 0) then
+          if (mhdgeoe > 0) then   # T426
             epsneo(ix,iy) = epsneo(ix,iyso+1)*rfac
           else  #cylinder or slab
             epsneo(ix,iy) = 1.e-100
@@ -1880,7 +1927,7 @@ ccc  Radially smooth, very ad hoc correction for PF region
         enddo
         do ix = ixpt2(1)+1, nx+1
           lconneo(ix,iy) = lconneo(ix,iyso+1)*rfac
-          if (mhdgeo > 0) then
+          if (mhdgeoe > 0) then   # T426
             epsneo(ix,iy) = epsneo(ix,iyso+1)*rfac
           else  #cylinder or slab
             epsneo(ix,iy) = 1.e-100
