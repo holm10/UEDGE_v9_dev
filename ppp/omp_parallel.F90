@@ -1069,8 +1069,10 @@ END SUBROUTINE OMPSplitIndex
     xe = limits(2)
     ys = limits(3)
     ye = limits(4)
-      nfsp = nisp
-      if (isimpon .eq. 3 .or. isimpon .eq. 4) nfsp = nhsp
+    ! nfsp is shared by the threads: written only when it changes, as initialize_ranges does (AIUE-60; T481 I17:
+    ! every worker call wrote it, a benign race on the same value)
+    if ((isimpon.eq.3 .or. isimpon.eq.4) .and. nfsp.ne.nhsp) nfsp = nhsp
+    if (isimpon.ne.3 .and. isimpon.ne.4 .and. nfsp.ne.nisp) nfsp = nisp
 
 
     i1 = max(0, xs-3)
@@ -1136,11 +1138,13 @@ END SUBROUTINE OMPSplitIndex
     iyf6 = j8omp
 
 
+    ! A chunk that starts at a left plate is near the left boundary, one that ends at a right plate near the right
+    ! one, as initialize_ranges sets them (T481 I18: the two were swapped; masked while OMPPandf sets openbox)
     xcnearrb = .FALSE.
     xcnearlb = .FALSE.
     do ixpt = 1, nxpt
-        if (xs.eq.ixlb(ixpt)) xcnearrb = .TRUE.
-        if (xe.eq.ixrb(ixpt)+1) xcnearlb = .TRUE.
+        if (xs.eq.ixlb(ixpt)) xcnearlb = .TRUE.
+        if (xe.eq.ixrb(ixpt)+1) xcnearrb = .TRUE.
     end do
 
   END SUBROUTINE OMPinitialize_ranges2D
