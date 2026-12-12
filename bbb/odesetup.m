@@ -929,6 +929,7 @@ c     call sscal (nisp, mp, mi, 1)
       igsp = 1
       iigsp = 1
       call chkziin
+      call chkneutslot
       do 1 ifld = 1, nhsp    # determine mi, zi, iigsp, and mg for hydrogen
 	 mi(ifld) = minu(ifld)*mp
          zi(ifld) = ziin(ifld)
@@ -2130,6 +2131,49 @@ c ... number (ziin = 0 for neutral species).
             call xerrab('*** ziin must be an integer ion charge ***')
          endif
       enddo
+      return
+      end
+
+c-----------------------------------------------------------------------
+      subroutine chkneutslot
+
+c ... Stop if the hydrogenic slots and isupgon(1) disagree (T179, T143).
+c ... Inertial neutrals (isupgon(1) = 1) need the charged hydrogen ion in
+c ... slot 1 and a neutral slot, ziin(ifld) = 0 for some ifld in 2..nhsp:
+c ... without one iigsp stays 1 and the ions are taken for the atoms
+c ... (T143); ziin(1) = 0 also reads mi(0) in ueinit. A neutral slot in
+c ... 2..nhsp with isupgon(1) = 0 is not a model: the slot gets no
+c ... sources, ng(,,1) is no longer copied from it, and its momentum
+c ... equation is still solved or dropped by isimpon (T179). Diffusive
+c ... neutrals (isupgon(1) = 0 and no such slot, e.g. nisp = 1) pass.
+
+      implicit none
+      Use(Dim)      # nhsp
+      Use(UEint)    # ziin
+      Use(UEpar)    # isupgon
+      integer ifld, nneut
+
+      nneut = 0
+      do ifld = 2, nhsp
+         if (ziin(ifld) .eq. 0.) nneut = nneut + 1
+      enddo
+      if (isupgon(1) .eq. 1) then
+         if (ziin(1) .eq. 0. .or. nneut .eq. 0) then
+            write (*,*) '*** isupgon(1) = 1, nhsp = ', nhsp,
+     .                  ', ziin(1:nhsp) = ', (ziin(ifld), ifld=1,nhsp)
+            call xerrab('Error in subroutine ueinit: isupgon(1) = 1 '//
+     .        '(inertial neutrals) needs the charged hydrogen ion in '//
+     .        'slot 1 and a neutral slot ziin(ifld) = 0, ifld in '//
+     .        '2..nhsp (e.g. nhsp = 2, ziin(2) = 0)')
+         endif
+      elseif (nneut .gt. 0) then
+         write (*,*) '*** isupgon(1) = ', isupgon(1), ', nhsp = ', nhsp,
+     .               ', ziin(1:nhsp) = ', (ziin(ifld), ifld=1,nhsp)
+         call xerrab('Error in subroutine ueinit: a hydrogenic slot '//
+     .     'with ziin(ifld) = 0 (inertial neutrals) needs '//
+     .     'isupgon(1) = 1; for diffusive neutrals use nhsp = 1 '//
+     .     'and isngon(1) = 1')
+      endif
       return
       end
 
