@@ -64,6 +64,7 @@ c-----------------------------------------------------------------------
       Use(Noggeo)  # fxm,fx0,fxp,fxmy,fxpy
       Use(Share)   # isnonog,cutlo
       Use(PandfTiming)
+      Use(UEpar)   # cfupwsm
 
       real tick,tock
       external tick tock
@@ -77,8 +78,13 @@ c-----------------------------------------------------------------------
       real f, p1, p2, tpv, py0, py1
 
 *  -- procedures --
-      real upwind
+      real upwind, upwsm, e
       upwind(f, p1, p2) = max(f, 0.0e0) * p1 + min(f, 0.0e0) * p2
+c ... smooth upwind (cfupwsm > 0, T478): |f| -> sqrt(f**2+e**2), always
+c     >= |f| (monotone for any cfupwsm); it adds e/2 of diffusion at f = 0
+c     and e**2/(2|f|) far from a reversal
+      upwsm(f, p1, p2, e) = 0.5*f*(p1+p2) -
+     .                      0.5*sqrt(f*f+e*e)*(p2-p1)
 
 c..   note: dim(a,b) = max((a-b),0)
 *=======================================================================
@@ -154,9 +160,15 @@ c..   note: dim(a,b) = max((a-b),0)
          do 32 ix = i1, i5
             ix1 = ixp1(ix,iy)
             ix2= ix*(1 - posx) + ix1*posx
+            if (cfupwsm .gt. 0.) then
+            trax(ix2,iy) = upwsm(flox(ix2,iy), phi(ix,iy), phi(ix1,iy),
+     .                           cfupwsm*abs(difx(ix2,iy))) -
+     .                       difx(ix2,iy)*(phi(ix1,iy)-phi(ix,iy))
+            else
             trax(ix2,iy) = upwind(flox(ix2,iy),
      .                                phi(ix,iy), phi(ix1,iy)) -
      .                       difx(ix2,iy)*(phi(ix1,iy)-phi(ix,iy))
+            endif
    32    continue
    33 continue
       goto 100
@@ -281,9 +293,16 @@ c..   note: dim(a,b) = max((a-b),0)
   130 continue
       do 133 iy = j1, j5-posy
          do 132 ix = i4, i8
+            if (cfupwsm .gt. 0.) then
+            tray(ix,iy+posy) = upwsm(floy(ix,iy+posy),
+     .                                phi(ix,iy), phi(ix,iy+1),
+     .                                cfupwsm*abs(dify(ix,iy+posy))) -
+     .                       dify(ix,iy+posy)*(phi(ix,iy+1)-phi(ix,iy))
+            else
             tray(ix,iy+posy) = upwind(floy(ix,iy+posy),
      .                                phi(ix,iy), phi(ix,iy+1)) -
      .                       dify(ix,iy+posy)*(phi(ix,iy+1)-phi(ix,iy))
+            endif
   132    continue
   133 continue
       return
@@ -409,8 +428,14 @@ c..   note: dim(a,b) = max((a-b),0)
      .            fxp (ix,iy,1)*phi(ixp1(ix,iy+1),iy+1) +
      .            fxmy(ix,iy,1)*phi(ixm1(ix,iy)  ,iy  ) +
      .            fxpy(ix,iy,1)*phi(ixp1(ix,iy)  ,iy  )
+            if (cfupwsm .gt. 0.) then
+            tray(ix,iy+posy) = upwsm(floy(ix,iy+posy), py0, py1,
+     .                               cfupwsm*abs(dify(ix,iy+posy))) -
+     .                                 dify(ix,iy+posy)*(py1-py0)
+            else
             tray(ix,iy+posy) = upwind(floy(ix,iy+posy), py0, py1) -
      .                                 dify(ix,iy+posy)*(py1-py0)
+            endif
   232    continue
   233 continue
       return

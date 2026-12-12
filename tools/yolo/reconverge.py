@@ -98,6 +98,13 @@ def _child(spec_path):
         for stmt in spec.get("ramp", []):
             exec(stmt, ns)
         res["ramp"] = spec.get("ramp", [])
+        # --set-b (T478): pkg.var=json value, build B only, after the restore and the ramp
+        for kv in spec.get("set", []):
+            key, val = kv.split("=", 1)
+            pkg, var = key.split(".")
+            import uedge
+            setattr(getattr(uedge, pkg), var, json.loads(val))
+        res["set"] = spec.get("set", [])
         res["t_setup_s"] = time.time() - t0
 
         def fnrm():
@@ -321,7 +328,8 @@ def run_one(python, case, start_state, route, rundir, opts, label, ramp=None):
     spec = dict(rundir=rundir, deck=os.path.join(rundir, case["deck"]), start_state=start_state, route=route,
                 case=case["name"], label=label, newton_iters=opts.newton_iters, ftol_conv=opts.ftol_conv,
                 ladder=opts.ladder, dtreal=opts.dtreal, rundt_itermx=opts.rundt_itermx, threads=opts.threads,
-                pandf1=bool(getattr(opts, "pandf1", False)), ramp=ramp or [], td=case.get("td", []))
+                pandf1=bool(getattr(opts, "pandf1", False)), ramp=ramp or [], td=case.get("td", []),
+                set=list(getattr(opts, "set", None) or []))
     spec_path = os.path.join(rundir, "spec.json")
     with open(spec_path, "w") as f:
         json.dump(spec, f, indent=1)
@@ -554,6 +562,8 @@ def do_compare(case, a, b, state, outdir, opts, la, lb, ramp=None):
     opts_b = copy.copy(opts)
     if getattr(opts, "threads_b", None):
         opts_b.threads = opts.threads_b
+    opts.set = []
+    opts_b.set = list(getattr(opts, "set_b", None) or [])
     ra = reconverge(a, case, state, os.path.join(outdir, "A"), opts, la, ramp)
     rb = reconverge(b, case, state, os.path.join(outdir, "B"), opts_b, lb, ramp)
     comp = compare_diags(ra, rb)
@@ -609,6 +619,8 @@ def main():
     p.add_argument("--state", required=True)
     p.add_argument("--label-a", default="A"); p.add_argument("--label-b", default="B")
     p.add_argument("--threads-b", type=int, default=None, help="OpenMP threads of build B (default --threads)")
+    p.add_argument("--set-b", action="append", default=[],
+                   help="pkg.var=json value set in build B's run only, after the restore (T478: a switch's A/B)")
     p = sub.add_parser("self"); common(p)
     p.add_argument("--case", required=True); p.add_argument("--python", required=True)
     p.add_argument("--state", required=True); p.add_argument("--label", default="A")
