@@ -41,9 +41,17 @@ stages of `pandf_stage(istage, ipardrv, ...)` (`bbb/pandf_ifc.m`): 0 the per-chu
 coefficients, fluxes, sources and residuals, 38 `calc_rhs`, 39 `bouncon`. `pandf` runs 1-39 in order; each driver
 runs the same numbers in its own order and range nesting (the file's header lists them).
 
-`initialize_ranges(xc,yc,…)` → (`jacobian_store_*` if local) → `convsr_vo` / `convsr_aux` (unpack `yl`) →
-`calc_plasma_diffusivities` → `initialize_driftterms` / `calc_driftterms` → `calc_currents`, `calc_fqp` (if `isphion`) →
-`calc_friction` → … equation residuals … → `bouncon` → `calc_rhs` → `add_timestep`.
+`initialize_ranges(xc,yc,…)` → (`jacobian_store_*` if local) → `convsr_vo1/vo2` / `convsr_aux1/aux2` (unpack `yl`) →
+`calc_plasma_diffusivities` → `initialize_driftterms` / `calc_driftterms1/2` → `calc_currents`, `calc_fqp1/2` (if
+`isphion`) → `calc_friction` → … equation residuals … → `calc_rhs` → `bouncon` → `rscalf` → `add_timestep`.
+
+The interface layer (design: tracker `docs/T455-create-a-yolo-branch/yolo/context/interface-layer.md`) puts each term
+into a routine of its equation's file with its arrays as arguments and `c REACH out <- in x lo:hi y lo:hi` lines
+under its header; a stage routine dispatches on switches and methods. Done so far (T481 C3): the ion particle fluxes,
+`ni_fx_*`, `ni_fy_*`, `bc_fx_zero`, `ni_fy_4ord`, `ni_fy_corecbo` under stages 22-23 in
+`bbb/pandf_plasma_continuity.m`. Shared helpers (`div_cell`, `div_ucell`, `yint_lin`/`yint_log`, `sp_lists`,
+`rng_runs`/`rng_rect` run lists) are in `bbb/pandf_ifc.m`; exchange pairs will go to `bbb/pandf_pairs.m`.
+`tools/yolo/reach.py` lints the REACH lines and composes them into the Jacobian window they need.
 
 `xc = yc = -1` → full-domain RHS. Otherwise only a box around `(xc,yc)` is evaluated (Jacobian column).
 

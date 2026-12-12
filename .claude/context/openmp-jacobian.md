@@ -34,7 +34,7 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
 - **Double null (`nxpt=2`) in the parallel RHS** (YOLO line, T53, T478): `MakeBulkChunks` puts the second region's
   x-chunks after the first's, and `OMPPandf` widens a chunk for `convsr_aux2` only within its own X-point region. The
   rows iy = 0, 1 are one chunk over the whole x range (the three per region had the cut neighbours of the other region
-  outside them), and `OMPPandf` calls `calc_fniycbo`, `calc_feeiycbo` and `bouncon` once per chunk: the per-X-point
+  outside them), and `OMPPandf` calls `calc_fniycbo`, `calc_feeiycbo` and `bouncon` (stages 23, 30, 39 of `pandf_stage`) once per chunk: the per-X-point
   loop called them twice, and `calc_feeiycbo` adds to `feiycbo`, which doubled the summed core power row
   `ti(ix_fl_bc,0)`. standin_dnull_imp2 is bitwise at 1 and 2 threads in every rhsomp step but `afrac` (the stale
   input below; 98-211 wrong rows before T478). nxpt = 1 (box2, d3dHsm, input_example) is bitwise at the default
