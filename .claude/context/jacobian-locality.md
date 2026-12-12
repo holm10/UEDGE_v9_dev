@@ -63,7 +63,7 @@ perturbed cell.
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
      (`bbb/pandf_plasma_momentum.m:1214-1215`), and the friction part of Q_e in `seec` of the plate cell averages
-     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:923-927`);
+     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:930-934`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
      `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:690-758`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
      yc`, `bbb/pandf.m:175-191`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
@@ -127,7 +127,7 @@ perturbed cell.
 8. **Drift heating of the neutrals on `isnonog = 1` (bug T191).** The `tg[1]` rows, and with molecules also `ti[1]`,
    respond to a column two cells to the left (dix +2, one cell beyond `xrinc`). Where: the cell speeds
    `bbb/pandf_plasma_energy.m:732-733` (`vycc`, `v2cc`, in `seik` and `seak`, `bbb/pandf_plasma_energy.m:767`) and
-   `bbb/pandf_gas_energy.m:422-432` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
+   `bbb/pandf_gas_energy.m:442-452` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
    one cell more (read from the code; the switch responses below are measured). Active with `cfnidhgy`, `cfnidhg2`
    (and, with molecules, `cfnidhdis`, `cfnidhmol`) nonzero, all 0 by default. Default patterns: d_mols_tg 12 entries,
    largest score 2.63 (4 with `cfnidhdis = 0` or `cfnidhmol = 0`, 8 with `cfnidhgy = cfnidhg2 = 0`, 8 with

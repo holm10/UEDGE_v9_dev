@@ -21,12 +21,12 @@ exists before proposing something new.
 
 | Equation | Switch (`bbb/bbb.v`) | Default | Transport / sources | Residual |
 |---|---|---|---|---|
-| Ion continuity | `isnion` `bbb/bbb.v:236` | on | `calc_plasma_transport` `bbb/pandf_plasma_continuity.m:1090`, `calc_volumetric_sources` `bbb/pandf_plasma_continuity.m:143` | `calc_plasma_particle_residuals` `bbb/pandf_plasma_continuity.m:1017` |
+| Ion continuity | `isnion` `bbb/bbb.v:236` | on | `calc_plasma_transport` `bbb/pandf_plasma_continuity.m:1097`, `calc_volumetric_sources` `bbb/pandf_plasma_continuity.m:143` | `calc_plasma_particle_residuals` `bbb/pandf_plasma_continuity.m:1024` |
 | Parallel ion momentum | `isupon` `bbb/bbb.v:237` | on | `calc_plasma_momentum` `bbb/pandf_plasma_momentum.m:155`, `calc_friction` `bbb/pandf_plasma_momentum.m:587`, `calc_plasma_viscosities` `bbb/pandf_plasma_momentum.m:1521` | `calc_plasma_momentum_residuals` `bbb/pandf_plasma_momentum.m:386` |
-| Electron energy | `isteon` `bbb/bbb.v:241` | on | `calc_plasma_energy` `bbb/pandf_plasma_energy.m:7`, `calc_plasma_heatconductivities` `bbb/pandf_plasma_energy.m:1273` (YOLO line: the radial v·∇p_e work in `calc_srcmod` takes each radial face's own `vey`, T435, moves defaults; `jhswitch = 1`'s limiter is `(tebg·ev/te)**iteb`, T436; `isgpye = 2` sets `t2 = 0`, T437; feex/feix are recomputed whatever `isteon`/`istion`, T137) | `calc_plasma_energy_residuals` `bbb/pandf_plasma_energy.m:986` |
-| Ion energy | `istion` `bbb/bbb.v:242` | on | as electron energy, plus `calc_plasma_equipartition` `bbb/pandf_plasma_energy.m:1590` | `calc_plasma_energy_residuals` |
+| Electron energy | `isteon` `bbb/bbb.v:241` | on | `calc_plasma_energy` `bbb/pandf_plasma_energy.m:7`, `calc_plasma_heatconductivities` `bbb/pandf_plasma_energy.m:1263` (YOLO line: the radial v·∇p_e work in `calc_srcmod` takes each radial face's own `vey`, T435, moves defaults; `jhswitch = 1`'s limiter is `(tebg·ev/te)**iteb`, T436; `isgpye = 2` sets `t2 = 0`, T437; feex/feix are recomputed whatever `isteon`/`istion`, T137) | `calc_plasma_energy_residuals` `bbb/pandf_plasma_energy.m:986` |
+| Ion energy | `istion` `bbb/bbb.v:242` | on | as electron energy, plus `calc_plasma_equipartition` `bbb/pandf_plasma_energy.m:1580` | `calc_plasma_energy_residuals` |
 | Neutral gas density | `isngon` `bbb/bbb.v:243` | on | `neudif` `bbb/pandf_gas_continuity.m:19`, `neudifpg` `bbb/pandf_gas_continuity.m:501` | `calc_gas_continuity_residuals` `bbb/pandf_gas_continuity.m:1031` |
-| Neutral gas energy | `istgon` `bbb/bbb.v:244` | off | `calc_gas_energy` `bbb/pandf_gas_energy.m:552`, `engbalg` `bbb/pandf_gas_energy.m:11` | `calc_gas_energy_residuals` `bbb/pandf_gas_energy.m:317` |
+| Neutral gas energy | `istgon` `bbb/bbb.v:244` | off | `calc_gas_energy` `bbb/pandf_gas_energy.m:572`, `engbalg` `bbb/pandf_gas_energy.m:11` | `calc_gas_energy_residuals` `bbb/pandf_gas_energy.m:330` |
 | Potential | `isphion` `bbb/bbb.v:245` | off | `calc_currents` `bbb/pandf_potencur.m:39`, `calc_fqp` `bbb/pandf_potencur.m:313` | `calc_potential_residuals` `bbb/pandf_potencur.m:656` |
 
 Boundary conditions for all equations: `bouncon` `bbb/pandf_boundary.m:4`, which dispatches to
