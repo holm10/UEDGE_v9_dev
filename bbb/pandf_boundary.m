@@ -1034,120 +1034,6 @@ c        with smooth transition to standard algorithm
       end
 c **** End of Function kappa  *************
 
-c -----------------------------------------------------------------
-      real function fluxsurfav2(inarray)
-c    returns the flux surface average of 2D inarray (dimensioned nx by ny)
-c       at the core boundary, averaged over
-c     the core flux surface
-
-      implicit none
-
-c_mpi      Use(MpiVars)  #module defined in com/mpivarsmod.F.in
-      Use(Dim)                  # nx,ny
-      Use(Xpoint_indices)       # ixpt1, ixpt2
-      Use(Indices_domain_dcl)   # iymnbcl, nx_loc,ny_loc
-      Use(Npes_mpi)             # npes
-      Use(Comgeo)               # vol, volv
-
-      integer ifake  #forces Forthon scripts to put implicit none above here
-CC c_mpi      include 'mpif.h'
-
-c_mpi      integer typeind, ierr, status(MPI_STATUS_SIZE)
-c_mpi      data typeind/1/
-c    Assuming nx, ny are resized to be the same as nx_loc,ny_loc, per TDR.
-      real inarray(0:nx,0:ny)
-      real sumarr(2),gsumarr(2)
-      integer ibeg,iend,i
-c    sumarr(1) will be numerator, sumarr(2) will be denominator
-      sumarr(1) = 0.
-      sumarr(2) = 0.
-      fluxsurfav2 = 0.
-c    only calculate something if this domain touches the inner boundary.
-c    Following coding makes use of min(ixpt1) = 0.
-      if (iymnbcl == 1) then
-           ibeg = ixpt1(1)+1
-           iend = min(ixpt2(1),nx)
-c         only calculate something if this domain is in the core, in which case ibeg <= iend
-           if (iend >= ibeg) then
-              do i = ibeg,iend
-                  sumarr(1) = sumarr(1)+volv(i,0)*inarray(i,0)
-                  sumarr(2) = sumarr(2) + vol(i,0)
-              enddo
-           endif
-       endif
-c    copy so we have a result if we are not parallel
-      gsumarr(1) = sumarr(1)
-      gsumarr(2) = sumarr(2)
-c    Sum results from all processors if in parallel
-c_mpi      if(npes > 1) then
-c_mpi        call mpi_allreduce(sumarr,gsumarr,2,MPI_DOUBLE_PRECISION,MPI_SUM,
-c_mpi     .     uedgeComm,ierr)
-c  JRC: 11nov09: Do NOT USE MPI_COMM_WORLD
-cc_mpi     .     MPI_COMM_WORLD,ierr)
-c_mpi      endif
-      if (gsumarr(2) == 0) return
-      fluxsurfav2 = gsumarr(1)/gsumarr(2)
-      return
-      end
-
-c------End of function fluxsurfav2
-
-c----------------------------------------------------------------------------
-      real function fluxsurfav1(inarray)
-c    returns the flux surface average of 1D inarray which runs from global ixpt1(1)+1 to ixpt2(1)
-c       at the core boundary, averaged over the core flux surface
-c    For running in parallel, the array runs from ixpt1(1)+1 to iend = min(ixpt2(1),nx).
-c    Coding below uses current convention that ixpt1 = 0 if x point is to left of this domain
-
-      implicit none
-
-c_mpi      Use(MpiVars)  #module defined in com/mpivarsmod.F.in
-      Use(Dim)                  # nx,ny
-      Use(Indices_domain_dcl)   # iymnbcl, nx_loc,ny_loc
-      Use(Xpoint_indices)       # ixpt1, ixpt2
-      Use(Npes_mpi)             # npes
-      Use(Comgeo)               # vol, volv
-
-      integer ifake  #forces Forthon scripts to put implicit none above here
-CC c_mpi      include 'mpif.h'
-c_mpi      integer typeind, ierr, status(MPI_STATUS_SIZE)
-c_mpi      data typeind/1/
-c    Assuming nx, ny are resized to be the same as nx_loc,ny_loc, per TDR
-cc      real inarray(ixpt1(1)+1:ixpt2(1))
-      real inarray(*)
-      real sumarr(2),gsumarr(2)
-      integer ibeg,iend,i
-c    sumarr(1) will be numerator, sumarr(2) will be denominator
-      sumarr(1) = 0.
-      sumarr(2) = 0.
-      fluxsurfav1 = 0.
-c    only calculate something if this domain touches the inner boundary.
-      if (iymnbcl == 1) then
-           ibeg = ixpt1(1)+1
-           iend = min(ixpt2(1),nx)
-c         only calculate something if this domain is in the core, in which case ibeg <= iend
-           if (iend >= ibeg) then
-              do i = ibeg,iend
-                  sumarr(1) = sumarr(1)+volv(i,0)*inarray(i)
-                  sumarr(2) = sumarr(2) + vol(i,0)
-              enddo
-           endif
-       endif
-c    copy so we have a result if we are not parallel
-      gsumarr(1) = sumarr(1)
-      gsumarr(2) = sumarr(2)
-c    Sum results from all processors if in parallel
-c_mpi      if(npes > 1) then
-c_mpi        call mpi_allreduce(sumarr,gsumarr,2,MPI_DOUBLE_PRECISION,MPI_SUM,
-c_mpi     .     uedgeComm,ierr)
-c  JRC: 11nov09: Do NOT USE MPI_COMM_WORLD
-cc_mpi     .     MPI_COMM_WORLD,ierr)
-c_mpi      endif
-      if (gsumarr(2) == 0) return
-      fluxsurfav1 = gsumarr(1)/gsumarr(2)
-      return
-      end
-
 c----------------------------------------------------------------------c
 c------------------------------------------------------------------------
       subroutine outwallflux
@@ -1586,7 +1472,7 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
 		  elseif (isupcore(ifld)==4 .or. isupcore(ifld)==5) then 
                       # n*uz/rm=const & for =4- radial flux=lzflux; 
                       # or, for =5- ave uz=utorave 
-                    yldot(iv2)=-nurlxe*( uz(ix,0,ifld)-uz(ixp1(ix,0),0,ifld)*
+                    yldot(iv2)=-nurlxu*( uz(ix,0,ifld)-uz(ixp1(ix,0),0,ifld)*
      .                           rm(ix,0,2)*ni(ixp1(ix,0),0,ifld)/
      .                          (rm(ixp1(ix,0),0,2)*ni(ix,0,ifld)) )/vpnorm
                     if (ix.eq.ix_fl_bc) then # not all Jac elems included
@@ -1610,11 +1496,11 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
                       enddo
                       uztotc = uztotc/xtotc   # divide by total core distance
                       if (isupcore(ifld)==4) then
-                         yldot(iv2)= -nurlxe*( fmiytotc/sytotc -
+                         yldot(iv2)= -nurlxu*( fmiytotc/sytotc -
      .                                                 lzflux(ifld) )/
      .                                (vpnorm*fnorm(ifld)*rm(ixmp,0,0))
                       elseif (isupcore(ifld)==5) then
-                         yldot(iv2)= -nurlxe*(uztotc - utorave(ifld))/vpnorm
+                         yldot(iv2)= -nurlxu*(uztotc - utorave(ifld))/vpnorm
                       endif
                     endif
                   else   # isupcore does not correspond to cases above
@@ -1850,7 +1736,7 @@ c ... Set Te and Ti BCs
                     yldot(iv2)= -nurlxi*(feiytotc-pcorei)/(vpnorm*ennorm)
                  endif
               elseif (iflcore .eq. -1) then
-                 yldot(iv2) = -nurlxe*(ti(ix,0)-ti(ix,1))*n0(1)/ennorm
+                 yldot(iv2) = -nurlxi*(ti(ix,0)-ti(ix,1))*n0(1)/ennorm
               endif
 ccc            elseif (matwalli(ix) .gt. 0) then
 ccc               bcen = matwalli(ix)
@@ -1930,9 +1816,9 @@ c ... Set core BC
      .                        (ng(ix,2,igsp)-ng(ix,1,igsp))/gyf(ix,0)
                  nbound = 1.2*nbound/( 1+0.5*exp( -2*(nbound/
      .                         ng(ix,1,igsp)-1) ) ) + 0.2*ng(ix,1,igsp)
-                 yldot(iv) = nurlxn *(nbound - ng(ix,0,igsp))/n0g(igsp)
+                 yldot(iv) = nurlxg *(nbound - ng(ix,0,igsp))/n0g(igsp)
                elseif (isngcore(igsp) .eq. 4) then
-                 yldot(iv) = nurlxn *(ng(ix,1,igsp) - ng(ix,0,igsp))/
+                 yldot(iv) = nurlxg *(ng(ix,1,igsp) - ng(ix,0,igsp))/
      .                                                       n0g(igsp)
                endif
 
@@ -2065,9 +1951,9 @@ c... BC for neutral gas temperature/energy at iy=0
                 tbound = tg(ix,1,igsp) - gyf(ix,1)*
      .                      (tg(ix,2,igsp)-tg(ix,1,igsp))/gyf(ix,0)
                 tbound = max(tbound, 0.25*tbmin*ev)  #tbmin=.1 eV
-                yldot(iv) = nurlxi *(tbound - tg(ix,0,igsp))/(temp0*ev)
+                yldot(iv) = nurlxg *(tbound - tg(ix,0,igsp))/(temp0*ev)
               elseif (istgpfcix(ix,igsp) == 2)    # specified gradient
-                yldot(iv) = nurlxi*( (tg(ix,1,igsp) - tg(ix,0,igsp)) -
+                yldot(iv) = nurlxg*( (tg(ix,1,igsp) - tg(ix,0,igsp)) -
      .                           0.5*(tg(ix,1,igsp) + tg(ix,0,igsp))/
      .                           (gyf(ix,0)*lytg(1,igsp)) )/(temp0*ev)
               elseif (istgpfcix(ix,igsp) == 3)  #Maxwell thermal flux to wall
@@ -2206,6 +2092,8 @@ c...  Now do the corners: the ion density corners are done elsewhere
      .                      ( up(ixrb(jx),0,ifld) -
      .             0.5*(up(ixrb(jx)-1,0,ifld)+up(ixrb(jx),1,ifld)) )
      .                                         /vpnorm
+             endif
+	     if(isuponxy(ixrb(jx)+1,0,ifld)==1) then
                yldot(idxu(ixrb(jx)+1,0,ifld)) = - nurlxu*
      .                   ( up(ixrb(jx)+1,0,ifld)-up(ixrb(jx),0,ifld) )
      .                                            /vpnorm
@@ -2228,7 +2116,7 @@ c...  Now do the corners: the ion density corners are done elsewhere
          enddo
          do igsp = 1, ngsp
            do jx = 1, nxpt
-	     if(isngonxy(ixrb(jx),0,igsp)==1) then
+	     if(isngonxy(ixrb(jx)+1,0,igsp)==1) then
                yldot(idxg(ixrb(jx)+1,0,igsp)) = nurlxg*
      .           (ng(ixrb(jx),0,igsp) - ng(ixrb(jx)+1,0,igsp))/n0g(igsp)
              endif
@@ -2236,7 +2124,7 @@ c...  Now do the corners: the ion density corners are done elsewhere
          enddo
          do igsp = 1, ngsp
            do jx = 1, nxpt
-	     if(istgonxy(ixrb(jx),0,igsp)==1) then
+	     if(istgonxy(ixrb(jx)+1,0,igsp)==1) then
                yldot(idxtg(ixrb(jx)+1,0,igsp)) = nurlxg*
      .          (tg(ixrb(jx),0,igsp) - tg(ixrb(jx)+1,0,igsp))/(temp0*ev)
              endif
@@ -2790,9 +2678,9 @@ c... BC for neutral gas temperature/energy at iy=ny+1
               tbound = tg(ix,ny,igsp) + gyf(ix,ny)*
      .                     (tg(ix,ny,igsp)-tg(ix,ny-1,igsp))/gyf(ix,ny)
               tbound = max(tbound, 0.25*tbmin*ev)  #tbmin=.1 eV
-              yldot(iv) = nurlxi *(tbound - tg(ix,ny+1,igsp))/(temp0*ev)
+              yldot(iv) = nurlxg *(tbound - tg(ix,ny+1,igsp))/(temp0*ev)
             elseif (istgwcix(ix,igsp) == 2)    # specified gradient
-              yldot(iv) = nurlxi*( (tg(ix,ny,igsp) - tg(ix,ny+1,igsp)) -
+              yldot(iv) = nurlxg*( (tg(ix,ny,igsp) - tg(ix,ny+1,igsp)) -
      .                         0.5*(tg(ix,ny,igsp) + tg(ix,ny+1,igsp))/
      .                         (gyf(ix,ny)*lytg(2,igsp)) )/(temp0*ev)
             elseif (istgwcix(ix,igsp) == 3)  #Maxwell thermal flux to wall
@@ -3338,6 +3226,7 @@ cc              endif
            fqpsate = 0.
 	   kappal(iy,jx) = 3.  # some default of e*phi/Te - used for sputtering
         endif
+c ... isphion2 is 0 or 1: ueinit refuses isphion with isphiofft (T130)
         isphion2 = isphion + isphiofft
         bcel(iy,jx) = (1-newbcl(jx)*isphion2) * bcee
      .              + newbcl(jx)*isphion2 * (2. + kappal(iy,jx))
@@ -4066,6 +3955,7 @@ cccTDR            if ((isnewpot==1) .and. ((iy==1) .or. (iy==ny))) then
            fqpsate = 0.
 	   kappar(iy,jx) = 3.  # estimate for e*phi/Te; may be used for sputtering
         endif
+c ... isphion2 is 0 or 1: ueinit refuses isphion with isphiofft (T130)
         isphion2 = isphion + isphiofft
         bcer(iy,jx) = (1-newbcr(jx)*isphion2) * bcee
      .              + newbcr(jx)*isphion2 * (2. + kappar(iy,jx))
@@ -4530,9 +4420,9 @@ c...  Do boundary condition for potential along ix=nxc and ix=nxc+1
                      # these connect inboard and outboard phi values
                      iv = idxphi(nxc,iy)
                      iv2 = idxphi(nxc+1,iy)
-                     yldot(iv) = nurlxi*(phi(nxc-1,iy) - phi(nxc,iy))
+                     yldot(iv) = nurlxp*(phi(nxc-1,iy) - phi(nxc,iy))
      .                            *1.5*ne(nxc,iy)/ennorm
-                     yldot(iv2) = nurlxi*(phi(nxc+2,iy) - phi(nxc+1,iy))
+                     yldot(iv2) = nurlxp*(phi(nxc+2,iy) - phi(nxc+1,iy))
      .                            *1.5*ne(nxc+1,iy)/ennorm
                   endif
                endif
