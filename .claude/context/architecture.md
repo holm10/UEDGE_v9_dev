@@ -1,6 +1,6 @@
 # Architecture — package map, build pipeline, RHS call graph
 
-## Packages (Forthon build order, `Makefile.Forthon:12`, `src/uedge/__init__.py:22-33`)
+## Packages (Forthon build order, `Makefile.Forthon:12`, `src/uedge/__init__.py:23-34`)
 
 | Pkg | Role | Key files |
 |---|---|---|

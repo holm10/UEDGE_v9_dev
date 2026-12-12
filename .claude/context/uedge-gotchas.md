@@ -30,19 +30,20 @@ AIUE-216).
   `continuation_solve` (`.claude/context/python-layer.md` → Solvers). A hand-written `exmain` loop recomputes setup,
   Jacobian and preconditioner on every call and cost T21 about 45 min for four steps of about 1e-8 s.
 - **Several cases in one Python process** behave differently from a fresh process, by design (owner, 2026-10-21). Check a multi-case run against a fresh process:
-  - A second deck's grid is read only if `bbb.newgeo = 1` is set before its `exmain`. `ueinit` sets `newgeo = 0` after reading a grid (`bbb/odesetup.m:1202-1204`) and the decks never set it, so without it the new state runs on the old mesh.
+  - A second deck's grid is read only if `bbb.newgeo = 1` is set before its `exmain`. `ueinit` sets `newgeo = 0` after reading a grid (`bbb/odesetup.m:1229-1231`) and the decks never set it, so without it the new state runs on the old mesh.
   - Settings the first deck sets and the second does not reset carry over. Example: nonog's `com.isnonog = 1` carried into orthogonal_unittest gives fnrm 1.35 vs 0.128 fresh, with the state copied exactly. When only the mesh should differ, use one deck for both cases.
   - With the default `isgindx = 1` (`bbb/bbb.v:3124`), the normalised mesh `xnrm`/`ynrm` is built from the indices only (`bbb/geometry.m:2825-2853`; `isgindx = 0` uses true distances). Two gridue files with the same nx, ny and X-point indices give identical `xnrm`/`ynrm`, however different their geometry. Interpolation onto a stretched mesh is not a supported path.
-  - To compare two decks' inputs, run `bbb.allocate()` on both first (owner, 2026-10-28, AIUE-191). `allocate` runs `setwallbcarrays` (`bbb/odesetup.m:321`), which fills the
+  - To compare two decks' inputs, run `bbb.allocate()` on both first (owner, 2026-10-28, AIUE-191). `allocate` runs `setwallbcarrays` (`bbb/odesetup.m:327`), which fills the
     per-cell wall-BC arrays (`*ix`) from their scalars. A deck that allocates mid-way, such as the guarded line's yldot deck
     d_only, leaves those arrays holding the scalars from that point, so a raw
     comparison reports differences the run never sees (AIUE-106).
   - A deck that calls `bbb.allocate()` before it has set every species count can stop when it runs a second time in the same process, because the values its first run set later in the file are still there. The guarded line's yldot deck d_mols sets `com.ngsp = 1`, allocates, then sets `bbb.igspsori[1] = 2` and `com.ngsp = 2`. Run again, that `allocate` stops with `*** igspsori,o refers to igsp > ngsp ***` (`bbb/odesetup.m:207`). Run each evaluation in its own process (the yldot suite does: `child_reuse = false` in every measured `family.toml`, AIUE-86); don't reorder the deck.
+  - Rate tables read by one run stay for the next: `newaph = 0` / `newapi = 0` keep them (the Multicharge tables too, since YOLO T147, `bbb/odesetup.m:1139-1161`), and a fresh process with `newaph = 0` and a table `istabon` stops in `ueinit` (`chkaphtab`, `aph/aphread.m:137`). Nothing checks that kept tables match a changed `istabon`. `api.readmc` appends to the tables in memory and refuses a file whose sizes or grid differ from them (YOLO T403).
 
 ## Model layout
 
 - **Inertial neutrals (`isupgon(1) = 1`) live in the ion arrays** (owner, 2026-10-22). Indices here are Fortran (1-based):
-  - The hydrogenic atoms are ion species `iigsp`, the hydrogenic slot with `zi = 0` (`bbb/odesetup.m:930-931`; `ifld = 2` in large_dd2c, dnull_imp2 and imp7, probed). Their density is `ni(,,iigsp)` under `isnion(iigsp)`, their parallel velocity `up(,,iigsp)` under `isupon(iigsp)`.
+  - The hydrogenic atoms are ion species `iigsp`, the hydrogenic slot with `zi = 0` (`bbb/odesetup.m:937-938`; `ifld = 2` in large_dd2c, dnull_imp2 and imp7, probed). Their density is `ni(,,iigsp)` under `isnion(iigsp)`, their parallel velocity `up(,,iigsp)` under `isupon(iigsp)`.
   - `ng(,,1)` is a copy of `ni(,,iigsp)` (`bbb/convert.m:282-284`), so `isngon(1) = 0` does not mean the atoms are not evolved.
   - Atom temperature: `istgon(1) = 1` evolves `tg(,,1)` separately; `istgon(1) = 0` sets it from `ti`, whose equation is then a common ion and atom energy equation.
   - Saved states hold the copies: `ngs(,,1) = nis(,,iigsp)` and, with `istgon(1) = 0`, `tgs(,,1) = tis`, bit for bit (every yldot state checked, AIUE-91).

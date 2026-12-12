@@ -10,7 +10,7 @@
 - Imports frequently local to functions (heavy optional deps like matplotlib/scipy are in the `ueplot` extra,
   `pyproject.toml` `[project.optional-dependencies]`).
 - Version is single-sourced from `src/uedge/VERSION` (`pyproject.toml` `[tool.setuptools.dynamic]`,
-  `src/uedge/__init__.py:54-56`).
+  `src/uedge/__init__.py:55-57`).
 - No type hints, no formatter. Match the surrounding file.
 
 ## Save/restore
