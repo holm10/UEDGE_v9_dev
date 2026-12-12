@@ -27,23 +27,16 @@ c
       subroutine neudif
 c     ineudif = 1: the gas density ng is differenced
       implicit none
-      integer methgx, methgy, igsp, ix, iy, ix1
-      real tnuiz, ngnot, lmfp
+      integer methgx, methgy, igsp, iy
       Use(Dim)      # nx,ny,ngsp,nxpt
       Use(Xpoint_indices)      # ixrb
       Use(Share)    # geometry,nxc,isnonog,islimon,ix_lim,iy_lims
-      Use(UEpar)    # methg,isupgon,ishymol,is1D_gbx,ixgb,pcolwid,agdc,nurlxg,ngbackg
-      Use(Coefeq)   # cngsor
-      Use(Rccoef)   # recycp
-      Use(Selec)    # i1,i2,i4,i5,i6,i8,j1,j2,j4,j5,j6,j8,ixm1
-      Use(Comgeo)   # vol, gx, sx
-      Use(Compla)   # mi, ng, tg, logtg, logng, ngy0, ngy1, uu, up, vy, vygtan, uug, vyg
-      Use(Comflo)   # fngx,fngy,fngxy,fnix
-      Use(Conduc)   # nuiz, nucx, nuix
-      Use(Rhsides)  # resng,psorg,psorcxg,psorrg,psordis
-      Use(Comtra)   # fluxfacy
+      Use(UEpar)    # methg,isupgon
+      Use(Selec)    # i1,i4,i5,i6,i8,j1,j2,j4,j5,j6,j8
+      Use(Compla)   # ng, tg, logtg, logng, ngy0, ngy1, uu, up, vy, vygtan, uug, vyg
+      Use(Comflo)   # fngx,fngy,fngxy
+      Use(Conduc)   # nuiz, nuix
       Use(Locflux)  # floxg,floyg,conxg,conyg
-      Use(Volsrc)   # volpsorg,psgov_use
 
 c ------------------
       methgx = mod(methg, 10)
@@ -83,7 +76,9 @@ c **- loop for uu just as in the previous version - needed for correct Jac?
       if (isupgon(igsp) .eq. 1) call ng_cf_uu_n(i1, i6, j4, j6, igsp,
      .                                           uug, uu)
 
-c.... Calculate the residual for the gas equation for diffusive neutral case
+c.... The faces of a diffusive species zeroed (symmetry plane, limiter,
+c.... ixrb(1)+1 of a double null); the gas residual is stage 32's (the
+c.... resng formed here was overwritten there before any reader, T481 C6b)
 
       if (isupgon(igsp).eq.0) then
          do iy = j2, j5
@@ -94,52 +89,13 @@ c.... Calculate the residual for the gas equation for diffusive neutral case
 	    endif
             if (islimon.ne.0.and.iy.ge.iy_lims) fngx(ix_lim,iy,igsp)=0.
             if (nxpt==2) fngx(ixrb(1)+1,iy,igsp)=0.
-       	    do ix = i2, i5
-               ix1 = ixm1(ix,iy)
-               resng(ix,iy,igsp) = cngsor * (psorg(ix,iy,igsp) +
-     .                         psorcxg(ix,iy,igsp) + psorrg(ix,iy,igsp))
-     .                       + volpsorg(ix,iy,igsp)                    
-     .                       - fngx(ix,iy,igsp) + fngx(ix1,iy  ,igsp)
-     .             - fluxfacy*(fngy(ix,iy,igsp) - fngy(ix ,iy-1,igsp))
-     .                       + psgov_use(ix,iy,igsp)*vol(ix,iy)
-               if (igsp.eq.1 .and. ishymol.eq.1) resng(ix,iy,igsp) =
-     .                  resng(ix,iy,igsp)+psordis(ix,iy,2)
-            end do
         end do
       endif
 
        end do   # end of igsp loop from the beginning of subroutine
 
-c...  Special coding for the 1-D gas-box model
-      if (is1D_gbx.eq.1) then
-         tnuiz = 0.
-         do ix = 0, ixgb-1
-	    lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-            tnuiz = tnuiz + exp(-pcolwid/lmfp + agdc*(ix-ixgb))*
-     .                                         nuiz(ix,1,1)/gx(ix,1)
-         enddo        
-         do ix = ixgb, nx+1
-	    lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-            tnuiz = tnuiz + exp(-pcolwid/lmfp)*nuiz(ix,1,1)/gx(ix,1)
-         enddo
-         ngnot = max( recycp(1)*fnix(nx,1,1)/(sx(nx,1)*tnuiz),
-     .                                                    ngbackg(1) )
-         if (i5+1 .gt. ixgb) then  # In gas-box region; i5+1 to be safe
-            do ix = ixgb, nx+1
-	       lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-               resng(ix,1,1) = -nurlxg*vol(ix,1)*( ng(ix,1,1) -
-     .                                     ngnot*exp(-pcolwid/lmfp) )
-            enddo
-         endif
-         if (i2 .lt. ixgb) then  # In gas-free region, make ng=10*ngbackg
-                                 # -ng(ixgb)*exp(agdc*(ix-ixgb))
-            do ix = i2, ixgb-1
-	       lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-               resng(ix,1,1)= -nurlxg*vol(ix,1)*( ng(ix,1,1)-ngnot*
-     .                            exp(-pcolwid/lmfp + agdc*(ix-ixgb)) )
-            enddo
-         endif
-      endif
+c...  The 1-D gas-box rows are stage 32's (ng_src_gbox; the copy here
+c...  was overwritten there, T481 C6b)
 
       return
 
@@ -494,24 +450,17 @@ c --------------------------------------------------------------------------
       subroutine neudifl
 
       implicit none
-      integer methgx, methgy, igsp, ix, iy, ix1
-      real tnuiz, ngnot, lmfp
+      integer methgx, methgy, igsp, iy
       Use(Dim)      # nx,ny,ngsp,nxpt
       Use(Share)    # geometry,nxc,isnonog,islimon,ix_lim,iy_lims
-      Use(UEpar)    # methg,isupgon,ishymol,is1D_gbx,ixgb,pcolwid,agdc,nurlxg,ngbackg
-      Use(Coefeq)   # cngsor
-      Use(Rccoef)   # recycp
-      Use(Selec)    # i1,i2,i4,i5,i6,i8,j1,j2,j4,j5,j6,j8,ixm1
-      Use(Comgeo)   # vol, gx, sx
-      Use(Compla)   # mi, ng, tg, logtg, lng, ngy0, ngy1, uu, up, vy, vygtan, uug, vyg
-      Use(Comflo)   # fngx,fngy,flngx,flngy,flngxy,fnix
-      Use(Conduc)   # nuiz, nucx, nuix
-      Use(Rhsides)  # resng,psorg,psorcxg,psorrg,psordis
-      Use(Comtra)   # fluxfacy
+      Use(UEpar)    # methg,isupgon
+      Use(Selec)    # i1,i4,i5,i6,i8,j1,j2,j4,j5,j6,j8
+      Use(Compla)   # ng, tg, logtg, lng, ngy0, ngy1, uu, up, vy, vygtan, uug, vyg
+      Use(Comflo)   # fngx,fngy,flngx,flngy,flngxy
+      Use(Conduc)   # nuiz, nuix
       Use(Locflux)  # floxg,floyg,conxg,conyg
       Use(Indices_domain_dcl)    # ixmxbcl
       Use(Xpoint_indices)      # ixrb
-      Use(Volsrc)   # volpsorg,psgov_use
 
 c ------------------
       methgx = mod(methg, 10)
@@ -554,7 +503,8 @@ c.... Calculate the particle flux, fnix,y, from flux of lng, i.e., flngx,y
 c ...   now do fniy
       call ng_fy_from_log(i4, i8, j1, j5, igsp, lng, flngy, fngy)
 
-c.... Calculate the residual for the gas equation for diffusive neutral case
+c.... The faces of a diffusive species zeroed; the gas residual is stage
+c.... 32's (the resng formed here was overwritten there, T481 C6b)
 
       if (isupgon(igsp).eq.0) then
          do iy = j2, j5
@@ -565,53 +515,13 @@ c.... Calculate the residual for the gas equation for diffusive neutral case
 	    endif
             if (islimon.ne.0.and.iy.ge.iy_lims) fngx(ix_lim,iy,igsp)=0.
             if (nxpt==2.and.ixmxbcl==1) fngx(ixrb(1)+1,iy,igsp)=0.
-                   do ix = i2, i5
-               ix1 = ixm1(ix,iy)
-               resng(ix,iy,igsp) = cngsor * (psorg(ix,iy,igsp) +
-     .                         psorcxg(ix,iy,igsp) + psorrg(ix,iy,igsp))
-     .                       + volpsorg(ix,iy,igsp)                     
-     .                       - fngx(ix,iy,igsp) + fngx(ix1,iy  ,igsp)
-     .             - fluxfacy*(fngy(ix,iy,igsp) - fngy(ix ,iy-1,igsp))
-     .                       + psgov_use(ix,iy,igsp)*vol(ix,iy)
-
-               if (igsp.eq.1 .and. ishymol.eq.1)  
-     .              resng(ix,iy,igsp) = resng(ix,iy,igsp)+psordis(ix,iy,2)
-            end do
         end do
       endif
 
       end do # end of igsp loop from the beginning of subroutine
 
-c...  Special coding for the 1-D gas-box model
-      if (is1D_gbx.eq.1) then
-         tnuiz = 0.
-         do ix = 0, ixgb-1
-	   lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-            tnuiz = tnuiz + exp(-pcolwid/lmfp + agdc*(ix-ixgb))*
-     .                                         nuiz(ix,1,1)/gx(ix,1)
-         enddo        
-         do ix = ixgb, nx+1
-	   lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-            tnuiz = tnuiz + exp(-pcolwid/lmfp)*nuiz(ix,1,1)/gx(ix,1)
-         enddo
-         ngnot = max( recycp(1)*fnix(nx,1,1)/(sx(nx,1)*tnuiz),
-     .                                                    ngbackg(1) )
-         if (i5+1 .gt. ixgb) then  # In gas-box region; i5+1 to be safe
-            do ix = ixgb, nx+1
-	      lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-               resng(ix,1,1) = -nurlxg*vol(ix,1)*( ng(ix,1,1) -
-     .                                     ngnot*exp(-pcolwid/lmfp) )
-            enddo
-         endif
-         if (i2 .lt. ixgb) then  # In gas-free region, make ng=10*ngbackg
-                                 # -ng(ixgb)*exp(agdc*(ix-ixgb))
-            do ix = i2, ixgb-1
-	      lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-               resng(ix,1,1)= -nurlxg*vol(ix,1)*( ng(ix,1,1)-ngnot*
-     .                            exp(-pcolwid/lmfp + agdc*(ix-ixgb)) )
-            enddo
-         endif
-      endif
+c...  The 1-D gas-box rows are stage 32's (ng_src_gbox; the copy here
+c...  was overwritten there, T481 C6b)
 
       return
 
@@ -628,23 +538,17 @@ c ..  the gas fluxes and then used to form fnix if isupgon(igsp)=1
 c ..  (ineudif not 1, 2 or 3)
 
       implicit none
-      integer methgx, methgy, igsp, ix, iy, ix1
-      real tnuiz, ngnot, lmfp
+      integer methgx, methgy, igsp, iy
       Use(Dim)      # nx,ny,ngsp,nxpt
       Use(Share)    # geometry,nxc,isnonog,islimon,ix_lim,iy_lims
-      Use(UEpar)    # methg,isupgon,ishymol,is1D_gbx,ixgb,pcolwid,agdc,nurlxg,ngbackg
-      Use(Coefeq)   # cngsor
-      Use(Rccoef)   # recycp
-      Use(Selec)    # i1,i2,i4,i5,i6,i8,j1,j2,j4,j5,j6,j8,ixm1
-      Use(Comgeo)   # vol, gx, sx
-      Use(Compla)   # mi, ng, tg, logtg, logng, ngy0, ngy1, uu, up, vy, vygtan, uug, vyg
-      Use(Comflo)   # fngx,fngy,fngxy,fnix
-      Use(Conduc)   # nuiz, nucx, nuix
-      Use(Rhsides)  # resng,psorg,psorcxg,psorrg,psordis
+      Use(UEpar)    # methg,isupgon
+      Use(Selec)    # i1,i4,i5,i6,i8,j1,j2,j4,j5,j6,j8
+      Use(Compla)   # ng, tg, logtg, logng, ngy0, ngy1, uu, up, vy, vygtan, uug, vyg
+      Use(Comflo)   # fngx,fngy,fngxy
+      Use(Conduc)   # nuiz, nuix
       Use(Locflux)  # floxg,floyg,conxg,conyg
       Use(Indices_domain_dcl)    # ixmxbcl
       Use(Xpoint_indices)      # ixrb
-      Use(Volsrc)   # volpsorg,psgov_use
 
 c ------------------
       methgx = mod(methg, 10)
@@ -685,7 +589,9 @@ c...  Dont bother if  solving the neutral momentum equation
       endif
 c...  Finished with nonorthogonal mesh part
 
-c.... Calculate the residual or right-hand-side for the gas equation
+c.... The faces of a diffusive species zeroed; the gas residual is stage
+c.... 32's (the resng formed here, with -psordis and no fluxfacy, was
+c.... overwritten there before any reader, T481 C6b)
 
       if (isupgon(igsp).eq.0) then
          do iy = j2, j5
@@ -696,17 +602,6 @@ c.... Calculate the residual or right-hand-side for the gas equation
 	    endif
             if (islimon.ne.0.and.iy.ge.iy_lims) fngx(ix_lim,iy,igsp)=0.
             if (nxpt==2.and.ixmxbcl==1) fngx(ixrb(1)+1,iy,igsp)=0.
-                   do ix = i2, i5
-               ix1 = ixm1(ix,iy)
-               resng(ix,iy,igsp) = cngsor * (psorg(ix,iy,igsp) +
-     .                         psorcxg(ix,iy,igsp) + psorrg(ix,iy,igsp))
-     .                       + volpsorg(ix,iy,igsp)                     
-     .                       - fngx(ix,iy,igsp) + fngx(ix1,iy  ,igsp)
-     .                       - fngy(ix,iy,igsp) + fngy(ix ,iy-1,igsp)
-     .                       + psgov_use(ix,iy,igsp)*vol(ix,iy)
-               if (igsp.eq.1 .and. ishymol.eq.1) 
-     .              resng(ix,iy,igsp) = resng(ix,iy,igsp)-psordis(ix,iy,2)
-            end do
         end do
       else if (isupgon(igsp).eq.1) then
 
@@ -721,36 +616,8 @@ c --- d) fngxy, the grad(n) part of the non-orth diffusive radial velocity.
 
       end do
 
-c...  Special coding for the 1-D gas-box model
-      if (is1D_gbx.eq.1) then
-         tnuiz = 0.
-         do ix = 0, ixgb-1
-	    lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-            tnuiz = tnuiz + exp(-pcolwid/lmfp + agdc*(ix-ixgb))*
-     .                                          nuiz(ix,1,1)/gx(ix,1)
-         enddo        
-         do ix = ixgb, nx+1
-	    lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-            tnuiz = tnuiz + exp(-pcolwid/lmfp)*nuiz(ix,1,1)/gx(ix,1)
-         enddo
-         ngnot = max( recycp(1)*fnix(nx,1,1)/(sx(nx,1)*tnuiz),
-     .                                                    ngbackg(1) )
-         if (i5+1 .gt. ixgb) then  # In gas-box region; i5+1 to be safe
-            do ix = ixgb, nx+1
-	       lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-               resng(ix,1,1) = -nurlxg*vol(ix,1)*( ng(ix,1,1) -
-     .                                     ngnot*exp(-pcolwid/lmfp) )
-            enddo
-         endif
-         if (i2 .lt. ixgb) then  # In gas-free region, make ng=10*ngbackg
-                                 # -ng(ixgb)*exp(agdc*(ix-ixgb))
-            do ix = i2, ixgb-1
-	       lmfp = sqrt(2*tg(ix,1,1)/(mi(1)*nuiz(ix,1,1)*nucx(ix,1,1)))
-               resng(ix,1,1)= -nurlxg*vol(ix,1)*( ng(ix,1,1)-ngnot*
-     .                            exp(-pcolwid/lmfp + agdc*(ix-ixgb)) )
-            enddo
-         endif
-      endif
+c...  The 1-D gas-box rows are stage 32's (ng_src_gbox; the copy here
+c...  was overwritten there, T481 C6b)
 
       return
 
