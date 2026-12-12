@@ -1410,9 +1410,14 @@ c ... Fix the core boundary; just a convention
                   ixmp = ix
                endif
             enddo
-         else if (geometry=='snowflake15') then 
+         else if (geometry=='snowflake15' .or.
+     .            geometry=='snowflake165') then
+c...        the core ring only (isixcore): (ixpt2(1),ixpt1(2)] holds a leg and
+c...        a cut guard cell, which on an INGRID SF15 grid has the largest R;
+c...        165's ring has the same two parts (T297)
+            rmmax = -1.e30
             do ix = max(0, ixpt1(1)+1) , min(ixpt2(2), nx)
-               if (rm(ix,ny,0) >= rmmax) then
+               if (isixcore(ix) == 1 .and. rm(ix,ny,0) >= rmmax) then
                   rmmax = rm(ix,ny,0)
                   ixmp = ix
                endif
