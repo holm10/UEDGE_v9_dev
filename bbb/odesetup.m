@@ -2452,6 +2452,7 @@ Use(Indices_domain_dcg) # ndomain,isddcon
 Use(Npes_mpi)           # mype
 c     local variables --
       integer ix,iy,jx
+      integer ii, ix0, ncorec, nring, icorecol   # core-ring check (T295)
       character*512 xerrmsg   # the xerrab message (T226)
 
 c...  Set cut indices (duplicative for now, but used for snowflake)
@@ -2900,12 +2901,55 @@ c...           ixp1(nx,ny+1) one way: skip the four cells they touch
      .               ' whose ixp1=', ixp1(ixm1(ix,iy),iy),
      .               '): the cut order of this grid (ixpt1, ixpt2,'//
      .               ' iysptrx1, iysptrx2) does not fit the wiring of'//
-     .               ' this geometry (adjacent cuts in the other'//
-     .               ' radial order?)'
+     .               ' this geometry (a grid of another snowflake'//
+     .               ' angle, or adjacent cuts in the other radial'//
+     .               ' order?)'
                   call xerrab(trim(xerrmsg))
                endif
             enddo
          enddo
+      endif
+
+c...  Refuse a snowflake grid whose core ring does not close (T295): from
+c...  the first core column (icorecol, the definition of isixcore), ixp1 at
+c...  iy = 0 must visit only core columns and come back after exactly as
+c...  many steps as there are core columns. A grid of another snowflake
+c...  angle can have a symmetric graph and still put isixcore on a leg (an
+c...  SF15 grid run as snowflake105); the core sums then cover the wrong
+c...  cells. Half slabs and the other singly connected wirings above (no
+c...  closed ring) are not checked.
+      if ((ndomain==1 .or. isddcon==2 .or. isglobal==1) .and.
+     .    geometry(1:9)=="snowflake" .and. isfixlb(1) /= 2 .and.
+     .    isfixrb(1) /= 2 .and. iysptrx1(1) > 0 .and.
+     .    ixpt1(1) >= 0 .and. ixpt2(1) <= nx) then
+         ncorec = 0
+         ix0 = -1
+         do ix = 0, nx+1
+            if (icorecol(ix) == 1) then
+               ncorec = ncorec + 1
+               if (ix0 < 0) ix0 = ix
+            endif
+         enddo
+         if (ncorec > 0) then
+            ii = ix0
+            nring = 0
+            do jx = 1, nx+2
+               ii = ixp1(ii,0)
+               nring = nring + 1
+               if (icorecol(ii) /= 1 .or. ii == ix0) exit
+            enddo
+            if (ii /= ix0 .or. nring /= ncorec) then
+               write (xerrmsg,'(a,a,a,5(a,i0),a)')
+     .            'Error in subroutine set_indirect_address: ',
+     .            'the core ring of this grid does not fit geometry ',
+     .            trim(geometry), ': from the first core column ix=',
+     .            ix0, ', ixp1 at iy=0 reaches ix=', ii,
+     .            ' after ', nring, ' steps (', ncorec,
+     .            ' core columns; ixpt1(1)=', ixpt1(1),
+     .            '): a grid of another snowflake angle?'
+               call xerrab(trim(xerrmsg))
+            endif
+         endif
       endif
 
       return
