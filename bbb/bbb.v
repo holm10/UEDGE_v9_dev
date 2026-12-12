@@ -2094,6 +2094,9 @@ idxti(0:nx+1,0:ny+1)		_integer  # index of yl vector for ti(ix,iy)
 idxte(0:nx+1,0:ny+1)		_integer  # index of yl vector for te(ix,iy)
 idxphi(0:nx+1,0:ny+1)		_integer  # index of yl vector for phi(ix,iy)
 ivfirst(0:nx+1,0:ny+1)		_integer  # first eqn number iv at (ix,iy)
+neqidx               integer /0/ [ ]  # number of equations the indices above were set for by the last
+                                      # convert (ueinit, run by exmain); 0 = not set yet (allocate resets it). pandf stops
+                                      # unless it equals neq: with unset indices it wrote yldot(0) (T479)
 igyl(neqmx,2)			_integer  # ix,iy indices for vector yl(iv)
 iseqalg(neqmx)                  _integer  # flag(=1) for eqn being algebraic
 isvarup(numvar)			_integer  # flag(=1) for variable being up

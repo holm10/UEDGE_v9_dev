@@ -150,6 +150,8 @@ c...  Omit constraint check on x-boundaries for Ti - ckinfl problem
          endif
   6      continue
  8    continue
+c ... the indices now hold iv equations; pandf checks this against neq (T479)
+      neqidx = iv
 
       return
       end

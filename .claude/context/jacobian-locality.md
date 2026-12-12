@@ -53,7 +53,7 @@ perturbed cell.
    2026-10-25, AIUE-101). **Covered on the YOLO line (T478):** `xrinc_jac` (item 8) also gives `jac_calc` `xrinc = 2`
    while `isnonog = 1`, `isupgon(1) = 1` and `cftiexclg·cfneut·cfneutsor_ei` is nonzero; `isxrincauto = 0` turns
    every such widening off. The reach is not the `hcyn(ix4,iy1)` corner named above (`ix4 = ixp1(ix,iy1)`) but `hcyn`
-   itself: its non-orthogonal y-face values (`interptg`'s `fxm` term, `bbb/convert.m:686-691`) read `ixm1`. Stored
+   itself: its non-orthogonal y-face values (`interptg`'s `fxm` term, `bbb/convert.m:688-693`) read `ixm1`. Stored
    Jacobian against the full evaluation (jaccheck, every column, entries above 1e-6): input_example 12 → 0,
    standin_dnull_imp2 11,179 → 0. Cost on standin_dnull_imp2's ramp step (10 Newton iterations): Jacobian 47.0 →
    49.1 s, Krylov iterations 638 → 492, final fnrm 0.36 → 0.097; nnz 1,388,529 → 1,416,275 of `nnzmx` 1,622,880.
@@ -78,7 +78,7 @@ perturbed cell.
      plate-face `frice` keeps its unperturbed value.
 
    Active with `isimpon = 6` or `7` (not 5: `mombal` sets `fqp` itself and `calc_fqp2` is skipped) and
-   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:616`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
+   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:628`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
    the geometry, as long as `cfnetap` and `frfqpn` are nonzero (both 1 by default); the iy ±1 part needs
    `isfdiax ≠ 0` too (sf105_imp6, large_dd2c and imp7 set 1). Stored default entries at δ = 1e-6 in te plate rows:
    sf105_imp6 81 of 326, 2 above M_loc (`te(59,14) → te(58,14)` 646 and `ni(59,14) → te(58,14)` 357, half 2's left

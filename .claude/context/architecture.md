@@ -34,7 +34,7 @@
 | `convert.m` | `convsr_vo`/`convsr_aux`: unpack `yl` → `ni`, `up`, `te`, … |
 | `turbulence.m`, `ext_neutrals.m` | Anomalous-transport models; external/MC neutrals coupling |
 
-## RHS evaluation order (`bbb/pandf.m:519-753`)
+## RHS evaluation order (`bbb/pandf.m:519-765`)
 
 `initialize_ranges(xc,yc,…)` → (`jacobian_store_*` if local) → `convsr_vo` / `convsr_aux` (unpack `yl`) →
 `calc_plasma_diffusivities` → `initialize_driftterms` / `calc_driftterms` → `calc_currents`, `calc_fqp` (if `isphion`) →

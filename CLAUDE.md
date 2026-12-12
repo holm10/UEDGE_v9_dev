@@ -11,7 +11,7 @@ The physics is written in **MPPL Fortran** (`*/*.m`). `setup.py` converts it to 
 ## Naming conventions
 
 - **Packages** are three-letter directories. Each one has `<pkg>.v` (variables and Python-callable routines), `*.m` sources, `Package` and `PackageMake` (BASIS build files), and `<pkg>.h` (`bbb/bbb.h`).
-- **Variable groups** in `.v` files are `***** GroupName:` (for example `***** Compla:` at `bbb/bbb.v:1709`). Fortran pulls a group in with `Use(GroupName)` (`bbb/pandf.m:541-550`).
+- **Variable groups** in `.v` files are `***** GroupName:` (for example `***** Compla:` at `bbb/bbb.v:1709`). Fortran pulls a group in with `Use(GroupName)` (`bbb/pandf.m:541-551`).
 - **Equation switches** are `is<eq>on`: `isnion`, `isupon`, `isteon`, `istion`, `isngon`, `istgon`, `isphion` (`bbb/bbb.v:248-253`). Their per-cell versions are `is<eq>onxy` (`bbb/bbb.v:267`).
 - **Multipliers on terms** are `cf<term>`: `cfneut`, `cfvisx`, `cfvisxy` (`bbb/bbb.v:317,369,374`). Differencing methods are `meth<eq>`: 22 = central, 33 = upwind, and so on (`bbb/bbb.v:33-48`).
 - **Index names:** `ix` is poloidal, `iy` is radial, `ifld` is ion species, `igsp` is gas species. Neighbours come from `ixm1(ix,iy)` and `ixp1(ix,iy)`, never from `ix-1` (`bbb/pandf_plasma_continuity.m:387-388`).
@@ -21,8 +21,8 @@ The physics is written in **MPPL Fortran** (`*/*.m`). `setup.py` converts it to 
 ## Core code patterns
 
 - **MPPL source layout** (`bbb/pandf_plasma_continuity.m:1-21`): `c!include` headers come first, then `IMPLICIT NONE`, local declarations, and `Use(...)` lines. `setup.py`'s `MoveDecs` rule reorders declarations ahead of the uses (`setup.py:231`).
-- **Comments:** `c` in column 1 marks a full-line comment. `#` starts an inline comment and is rewritten to `!` (`setup.py:649`). Continuation lines use `.` in column 6 (`bbb/pandf.m:579-581`).
-- **Fatal errors** use `call xerrab('Error in subroutine <name>: message')` (`api/fimp.m:166-168`; older stops read `'*** message ***'`, `bbb/pandf_plasma_continuity.m:29`), never a bare `xerrab("")`. Informational output uses `call remark(...)` (`bbb/convert.m:345`). There is no other error mechanism in Fortran.
+- **Comments:** `c` in column 1 marks a full-line comment. `#` starts an inline comment and is rewritten to `!` (`setup.py:649`). Continuation lines use `.` in column 6 (`bbb/pandf.m:591-593`).
+- **Fatal errors** use `call xerrab('Error in subroutine <name>: message')` (`api/fimp.m:166-168`; older stops read `'*** message ***'`, `bbb/pandf_plasma_continuity.m:29`), never a bare `xerrab("")`. Informational output uses `call remark(...)` (`bbb/convert.m:347`). There is no other error mechanism in Fortran.
 - **Dynamic arrays** are declared in `.v` with a leading `_` (`_real`, `_integer`) and allocated with `call gchange("Group",0)` (`bbb/odesetup.m:90`).
 - **The RHS and Jacobian go through `pandf(xc, yc, neq, time, yl, yldot)`** (`bbb/pandf.m:519`). `xc,yc = -1` evaluates the full RHS. Otherwise it evaluates locally around the perturbed cell for the finite-difference Jacobian. Loop ranges come from `initialize_ranges` (`bbb/pandf.m:31`). New terms must use those ranges and must not loop over the whole grid.
 - **Shared state written inside `pandf`** must be marked `+threadprivate` in `.v` (`bbb/bbb.v:1716`), or the OpenMP RHS and Jacobian will race (or be written only when it changes; see `openmp-jacobian.md` rule 1).

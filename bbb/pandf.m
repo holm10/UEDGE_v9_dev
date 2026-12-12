@@ -547,8 +547,20 @@ c    yldot is the RHS of ODE solver or RHS=0 for Newton solver (NKSOL)
       Use(Selec)
       Use(Coefeq)
       Use(Time_dep_nwt)   # nufak,dtreal,ylodt,dtuse
+      Use(Indexes)        # neqidx
       real tick, tock, tsfe, tsjf, tsnpg
       external tick, tock
+
+c ... The equation indices (idxn, idxu, ...) are set by convert in ueinit,
+c ... which exmain runs first. Called before that (bbb.pandf from Python
+c ... after a deck and a restore) they are 0, and the conversions read
+c ... yl(0) and write yldot(0): a heap overwrite that malloc reported
+c ... later as a SIGTRAP (T479). Never true on an OpenMP worker, which
+c ... runs only after ueinit. setonxy (allocate) resets neqidx to 0.
+      if (neqidx .le. 0 .or. neqidx .ne. neq) then
+         call xerrab('Error in subroutine pandf: the equation indices '//
+     .        'are not set for neq equations; run bbb.exmain() first')
+      endif
 
 c
 c     Check if "k" or "kaboom" has been typed to jump back to the parser

@@ -1937,6 +1937,7 @@
    "bbb.iv_totbdy": {"basis": "static, no input attribute, not written by the scanned code or the reference run; workspace (workspace group, owner 2026-12-03)", "group": "Indices_domain_dcl"},
    "bbb.ivcum": {"basis": "dynamic, no attribute, not written by the scanned code or the reference run, not set by decks; workspace (workspace group, owner 2026-12-03)", "group": "Indices_loc_glob_map"},
    "bbb.ivfirst": {"basis": "dynamic, no attribute, written by the code (run 7,setup 7) stages ueinit; group role", "group": "Indexes"},
+   "bbb.neqidx": {"basis": "static, no attribute, written by the code (bbb/convert.m convert, bbb/odesetup.m setonxy) stages alloc,ueinit; group role (YOLO T479)", "group": "Indexes"},
    "bbb.ivl2gstnl": {"basis": "dynamic, no attribute, not written by the scanned code or the reference run, not set by decks; workspace (workspace group, owner 2026-12-03)", "group": "Indices_loc_glob_map"},
    "bbb.ivl2gstnll": {"basis": "dynamic, no attribute, not written by the scanned code or the reference run, not set by decks; workspace (workspace group, owner 2026-12-03)", "group": "Indices_domain_dcl"},
    "bbb.ivloc2mdg": {"basis": "dynamic, no attribute, written by the code () stages alloc; group role", "group": "Indices_loc_glob_map"},

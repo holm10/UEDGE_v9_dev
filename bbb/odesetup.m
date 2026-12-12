@@ -678,6 +678,7 @@ c...  Then calculate total-number-of-eqns = neq (as some may be turned-off)
       Use(Math_problem_size)   # neqmx
       Use(Lsode)    # neq
       Use(Indices_domain_dcl)  # ixmxbcl,ixmnbcl,iymxbcl,iymnbcl
+      Use(Indexes)  # neqidx
 
       integer ix,iy,ifld,igsp
 
@@ -705,6 +706,8 @@ c...  Then calculate total-number-of-eqns = neq (as some may be turned-off)
 	enddo
       enddo
 
+c ... the equation indices are stale until convert (ueinit) runs (T479)
+      neqidx = 0
       neq = 0
       do iy = 1-iymnbcl, ny+iymxbcl   #iymb,xbcl =1(0) if guard cell(no)
 	do ix = 1-ixmnbcl, nx+ixmxbcl #ixmb,xbcl =1(0) if guard cell(no)
