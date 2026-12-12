@@ -2589,11 +2589,7 @@ ccc
                endif
             endif
             if(istionxy(ix,iy).eq.1) then
-            endif
-            do igsp = 1, ngsp
-               if(isngonxy(ix,iy,igsp).eq.1) then
-                  iv = idxg(ix,iy,igsp)
-               endif
+               iv = idxti(ix,iy)
                if (model_dt .eq. 4) then
                  dtuse(iv) = dtreal*dtoptx(ix,iy)/
      .                       (dtreal+dtoptx(ix,iy))
@@ -2601,19 +2597,32 @@ ccc
                  dtuse(iv) = dtoptx(ix,iy)
                elseif (model_dt .eq. 6) then
                  dtuse(iv) = sqrt(dtreal*dtoptx(ix,iy))
+               endif
+            endif
+            do igsp = 1, ngsp
+               if(isngonxy(ix,iy,igsp).eq.1) then
+                  iv = idxg(ix,iy,igsp)
+                  if (model_dt .eq. 4) then
+                    dtuse(iv) = dtreal*dtoptx(ix,iy)/
+     .                          (dtreal+dtoptx(ix,iy))
+                  elseif (model_dt .eq. 5) then
+                    dtuse(iv) = dtoptx(ix,iy)
+                  elseif (model_dt .eq. 6) then
+                    dtuse(iv) = sqrt(dtreal*dtoptx(ix,iy))
+                  endif
                endif
             enddo
             do igsp = 1, ngsp
                if(istgonxy(ix,iy,igsp).eq.1) then
                   iv = idxtg(ix,iy,igsp)
-               endif
-               if (model_dt .eq. 4) then
-                 dtuse(iv) = dtreal*dtoptx(ix,iy)/
-     .                       (dtreal+dtoptx(ix,iy))
-               elseif (model_dt .eq. 5) then
-                 dtuse(iv) = dtoptx(ix,iy)
-               elseif (model_dt .eq. 6) then
-                 dtuse(iv) = sqrt(dtreal*dtoptx(ix,iy))
+                  if (model_dt .eq. 4) then
+                    dtuse(iv) = dtreal*dtoptx(ix,iy)/
+     .                          (dtreal+dtoptx(ix,iy))
+                  elseif (model_dt .eq. 5) then
+                    dtuse(iv) = dtoptx(ix,iy)
+                  elseif (model_dt .eq. 6) then
+                    dtuse(iv) = sqrt(dtreal*dtoptx(ix,iy))
+                  endif
                endif
             enddo
             if (isphionxy(ix,iy).eq.1 .and. isbcwdt.eq.1) then

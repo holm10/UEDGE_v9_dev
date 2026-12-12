@@ -147,7 +147,7 @@ Under nksol (`yl(neq+1) < 0`) or petsc, with `dtreal < 1e15` (`bbb/pandf.m:738`)
 `-(yl - ylodt)/dtuse` and the `(1 - fdt*xy)` factor to each row. With `isbcwdt = 0`, the default, it skips both on every
 algebraic row (`iseqalg = 1`: guard cells, internal BC rows such as cuts, limiter and symmetry, and every phi row,
 `bbb/pandf_boundary.m:189`), and the Jacobian skips their `-1/dtuse` (`bbb/oderhs.m:1172`); `set_dt` sets `dtuse = 1e20`
-there through `set_dt_algebraic` (`bbb/oderhs.m:2640`, the one copy of the rule). With `isbcwdt = 0` it also skips the
+there through `set_dt_algebraic` (`bbb/oderhs.m:2649`, the one copy of the rule). With `isbcwdt = 0` it also skips the
 `up` rows at `ix = nx` (`bbb/pandf.m:447`). So `fdt*xy` acts on BC rows only with `isbcwdt = 1` (AIUE-254 D1, kept by
 T136 (b); `bbb/bbb.v:179`). `get_fnrm(dt)` (`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, by the
 same helper since T249, so it leaves `dtuse` as nksol's step has it; its return value is the same as with
