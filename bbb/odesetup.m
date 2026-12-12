@@ -313,6 +313,12 @@ cmer  after the UEpar arrays have been allocated.
 c...  Compute which equations are actually evolved from input parameters
 c...  Calculate actual number of equations (some may be turned-off)
       call setonxy   #sets neq = acutal number eqns; neqmx adds 2 - usually
+c...  Nothing to solve: stop instead of running on zero-size arrays (T196)
+      if (neq .le. 0) then
+         call xerrab('Error in subroutine allocate: no equation is on '//
+     .     '(neq = 0): set one of isnion, isupon, isteon, istion, '//
+     .     'isngon, istgon, isphion, and check the is<eq>offxy masks')
+      endif
 
 c...  Set PF and main-chamber boundary-condition arrays that either be uniform
 c...  in the ix poloidal direction or varying by user input. The two walls are
