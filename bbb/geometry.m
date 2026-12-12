@@ -930,6 +930,34 @@ c ... Jump to here for domain decomposition
             call s2fill (nx+2, ny+2, 0., fymxv(0:nx+1,0:ny+1,iu), 1, nx+2)
             call s2fill (nx+2, ny+2, 0., fypxv(0:nx+1,0:ny+1,iu), 1, nx+2)
          enddo
+c...  Setup the isixcore(ix) array: =1 if ix on iy=0 core bdry; =0 if not.
+c...  Built before nonorthg (reset_core_og, T316) and area_core (T315) read it;
+c...  it depends only on geometry, nxpt and ixpt1/ixpt2.
+      do ix = 0, nx+1
+        if (geometry(1:9)=="snowflake" .and. (geometry(10:12)=="135" .or. geometry(10:12)=="105")) then 
+          if( ix > ixpt2(1) .and. ix <= ixpt1(2)) then
+            isixcore(ix) = 1
+          else
+            isixcore(ix) = 0
+          endif
+        else if ((geometry(1:9)=="snowflake" .and. ((geometry(10:11).ne."15") .and. (geometry(10:12).ne."165")))
+     &       .or. geometry=="dnXtarget") then
+          if( ix > ixpt1(1) .and. ix <= ixpt2(1)) then
+            isixcore(ix) = 1
+          else
+            isixcore(ix) = 0
+          endif
+        else  # all other geometries
+          if(nxpt == 1) then
+            isixcore(ix) = 0
+            if(ix > ixpt1(1) .and. ix <= ixpt2(1)) isixcore(ix) = 1
+          elseif(nxpt == 2) then
+            isixcore(ix) = 0
+            if( (ix > ixpt1(1) .and. ix <= ixpt2(1)).or.
+     .        (ix > ixpt1(2) .and. ix <= ixpt2(2)) ) isixcore(ix) = 1
+          endif
+        endif
+      enddo
 c ... Stop before nonorthg's limiter stencils if ix_lim leaves them outside the mesh (T438)
       call chklimidx
       if (isnonog .ge. 1) then
@@ -1177,32 +1205,6 @@ c...  Set dxnog for orthog mesh; if isnonog=1, call to nonorthg above sets
         enddo
       endif
 
-c...  Setup the isixcore(ix) array: =1 if ix on iy=0 core bdry; =0 if not
-      do ix = 0, nx+1
-        if (geometry(1:9)=="snowflake" .and. (geometry(10:12)=="135" .or. geometry(10:12)=="105")) then 
-          if( ix > ixpt2(1) .and. ix <= ixpt1(2)) then
-            isixcore(ix) = 1
-          else
-            isixcore(ix) = 0
-          endif
-        else if ((geometry(1:9)=="snowflake" .and. ((geometry(10:11).ne."15") .and. (geometry(10:12).ne."165")))
-     &       .or. geometry=="dnXtarget") then
-          if( ix > ixpt1(1) .and. ix <= ixpt2(1)) then
-            isixcore(ix) = 1
-          else
-            isixcore(ix) = 0
-          endif
-        else  # all other geometries
-          if(nxpt == 1) then
-            isixcore(ix) = 0
-            if(ix > ixpt1(1) .and. ix <= ixpt2(1)) isixcore(ix) = 1
-          elseif(nxpt == 2) then
-            isixcore(ix) = 0
-            if( (ix > ixpt1(1) .and. ix <= ixpt2(1)).or.
-     .        (ix > ixpt1(2) .and. ix <= ixpt2(2)) ) isixcore(ix) = 1
-          endif
-        endif
-      enddo
 c...  Normalization of the core current curcore: the sum of sy*gyf over the
 c...  iy=0 core-boundary cells (isixcore=1) whose rows set the core flux.
 c...  dnull_patch overwrites the rows at nxc and nxc+1 (pandf_boundary.m,
@@ -2493,24 +2495,21 @@ ccc            gxfn(ix,iy) = 1/dxf
          write(*,*) 'Total failures to find fym,fy0,fyp = ', ifyfail
       endif
 
-c...  if isupstreamx=1, cells above x-point should be orthogonal; reset
+c...  if reset_core_og=1, the core columns (isixcore=1, the iy=0 core-boundary
+c...  cells, for every geometry: the ranges (ixpt1(jx),ixpt2(jx)] are not the
+c...  core of snowflake 45/75/105/135) are made orthogonal over all iy (T316)
       if (reset_core_og == 1) then 
-        do jx = 1, nxpt
-          do iy = 0, ny+1
-            do ix = ixpt1(jx)+1, ixpt2(jx)
+        do iy = 0, ny+1
+          do ix = 0, nx+1
+            if (isixcore(ix) == 1) then
               do ik = 0, 1
                 fxm(ix,iy,ik)  = 0.
                 fx0(ix,iy,ik)  = 1.
                 fxp(ix,iy,ik)  = 0.
                 fxmy(ix,iy,ik) = 0.
                 fxpy(ix,iy,ik) = 0.
-                fxm(ix,iy,ik)  = 0.
-                fx0(ix,iy,ik)  = 1.
-                fxp(ix,iy,ik)  = 0.
-                fxmy(ix,iy,ik) = 0.
-                fxpy(ix,iy,ik) = 0.
               enddo
-            enddo
+            endif
           enddo
         enddo
       endif
