@@ -14,27 +14,28 @@ CONTAINS
     INTEGER, INTENT(OUT) :: Nmax, Nxptmax, Nivxptmax
     integer:: ii, jj, nn
     
-    ! Create the ranges for the main-body chunks
-    call MakeBulkChunks(Nxchunks, Nychunks, rangechunk, N)
-    ! Create special patches covering X-points
+    ! Create special patches covering X-points; first, so that the bulk chunks know which regions have none (T478)
     call MakeXptChunks(Nxptchunks, Nxptmax, rangexptchunk)
+    ! Create the ranges for the main-body chunks
+    call MakeBulkChunks(Nxchunks, Nychunks, rangechunk, N, Nxptchunks)
     ! Create indices for mapping index-space chunks to yl "iv"-indices
     call MakeIndexChunks(rangechunk, rangexptchunk, ivchunk, &
     &       ivxptchunk, Nivxpt, Niv, N, Nxptchunks, Nmax, Nivxptmax)
 
   END SUBROUTINE Make2DChunks
 
-  SUBROUTINE MakeBulkChunks(Nxchunks, Nychunks, rangechunk, N)
+  SUBROUTINE MakeBulkChunks(Nxchunks, Nychunks, rangechunk, N, Nxptchunks)
     Use Dim, ONLY: nxpt, nx, ny
-    Use Xpoint_indices, ONLY: ixpt1, ixpt2, ixlb, ixrb
+    Use Xpoint_indices, ONLY: ixpt1, ixpt2, ixlb, ixrb, iysptrx1, iysptrx2
     Use Share, ONLY: islimon, ix_lim
     IMPLICIT NONE
     INTEGER, INTENT(INOUT):: Nxchunks, Nychunks
+    INTEGER, INTENT(IN):: Nxptchunks(nxpt)
     INTEGER, INTENT(OUT):: N
     INTEGER, ALLOCATABLE, DIMENSION(:,:), INTENT(OUT)::  rangechunk
     INTEGER, ALLOCATABLE, DIMENSION(:,:):: xlims(:,:), ylims(:,:)
     INTEGER, DIMENSION(nxpt,nx+2,2):: xlims_loc
-    INTEGER:: ix, iy, ixpt, Nxchunks_loc(nxpt), Nxmade, Noff
+    INTEGER:: ix, iy, ixpt, Nxchunks_loc(nxpt), Nxmade, Noff, iyjoin, Nyrem, Njoin, iyside
 
     if (nxpt.eq.2) then
         Nxchunks_loc(1) = int(Nxchunks * (ixrb(1)+1) / (nx + 1))
@@ -67,11 +68,40 @@ CONTAINS
         Noff = Noff + Nxchunks_loc(ixpt)
     end do
 
-    ! Chunk in Y-direction
+    ! Rows that must not be split in x (T478): in a region without an X-point chunk (MakeXptChunks dropped it: a cut
+    ! at a plate or guard cell, such as limiter_d's closed core, ixpt1 = 0 and ixpt2 = nx, or iysptrx1 = 1) the cells
+    ! of rows 2..iysptrx1+1 have neighbours across the cut, which only a chunk holding both sides computes. These rows
+    ! (the rows an X-point chunk would hold) go into one chunk over the whole x range when there are several x-chunks
+    iyjoin = 1
+    if (Nxmade.gt.1) then
+        do ixpt = 1, nxpt
+            ! the rows of both sides of the X-point's cut, as MakeXptChunks pairs them (yxpt)
+            if (nxpt.eq.2) then
+                iyside = max(iysptrx1(ixpt), iysptrx2(3-ixpt))
+            else
+                iyside = iysptrx1(ixpt)
+            endif
+            if ((Nxptchunks(ixpt).eq.0).and.(iyside.ge.1)) iyjoin = max(iyjoin, min(ny+1, iyside+1))
+        end do
+    endif
+    Njoin = 0
+    if (iyjoin.ge.2) Njoin = 1
+
+    ! Chunk in Y-direction (Nychunks keeps the user's number, clipped as before; the joined rows are taken off)
     call MakeYChunks(Nychunks, ylims, ny)
+    Nyrem = 0
+    if (iyjoin.lt.ny+1) then
+        if (iyjoin.ge.2) then
+            DEALLOCATE(ylims)
+            Nyrem = MAX(MIN(ny+1-iyjoin, Nychunks), 1)
+            call MakeYChunksFrom(Nyrem, ylims, iyjoin+1, ny+1)
+        else
+            Nyrem = Nychunks
+        endif
+    endif
 
     ! Calculate the number of chunks needed maximum
-    N = Nxmade * Nychunks + 3*nxpt
+    N = Nxmade * Nyrem + 3*nxpt + Njoin
     ! 3*nxpt accounts for special inner boundary chunks
     ALLOCATE( rangechunk(N, 4))
 
@@ -90,9 +120,26 @@ CONTAINS
         rangechunk(3+3*(ixpt-1),3) =   0
         rangechunk(3+3*(ixpt-1),4) =   1
     end do
+    ! nxpt = 2: the rows iy = 0, 1 of one chunk (T478). Across the double-null cuts the neighbours of a region's
+    ! core and private-flux cells lie in the other region (ixp1(ixpt1(1)) = ixpt2(2)+1, ixp1(ixpt2(1)) = ixpt1(2)+1),
+    ! which the three chunks per region did not hold (T53: 98-211 wrong rows at iy 0-1 on standin_dnull_imp2). The
+    ! other five slots stay empty (-1: they own no cell, OMPPandf1Rhs skips them)
+    if (nxpt.eq.2) then
+        rangechunk(1:6, :) = -1
+        rangechunk(1,1) = ixlb(1)
+        rangechunk(1,2) = ixrb(nxpt)+1
+        rangechunk(1,3) = 0
+        rangechunk(1,4) = 1
+    endif
+    if (Njoin.eq.1) then
+        rangechunk(N,1) = ixlb(1)
+        rangechunk(N,2) = ixrb(nxpt)+1
+        rangechunk(N,3) = 2
+        rangechunk(N,4) = iyjoin
+    endif
     ! Ravel the ranges into chunks 
     do ix = 1, Nxmade
-        do iy = 1, Nychunks
+        do iy = 1, Nyrem
             rangechunk(Nxmade*(iy-1) + ix + 3*nxpt, 1) = xlims(ix,1)
             rangechunk(Nxmade*(iy-1) + ix + 3*nxpt, 2) = xlims(ix,2)
             rangechunk(Nxmade*(iy-1) + ix + 3*nxpt, 3) = ylims(iy,1)
@@ -174,15 +221,34 @@ CONTAINS
     ylims(Nychunks,2) = ny+1
   END SUBROUTINE MakeYChunks
 
+  SUBROUTINE MakeYChunksFrom(Nychunks, ylims, iys, iye)
+    ! As MakeYChunks, for rows iys..iye (T478: the rows above those joined in x)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN):: iys, iye
+    INTEGER, INTENT(INOUT):: Nychunks
+    INTEGER, INTENT(OUT), ALLOCATABLE:: ylims(:,:)
+    REAL:: dy
+    INTEGER:: iy
+    Nychunks = MAX(MIN(iye-iys+1, Nychunks),1)
+    ALLOCATE( ylims(Nychunks,2) )
+    dy = real(iye-iys+1)/(Nychunks)
+    ylims(1,1) = iys
+    do iy = 1, Nychunks-1
+        ylims(iy,2) = iys-1+int(dy*iy)
+        ylims(iy+1,1) = ylims(iy,2)+1
+    end do
+    ylims(Nychunks,2) = iye
+  END SUBROUTINE MakeYChunksFrom
+
   SUBROUTINE MakeXptChunks(Nxptchunks, Nxptmax, rangexptchunk)
     Use Dim, ONLY: nxpt, nx
-    Use Xpoint_indices, ONLY: iysptrx1, iysptrx2, ixpt1, ixpt2
+    Use Xpoint_indices, ONLY: iysptrx1, iysptrx2, ixpt1, ixpt2, ixlb, ixrb
     IMPLICIT NONE
     INTEGER, INTENT(INOUT):: Nxptchunks(nxpt)
     INTEGER, INTENT(OUT):: Nxptmax
     INTEGER, INTENT(OUT), ALLOCATABLE, DIMENSION(:,:,:,:):: rangexptchunk
     REAL:: dyxpt(2)
-    INTEGER:: iix, ixpt 
+    INTEGER:: iix, ixpt, iside, jxpt, jside, ir
     INTEGER, ALLOCATABLE:: xlimsxpt(:,:,:,:), ylimsxpt(:,:,:,:)
     INTEGER, DIMENSION(nxpt,2):: xxpt, yxpt
 
@@ -209,9 +275,36 @@ CONTAINS
     endif
     do ixpt = 1, nxpt
         Nxptchunks(ixpt) = MAX(0, MIN(Nxptchunks(ixpt),iysptrx1(ixpt)-1))
-        ! An X-point chunk spans xxpt..xxpt+2 on each side of the cut; one that reaches a guard or plate cell
+        ! An X-point chunk spans xxpt-1..xxpt+2 on each side of the cut; one that reaches a guard or plate cell
         ! (a slab's ixpt1 = -1, a cut next to a plate) gives wrong rows, as OMPPandf_XPT calls no bouncon (T54)
-        if ((MINVAL(xxpt(ixpt,:)).lt.1).or.(MAXVAL(xxpt(ixpt,:))+2.gt.nx)) Nxptchunks(ixpt) = 0
+        if ((MINVAL(xxpt(ixpt,:))-1.lt.1).or.(MAXVAL(xxpt(ixpt,:))+2.gt.nx)) Nxptchunks(ixpt) = 0
+        ! nxpt = 2: nor the inner plates and guard cells (T478 review): each side stays within ixlb+1..ixrb of
+        ! the region that holds its cut cell
+        do iside = 1, 2
+            do ir = 1, nxpt
+                if ((xxpt(ixpt,iside).ge.ixlb(ir)).and.(xxpt(ixpt,iside).le.ixrb(ir)+1)) then
+                    if ((xxpt(ixpt,iside)-1.lt.ixlb(ir)+1).or.(xxpt(ixpt,iside)+2.gt.ixrb(ir))) &
+                    &   Nxptchunks(ixpt) = 0
+                endif
+            end do
+        end do
+    end do
+    ! Sides that overlap (a core or leg of 3 cells or fewer, T478 review) would own a row twice and add it twice:
+    ! drop every X-point chunk with a side that overlaps another side, its own or the other X-point's
+    do ixpt = 1, nxpt
+        do iside = 1, 2
+            do jxpt = 1, nxpt
+                do jside = 1, 2
+                    if ((jxpt.eq.ixpt).and.(jside.eq.iside)) cycle
+                    if (abs(xxpt(ixpt,iside)-xxpt(jxpt,jside)).le.3) then
+                        Nxptchunks(ixpt) = 0
+                        Nxptchunks(jxpt) = 0
+                    endif
+                end do
+            end do
+        end do
+    end do
+    do ixpt = 1, nxpt
         dyxpt(ixpt) = real(iysptrx1(ixpt)-1)/MAX(1, Nxptchunks(ixpt))
     end do
     Nxptmax = MAXVAL(Nxptchunks)
@@ -244,13 +337,16 @@ CONTAINS
         endif
         ylimsxpt(ixpt, 1, Nxptchunks(ixpt),2) = yxpt(ixpt,1)+1
         ylimsxpt(ixpt, 2, Nxptchunks(ixpt),2) = yxpt(ixpt,2)+1
-        ! Set X-chunks
+        ! Set X-chunks. Each side starts one cell before the cut cell xxpt (T478): the up row of xxpt-1 reads the
+        ! momentum flow of cell xxpt, which reads the cell across the cut; a bulk chunk holding xxpt-1 computes that
+        ! cell only from its padding, without the far side, and took it from whatever chunk its thread ran before
+        ! (standin_dnull_imp2 at 2 threads: up rows at ix 9, 25, 49, 69 after a perturbation)
         do iix = 1, Nxptchunks(ixpt)
             ! Left cut
-            xlimsxpt(ixpt, 1, iix, 1) = xxpt(ixpt,1)-0
+            xlimsxpt(ixpt, 1, iix, 1) = xxpt(ixpt,1)-1
             xlimsxpt(ixpt, 1, iix, 2) = xxpt(ixpt,1)+2
             ! Right cut
-            xlimsxpt(ixpt, 2, iix, 1) = xxpt(ixpt,2)-0
+            xlimsxpt(ixpt, 2, iix, 1) = xxpt(ixpt,2)-1
             xlimsxpt(ixpt, 2, iix, 2) = xxpt(ixpt,2)+2
         end do
         ! Create ranges 
@@ -1118,6 +1214,15 @@ END SUBROUTINE OMPSplitIndex
                 psorcxg = 0
                 psorrg = 0
                 psordis = 0
+                ! A chunk that owns no cell (an empty slot of the nxpt = 2 boundary row, T478; a slab's empty iy = 0
+                ! chunk) is not evaluated: its rows would not be summed
+                if (ichunk .le. Nxptchunks(1)) then
+                    if (Nivxptchunk(1, ichunk).eq.0) cycle
+                elseif ((nxpt.eq.2).and.(ichunk.le.SUM(Nxptchunks))) then
+                    if (Nivxptchunk(2, ichunk-Nxptchunks(1)).eq.0) cycle
+                else
+                    if (Nivchunk(ichunk-SUM(Nxptchunks)).eq.0) cycle
+                endif
                 if (ichunk .le. Nxptchunks(1)) then
                     call OMPPandf_XPT(neq, ylcopy, yldotcopy, rangexptchunk(1, :, ichunk,:))
 
@@ -1177,6 +1282,7 @@ END SUBROUTINE OMPSplitIndex
       REAL, INTENT(IN), DIMENSION(neq+2) :: yl
       REAL, INTENT(OUT), DIMENSION(neq) :: yldot
       INTEGER :: ichunk, xc, yc, ii, ixpt, auxrange(4)
+      LOGICAL :: needbc
       REAL :: tick,tock!, tsfe, tsjf, ttotfe, ttotjf, tserial, tpara
 
         auxrange=range
@@ -1265,19 +1371,23 @@ END SUBROUTINE OMPSplitIndex
         ! boundary. Alternatively, the chunks should be defined to
         ! ensure a chunk on each LB/RB boundary
 
-        ! Set boundary conditions directly in yldot
+        ! Set boundary conditions directly in yldot. Once per chunk: calc_feeiycbo adds to feiycbo, so with nxpt = 2
+        ! a second call (the test held for both X-points) doubled the ion core-boundary flow and the summed core
+        ! power row ti(ix_fl_bc,0) (T478: standin_dnull_imp2 ti(70,0), 7.85e4 against 3e-9)
+        needbc = .false.
         do ixpt = 1, nxpt
             if (    (range(1).eq.ixlb(ixpt)) &
             &   .or.(range(2).eq.ixrb(ixpt)+1) &
             &   .or.(range(3).eq.0) &
             &   .or.(range(4).eq.ny+1) &
             &   .or.((islimon.ne.0).and.(range(1).le.ix_lim+1).and.(range(2).ge.ix_lim-1)) &
-            & ) then
-                call calc_fniycbo 
-                call calc_feeiycbo 
-                call bouncon(neq, yldot)
-            endif
+            & ) needbc = .true.
         end do
+        if (needbc) then
+            call calc_fniycbo 
+            call calc_feeiycbo 
+            call bouncon(neq, yldot)
+        endif
         !NOTE: This logic loop might be obsolete, due to internal checks
         ! ================ BEGIN OLD PANDF1 ===================
 
