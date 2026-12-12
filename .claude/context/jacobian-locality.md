@@ -71,10 +71,10 @@ perturbed cell.
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
      (`bbb/pandf_plasma_momentum.m:1214-1215`), and the friction part of Q_e in `seec` of the plate cell averages
-     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:930-934`);
+     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:918-922`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
      `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:690-758`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
-     yc`, `bbb/pandf.m:178-194`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
+     yc`, `bbb/pandf.m:178-194`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:126-215`). The
      plate-face `frice` keeps its unperturbed value.
 
    Active with `isimpon = 6` or `7` (not 5: `mombal` sets `fqp` itself and `calc_fqp2` is skipped) and
@@ -101,8 +101,8 @@ perturbed cell.
    **Fixed** (T291, batch T107-B1, owner decision #9 delegated: form (a)): `jacobian_store_momentum` stores `fqp`,
    `frice`, `upe`, `frici`, `upi` and `uup` at every plate face (`ixlb` with `ixmnbcl = 1`, `ixrb` with
    `ixmxbcl = 1`) inside `calc_fqp`'s window `xc − xlinc − 1 .. xc + xrinc`, on rows `yc − 1 .. yc + 1`, under `calc_fqp`'s
-   condition (`bbb/pandf_jacobian.m:72`); `calc_friction` recomputes them with `friction_plate_face`
-   (`bbb/pandf_plasma_momentum.m:857`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:167`), in new
+   condition (`bbb/pandf_jacobian.m:76`); `calc_friction` recomputes them with `friction_plate_face`
+   (`bbb/pandf_plasma_momentum.m:857`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:171`), in new
    threadprivate `Jacobian_restore` arrays. Probe on the fixed build (every column within 3 cells of a plate face,
    `cfnetap` 1 against 0; T291's record): none of the mismatches that vanished with `cfnetap = 0` is left in
    large_dd2c, imp7 and T320's six families, except 2 same-cell round-off entries in sf75_imp6; sf105_imp6 keeps 8
@@ -125,7 +125,7 @@ perturbed cell.
    → 0 in the stored Jacobian; `isxrincauto = 0` brings them back.
 5. **`ispsorave > 0`: 5-point average of the particle sources.** `ni` rows at diy −1, dix −1..+1 respond to
    `ni`/`up`, inside the window, so the averaged source apparently uses values the local evaluation does not
-   recompute. Where: `bbb/pandf_plasma_continuity.m:347-398` (`psorg`, `psor` averaged over the neighbours;
+   recompute. Where: `src_smooth_ps`, `bbb/pandf_plasma_continuity.m:600-655` (`psorg`, `psor` averaged over the neighbours;
    `bbb/bbb.v:213`). With `ispsorave = 1`: d_mols 14,042 new entries, 14,016 above M_loc; ortho 8 above; d_only 37
    new, none above. **Not investigated**.
 6. **Minor: `ishosor = 1`, `ineudif = 3`, `dif_use`.** 1-2 new entries each in d_only and d_mols, all below M_loc at

@@ -47,10 +47,13 @@ runs the same numbers in its own order and range nesting (the file's header list
 
 The interface layer (design: tracker `docs/T455-create-a-yolo-branch/yolo/context/interface-layer.md`) puts each term
 into a routine of its equation's file with its arrays as arguments and `c REACH out <- in x lo:hi y lo:hi` lines
-under its header; a stage routine dispatches on switches and methods. Done so far (T481 C3): the ion particle fluxes,
-`ni_fx_*`, `ni_fy_*`, `bc_fx_zero`, `ni_fy_4ord`, `ni_fy_corecbo` under stages 22-23 in
-`bbb/pandf_plasma_continuity.m`. Shared helpers (`div_cell`, `div_ucell`, `yint_lin`/`yint_log`, `sp_lists`,
-`rng_runs`/`rng_rect` run lists) are in `bbb/pandf_ifc.m`; exchange pairs will go to `bbb/pandf_pairs.m`.
+under its header; a stage routine dispatches on switches and methods. Done so far (T481 C3-C5), in
+`bbb/pandf_plasma_continuity.m`: the volumetric sources of stage 14 (`co_rtau`, `co_rates_h`, `co_rates_h2`,
+`co_parloss`, `src_copy_ps`/`src_smooth_ps`; `ni_src_fixed` in stage 16), the ion particle fluxes of stages 22-23
+(`ni_fx_*`, `ni_fy_*`, `bc_fx_zero`, `ni_fy_4ord`, `ni_fy_corecbo`) and the ion continuity residual of stage 31
+(`ni_asm`, `ni_asm_mcflux`). Shared helpers (`div_cell`, `div_ucell`, `yint_lin`/`yint_log`, `sp_lists`,
+`rng_runs`/`rng_rect` run lists) are in `bbb/pandf_ifc.m`; the exchange pairs (`xp_ioniz_h`, `xp_recomb_h`,
+`xp_imp_chain` with `imp_rate`, `xp_h2_dissoc`), which write both partners' sources, are in `bbb/pandf_pairs.m`.
 `tools/yolo/reach.py` lints the REACH lines and composes them into the Jacobian window they need.
 
 `xc = yc = -1` → full-domain RHS. Otherwise only a box around `(xc,yc)` is evaluated (Jacobian column).
