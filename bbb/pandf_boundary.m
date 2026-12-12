@@ -1148,7 +1148,7 @@ c   Compute fluxes along right (outer divertor)
             ue_part_fluxh2p1rb(iy,jx) = fnix(nxt,iy,1)/sxcos
             ue_ion_flux_sum = ue_ion_flux_sum + fnix(nxt,iy,ifld)/sxcos
           enddo
-          ue_part_fluxerb(iy,jx) = (ue_ion_flux_sum - fqx(nxt,iy)/qe)/sxcos
+          ue_part_fluxerb(iy,jx) = ue_ion_flux_sum - fqx(nxt,iy)/qe/sxcos
           ue_part_fluxh2rb(iy,jx) = 0.25*sqrt(8*tg(nxt1,iy,1)/(pi*mg(1)))*
      .                                                       ng(nxt1,iy,1)
           ue_heat_fluxh2p1rb(iy,jx) = (feix(nxt,iy) + 0.5*mi(1)*
