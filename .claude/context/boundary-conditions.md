@@ -32,7 +32,7 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
     index-2 constraint (T249). `islbcn = 3` (or 0, 1) can on closed field lines, so the deck sets `islbcn = 3`
     (T413). The family's state is still the unrelaxed `restart = 0` profile (owner, 2026-11-29).
     - **Closed core rows** (T413): on a limiter geometry (`mhdgeo = 2`, one X-point, both plates, a SOL, no
-      `isfixlb`/`isfixrb`) the rows `iy < iy_lims` close on themselves (`ixp1(ixrb,iy) = ixlb+1`), so face `ixrb` is
+      `isfixlb`/`isfixrb`) the core rows `iy <= iysptrx` (iy 0..`iysptrx`, with the limiter off too) close on themselves (`ixp1(ixrb,iy) = ixlb+1`), so face `ixrb` is
       interior there, not a plate. `closed_face(ix,iy)` (`bbb/geometry.m`) tells the two apart, and every plate site
       at `ixrb` asks it: `up(ixrb)` keeps its momentum equation (no Bohm row, no algebraic row, the time term of any
       other cell, `bbb/pandf_boundary.m:206`, `bbb/pandf.m:451`, `bbb/oderhs.m:2435`); the guard cells 0 and `nx+1`

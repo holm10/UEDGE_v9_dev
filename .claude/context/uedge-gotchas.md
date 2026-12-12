@@ -50,8 +50,8 @@ AIUE-216).
   - Saved states hold the copies: `ngs(,,1) = nis(,,iigsp)` and, with `istgon(1) = 0`, `tgs(,,1) = tis`, bit for bit (every yldot state checked, AIUE-91).
   - Never infer a species slot's meaning from its position: read `ziin`, `znuclin`, `isupgon`, `istgon` from the run, and say which index convention (Fortran or Python) a label uses.
 - **A continuity fault shows in the up, te and ti rows of `yldot` too** (owner, 2026-10-23, AIUE-158). With the defaults `isflxvar = 0` and `isrscalf = 1` (`bbb/bbb.v:1330,1333`), `pandf` calls `rscalf` (`bbb/pandf.m:728`), which turns the conservative residuals d(nv)/dt and d(nT)/dt into dv/dt and dT/dt (`bbb/oderhs.m:537-692`): `yldot(up)` subtracts `up·nbvdot`, built from `yldot(ni)` and the neighbour's `resco` (`bbb/oderhs.m:612,633`), te subtracts `te·` the charge-weighted sum of the ion density derivatives, and ti `ti·` their sum over ions (the inertial atoms enter only through `cftiexclg` when `isupgon(1) = 1`, the gas through `cngtgx(1)` otherwise; `bbb/oderhs.m:642-656`). AIUE-89's continuity sign flip fired `ni[1]` 32, `up[1]` 28, `te[1]` 32 and `ti[1]` 32 rows on d_only. A per-block expectation (a mutation header, a coverage matrix, localization by block) includes the coupled blocks; "fires outside its block" is not by itself a defect.
-- **`ix == ixrb` is not always a plate** (T413). On a limiter geometry's closed core rows (`mhdgeo = 2`, `iy <
-  iy_lims`, `ixp1(ixrb,iy) = ixlb+1`, limiter_d's annulus) face `ixrb` is interior and the guard cells 0 and `nx+1`
+- **`ix == ixrb` is not always a plate** (T413). On a limiter geometry's closed core rows (`mhdgeo = 2`, `iy <=
+  iysptrx`, `ixp1(ixrb,iy) = ixlb+1`, limiter_d's annulus) face `ixrb` is interior and the guard cells 0 and `nx+1`
   are read by no flux. Plate code at `ixrb` asks `closed_face(ix,iy)` (`bbb/geometry.m`, a `logical` function each
   caller declares) and keeps the interior form there; new plate code must do the same. The atoms' per-column flux
   limits at `ixrb` are still the plate's on those rows (T439).
