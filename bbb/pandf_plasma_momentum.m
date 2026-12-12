@@ -1612,7 +1612,10 @@ c
 
          do iy = j1, j6
             do ix = i1, i6
-	       ctaui(ix,iy,ifld) = 2.1e13/(loglambda(ix,iy)*zi(ifld)**2) # mass fac?
+c ... ctaui is a cell value: loglambda (an x-face value) averaged over the
+c     cell's two x-faces, as eqp does (T302)
+               ctaui(ix,iy,ifld) = 2.1e13/(0.5*(loglambda(ix,iy)
+     .                     +loglambda(ixm1(ix,iy),iy))*zi(ifld)**2) # mass fac?
                tv2 = ctaui(ix,iy,ifld)/(ev*sqrt(ev))
                if (convis .eq. 0) then
                   a = max (ti(ix,iy), temin*ev)

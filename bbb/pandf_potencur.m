@@ -797,9 +797,12 @@ c-----------------------------------------------------------------------
       integer iy, ix, ix1
       real teev, nexface
 
-c ... Compute log_lambda
+c ... Compute log_lambda, an x-face value (te, ne averaged over ix and ixp1).
+c     Cell users average the faces ixm1 and ix (T302), so the loop starts one
+c     face left of i1momp: an OpenMP chunk reads loglambda(ixm1(i1momp)).
+c     loglambda, ctaui(,,1) and ctaue(,,1) are assigned, not accumulated.
       do iy = j1omp1, j6omp
-        do ix = i1momp, i6pomp
+        do ix = max(0, i1momp-1), i6pomp
           ix1 = ixp1(ix,iy)
           teev = 0.5*(te(ix,iy)+te(ix1,iy))/ev
           nexface = 0.5*(ne(ix,iy)+ne(ix1,iy))
@@ -858,8 +861,10 @@ c ... Calculate collis. factors eta1 and rtaue for the simple Braginski model
      .v2dia
       real ave, etaper
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
-      etaper(ix,iy) = 3.234e-9*loglambda(ix,iy)/(max(te(ix,iy),temin*ev)
-     .                                          /(1000.*ev))**(1.5)
+c ... etaper is a cell value: loglambda averaged over the cell's two x-faces (T302)
+      etaper(ix,iy) = 3.234e-9*0.5*(loglambda(ix,iy)
+     .                              +loglambda(ixm1(ix,iy),iy))
+     .                /(max(te(ix,iy),temin*ev)/(1000.*ev))**(1.5)
 
 
 ************************************************************************
@@ -1060,8 +1065,10 @@ c ... Compute radial vel v_grad_P eng eqn terms;cfydd+cfybf=1 or 0
      .v2dia
       real ave, etaper
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
-      etaper(ix,iy) = 3.234e-9*loglambda(ix,iy)/(max(te(ix,iy),temin*ev)
-     .                                          /(1000.*ev))**(1.5)
+c ... etaper is a cell value: loglambda averaged over the cell's two x-faces (T302)
+      etaper(ix,iy) = 3.234e-9*0.5*(loglambda(ix,iy)
+     .                              +loglambda(ixm1(ix,iy),iy))
+     .                /(max(te(ix,iy),temin*ev)/(1000.*ev))**(1.5)
 
 
 
