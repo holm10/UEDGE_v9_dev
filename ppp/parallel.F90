@@ -345,7 +345,8 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
                 ! state for this thread's next chunks (T53)
                 yl(iv) = yold
                 call pandf (xc, yc, neq, t, yl, wk)
-                call remark("***** non-zero jac_elem at irstop,icstop")
+                ! write, not remark: remark calls Python (no GIL on a worker thread: SIGSEGV, T53)
+                write(*,*) "***** non-zero jac_elem at irstop,icstop"
                 write(*,*) 'irstop = ', irstop, ', icstop = ', icstop
                 ierr = 2
                 return
