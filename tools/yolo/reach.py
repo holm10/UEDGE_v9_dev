@@ -14,7 +14,7 @@ non-local reach is written `x ring`, `x row` or `y column` (§ 6.4) and composes
 What it does:
   1. parses every REACH and STAGE line and every subroutine's dummy list and intent declarations in bbb/*.m;
   2. lint:
-     L1 every intent(in) array dummy of a routine that carries REACH lines appears as an input of one of them;
+     L1 every intent(in) real array dummy of a routine that carries REACH lines appears as an input of one of them;
      L2 a textual scan of the body: the offsets at which each declared input is indexed (ix, ixp1/ixm1 and the
         locals assigned from them; iy, iy+-k and iyp1/iym1-style locals) lie inside the declared box (reported, not
         proven);
@@ -95,7 +95,8 @@ def parse_box(spec):
 
 REACH_RE = re.compile(r"^[cC] REACH\s+(\S+)\s*<-\s*(.*)$")
 STAGE_RE = re.compile(r"^[cC] STAGE\s+(\S+)\s+OUT\s+(\S+)\s+IN\s+(\S+)")
-SUB_RE = re.compile(r"^\s*(?:recursive\s+)?subroutine\s+(\w+)\s*(?:\((.*)\))?", re.I)
+SUB_RE = re.compile(r"^\s*(?:recursive\s+)?(?:(?:real|integer|logical)\s+)?(?:subroutine|function)\s+(\w+)\s*"
+                    r"(?:\((.*)\))?", re.I)
 
 
 def parse_sources(root):
@@ -154,8 +155,8 @@ def parse_sources(root):
                     for decl in split_top(m.group(3)):
                         dn = decl.split("(")[0].strip().lower()
                         rcur["intent"][dn] = m.group(2).lower()
-                        if "(" in decl:
-                            rcur["arrays"].add(dn)
+                        if "(" in decl and m.group(1).lower() == "real":
+                            rcur["arrays"].add(dn)    # L1 asks REACH of real arrays (not index lists)
     return routines, reach, stages
 
 

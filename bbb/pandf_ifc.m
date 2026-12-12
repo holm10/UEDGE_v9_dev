@@ -166,3 +166,161 @@ c-----------------------------------------------------------------------
       return
       end subroutine pandf_stage
 
+c-----------------------------------------------------------------------
+c     Helpers of the interface layer (T481 C2; interface-layer.md § 3.3,
+c     § 3.5). Not called yet: each later step uses one only where the
+c     result stays bitwise (a shared divergence everywhere is step B8).
+c-----------------------------------------------------------------------
+      subroutine div_cell(ixs, ixe, iys, iye, fluxfacy, fx, fy, res)
+c     res -= (fx(ix)-fx(ixm1)) + fluxfacy*(fy(iy)-fy(iy-1)) on the cells
+c     of the range: the divergence of a cell's face fluxes
+c REACH res <- fx x -1:0 y 0:0 ; fy x 0:0 y -1:0
+      implicit none
+      use Dim, only: nx, ny
+      use Selec, only: ixm1
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: fluxfacy
+      real, intent(in) :: fx(0:nx+1,0:ny+1), fy(0:nx+1,0:ny+1)
+      real, intent(inout) :: res(0:nx+1,0:ny+1)
+      integer ix, iy, ix1
+      do iy = iys, iye
+         do ix = ixs, ixe
+            ix1 = ixm1(ix,iy)
+            res(ix,iy) = res(ix,iy) - ( (fx(ix,iy) - fx(ix1,iy))
+     .                       + fluxfacy*(fy(ix,iy) - fy(ix,iy-1)) )
+         enddo
+      enddo
+      return
+      end subroutine div_cell
+
+      subroutine div_ucell(ixs, ixe, iys, iye, fluxfacy, fx, fy, res)
+c     The staggered momentum cell between cells ix and ixp1(ix,iy): the
+c     x-fluxes sit at cell centres, so res -= (fx(ixp1)-fx(ix)) +
+c     fluxfacy*(fy(iy)-fy(iy-1))
+c REACH res <- fx x 0:+1 y 0:0 ; fy x 0:0 y -1:0
+      implicit none
+      use Dim, only: nx, ny
+      use Selec, only: ixp1
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: fluxfacy
+      real, intent(in) :: fx(0:nx+1,0:ny+1), fy(0:nx+1,0:ny+1)
+      real, intent(inout) :: res(0:nx+1,0:ny+1)
+      integer ix, iy, ix2
+      do iy = iys, iye
+         do ix = ixs, ixe
+            ix2 = ixp1(ix,iy)
+            res(ix,iy) = res(ix,iy) - ( (fx(ix2,iy) - fx(ix,iy))
+     .                       + fluxfacy*(fy(ix,iy) - fy(ix,iy-1)) )
+         enddo
+      enddo
+      return
+      end subroutine div_ucell
+
+      real function yint_lin(a, ix, iy, k)
+c     The y-face value of a on face (ix,iy) seen from side k (0: cell iy,
+c     1: cell iy+1), the 5-point non-orthogonal interpolation of
+c     convsr_aux2 (interpte, interpphi: Noggeo's fxm, fx0, fxp, fxmy, fxpy)
+c REACH yint_lin <- a x -1:+1 y 0:+1
+      implicit none
+      use Dim, only: nx, ny
+      use Selec, only: ixm1, ixp1
+      Use(Noggeo)         # static: fxm, fx0, fxp, fxmy, fxpy
+      integer, intent(in) :: ix, iy, k
+      real, intent(in) :: a(0:nx+1,0:ny+1)
+      yint_lin = fxm (ix,iy,k)*a(ixm1(ix,iy+k)  ,iy+k  ) +
+     .           fx0 (ix,iy,k)*a(ix             ,iy+k  ) +
+     .           fxp (ix,iy,k)*a(ixp1(ix,iy+k)  ,iy+k  ) +
+     .           fxmy(ix,iy,k)*a(ixm1(ix,iy+1-k),iy+1-k) +
+     .           fxpy(ix,iy,k)*a(ixp1(ix,iy+1-k),iy+1-k)
+      return
+      end function yint_lin
+
+      real function yint_log(a, ix, iy, k)
+c     As yint_lin on log(a), then exp (interpni, interpng)
+c REACH yint_log <- a x -1:+1 y 0:+1
+      implicit none
+      use Dim, only: nx, ny
+      use Selec, only: ixm1, ixp1
+      Use(Noggeo)         # static: fxm, fx0, fxp, fxmy, fxpy
+      integer, intent(in) :: ix, iy, k
+      real, intent(in) :: a(0:nx+1,0:ny+1)
+      yint_log = exp (
+     .           fxm (ix,iy,k)*log(a(ixm1(ix,iy+k)  ,iy+k  )) +
+     .           fx0 (ix,iy,k)*log(a(ix             ,iy+k  )) +
+     .           fxp (ix,iy,k)*log(a(ixp1(ix,iy+k)  ,iy+k  )) +
+     .           fxmy(ix,iy,k)*log(a(ixm1(ix,iy+1-k),iy+1-k)) +
+     .           fxpy(ix,iy,k)*log(a(ixp1(ix,iy+1-k),iy+1-k)) )
+      return
+      end function yint_log
+
+      subroutine sp_lists(nsp, zi, nion, iion, nneu, ineu)
+c     Species lists for the dispatch (§ 3.4): charged species (zi > 0)
+c     and inertial atoms (zi = 0), each in ascending species order
+      implicit none
+      integer, intent(in) :: nsp
+      real, intent(in) :: zi(nsp)
+      integer, intent(out) :: nion, iion(nsp), nneu, ineu(nsp)
+      integer ifld
+      nion = 0
+      nneu = 0
+      do ifld = 1, nsp
+         if (zi(ifld) .gt. 0.) then
+            nion = nion + 1
+            iion(nion) = ifld
+         else
+            nneu = nneu + 1
+            ineu(nneu) = ifld
+         endif
+      enddo
+      return
+      end subroutine sp_lists
+
+      subroutine rng_runs(ixs, ixe, iys, iye, isel, ival, nrun, irun)
+c     Range helper: the runs of contiguous ix with isel(ix,iy) = ival in
+c     each row of the range, as (iy, ix first, ix last), rows ascending.
+c     Lets a rectangular kernel run on a face or cell list built from a
+c     per-cell selector (§ 3.4) without a test in its loop
+      implicit none
+      use Dim, only: nx, ny
+      integer, intent(in) :: ixs, ixe, iys, iye
+      integer, intent(in) :: isel(0:nx+1,0:ny+1), ival
+      integer, intent(out) :: nrun, irun(3,*)
+      integer ix, iy
+      logical inrun
+      nrun = 0
+      do iy = iys, iye
+         inrun = .false.
+         do ix = ixs, ixe
+            if (isel(ix,iy) .eq. ival) then
+               if (.not. inrun) then
+                  nrun = nrun + 1
+                  irun(1,nrun) = iy
+                  irun(2,nrun) = ix
+                  inrun = .true.
+               endif
+               irun(3,nrun) = ix
+            else
+               inrun = .false.
+            endif
+         enddo
+      enddo
+      return
+      end subroutine rng_runs
+
+      subroutine rng_rect(ixs, ixe, iys, iye, nrun, irun)
+c     Range helper: the rectangle ixs:ixe x iys:iye as a run list, one
+c     run per row, rows ascending (the form rng_runs returns)
+      implicit none
+      integer, intent(in) :: ixs, ixe, iys, iye
+      integer, intent(out) :: nrun, irun(3,*)
+      integer iy
+      nrun = 0
+      if (ixe .lt. ixs) return
+      do iy = iys, iye
+         nrun = nrun + 1
+         irun(1,nrun) = iy
+         irun(2,nrun) = ixs
+         irun(3,nrun) = ixe
+      enddo
+      return
+      end subroutine rng_rect
