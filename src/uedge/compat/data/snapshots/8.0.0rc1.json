@@ -16,7 +16,7 @@
   "unreadable": 11
  },
  "entries": [],
- "exclusions_sha256": "1c3f500eb2f61f40df6222e750e86da10fdb2a56220a862c92f653e17bcb7650",
+ "exclusions_sha256": "2be7917df03b60b18f30eae70b77508d30f72ca270cc56c788790f767b16e0ee",
  "forthon_methods": ["__setstate__", "addvarattr", "allocated", "delvarattr", "deprefix", "feenableexcept", "forceassign", "gallot", "gchange", "getdict", "getfobject", "getfunctions", "getgroup", "getpyobject", "getstrides", "gettypename", "getvarattr", "getvardoc", "getvartype", "getvarunit", "gfree", "gsetdims", "isdynamic", "listvar", "name", "printtypenum", "reprefix", "setdict", "setvarattr", "totmembytes", "varlist"],
  "kind": "snapshot",
  "packages": {

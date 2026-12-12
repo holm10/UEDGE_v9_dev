@@ -44,8 +44,12 @@ cc            write(*,*) 'Just after psordisold; xc,yc=',xc,yc
       Use(Cfric)
       Use(Compla)
       Use(Dim)
+      Use(Imprad)               # isimpon
+      Use(Xpoint_indices)       # ixlb, ixrb
+      Use(Indices_domain_dcl)   # ixmnbcl, ixmxbcl
+      Use(UEpar)                # isphion, isphiofft
       integer xc, yc
-      integer ix1, ifld
+      integer ix1, ifld, k, is, jx, ixpl, iy, isbnd
 
          ix1 = ixm1(xc,yc)
          fqpom = fqp(ix1,yc)
@@ -62,6 +66,53 @@ cc            write(*,*) 'Just after psordisold; xc,yc=',xc,yc
             upio(ifld) = upi(xc,yc,ifld)
             uupo(ifld) = uup(xc,yc,ifld)
          enddo
+
+c ... The plate faces inside the calc_fqp window (xc-xlinc-1 .. xc+xrinc), on
+c ... rows yc-1 .. yc+1: calc_fqp recomputes fqp there in a local evaluation,
+c ... so calc_friction recomputes their friction (friction_plate_face; the
+c ... plate-face frice reads fqp, and fqp at the plate reads v2ce and gpey
+c ... at iy+-1). Store the unperturbed values; jacobian_reset restores them.
+c ... Same plate-face conditions as calc_fqp (pandf_potencur.m). (T291)
+         do jx = 1, nxptmx
+            do is = 1, 2
+               do k = 1, 3
+                  isplfo(k,is,jx) = 0
+               enddo
+            enddo
+         enddo
+         if ((isimpon .eq. 6 .or. isimpon .eq. 7) .and.
+     .       isphion+isphiofft .eq. 1) then     # calc_fqp's condition
+            do jx = 1, nxpt
+               do is = 1, 2
+                  if (is .eq. 1) then
+                     ixpl = ixlb(jx)
+                     isbnd = ixmnbcl
+                  else
+                     ixpl = ixrb(jx)
+                     isbnd = ixmxbcl
+                  endif
+                  if (isbnd.eq.1 .and. ixpl.ge.xc-xlinc-1 .and.
+     .                                 ixpl.le.xc+xrinc) then
+                     do k = 1, 3
+                        iy = yc - 2 + k
+                        if (iy .ge. 0 .and. iy .le. ny+1) then
+                           isplfo(k,is,jx) = 1
+                           ixplfo(k,is,jx) = ixpl
+                           iyplfo(k,is,jx) = iy
+                           fqpplfo(k,is,jx) = fqp(ixpl,iy)
+                           friceplfo(k,is,jx) = frice(ixpl,iy)
+                           upeplfo(k,is,jx) = upe(ixpl,iy)
+                           do ifld = 1, nfsp
+                              friciplfo(k,is,jx,ifld) = frici(ixpl,iy,ifld)
+                              upiplfo(k,is,jx,ifld) = upi(ixpl,iy,ifld)
+                              uupplfo(k,is,jx,ifld) = uup(ixpl,iy,ifld)
+                           enddo
+                        endif
+                     enddo
+                  endif
+               enddo
+            enddo
+         endif
 
 
       END SUBROUTINE jacobian_store_momentum
@@ -81,7 +132,7 @@ cc            write(*,*) 'Just after psordisold; xc,yc=',xc,yc
       Use(Lsode)
       Use(Comtra)
       Use(PNC_params)
-      integer ix1, ifld, igsp, xc, yc
+      integer ix1, ifld, igsp, xc, yc, k, is, jx, ixpl, iy
 c...  Finally, reset some source terms if this is a Jacobian evaluation
             ix1 = ixm1(xc,yc)
             if(isimpon.gt.0) pwrzec(xc,yc) = pradold
@@ -109,6 +160,26 @@ c ...       TODO: Make psordisold ifld-dependent?
                uup(xc,yc,ifld) = uupo(ifld)
                nucxi(xc,yc,ifld) = nucxiold(ifld)
                nueli(xc,yc,ifld) = nueliold(ifld)
+            enddo
+c ...       The plate faces stored by jacobian_store_momentum (T291)
+            do jx = 1, nxptmx
+               do is = 1, 2
+                  do k = 1, 3
+                     if (isplfo(k,is,jx) .eq. 1) then
+                        ixpl = ixplfo(k,is,jx)
+                        iy = iyplfo(k,is,jx)
+                        fqp(ixpl,iy) = fqpplfo(k,is,jx)
+                        frice(ixpl,iy) = friceplfo(k,is,jx)
+                        upe(ixpl,iy) = upeplfo(k,is,jx)
+                        do ifld = 1, nfsp
+                           frici(ixpl,iy,ifld) = friciplfo(k,is,jx,ifld)
+                           upi(ixpl,iy,ifld) = upiplfo(k,is,jx,ifld)
+                           uup(ixpl,iy,ifld) = uupplfo(k,is,jx,ifld)
+                        enddo
+                        isplfo(k,is,jx) = 0
+                     endif
+                  enddo
+               enddo
             enddo
             do igsp = 1, ngsp
                nucx(xc,yc,igsp) = nucxold(igsp)

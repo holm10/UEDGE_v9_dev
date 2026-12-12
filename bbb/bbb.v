@@ -458,8 +458,9 @@ iphibcc 	integer /3/	+input #core BC at iy=1 when isnewpot=1;iy=0
                                 #=1, d^2(ey)/dy^2=0
                                 #=2, te=constant & ey(ixmp,0)=eycore
                                 #=3, phi=constant & ey(ixmp,0)=eycore
-                                #>3 or < 1 now unavailable, previously
-				#dphi(ix,1)=dphi_iy1,isutcore ctrls ix=ixmp
+                                #>3 or <1 refused: the >3 branch set
+				#dphi(ix,1)=dphi_iy1 (isutcore at ix=ixmp), but
+				#those core rows do not depend on phi (T120, T332)
 iphibcwi        integer /0/   +input #=0, d(ey)/dy=0
 				#=1, phi(ix,0) = phintewi*te(ix,0)/ev
 				#=3, d(phi)/dy/phi = 1/lyphi(1)
@@ -733,7 +734,7 @@ epsbs     real [ ]     /1.e-5/  +input #small fac added (substracted) from Rbs (
 isguardc  integer      /1/      +input #using guard cells? (=1 yes, =0 no)
 rlimiter  real [m]     /1.e20/  +input #position of limiter at ix=0 (isfixlb=2) or ix=nx+1 (isfixrb=2)
 islimsor  integer      /0/      +input #=1 extends sources into limiter region
-isutcore  integer      /0/      +input #Used for ix=ixcore phi BC ONLY IF iphibcc > 3
+isutcore  integer      /0/      +input #ix=ixmp core phi BC, read only if iphibcc>3 (refused; T120)
 				#=0, tor mom=lzcore on core;
                 #=1, d<uz>/dy=0;
 				#>1, d^2(Ey)/dy^2=0 at outer midplane
@@ -3045,6 +3046,15 @@ uupom(100) _real    /100*0/  +threadprivate # Temp storage for
 fricio(100) _real    /100*0/  +threadprivate # Temp storage for
 upio(100) _real    /100*0/  +threadprivate # Temp storage for
 uupo(100) _real    /100*0/  +threadprivate # Temp storage for
+isplfo(3,2,nxptmx) _integer +threadprivate # =1: plate face (row yc-2+k, left/right, region jx) stored (T291)
+ixplfo(3,2,nxptmx) _integer +threadprivate # ix of that stored plate face (T291)
+iyplfo(3,2,nxptmx) _integer +threadprivate # iy of that stored plate face (T291)
+fqpplfo(3,2,nxptmx) _real [Amp] +threadprivate # unperturbed fqp at the stored plate faces (T291)
+friceplfo(3,2,nxptmx) _real [J/m**4] +threadprivate # unperturbed frice at the stored plate faces (T291)
+upeplfo(3,2,nxptmx) _real [m/s] +threadprivate # unperturbed upe at the stored plate faces (T291)
+friciplfo(3,2,nxptmx,100) _real [J/m**4] +threadprivate # unperturbed frici there, per ion species (T291)
+upiplfo(3,2,nxptmx,100) _real [m/s] +threadprivate # unperturbed upi there, per ion species (T291)
+uupplfo(3,2,nxptmx,100) _real [m/s] +threadprivate # unperturbed uup there, per ion species (T291)
 psorold(1:nisp)		_real	[part/s]   +threadprivate # unpert. ioniz. sources
 psorxrold(1:nisp)	_real	[part/s]   +threadprivate # unpert. recom. & cx sources
 msorold(1:nisp)		_real	[kg-m/s**2]   +threadprivate # unpert. ioniz. mom. sources
