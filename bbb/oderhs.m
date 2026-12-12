@@ -104,15 +104,13 @@ c..   note: dim(a,b) = max((a-b),0)
 *  compute the parallel transport.
 *  ---------------------------------------------------------------------
 
-*  -- simulate a CASE statement --
-      goto (1, 10, 20, 30, 40, 50, 60, 70), abs(methx) + 1
-*  -- if code drops through this goto, improper value of methx
-        call xerrab('*** methx has improper value in fd2tra ***')
+*  -- one case per /meth/ (T481 C3: was a computed goto) --
+      select case (abs(methx))
 
 *  --------------------------------------------------------------------
 *  -- /meth/ = 0 --
 *  Assume flo = 0 and use central differencing.
-    1 continue
+      case (0)
       do 3 iy = j4, j8
          do 2 ix = i1, i5
             ix1 = ixp1(ix,iy)
@@ -121,12 +119,11 @@ c..   note: dim(a,b) = max((a-b),0)
      .                          (phi(ix1,iy)-phi(ix,iy))
     2    continue
     3 continue
-      goto 100
 
 *  ---------------------------------------------------------------------
 *  -- /meth/ = 1 --
 *  Assume dif = 0 and use upwind differencing.
-   10 continue
+      case (1)
       do 14 iy = j4, j8
          do 12 ix = i1, i5
             ix1 = ixp1(ix,iy)
@@ -135,12 +132,11 @@ c..   note: dim(a,b) = max((a-b),0)
      .                                phi(ix,iy),phi(ix1,iy))
    12    continue
    14 continue
-      goto 100
 
 *  ---------------------------------------------------------------------
 *  -- /meth/ = 2 --
 *  Regular central differencing.
-   20 continue
+      case (2)
       do 23 iy = j4, j8
          do 22 ix = i1, i5
             ix1 = ixp1(ix,iy)
@@ -150,12 +146,11 @@ c..   note: dim(a,b) = max((a-b),0)
      .                       difx(ix2,iy)*(phi(ix1,iy)-phi(ix,iy))
    22    continue
    23 continue
-      goto 100
 
 *  ------------------------------------------------------------------
 *  -- /meth/ = 3 --
 *  Regular upwind differencing.
-   30 continue
+      case (3)
       do 33 iy = j4, j8
          do 32 ix = i1, i5
             ix1 = ixp1(ix,iy)
@@ -171,12 +166,11 @@ c..   note: dim(a,b) = max((a-b),0)
             endif
    32    continue
    33 continue
-      goto 100
 
 *  ------------------------------------------------------------------
 *  -- /meth/ = 4 --
 *  Simple hybrid scheme
-   40 continue
+      case (4)
       do 43 iy = j4, j8
          do 42 ix = i1, i5
             ix1 = ixp1(ix,iy)
@@ -187,12 +181,11 @@ c..   note: dim(a,b) = max((a-b),0)
      .                         tpv * (phi(ix1,iy)-phi(ix,iy))
    42    continue
    43 continue
-      goto 100
 
 *  ------------------------------------------------------------------
 *  -- /meth/ = 5 --
 *  Fifth power scheme.
-   50 continue
+      case (5)
       do 53 iy = j4, j8
          do 52 ix = i1, i5
             ix1 = ixp1(ix,iy)
@@ -204,12 +197,11 @@ c..   note: dim(a,b) = max((a-b),0)
      .                         tpv * (phi(ix1,iy)-phi(ix,iy))
    52    continue
    53 continue
-      goto 100
 
 *  ------------------------------------------------------------------
 *  -- /meth/ = 6 --
 *  Regular upwind differencing. Can be used for methg=66 in nonorthogonal diff.
-   60 continue
+      case (6)
       do 63 iy = j4, j8
          do 62 ix = i1, i5
             ix1 = ixp1(ix,iy)
@@ -219,12 +211,11 @@ c..   note: dim(a,b) = max((a-b),0)
      .                       difx(ix2,iy)*(phi(ix1,iy)-phi(ix,iy))
    62    continue
    63 continue
-      goto 100
 
 *  ------------------------------------------------------------------
 *  -- /meth/ = 7 --
 *  Regular upwind differencing. Can be used for methg=77 in nonorthogonal diff.
-   70 continue
+      case (7)
       do 73 iy = j4, j8
          do 72 ix = i1, i5
             ix1 = ixp1(ix,iy)
@@ -234,10 +225,12 @@ c..   note: dim(a,b) = max((a-b),0)
      .                       difx(ix2,iy)*(phi(ix1,iy)-phi(ix,iy))
    72    continue
    73 continue
-      goto 100
+
+      case default
+        call xerrab('*** methx has improper value in fd2tra ***')
+      end select
 
 *=======================================================================
-  100 continue
       if (isnonog .eq. 1) goto 200
 *=======================================================================
 
@@ -245,15 +238,13 @@ c..   note: dim(a,b) = max((a-b),0)
 *  Compute the radial transport for orthogonal grid (isnonog=0)
 *  ------------------------------------------------------------------
 
-*  -- simulate a CASE statement --
-      goto (101, 110, 120, 130, 140, 150), abs(methy) + 1
-*  -- if code drops through this goto, improper value of methy
-        call xerrab('*** methy has improper value in fd2tra ***')
+*  -- one case per /meth/ (T481 C3: was a computed goto) --
+      select case (abs(methy))
 
 *  ------------------------------------------------------------------
 *  -- /meth/ = 0 --
 *  Assume flo = 0 and use central differencing.
-  101 continue
+      case (0)
       do 103 iy = j1, j5-posy
          do 102 ix = i4, i8
             tray(ix,iy+posy) = -dify(ix,iy+posy)*
@@ -265,7 +256,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ---------------------------------------------------------------------
 *  -- /meth/ = 1 --
 *  Assume dif = 0 and use upwind differencing.
-  110 continue
+      case (1)
       do 114 iy = j1, j5-posy
          do 112 ix = i4, i8
             tray(ix,iy+posy) = upwind(floy(ix,iy+posy),
@@ -277,7 +268,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ---------------------------------------------------------------------
 *  -- /meth/ = 2 --
 *  Regular central differencing.
-  120 continue
+      case (2)
       do 123 iy = j1, j5-posy
          do 122 ix = i4, i8
             tray(ix,iy+posy) = floy(ix,iy+posy) *
@@ -290,7 +281,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ------------------------------------------------------------------
 *  -- /meth/ = 3 --
 *  Regular upwind differencing.
-  130 continue
+      case (3)
       do 133 iy = j1, j5-posy
          do 132 ix = i4, i8
             if (cfupwsm .gt. 0.) then
@@ -310,7 +301,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ------------------------------------------------------------------
 *  -- /meth/ = 4 --
 *  Simple hybrid scheme.
-  140 continue
+      case (4)
       do 143 iy = j1, j5-posy
          do 142 ix = i4, i8
             tpv = dim(dify(ix,iy+posy), abs(floy(ix,iy+posy))/2.)
@@ -324,7 +315,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ------------------------------------------------------------------
 *  -- /meth/ = 5 --
 *  Fifth power scheme.
-  150 continue
+      case (5)
       do 153 iy = j1, j5-posy
          do 152 ix = i4, i8
             tpv = dify(ix,iy+posy) * (1 - abs(floy(ix,iy+posy))/
@@ -335,6 +326,9 @@ c..   note: dim(a,b) = max((a-b),0)
   152    continue
   153 continue
       return
+      case default
+        call xerrab('*** methy has improper value in fd2tra ***')
+      end select
 
 *====================================================================
   200 continue
@@ -343,15 +337,13 @@ c..   note: dim(a,b) = max((a-b),0)
 *  Compute the radial transport for nonorthogonal grid; isnonog=1
 *  ------------------------------------------------------------------
 
-*  -- simulate a CASE statement --
-      goto (201, 210, 220, 230, 240, 250, 260, 270, 280), abs(methy) + 1
-*  -- if code drops through this goto, improper value of methy
-        call xerrab('** methy(isnonog=1) has improper value in fd2tra **')
+*  -- one case per /meth/ (T481 C3: was a computed goto) --
+      select case (abs(methy))
 
 *  ------------------------------------------------------------------
 *  -- /meth/ = 0 --
 *  Assume flo = 0 and use central differencing.
-  201 continue
+      case (0)
       do 203 iy = j1, j5-posy
          do 202 ix = i4, i8
             py0 = fxm (ix,iy,0)*phi(ixm1(ix,iy)  ,iy  ) + 
@@ -372,7 +364,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ---------------------------------------------------------------------
 *  -- /meth/ = 1 --
 *  Assume dif = 0 and use upwind differencing.
-  210 continue
+      case (1)
       do 214 iy = j1, j5-posy
          do 212 ix = i4, i8
             py0 = fxm (ix,iy,0)*phi(ixm1(ix,iy)  ,iy  ) + 
@@ -393,7 +385,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ---------------------------------------------------------------------
 *  -- /meth/ = 2 --
 *  Regular central differencing. 
-  220 continue
+      case (2)
       do 223 iy = j1, j5-posy
          do 222 ix = i4, i8
             py0 = fxm (ix,iy,0)*phi(ixm1(ix,iy)  ,iy  ) + 
@@ -415,7 +407,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ------------------------------------------------------------------
 *  -- /meth/ = 3 --
 *  Regular upwind differencing.
-  230 continue
+      case (3)
       do 233 iy = j1, j5-posy
          do 232 ix = i4, i8
             py0 = fxm (ix,iy,0)*phi(ixm1(ix,iy)  ,iy  ) + 
@@ -443,7 +435,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ------------------------------------------------------------------
 *  -- /meth/ = 4 --
 *  Simple hybrid scheme.
-  240 continue
+      case (4)
       do 243 iy = j1, j5-posy
          do 242 ix = i4, i8
             py0 = fxm (ix,iy,0)*phi(ixm1(ix,iy)  ,iy  ) + 
@@ -466,7 +458,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ------------------------------------------------------------------
 *  -- /meth/ = 5 --
 *  Fifth power scheme.
-  250 continue
+      case (5)
       do 253 iy = j1, j5-posy
          do 252 ix = i4, i8
             py0 = fxm (ix,iy,0)*phi(ixm1(ix,iy)  ,iy  ) + 
@@ -490,7 +482,7 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ------------------------------------------------------------------
 *  -- /meth/ = 6 --
 *  Regular upwind differencing with log(phi) interpolation
-  260 continue
+      case (6)
       do 263 iy = j1, j5-posy
          do 262 ix = i4, i8
             py0 = exp( fxm (ix,iy,0)*log(phi(ixm1(ix,iy)  ,iy  )) + 
@@ -512,7 +504,10 @@ c..   note: dim(a,b) = max((a-b),0)
 *  ------------------------------------------------------------------
 *  -- /meth/ = 7 --
 *  Regular upwind differencing with inverse (1/phi) interpolation
-  270 continue
+      case (7, 8)
+c ... /meth/ = 7 runs its loop and then falls through into /meth/ = 8, whose
+c ... loop overwrites tray on the same faces (kept as the goto had it)
+      if (abs(methy) .eq. 7) then
       do 273 iy = j1, j5-posy
          do 272 ix = i4, i8
             py0 = 1/( fxm (ix,iy,0)/phi(ixm1(ix,iy)  ,iy  ) + 
@@ -529,12 +524,12 @@ c..   note: dim(a,b) = max((a-b),0)
      .                                 dify(ix,iy+posy)*(py1-py0)
   272    continue
   273 continue
+      endif
 
 *  ------------------------------------------------------------------
 *  -- /meth/ = 8 --
 *  Regular upwind differencing, on an approximate staggered stencil
 *  (for velocities)
-  280 continue
       do 283 iy = j1, j5-posy
          do 282 ix = i4, i8
             ix1=ixp1(ix,iy)
@@ -554,7 +549,12 @@ c..   note: dim(a,b) = max((a-b),0)
      .                                 dify(ix,iy+posy)*(py1-py0)
   282    continue
   283 continue
+c ... Only this path accumulates TotTimefd2tra (as before)
       if (TimingPandfOn.gt.0) TotTimefd2tra=TotTimefd2tra+tock(Timefd2tra)
+      return
+      case default
+        call xerrab('** methy(isnonog=1) has improper value in fd2tra **')
+      end select
       return
       end
 c**  End of subroutine fd2tra ******************

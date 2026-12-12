@@ -1097,6 +1097,12 @@ c                   if (ix .eq. 1 .and. iy .eq. 1) write(*,*) 'sng_ue', ifld, jf
 
 
       SUBROUTINE calc_plasma_transport
+c     Stage 22 (T481 C3): the ion particle fluxes fnix and fniy, by the
+c     kernels below in today's order: per species the x transport
+c     (methnx), the x limiter, the atoms' fnix from fngx, the face zeroing;
+c     the y transport (methny) and limiter, or the inertial atoms' fniy
+c     from fngy; fniy(,ny+1) = 0; then the 4th-order radial flux.
+c STAGE 22 OUT fnix,fnixcb,fniy,fniycb,fniy4ord,uu,vytan IN ni,uu,v2cb,niy0,niy1,vy,vycb,fngx,fngy
       IMPLICIT NONE
       Use(Dim)
       Use(UEpar)
@@ -1111,240 +1117,607 @@ c                   if (ix .eq. 1 .and. iy .eq. 1) write(*,*) 'sng_ue', ifld, jf
       Use(Xpoint_indices)
       Use(Comtra)
       Use(Bcond)
-      integer ifld, methnx, methny, iy, ix, ix2, iym1, iyp1, iyp2
-      real dndym1, dndy0, dndyp1, d2ndy20, d2ndy2p1, d3ndy3, 
-     .  fniycboave(1:nx), sycore, corecells, t0, t1, t2
-   
-*****************************************************************
-*****************************************************************
-*  Here starts the old routine PARBAL
-*****************************************************************
+      integer ifld, methnx, methny, ix, iy, nrect, ngf, nreg, nbz, nsym
+      integer irect(3,(nx+2)*(ny+2)), ireg(3,(nx+2)*(ny+2)),
+     .        igf(3,(nx+2)*(ny+2)), isg(0:nx+1,0:ny+1),
+     .        ibz(2,5*(ny+2)), isym(2,3*(ny+2))
+
+c ... Method digits, once per call (§ 3.4)
+      methnx = mod(methn, 10)
+      methny = methn/10
+
+c ... The x faces of the range, one run per row
+      call rng_rect(i1momp, i5pomp, j4omp, j8omp, nrect, irect)
+
+c ... Faces zeroed after the x fluxes, per row of the range, in today's
+c ... order: the symmetry plane nxc-1:nxc+1 (fnix, uu, vytan), the limiter
+c ... face ix_lim above iy_lims, the face ixrb(1)+1 of a disconnected
+c ... double null (fnix only)
+      nbz = 0
+      nsym = 0
+      do iy = j4omp, j8omp
+         if ((isudsym==1.or.geometry.eq.'dnXtarget') .and. nxc > 1) then
+            do ix = nxc-1, nxc+1
+               nsym = nsym + 1
+               isym(1,nsym) = ix
+               isym(2,nsym) = iy
+               nbz = nbz + 1
+               ibz(1,nbz) = ix
+               ibz(2,nbz) = iy
+            enddo
+         endif
+         if (islimon.ne.0 .and. iy.ge.iy_lims) then
+            nbz = nbz + 1
+            ibz(1,nbz) = ix_lim
+            ibz(2,nbz) = iy
+         endif
+         if (nxpt==2 .and. ixmxbcl==1) then
+            nbz = nbz + 1
+            ibz(1,nbz) = ixrb(1)+1
+            ibz(2,nbz) = iy
+         endif
+      enddo
+
       do ifld = 1, nfsp
-*  ---------------------------------------------------------------------
-*     compute flux, residual
-*     The residual is: res := snic + sniv * ni - outflow(ni).
-*  ---------------------------------------------------------------------
+c ...    x faces: the inertial atoms take fngx(,,1) on the faces with
+c ...    1-rrv > 1e-4 when ineudif .ne. 0; the regular kernels run on the
+c ...    other faces (the complement list: they write fnixcb too)
+         if (zi(ifld).eq.0. .and. ineudif.ne.0) then
+            do iy = j4omp, j8omp
+               do ix = i1momp, i5pomp
+                  isg(ix,iy) = 0
+                  if (1.-rrv(ix,iy) > 1.e-4) isg(ix,iy) = 1
+               enddo
+            enddo
+            call rng_runs(i1momp, i5pomp, j4omp, j8omp, isg, 0,
+     .                    nreg, ireg)
+            call rng_runs(i1momp, i5pomp, j4omp, j8omp, isg, 1,
+     .                    ngf, igf)
+            call ni_fx_kern(nreg, ireg, ifld, methnx)
+            if (ngf .gt. 0) call ni_fx_from_gas(ngf, igf, ifld,
+     .                                           fngx, fnix)
+         else
+            call ni_fx_kern(nrect, irect, ifld, methnx)
+         endif
+         call bc_fx_zero(nbz, ibz, ifld, fnix)
+         call bc_fx_zero(nsym, isym, ifld, uu)
+         call bc_fx_zero(nsym, isym, ifld, vytan)
 
-*  -- compute fnix --
+c ...    y faces: inertial atoms follow the gas index (fngy(,,ifld-1))
+         if (zi(ifld).eq.0.) then
+            call ni_fy_from_gas(i4omp, i8pomp, j1omp1, j5omp, ifld,
+     .                          fngy, fniy)
+         else
+            select case (methny)
+            case (2)
+               call ni_fy_central(i4omp, i8pomp, j1omp1, j5omp, ifld,
+     .                    cnfy, niy0, niy1, vy, vycb, fniy, fniycb)
+            case (3)
+               call ni_fy_upwind(i4omp, i8pomp, j1omp1, j5omp, ifld,
+     .                    cnfy, niy0, niy1, vy, vycb, fniy, fniycb)
+            case default
+               call ni_fy_tra(i4omp, i8pomp, j1omp1, j5omp, ifld,
+     .                    methny, cnfy, niy0, niy1, vy, vycb, fniy,
+     .                    fniycb)
+            end select
+            call ni_fy_lim(i4omp, i8pomp, j1omp1, j5omp, ifld,
+     .                     nlimiy(ifld), ni, vy, fniy)
+         endif
 
-         methnx = mod(methn, 10)
-         methny = methn/10
-         do iy = j4omp, j8omp
-            do ix = i1momp, i5pomp
-              if ( zi(ifld).eq.0. .and. ineudif.ne.0 .and.
-     .                                   1.-rrv(ix,iy) > 1.e-4 ) then
-                 fnix(ix,iy,ifld) = fngx(ix,iy,1)
-              else
-               ix2 = ixp1(ix,iy)
-
-               if (methnx .eq. 2) then   # central differencing
-                  t2 = ( ni(ix, iy,ifld) + ni(ix2,iy,ifld) ) / 2
-
-               elseif (methnx .eq. 3) then   # upwind differencing
-
-                  if( uu(ix,iy,ifld) .ge. 0.) then
-                     t2 = ni(ix,iy,ifld)
-                  else
-                     t2 = ni(ix2,iy,ifld)
-                  endif
-
-               elseif (methnx .eq. 6) then   # log central differencing
-                  t2 = exp(0.5*
-     .                ( log(ni(ix,iy,ifld)) + log(ni(ix2,iy,ifld)) ))
-
-               else   # interp. ave or harmonic ave depending on wind*grad
-
-                  t0 = ( ni(ix, iy,ifld)*gx(ix, iy) +
-     .                   ni(ix2,iy,ifld)*gx(ix2,iy) ) / 
-     .                                      ( gx(ix,iy)+gx(ix2,iy) )
-                  t1 = ( gx(ix,iy)+gx(ix2,iy) ) * ni(ix,iy,ifld) *
-     .                   ni(ix2,iy,ifld) / ( cutlo + ni(ix,iy,ifld)*
-     .                   gx(ix2,iy) + ni(ix2,iy,ifld)*gx(ix,iy) )
-                  if( uu(ix,iy,ifld)*(ni(ix,iy,ifld)-ni(ix2,iy,ifld)) 
-     .                                                     .ge. 0.) then
-                     t2 = t0
-                  else
-                     t2 = t1
-                  endif
-
-               endif
-
-               fnix(ix,iy,ifld) = cnfx*uu(ix,iy,ifld) * sx(ix,iy) * t2
-               fnixcb(ix,iy,ifld)=cnfx*sx(ix,iy) * t2 * 0.5*
-     .                 (rbfbt(ix,iy) + rbfbt(ix2,iy))*v2cb(ix,iy,ifld)
-                  fnix(ix,iy,ifld) = fnix(ix,iy,ifld)/sqrt( 1 +
-     .              (nlimix(ifld)*ni(ix ,iy,ifld)/ni(ix2,iy,ifld))**2 +
-     .              (nlimix(ifld)*ni(ix2,iy,ifld)/ni(ix ,iy,ifld))**2 )
-              endif
-            end do
-           if ((isudsym==1.or.geometry.eq.'dnXtarget') .and. nxc > 1) then
-              fnix(nxc-1,iy,ifld)=0.
-              fnix(nxc,  iy,ifld)=0.
-              fnix(nxc+1,iy,ifld)=0.
-              uu(nxc-1,iy,ifld) = 0.
-              uu(nxc  ,iy,ifld) = 0.
-              uu(nxc+1,iy,ifld) = 0.
-              vytan(nxc-1,iy,ifld) = 0.
-              vytan(nxc  ,iy,ifld) = 0.
-              vytan(nxc+1,iy,ifld) = 0.
- 
-           endif
-           if (islimon.ne.0 .and. iy.ge.iy_lims) fnix(ix_lim,iy,ifld)=0.
-           if (nxpt==2 .and. ixmxbcl==1) fnix(ixrb(1)+1,iy,ifld)=0.
-        end do
-
-*  -- compute fniy  --
-
-         do iy = j1omp1, j5omp
-            do ix = i4omp, i8pomp
-               if (zi(ifld).eq.0.) then #inertial gas must follow ion index
-                  fniy(ix,iy,ifld) = fngy(ix,iy,ifld-1)
-               else
-                  if (methny .eq. 2) then   # central differencing
-                     t2 = ( niy0(ix,iy,ifld) + niy1(ix,iy,ifld) ) / 2
-
-                  elseif (methny .eq. 3) then   # upwind differencing
-
-                     if( vy(ix,iy,ifld) .ge. 0.) then
-                        t2 = niy0(ix,iy,ifld)
-                     else
-                        t2 = niy1(ix,iy,ifld)
-                     endif
-
-                  elseif (methny .eq. 6) then   # log central differencing
-                     t2 = exp( 0.5*
-     .                   (log(niy0(ix,iy,ifld))+log(niy1(ix,iy,ifld))) )
-
-                  else    # interp. ave or harmonic ave depending on wind*grad
-
-                     t0 = ( niy0(ix,iy,ifld)*gy(ix,iy  ) +
-     .                    niy1(ix,iy,ifld)*gy(ix,iy+1) ) / 
-     .                    ( gy(ix,iy)+gy(ix,iy+1) )
-                     t1 = ( gy(ix,iy)+gy(ix,iy+1) ) * niy0(ix,iy,ifld)*
-     .                    niy1(ix,iy,ifld) / ( cutlo + niy0(ix,iy,ifld)*
-     .                    gy(ix,iy+1) + niy1(ix,iy,ifld)*gy(ix,iy) )
-                     if( (niy0(ix,iy,ifld)-niy1(ix,iy,ifld))*
-     .                    vy(ix,iy,ifld) .ge. 0.) then
-                        t2 = t0
-                     else
-                        t2 = t1
-                     endif
-                  
-                  endif
-               
-                  fniy(ix,iy,ifld) = cnfy*vy(ix,iy,ifld)*sy(ix,iy)*t2
-                  fniycb(ix,iy,ifld) = cnfy*vycb(ix,iy,ifld)*sy(ix,iy)*t2
-                  if (vy(ix,iy,ifld)*(ni(ix,iy,ifld)-ni(ix,iy+1,ifld))
-     .                                                      .lt. 0.) then
-                     fniy(ix,iy,ifld) = fniy(ix,iy,ifld)/( 1 +
-     .                               (nlimiy(ifld)/ni(ix,iy+1,ifld))**2 +
-     .                               (nlimiy(ifld)/ni(ix,iy  ,ifld))**2 )
-                  endif
-c...  Note: nonorthogonality comes in through calc. of vy
-               endif
-            end do
-        end do
-
-c ... cosmetic setting of fniy - not used         
+c ... cosmetic setting of fniy - not used
          do ix = i4omp, i8omp
             fniy(ix,ny+1,ifld) = 0.0e0
          enddo
-
-        end do
-
-c ... Add rad flux of 4th order diff operator; damp grid-scale oscillations
-      do ifld = 1, nfsp
-        if (abs(dif4order(ifld)) > 1.e-50) then
-          do iy = j2p, j5m   #limits to range iy=1:ny-1 for fniy4ord
-            iym1 = max(iy-1,0)
-            iyp1 = min(iy+1,ny+1)
-            iyp2 = min(iy+2,ny+1)
-            do ix = i4omp, i8omp
-              dndym1 = (ni(ix,iy,ifld)-ni(ix,iym1,ifld))*gyf(ix,iym1)
-              dndy0 = (ni(ix,iyp1,ifld)-ni(ix,iy,ifld))*gyf(ix,iy)
-              dndyp1 = (ni(ix,iyp2,ifld)-ni(ix,iyp1,ifld))*gyf(ix,iyp1)
-              d2ndy20 = (dndy0 - dndym1)*gy(ix,iy)
-              d2ndy2p1 = (dndyp1 - dndy0)*gy(ix,iyp1)
-              d3ndy3 = (d2ndy2p1 - d2ndy20)*gyf(ix,iy)
-              fniy4ord(ix,iy,ifld) = dif4order(ifld)*d3ndy3*sy(ix,iy)/
-     .                                                  gyf(ix,iy)**2
-              fniy(ix,iy,ifld) = fniy(ix,iy,ifld) + fniy4ord(ix,iy,ifld)
-            enddo
-          enddo
-        endif
       enddo
 
- 
+c ... Add rad flux of 4th order diff operator; damp grid-scale oscillations
+c ... (rows j2p:j5m limit fniy4ord to iy = 1:ny-1)
+      do ifld = 1, nfsp
+        if (abs(dif4order(ifld)) > 1.e-50) call ni_fy_4ord(i4omp,
+     .        i8omp, j2p, j5m, ifld, dif4order(ifld), ni, fniy4ord,
+     .        fniy)
+      enddo
+
       END SUBROUTINE calc_plasma_transport
 
 
+      SUBROUTINE ni_fx_kern(nrun, irun, ifld, methnx)
+c     The x transport of species ifld on a run list, by method (central,
+c     upwind, the rest), then the x limiter on the same faces. Reads and
+c     writes the pandf arrays through ni_fx_* arguments only.
+      IMPLICIT NONE
+      Use(Dim)
+      Use(Compla)
+      Use(Comflo)
+      Use(UEpar)
+      Use(Coefeq)
+      integer nrun, irun(3,*), ifld, methnx
+      select case (methnx)
+      case (2)
+         call ni_fx_central(nrun, irun, ifld, cnfx, ni, uu, v2cb,
+     .                      fnix, fnixcb)
+      case (3)
+         call ni_fx_upwind(nrun, irun, ifld, cnfx, ni, uu, v2cb,
+     .                     fnix, fnixcb)
+      case default
+         call ni_fx_tra(nrun, irun, ifld, methnx, cnfx, ni, uu, v2cb,
+     .                  fnix, fnixcb)
+      end select
+c ... The limiter on every regular face, nlimix = 0 included (fnix/1 is
+c ... exact; skipping it would change only a 0/0 face)
+      call ni_fx_lim(nrun, irun, ifld, nlimix(ifld), ni, fnix)
+      return
+      END SUBROUTINE ni_fx_kern
+
+
+      SUBROUTINE ni_fx_central(nrun, irun, ifld, cnfx, ni, uu, v2cb,
+     .                         fnix, fnixcb)
+c     fnix, fnixcb with the face density (ni(ix)+ni(ixp1))/2 (methnx = 2)
+c REACH fnix <- ni x 0:+1 y 0:0 ; uu x 0:0 y 0:0
+c REACH fnixcb <- ni x 0:+1 y 0:0 ; v2cb x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Selec, only: ixp1
+      Use(Comgeo)         # static: sx
+      Use(Bfield)         # static: rbfbt
+      integer, intent(in) :: nrun, irun(3,*), ifld
+      real, intent(in) :: cnfx
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: uu(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: v2cb(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fnix(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fnixcb(0:nx+1,0:ny+1,1:nisp)
+      integer ir, ix, iy, ix2
+      real t2
+      do ir = 1, nrun
+         iy = irun(1,ir)
+         do ix = irun(2,ir), irun(3,ir)
+            ix2 = ixp1(ix,iy)
+            t2 = ( ni(ix, iy,ifld) + ni(ix2,iy,ifld) ) / 2
+            fnix(ix,iy,ifld) = cnfx*uu(ix,iy,ifld) * sx(ix,iy) * t2
+            fnixcb(ix,iy,ifld)=cnfx*sx(ix,iy) * t2 * 0.5*
+     .              (rbfbt(ix,iy) + rbfbt(ix2,iy))*v2cb(ix,iy,ifld)
+         enddo
+      enddo
+      return
+      END SUBROUTINE ni_fx_central
+
+
+      SUBROUTINE ni_fx_upwind(nrun, irun, ifld, cnfx, ni, uu, v2cb,
+     .                        fnix, fnixcb)
+c     fnix, fnixcb with the upwind face density on the sign of uu
+c     (methnx = 3)
+c REACH fnix <- ni x 0:+1 y 0:0 ; uu x 0:0 y 0:0
+c REACH fnixcb <- ni x 0:+1 y 0:0 ; uu x 0:0 y 0:0 ; v2cb x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Selec, only: ixp1
+      Use(Comgeo)         # static: sx
+      Use(Bfield)         # static: rbfbt
+      integer, intent(in) :: nrun, irun(3,*), ifld
+      real, intent(in) :: cnfx
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: uu(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: v2cb(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fnix(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fnixcb(0:nx+1,0:ny+1,1:nisp)
+      integer ir, ix, iy, ix2
+      real t2
+      do ir = 1, nrun
+         iy = irun(1,ir)
+         do ix = irun(2,ir), irun(3,ir)
+            ix2 = ixp1(ix,iy)
+            if( uu(ix,iy,ifld) .ge. 0.) then
+               t2 = ni(ix,iy,ifld)
+            else
+               t2 = ni(ix2,iy,ifld)
+            endif
+            fnix(ix,iy,ifld) = cnfx*uu(ix,iy,ifld) * sx(ix,iy) * t2
+            fnixcb(ix,iy,ifld)=cnfx*sx(ix,iy) * t2 * 0.5*
+     .              (rbfbt(ix,iy) + rbfbt(ix2,iy))*v2cb(ix,iy,ifld)
+         enddo
+      enddo
+      return
+      END SUBROUTINE ni_fx_upwind
+
+
+      SUBROUTINE ni_fx_tra(nrun, irun, ifld, methnx, cnfx, ni, uu, v2cb,
+     .                     fnix, fnixcb)
+c     fnix, fnixcb for the remaining methods: 6, log central; any other,
+c     the interpolated or harmonic average on the sign of wind*gradient
+c REACH fnix <- ni x 0:+1 y 0:0 ; uu x 0:0 y 0:0
+c REACH fnixcb <- ni x 0:+1 y 0:0 ; uu x 0:0 y 0:0 ; v2cb x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Selec, only: ixp1
+      Use(Comgeo)         # static: sx, gx
+      Use(Bfield)         # static: rbfbt
+      Use(Share)          # static: cutlo
+      integer, intent(in) :: nrun, irun(3,*), ifld, methnx
+      real, intent(in) :: cnfx
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: uu(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: v2cb(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fnix(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fnixcb(0:nx+1,0:ny+1,1:nisp)
+      integer ir, ix, iy, ix2
+      real t0, t1, t2
+      if (methnx .eq. 6) then   # log central differencing
+         do ir = 1, nrun
+            iy = irun(1,ir)
+            do ix = irun(2,ir), irun(3,ir)
+               ix2 = ixp1(ix,iy)
+               t2 = exp(0.5*
+     .             ( log(ni(ix,iy,ifld)) + log(ni(ix2,iy,ifld)) ))
+               fnix(ix,iy,ifld) = cnfx*uu(ix,iy,ifld) * sx(ix,iy) * t2
+               fnixcb(ix,iy,ifld)=cnfx*sx(ix,iy) * t2 * 0.5*
+     .                 (rbfbt(ix,iy) + rbfbt(ix2,iy))*v2cb(ix,iy,ifld)
+            enddo
+         enddo
+      else   # interp. ave or harmonic ave depending on wind*grad
+         do ir = 1, nrun
+            iy = irun(1,ir)
+            do ix = irun(2,ir), irun(3,ir)
+               ix2 = ixp1(ix,iy)
+               t0 = ( ni(ix, iy,ifld)*gx(ix, iy) +
+     .                ni(ix2,iy,ifld)*gx(ix2,iy) ) /
+     .                                   ( gx(ix,iy)+gx(ix2,iy) )
+               t1 = ( gx(ix,iy)+gx(ix2,iy) ) * ni(ix,iy,ifld) *
+     .                ni(ix2,iy,ifld) / ( cutlo + ni(ix,iy,ifld)*
+     .                gx(ix2,iy) + ni(ix2,iy,ifld)*gx(ix,iy) )
+               if( uu(ix,iy,ifld)*(ni(ix,iy,ifld)-ni(ix2,iy,ifld))
+     .                                                  .ge. 0.) then
+                  t2 = t0
+               else
+                  t2 = t1
+               endif
+               fnix(ix,iy,ifld) = cnfx*uu(ix,iy,ifld) * sx(ix,iy) * t2
+               fnixcb(ix,iy,ifld)=cnfx*sx(ix,iy) * t2 * 0.5*
+     .                 (rbfbt(ix,iy) + rbfbt(ix2,iy))*v2cb(ix,iy,ifld)
+            enddo
+         enddo
+      endif
+      return
+      END SUBROUTINE ni_fx_tra
+
+
+      SUBROUTINE ni_fx_lim(nrun, irun, ifld, cflim, ni, fnix)
+c     The x flux limiter against density pump-out: fnix/sqrt(1 +
+c     (cflim*ni/ni2)**2 + (cflim*ni2/ni)**2), cflim = nlimix(ifld)
+c REACH fnix <- ni x 0:+1 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Selec, only: ixp1
+      integer, intent(in) :: nrun, irun(3,*), ifld
+      real, intent(in) :: cflim
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fnix(0:nx+1,0:ny+1,1:nisp)
+      integer ir, ix, iy, ix2
+      do ir = 1, nrun
+         iy = irun(1,ir)
+         do ix = irun(2,ir), irun(3,ir)
+            ix2 = ixp1(ix,iy)
+            fnix(ix,iy,ifld) = fnix(ix,iy,ifld)/sqrt( 1 +
+     .              (cflim*ni(ix ,iy,ifld)/ni(ix2,iy,ifld))**2 +
+     .              (cflim*ni(ix2,iy,ifld)/ni(ix ,iy,ifld))**2 )
+         enddo
+      enddo
+      return
+      END SUBROUTINE ni_fx_lim
+
+
+      SUBROUTINE ni_fx_from_gas(nrun, irun, ifld, fngx, fnix)
+c     The inertial atoms' x flux is the gas flux fngx(,,1) on the listed
+c     faces (those with 1-rrv > 1e-4 when ineudif .ne. 0)
+c REACH fnix <- fngx x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp
+      integer, intent(in) :: nrun, irun(3,*), ifld
+      real, intent(in) :: fngx(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: fnix(0:nx+1,0:ny+1,1:nisp)
+      integer ir, ix, iy
+      do ir = 1, nrun
+         iy = irun(1,ir)
+         do ix = irun(2,ir), irun(3,ir)
+            fnix(ix,iy,ifld) = fngx(ix,iy,1)
+         enddo
+      enddo
+      return
+      END SUBROUTINE ni_fx_from_gas
+
+
+      SUBROUTINE bc_fx_zero(nf, iface, ifld, a)
+c     Zeroes a(ix,iy,ifld) on a face list iface(1:2,1:nf) = (ix, iy)
+      implicit none
+      use Dim, only: nx, ny, nisp
+      integer, intent(in) :: nf, iface(2,*), ifld
+      real, intent(inout) :: a(0:nx+1,0:ny+1,1:nisp)
+      integer i
+      do i = 1, nf
+         a(iface(1,i),iface(2,i),ifld) = 0.
+      enddo
+      return
+      END SUBROUTINE bc_fx_zero
+
+
+      SUBROUTINE ni_fy_central(ixs, ixe, iys, iye, ifld, cnfy, niy0,
+     .                         niy1, vy, vycb, fniy, fniycb)
+c     fniy, fniycb with the face density (niy0+niy1)/2 (methny = 2);
+c     niy0/niy1 are convsr_aux2's interpolants on each side of the face
+c REACH fniy <- niy0 x 0:0 y 0:0 ; niy1 x 0:0 y 0:0 ; vy x 0:0 y 0:0
+c REACH fniycb <- niy0 x 0:0 y 0:0 ; niy1 x 0:0 y 0:0 ; vycb x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      Use(Comgeo)         # static: sy
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: cnfy
+      real, intent(in) :: niy0(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: niy1(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vycb(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fniy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fniycb(0:nx+1,0:ny+1,1:nisp)
+      integer ix, iy
+      real t2
+      do iy = iys, iye
+         do ix = ixs, ixe
+            t2 = ( niy0(ix,iy,ifld) + niy1(ix,iy,ifld) ) / 2
+            fniy(ix,iy,ifld) = cnfy*vy(ix,iy,ifld)*sy(ix,iy)*t2
+            fniycb(ix,iy,ifld) = cnfy*vycb(ix,iy,ifld)*sy(ix,iy)*t2
+         enddo
+      enddo
+      return
+      END SUBROUTINE ni_fy_central
+
+
+      SUBROUTINE ni_fy_upwind(ixs, ixe, iys, iye, ifld, cnfy, niy0,
+     .                        niy1, vy, vycb, fniy, fniycb)
+c     fniy, fniycb with the upwind face density on the sign of vy
+c     (methny = 3)
+c REACH fniy <- niy0 x 0:0 y 0:0 ; niy1 x 0:0 y 0:0 ; vy x 0:0 y 0:0
+c REACH fniycb <- niy0 x 0:0 y 0:0 ; niy1 x 0:0 y 0:0 ; vy x 0:0 y 0:0 ; vycb x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      Use(Comgeo)         # static: sy
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: cnfy
+      real, intent(in) :: niy0(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: niy1(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vycb(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fniy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fniycb(0:nx+1,0:ny+1,1:nisp)
+      integer ix, iy
+      real t2
+      do iy = iys, iye
+         do ix = ixs, ixe
+            if( vy(ix,iy,ifld) .ge. 0.) then
+               t2 = niy0(ix,iy,ifld)
+            else
+               t2 = niy1(ix,iy,ifld)
+            endif
+            fniy(ix,iy,ifld) = cnfy*vy(ix,iy,ifld)*sy(ix,iy)*t2
+            fniycb(ix,iy,ifld) = cnfy*vycb(ix,iy,ifld)*sy(ix,iy)*t2
+         enddo
+      enddo
+      return
+      END SUBROUTINE ni_fy_upwind
+
+
+      SUBROUTINE ni_fy_tra(ixs, ixe, iys, iye, ifld, methny, cnfy, niy0,
+     .                     niy1, vy, vycb, fniy, fniycb)
+c     fniy, fniycb for the remaining methods: 6, log central; any other,
+c     the interpolated or harmonic average on the sign of wind*gradient
+c REACH fniy <- niy0 x 0:0 y 0:0 ; niy1 x 0:0 y 0:0 ; vy x 0:0 y 0:0
+c REACH fniycb <- niy0 x 0:0 y 0:0 ; niy1 x 0:0 y 0:0 ; vy x 0:0 y 0:0 ; vycb x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      Use(Comgeo)         # static: sy, gy
+      Use(Share)          # static: cutlo
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld, methny
+      real, intent(in) :: cnfy
+      real, intent(in) :: niy0(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: niy1(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vycb(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fniy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fniycb(0:nx+1,0:ny+1,1:nisp)
+      integer ix, iy
+      real t0, t1, t2
+      if (methny .eq. 6) then   # log central differencing
+         do iy = iys, iye
+            do ix = ixs, ixe
+               t2 = exp( 0.5*
+     .             (log(niy0(ix,iy,ifld))+log(niy1(ix,iy,ifld))) )
+               fniy(ix,iy,ifld) = cnfy*vy(ix,iy,ifld)*sy(ix,iy)*t2
+               fniycb(ix,iy,ifld) = cnfy*vycb(ix,iy,ifld)*sy(ix,iy)*t2
+            enddo
+         enddo
+      else    # interp. ave or harmonic ave depending on wind*grad
+         do iy = iys, iye
+            do ix = ixs, ixe
+               t0 = ( niy0(ix,iy,ifld)*gy(ix,iy  ) +
+     .              niy1(ix,iy,ifld)*gy(ix,iy+1) ) /
+     .              ( gy(ix,iy)+gy(ix,iy+1) )
+               t1 = ( gy(ix,iy)+gy(ix,iy+1) ) * niy0(ix,iy,ifld)*
+     .              niy1(ix,iy,ifld) / ( cutlo + niy0(ix,iy,ifld)*
+     .              gy(ix,iy+1) + niy1(ix,iy,ifld)*gy(ix,iy) )
+               if( (niy0(ix,iy,ifld)-niy1(ix,iy,ifld))*
+     .              vy(ix,iy,ifld) .ge. 0.) then
+                  t2 = t0
+               else
+                  t2 = t1
+               endif
+               fniy(ix,iy,ifld) = cnfy*vy(ix,iy,ifld)*sy(ix,iy)*t2
+               fniycb(ix,iy,ifld) = cnfy*vycb(ix,iy,ifld)*sy(ix,iy)*t2
+            enddo
+         enddo
+      endif
+      return
+      END SUBROUTINE ni_fy_tra
+
+
+      SUBROUTINE ni_fy_lim(ixs, ixe, iys, iye, ifld, cflim, ni, vy,
+     .                     fniy)
+c     The y flux limiter where the flux runs up the gradient:
+c     fniy/(1 + (cflim/ni(iy+1))**2 + (cflim/ni(iy))**2), cflim =
+c     nlimiy(ifld)
+c REACH fniy <- ni x 0:0 y 0:+1 ; vy x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: cflim
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fniy(0:nx+1,0:ny+1,1:nisp)
+      integer ix, iy
+      do iy = iys, iye
+         do ix = ixs, ixe
+            if (vy(ix,iy,ifld)*(ni(ix,iy,ifld)-ni(ix,iy+1,ifld))
+     .                                                   .lt. 0.) then
+               fniy(ix,iy,ifld) = fniy(ix,iy,ifld)/( 1 +
+     .                            (cflim/ni(ix,iy+1,ifld))**2 +
+     .                            (cflim/ni(ix,iy  ,ifld))**2 )
+            endif
+         enddo
+      enddo
+      return
+      END SUBROUTINE ni_fy_lim
+
+
+      SUBROUTINE ni_fy_from_gas(ixs, ixe, iys, iye, ifld, fngy, fniy)
+c     The inertial atoms' y flux is the gas flux of the gas index below
+c     the species: fniy(,,ifld) = fngy(,,ifld-1)
+c REACH fniy <- fngy x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: fngy(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: fniy(0:nx+1,0:ny+1,1:nisp)
+      integer ix, iy
+      do iy = iys, iye
+         do ix = ixs, ixe
+            fniy(ix,iy,ifld) = fngy(ix,iy,ifld-1)
+         enddo
+      enddo
+      return
+      END SUBROUTINE ni_fy_from_gas
+
+
+      SUBROUTINE ni_fy_4ord(ixs, ixe, iys, iye, ifld, dif4, ni,
+     .                      fniy4ord, fniy)
+c     The 4th-order radial flux fniy4ord = dif4*d3ni/dy3*sy/gyf**2,
+c     added to fniy; iy-1 and iy+2 clipped to 0:ny+1
+c REACH fniy4ord <- ni x 0:0 y -1:+2
+c REACH fniy <- ni x 0:0 y -1:+2
+      implicit none
+      use Dim, only: nx, ny, nisp
+      Use(Comgeo)         # static: gy, gyf, sy
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: dif4
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fniy4ord(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fniy(0:nx+1,0:ny+1,1:nisp)
+      integer ix, iy, iym1, iyp1, iyp2
+      real dndym1, dndy0, dndyp1, d2ndy20, d2ndy2p1, d3ndy3
+      do iy = iys, iye
+         iym1 = max(iy-1,0)
+         iyp1 = min(iy+1,ny+1)
+         iyp2 = min(iy+2,ny+1)
+         do ix = ixs, ixe
+            dndym1 = (ni(ix,iy,ifld)-ni(ix,iym1,ifld))*gyf(ix,iym1)
+            dndy0 = (ni(ix,iyp1,ifld)-ni(ix,iy,ifld))*gyf(ix,iy)
+            dndyp1 = (ni(ix,iyp2,ifld)-ni(ix,iyp1,ifld))*gyf(ix,iyp1)
+            d2ndy20 = (dndy0 - dndym1)*gy(ix,iy)
+            d2ndy2p1 = (dndyp1 - dndy0)*gy(ix,iyp1)
+            d3ndy3 = (d2ndy2p1 - d2ndy20)*gyf(ix,iy)
+            fniy4ord(ix,iy,ifld) = dif4*d3ndy3*sy(ix,iy)/
+     .                                               gyf(ix,iy)**2
+            fniy(ix,iy,ifld) = fniy(ix,iy,ifld) + fniy4ord(ix,iy,ifld)
+         enddo
+      enddo
+      return
+      END SUBROUTINE ni_fy_4ord
+
+
       SUBROUTINE calc_fniycbo
+c     Stage 23 (T481 C3): the core-boundary correction fniycbo of the
+c     radial flux for grad_B and grad_P effects, per species
+c STAGE 23 OUT fniycbo IN ni,vycb,vycp
       IMPLICIT NONE
       Use(Dim)
       Use(UEpar)
-      Use(Selec)
       Use(Compla)
-      Use(Comgeo)
       Use(Comflo)
-      Use(Share)
       Use(Coefeq)
-      Use(Bfield)
-      Use(Indices_domain_dcl)
-      Use(Xpoint_indices)
-      Use(Comtra)
       Use(Bcond)
-      integer ifld, iy, ix, ixseg
-      real sycore, corecells, fniycboave
-c ... Setup a correction to surface-flux for grad_B and grad_P effects at iy=0
+      integer ifld
       fniycbo = 0.0
       do ifld = 1, nfsp
-        fniycbo(:,ifld) = ( ni(:,0,ifld)*sy(:,0) ) *
-     .                         ( (1-cfniybbo)*cfybf*vycb(:,0,ifld) -
-     .                            cfniydbo*(1-cfydd)*vycp(:,0,ifld) )
+         call ni_fy_corecbo(ifld, cfniybbo, cfybf, cfniydbo, cfydd,
+     .                      isfniycbozero(ifld), ni, vycb, vycp,
+     .                      fniycbo)
       enddo
-
-c ... Normalize core flux to zero to avoid introducing artifical core source/sink.
-c ... The core is the ring isixcore (bbb/geometry.m), not (ixpt1(jx),ixpt2(jx)]:
-c ... the two differ for snowflake45/75/105/135 and dnXtarget (tracker T299).
-c ... One SUM per contiguous segment of isixcore, in ascending ix, so the sum is
-c ... bit for bit the former one wherever the segments are those ranges.
-c ... isfniycbozero < 0 zeroes the core-ring cells instead.
-      do ifld = 1, nfsp
-          if (isfniycbozero(ifld) .gt. 0) then
-            fniycboave = 0
-            corecells = 0
-            sycore = 0
-            ixseg = 0
-            do ix = 0, nx+1
-              if (isixcore(ix) .eq. 1) then
-                if (ix .eq. 0) then
-                  ixseg = ix
-                elseif (isixcore(ix-1) .ne. 1) then
-                  ixseg = ix
-                endif
-                if (ix .eq. nx+1) then
-                  fniycboave = fniycboave + SUM(fniycbo(ixseg:ix, ifld))
-                  corecells = corecells + (ix - ixseg + 1)
-                elseif (isixcore(ix+1) .ne. 1) then
-                  fniycboave = fniycboave + SUM(fniycbo(ixseg:ix, ifld))
-                  corecells = corecells + (ix - ixseg + 1)
-                endif
-              endif
-            enddo
-            fniycboave = fniycboave / corecells
-            do ix = 0, nx+1
-              if (isixcore(ix) .eq. 1) then
-                fniycbo(ix, ifld) = fniycbo(ix, ifld) - isfniycbozero(ifld)*fniycboave
-              endif
-            enddo
-          else if (isfniycbozero(ifld) .lt. 0) then
-            do ix = 0, nx+1
-              if (isixcore(ix) .eq. 1) fniycbo(ix, ifld) = 0
-            enddo
-          end if
-      end do
-             
- 
       END SUBROUTINE calc_fniycbo
+
+
+      SUBROUTINE ni_fy_corecbo(ifld, cfbbo, cfb, cfdbo, cfd, iszero,
+     .                         ni, vycb, vycp, fniycbo)
+c     fniycbo(:,ifld) = ni*sy*((1-cfbbo)*cfb*vycb - cfdbo*(1-cfd)*vycp)
+c     at iy = 0, then normalized on the core ring (isixcore) to zero net
+c     flow (iszero > 0) or zeroed there (iszero < 0). The core is the ring
+c     isixcore (bbb/geometry.m), not (ixpt1(jx),ixpt2(jx)]: the two differ
+c     for snowflake45/75/105/135 and dnXtarget (tracker T299). One SUM per
+c     contiguous segment of isixcore, in ascending ix, so the sum is bit
+c     for bit the former one wherever the segments are those ranges.
+c REACH fniycbo <- ni x ring y 0:0 ; vycb x ring y 0:0 ; vycp x ring y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      Use(Comgeo)         # static: sy, isixcore
+      integer, intent(in) :: ifld
+      real, intent(in) :: cfbbo, cfb, cfdbo, cfd, iszero
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vycb(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vycp(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fniycbo(0:nx+1,1:nisp)
+      integer ix, ixseg
+      real sycore, corecells, fniycboave
+      fniycbo(:,ifld) = ( ni(:,0,ifld)*sy(:,0) ) *
+     .                       ( (1-cfbbo)*cfb*vycb(:,0,ifld) -
+     .                          cfdbo*(1-cfd)*vycp(:,0,ifld) )
+      if (iszero .gt. 0) then
+         fniycboave = 0
+         corecells = 0
+         sycore = 0
+         ixseg = 0
+         do ix = 0, nx+1
+            if (isixcore(ix) .eq. 1) then
+               if (ix .eq. 0) then
+                  ixseg = ix
+               elseif (isixcore(ix-1) .ne. 1) then
+                  ixseg = ix
+               endif
+               if (ix .eq. nx+1) then
+                  fniycboave = fniycboave + SUM(fniycbo(ixseg:ix, ifld))
+                  corecells = corecells + (ix - ixseg + 1)
+               elseif (isixcore(ix+1) .ne. 1) then
+                  fniycboave = fniycboave + SUM(fniycbo(ixseg:ix, ifld))
+                  corecells = corecells + (ix - ixseg + 1)
+               endif
+            endif
+         enddo
+         fniycboave = fniycboave / corecells
+         do ix = 0, nx+1
+            if (isixcore(ix) .eq. 1) then
+               fniycbo(ix, ifld) = fniycbo(ix, ifld) - iszero*fniycboave
+            endif
+         enddo
+      else if (iszero .lt. 0) then
+         do ix = 0, nx+1
+            if (isixcore(ix) .eq. 1) fniycbo(ix, ifld) = 0
+         enddo
+      end if
+      return
+      END SUBROUTINE ni_fy_corecbo
 
 

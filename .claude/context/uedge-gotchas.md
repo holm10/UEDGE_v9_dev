@@ -93,7 +93,7 @@ AIUE-216).
   flags (a commit before AIUE-211, or a custom flag set) and for references before v14, which came from Intel
   runners. Without the flags, gfortran `-O3` vectorizes loops that call `exp`, `log`,
   `pow`, `sin` or `cos` into libmvec's 2-lane `_ZGVbN2v_*` functions (glibc 2.39, the yldot image). An example is
-  `fd2tra`'s log interpolation (`bbb/oderhs.m:493-509`, used with `methg = 66`). libmvec's SSE4.1 `log` kernel uses
+  `fd2tra`'s log interpolation (`bbb/oderhs.m:485-501`, used with `methg = 66`). libmvec's SSE4.1 `log` kernel uses
   `rcpps`, an approximate reciprocal whose bits differ between Intel and AMD. Probed on dnull_imp2, large_dd2c and
   imp7:
   - Intel 8573C and 8370C agree with Rosetta (x86 emulation on Apple silicon), shown for dnull_imp2's base. AMD EPYC 7763, 9V45 and 9V74 agree with each
