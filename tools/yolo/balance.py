@@ -675,9 +675,10 @@ def analyse(np, bbb, com, spec):
                      iysptrx=meta["iysptrx"], isxpty=np.array(_get(bbb, com, "isxpty")),
                      isfixlb=np.array(bbb.isfixlb),
                      isfixrb=np.array(bbb.isfixrb))
-        for nm in ("ni", "up", "te", "ti", "ng", "upi", "visx", "pri", "pre"):
+        for nm in ("ni", "up", "te", "ti", "ng", "upi", "visx", "visy", "pri", "pre", "angfx", "gxf", "gyf",
+                   "cfvcsx", "cfvcsy"):
             if _has(bbb, com, nm):
-                cells["sol|" + nm] = np.array(getattr(bbb, nm))
+                cells["sol|" + nm] = np.array(_get(bbb, com, nm))
         for t in k3:
             if t.get("inactive"):
                 continue
