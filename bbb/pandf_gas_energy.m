@@ -76,7 +76,8 @@ c  -- This v_grad_Pg term first added by MZhao
      .                       (pgy1(ix, iy,igsp)-pgy0(ix, iy,igsp)) +
      .                   vyg(ix,iy1,igsp)*dynog(ix,iy1)*
      .                       (pgy1(ix,iy1,igsp)-pgy0(ix,iy1,igsp)) )
-              segc(ix,iy,igsp)=segc(ix,iy,igsp) + cvgpg*t2*vol(ix,iy)
+c             t2 already holds cvgpg (was cvgpg**2, T476)
+              segc(ix,iy,igsp)=segc(ix,iy,igsp) + t2*vol(ix,iy)
             enddo
           enddo
         endif
