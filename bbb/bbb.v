@@ -433,6 +433,8 @@ cfcximp1  real  [ ] /1./    +input #coef multi. kcxrz for imp(+1)+D(0)->imp(0)+D
 cfcximp2  real  [ ] /1./    +input #coef mult. kcxrz;imp(+p)+D(0)->imp(p-1)+D(+1),p>1
 cfnetap   real  [ ] /1./    +input #coef mult. netap*fqp term in frice express.
 fcdif     real  [ ] /1./    +input #coef mult all constant anomal diff coef
+fcdifu    real  [ ] /1./    +threadprivate #fcdif as pandf uses it: fcdif, or 0 with isbohmcalc = 2 (the
+                            #reciprocal average holds the constant part); set by calc_plasma_diffusivities (T481 I1)
 cfmsor    real  [ ] /1./    +input #coef mult msor and msorxr in up eqn.
 cpiup(nispmx) real /nispmx*1./ +input #mult. press. grad term in up eqn
 cfloyi    real  [ ] /2.5/   +input #coef mult ion radial convective energy flow

@@ -461,7 +461,7 @@ c...  First do the Te equation
      .                                                   dxnog(ix,iy)  
                feexy(ix,iy) = exp( 0.5*
      .                         (logte(ix2,iy) + logte(ix,iy)) )* 
-     .                               (fcdif*kye+kye_use(ix,iy))*0.5*
+     .                               (fcdifu*kye+kye_use(ix,iy))*0.5*
      .                                       (ne(ix2,iy)+ne(ix,iy))*
      .                                     (grdnv/cosangfx(ix,iy) - 
      .                         (logte(ix2,iy) - logte(ix,iy))* 
@@ -489,7 +489,7 @@ c --- a nonorthogonal mesh because of niy1,0 - see def. of hcyn
      .                                                   dxnog(ix,iy)  
                feixy(ix,iy) = exp( 0.5*
      .                       (logti(ix2,iy) + logti(ix,iy)) )*
-     .                           ( (fcdif*kyi+kyi_use(ix,iy))*0.5*
+     .                           ( (fcdifu*kyi+kyi_use(ix,iy))*0.5*
      .                                     (nit(ix2,iy)+nit(ix,iy))
      .          + cftiexclg*cfneut*cfneutsor_ei*0.25*(hcyn(ix ,iy)+hcyn(ix ,iy1)
      .                              +hcyn(ix2,iy)+hcyn(ix4,iy1)) ) *
@@ -1466,7 +1466,7 @@ c...  Initialize w1 and w2 for each species
 
 c ... Use fixed diffusivity inside the separatrix, anomalous outside,
 c     if anomalous-diffusivity multiplier is nonzero.
-               kyemix = fcdif*kye + kye_use(ix,iy)
+               kyemix = fcdifu*kye + kye_use(ix,iy)
 cccMER NOTE: when there are multiple x-points, as in 'dnull' configuration,
 ccc          iysptrx is the last closed flux surface (see S.R. nphygeo)
                if(kyet .gt. 1.e-20 .and. iy .gt. iysptrx) then
@@ -1478,7 +1478,7 @@ ccc          iysptrx is the last closed flux surface (see S.R. nphygeo)
      .                                               zi(ifld) * niavey
 
                hcxij(ix,iy,ifld) = fxit*niavex/w2(ix,iy)
-               kyimix = fcdif*kyi + kyi_use(ix,iy)
+               kyimix = fcdifu*kyi + kyi_use(ix,iy)
 cccMER NOTE: when there are multiple x-points, as in 'dnull' configuration,
 ccc          iysptrx is the last closed flux surface (see S.R. nphygeo)
                if(kyit .gt. 1.e-20 .and. iy .gt. iysptrx) then

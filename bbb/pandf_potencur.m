@@ -975,7 +975,7 @@ c ...   Note that the density grad. term for vydd added below
      .                     (qe*0.5*(btot(ix,iy)+btot(ix,iym1)))**2 )
            endif
 
-              diffusivwrk(ix,iy)=fcdif*difni(ifld)+dif_use(ix,iy,ifld)
+              diffusivwrk(ix,iy)=fcdifu*difni(ifld)+dif_use(ix,iy,ifld)
           end do
         end do
 
@@ -1169,7 +1169,7 @@ c...  Calculate plate electr diamag flux used to find sheath potential
               v2dd(ix,iy,ifld) = - 2. * difpr2(ifld) * gprx(ix,iy) /
      .                                ( pr(ix2,iy)/rbfbt(ix2,iy) +
      .                                  pr(ix,iy)/rbfbt(ix,iy) ) -
-     .            2. * (fcdif*difni2(ifld) + dif2_use(ix,iy,ifld)) * 
+     .            2. * (fcdifu*difni2(ifld) + dif2_use(ix,iy,ifld)) * 
      .                               (ni(ix2,iy,ifld)-ni(ix,iy,ifld)) /
      .                      (ni(ix2,iy,ifld)/(rbfbt(ix2,iy)*gx(ix2,iy))+
      .                          ni(ix,iy,ifld)/(rbfbt(ix,iy)*gx(ix,iy)))
@@ -1220,7 +1220,7 @@ cc     .                                                    dxnog(ix,iy)
      .                     fymx(ix,iy,0)*log(ni(ix4,iy1,ifld)) +
      .                     fypx(ix,iy,0)*log(ni(ix6,iy2,ifld)) ) ) /
      .                                                      dxnog(ix,iy)
-            vytan(ix,iy,ifld)=(fcdif*difni(ifld) + dif_use(ix,iy,ifld)) *
+            vytan(ix,iy,ifld)=(fcdifu*difni(ifld) + dif_use(ix,iy,ifld)) *
      .                                      (grdnv/cosangfx(ix,iy) - 
      .                       (log(ni(ix2,iy,ifld)) - log(ni(ix,iy,ifld)))
      .                                                 * gxf(ix,iy) )

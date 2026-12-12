@@ -1317,6 +1317,13 @@ c****** end of subroutine mombalni ************
       real bpfac, bpolmin, bscalf, t0, t1
       real ave
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
+c ... fcdif as pandf uses it (T481, I1): with isbohmcalc = 2 the reciprocal
+c ... average below already holds the constant diffusivities, so their
+c ... separate fcdif part is off. The input fcdif itself is never written
+c ... here (it was set to 0 and stayed 0, also for later isbohmcalc /= 2).
+      fcdifu = fcdif
+      if (nisp .ge. 1 .and. facbni+facbup+facbee+facbei>0 .and.
+     .    isbohmcalc .eq. 2) fcdifu = 0.
 c ... Calculate the Bohm diffusion rates (units are m**2/s)
       do ifld = 1, nisp
        if (facbni+facbup+facbee+facbei>0 .and. isbohmcalc>0) then
@@ -1337,7 +1344,6 @@ c ... Calculate the Bohm diffusion rates (units are m**2/s)
             enddo
          enddo
          if (isbohmcalc.eq.2) then  # calc. recip. average with const D
-           fcdif = 0.   # used to zero constant diff. if recip. ave used
            do iy = j1omp1, j6omp
              do ix = i1omp, i6omp
                dif_use(ix,iy,ifld)  = 0.5*ave(difni(ifld),  dif_use(ix,iy,ifld))
@@ -1751,7 +1757,7 @@ ccc
                msh = abs( csh*(upi(ix1,iy,ifld) - upi(ix,iy,ifld)) )
                visx(ix,iy,ifld) = visx(ix,iy,ifld)
      .               / (1 + (msh/(mfl+1.e-20*msh))**flgamv )**(1/flgamv)
-               visy(ix,iy,ifld)=(fcdif*travis(ifld)+ tray_use(ix,iy,ifld))*
+               visy(ix,iy,ifld)=(fcdifu*travis(ifld)+ tray_use(ix,iy,ifld))*
      .                              nm(ix,iy,ifld) +  4*eta1(ix,iy)
             end do
         end do
