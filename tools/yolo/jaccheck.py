@@ -67,7 +67,15 @@ VARIANTS = {
     "isjaccorall0": {"bbb.isjaccorall": 0},
     "clip1e-8": {"bbb.jaccliplim": 1e-8},
     "clip1e-6": {"bbb.jaccliplim": 1e-6},
+    # T478: couplings that xrinc_jac widens for, and the switch that turns the widening off
+    "noauto": {"bbb.isxrincauto": 0},
+    "cfrd1": {"bbb.cfrd": 1.0},
+    "cfrd1-noauto": {"bbb.cfrd": 1.0, "bbb.isxrincauto": 0},
+    "difgx4": {"bbb.difgx4order": 1.0},
+    "difgx4-noauto": {"bbb.difgx4order": 1.0, "bbb.isxrincauto": 0},
 }
+# T478: VARIANTS run by default in the variants/newton parts (the T478 ones only with --variants)
+DEFAULT_VARIANTS = ["default", "xlinc3", "xrinc2", "yinc3", "isjaccorall0", "clip1e-8", "clip1e-6"]
 
 ITER_RE = re.compile(r"iter=\s*(\d+)\s+fnrm=\s*(\S+)\s+nfe=\s*(\d+)")
 KRY_RE = re.compile(r"^\s*m , res, eps")
@@ -191,6 +199,10 @@ def _child(spec_path):
             exec(compile(f.read(), spec["deck"], "exec"), ns)
         bbb.restart = 1
         hdf5_restore(spec["state"])
+        for kv in spec.get("set", []):
+            key, _, val = kv.partition("=")
+            pkg, var = key.split(".")
+            setattr({"bbb": bbb, "com": com, "ppp": ppp}[pkg], var, json.loads(val))
         for key, val in spec["settings"].items():
             pkg, var = key.split(".")
             setattr({"bbb": bbb, "com": com, "ppp": ppp}[pkg], var, val)
@@ -602,6 +614,7 @@ def run_child(python, case, name, spec_extra, opts, threads=1):
     spec = dict(rundir=rundir, deck=os.path.join(rundir, c["deck"]), state=_state_of(opts, case), case=case,
                 name=name, python=python, settings={})
     spec.update(spec_extra)
+    spec["set"] = list(getattr(opts, "set", []) or [])
     spec_path = os.path.join(rundir, "spec.json")
     with open(spec_path, "w") as f:
         json.dump(spec, f, indent=1)
@@ -641,14 +654,20 @@ def jobs_for(case, opts, neq_large):
                 J.append((opts.serial, "serial-default-%d" % k, ex, 1))
         else:
             J.append((opts.serial, "serial-default", dict(mode="jac", del2=1e-7, dd=dd_full, columns="all"), 1))
+    sel = [v for v in (opts.variants or DEFAULT_VARIANTS)]
+    unknown = [v for v in sel if v not in VARIANTS]
+    if unknown:
+        raise SystemExit("jaccheck: unknown variant(s) {}; known: {}".format(unknown, sorted(VARIANTS)))
     if "variants" in parts:
         for vn, st in VARIANTS.items():
-            if vn == "default":
+            if vn == "default" or vn not in sel:
                 continue
             cols = dict(per_group=opts.per_group, seed=2) if neq_large else "all"
             J.append((opts.serial, "serial-" + vn, dict(mode="jac", settings=st, dd=dd_one, columns=cols), 1))
     if "newton" in parts:
         for vn, st in VARIANTS.items():
+            if vn not in sel and vn != "default":
+                continue
             J.append((opts.serial, "newton-" + vn, dict(mode="newton", settings=st, ramp=c["ramp"],
                                                         itermx=opts.newton_iters), 1))
     if "omp" in parts:
@@ -796,6 +815,11 @@ def analyse_cols(np, data, thr=1e-6):
     inband = (row >= blo[col]) & (row <= bhi[col])
     res = dict(n_columns=int(len(data["cs_col"])))
     res["max_full_minus_local"] = float(np.max(np.abs(dfl))) if dfl.size else 0.0
+    # T478: what the solver sees. The local evaluation above uses the input xrinc; jac_calc widens it
+    # (xrinc_jac), so the stored column can hold what the local one misses
+    dfc = np.abs(full - capt)
+    res["n_full_minus_stored"] = int(np.count_nonzero(dfc > thr))
+    res["max_full_minus_stored"] = float(np.max(dfc)) if dfc.size else 0.0
     res["max_local_minus_capt_inband"] = float(np.max(np.abs(dlc[inband]))) if np.any(inband) else 0.0
     ob = ~inband & (np.abs(local) > 0)
     res["n_outside_band"] = int(ob.sum())
@@ -970,9 +994,10 @@ def cmd_analyse(opts):
 
 def _merge_cols(parts):
     m = dict(n_columns=sum(p["n_columns"] for p in parts))
-    for k in ("max_full_minus_local", "max_local_minus_capt_inband", "max_outside_band"):
-        m[k] = max(p[k] for p in parts)
-    for k in ("n_outside_band", "n_above", "n_above_real", "n_history_above", "n_stale_cols"):
+    for k in ("max_full_minus_local", "max_local_minus_capt_inband", "max_outside_band", "max_full_minus_stored"):
+        m[k] = max(p.get(k, 0.0) for p in parts)
+    for k in ("n_outside_band", "n_above", "n_above_real", "n_history_above", "n_stale_cols",
+              "n_full_minus_stored"):
         m[k] = sum((p[k] or 0) for p in parts)
     m["entries_above"] = [e for p in parts for e in p["entries_above"]]
     m["history_above"] = [e for p in parts for e in p["history_above"]][:200]
@@ -1113,7 +1138,10 @@ def report_md(S, out):
                   "({} keep their size at 100x and 1e4x dyl = missed couplings); |local - stored| > 1e-6 in band: {}."
                   .format(cr["n_columns"], cr["n_stale_cols"], _e(cr["max_full_minus_local"]),
                           _e(cr["max_local_minus_capt_inband"]), cr["n_outside_band"], _e(cr["max_outside_band"]),
-                          cr["n_above"], cr["n_above_real"], cr["n_history_above"]), ""]
+                          cr["n_above"], cr["n_above_real"], cr["n_history_above"]), "",
+                  "Stored column vs full evaluation (what the solver sees; jac_calc's window is xrinc_jac, the local "
+                  "evaluation above uses the input xrinc): entries |full - stored| > 1e-6: {} (max {}).".format(
+                      cr.get("n_full_minus_stored"), _e(cr.get("max_full_minus_stored", 0.0))), ""]
             if cr["by_pair"]:
                 L += ["| row <- column, offset, row region, class | n | max |d| | largest |", "|---|---|---|---|"]
                 for k, x in list(cr["by_pair"].items())[:60]:
@@ -1164,14 +1192,14 @@ def report_md(S, out):
         if C.get("variants"):
             L += ["### Window and clip variants: Jacobian nnz, dd error, locality", "",
                   "| variant | exit | nnz | dd rel (v=all) eps 1e-5 / 1e-7 | columns | |full-local| > 1e-6 (real) | "
-                  "stale | max outside band |", "|---|---|---|---|---|---|---|---|"]
+                  "stale | max outside band | |full-stored| > 1e-6 |", "|---|---|---|---|---|---|---|---|---|"]
             for v, V in C["variants"].items():
                 c = V.get("columns", {})
-                L.append("| {} | {} | {} | {} | {} | {} ({}) | {} | {} |".format(
+                L.append("| {} | {} | {} | {} | {} | {} ({}) | {} | {} | {} |".format(
                     v, V["exit"], V.get("nnz"), " / ".join(_e(y) for y in V.get("dd_rel_cen", {}).get("all", {})
                                                           .values()),
                     c.get("n_columns"), c.get("n_above"), c.get("n_above_real"), c.get("n_stale_cols"),
-                    _e(c.get("max_outside_band"))))
+                    _e(c.get("max_outside_band")), c.get("n_full_minus_stored")))
             L.append("")
             for v, V in C["variants"].items():
                 bp = V.get("columns", {}).get("by_pair")
@@ -1203,6 +1231,10 @@ def main():
     p.add_argument("--pandf1", action="store_true",
                    help="omp part: OMPParallelPandf1 = 1 as well (the parallel RHS; T474), default 0")
     p.add_argument("--newton-iters", type=int, default=10)
+    p.add_argument("--variants", nargs="+", default=None,
+                   help="names from VARIANTS for the variants/newton parts (default: the T465 set)")
+    p.add_argument("--set", action="append", default=[],
+                   help="pkg.var=value applied in every child after the restore (T478), before a variant's own")
     p.add_argument("--timeout", type=int, default=5400)
     p.add_argument("--keep", action="store_true", help="skip runs that already have a result.json")
     p = sub.add_parser("kink", help="one-sided derivative probe of the given rows (0-based) of one case")

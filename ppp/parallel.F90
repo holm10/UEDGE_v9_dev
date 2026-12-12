@@ -259,9 +259,10 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
         endif
 
         ! ... Reset range if extrapolation boundary conditions are used
+        ! ... widen only: a band set wider above (isphion, T478) is kept
         if (isextrnpf+isextrtpf+isextrngc+isextrnw+isextrtw.gt.0) then
-            ii1 = max(iv-2*numvar*(nx+3), 1)      ! guess to include extrap. bc
-            ii2 = min(iv+2*numvar*(nx+3), neq)    ! guess to include extrap. bc
+            ii1 = max(min(ii1, iv-2*numvar*(nx+3)), 1)    ! guess to include extrap. bc
+            ii2 = min(max(ii2, iv+2*numvar*(nx+3)), neq)  ! guess to include extrap. bc
         endif
 
         ! ... Initialize all of those right-hand sides to their unperturbed
