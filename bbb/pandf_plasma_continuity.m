@@ -141,6 +141,17 @@ c            write(*,*) parvis
 
 
       SUBROUTINE calc_volumetric_sources(xc, yc)
+c     Stage 14 (T481 C4): the volumetric particle sources and the rates,
+c     by the terms below in today's order. The source region is ixs1:ixf6
+c     x iys1:iyf6 (initialize_ranges: the perturbed cell alone in a local
+c     evaluation, interface-layer.md § 2.3 H1): rates and sources outside
+c     it keep the values of the last full evaluation. In a local evaluation
+c     jacobian_store_volsources stores, and jacobian_reset restores, the
+c     perturbed cell's nuiz, nurc, nucx, nuix, nuelg, nucxi, nueli, psorc,
+c     psorxr, psordis, psorgc, psorrgc and psorcxgc (bbb/pandf_jacobian.m).
+c     This stage owns the source accumulators and zeroes them on the whole
+c     array (§ 2.3 H3, H4).
+c STAGE 14 OUT nuiz,nurc,nucx,nuix,nucxi,nueli,nuelg,rtau,psor,psorxr,psorg,psorrg,psorcxg,psordis,msor,msorxr,nuvl IN ni,ng,te,ti,ne,up
       IMPLICIT NONE
       Use(Selec)
       Use(Dim)
@@ -166,16 +177,10 @@ c            write(*,*) parvis
       Use(Jacobian_restore)
       Use(ParallelEval)
       integer xc, yc
-      integer iy, ix, ifld, igsp, j2pwr, j5pwr, i2pwr, i5pwr, 
-     .  ix1, ix2, jg, ifld_lcs, jz, ifld_fcs, izch,  z1fac, 
-     .  iyp1, iym1, iy1
-      real rdumx, dr1, dr2, rdumy, ne_sgvi, t0, t1, tsimp, nevol, ngvol, 
-     .  krecz, kcxrz, kionz0, kionz, kcxrzig, niz_floor, pscx0, massfac, 
-     .  kionm, krecm, kcxrm, pxri, tsnpg, t1old, t2old, t1new, t2new, 
-     .  vyiy0, vyiym1, v2ix0, v2ixm1, t2, nexface, nizm_floor, tv
-      real rsa, rra, rcx, tick, svdiss, sv_crumpet, tock, ave
-      external rsa, rra, rcx, svdiss, sv_crumpet
-      ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
+      integer ifld, igsp, j2pwr, j5pwr, i2pwr, i5pwr
+      real ne_sgvi, tsimp
+      real tick
+      external tick
 ************************************************************************
 *   We Calculate the source terms now.
 ************************************************************************
@@ -197,17 +202,180 @@ c            write(*,*) parvis
        seidh = 0.0
        psorbgz = 0.    # diagnostic only
 
-************************************************************************
-*  -- steady sources
-************************************************************************
-*  ---------------------------------------------------------------------
-*  volume sources. (old PHYSRC)
-*  ---------------------------------------------------------------------
+c ... Effective Lyman-alpha optical depth factors used if istabon=14 or
+c ... 15 for hydr. rate look-ups; rtauxfac<=0 bypasses them
+      if (rtauxfac .gt. 0.) call co_rtau(rtauxfac, rtauyfac, rt_scal,
+     .                                   ng, rtaux, rtauy, rtau)
 
-c ... Calculate effective Lyman-alpha optical depth factors used if
-c ... istabon=14 or 15 for hydr. rate look-ups set rtauxfac<=0 to bypass
-c ----------------------------------------------------------------------
-      if (rtauxfac .gt. 0.) then
+*  -- recalculate particle source psor if ifixpsor=0 --
+c...  The particle source can be frozen if ifixpsor.ne.0
+      if(ifixpsor .eq. 0) then
+
+c ...   Hydrogen ions (zi > 0): the rates, then the ionization and the
+c ...   recombination pairs with their gas species, each with the
+c ...   inertial atoms' mirror when isupgon(igsp) = 1 (atom slot ifld+1)
+        igsp = 0
+        do ifld = 1, nhsp  # Hydrogen-only loop
+         if (zi(ifld) > 0.) then  #calc only for hydrogen ions
+          igsp = igsp + 1
+          call co_rates_h(ixs1, ixf6, iys1, iyf6, ifld, igsp, icnuiz,
+     .         isrecmon, icnucx, ifxnsgi, chioniz, sigvi_floor,
+     .         cne_sgvi, cnuiz, cfrecom, cnucx, temin, mi(ifld), sigcx,
+     .         rnn2cx, fnuizx, fnucxx, ne, te, ti, ni, ng, rtau,
+     .         ne_sgvi, nuiz, nurc, nucx, nuix)
+          call xp_ioniz_h(ixs1, ixf6, iys1, iyf6, ifld, igsp,
+     .         isupgon(igsp), ingb, ngbackg(igsp), cfdiss, ng, nuiz,
+     .         psorbgg, psorgc, psorc, psordis, msor)
+          call xp_recomb_h(ixs1, ixf6, iys1, iyf6, ifld, igsp,
+     .         isupgon(igsp), ni, nurc, psorxrc, psorrgc, msorxr)
+         endif      #omit whole loop if zi(ifld) = 0. (neutrals)
+        enddo       #end loop over hydrogen species (ifld)
+
+c ...   The cell-averaged sources: a copy of the cell-centre ones
+c ...   (ispsorave = 0) or their 5-point average (ispsorave > 0)
+        igsp = 0
+        do ifld = 1, nhsp  # Hydrogen-only loop
+         if (zi(ifld) > 0.) then  #calc only for hydr ions, not neuts
+           igsp = igsp + 1
+           if (ispsorave.eq.0.) then  #use only single-cell value
+             call src_copy_ps(ixs1, ixf6, iys1, iyf6, ifld, igsp,
+     .            isupgon(igsp), psorgc, psorc, psorxrc, psorrgc,
+     .            psorg, psor, psorxr, psorrg)
+           elseif (ispsorave > 0.) then # use 5pt ave
+c ...        the rows and columns of the average (§ 2.3 H2): the range,
+c ...        the perturbed cell's plus-shape in a local evaluation, or the
+c ...        chunk's with the parallel RHS
+             if (xc < 0) then  #full RHS eval
+               j2pwr = j2
+               j5pwr = j5
+               i2pwr = i2
+               i5pwr = i5
+             else  # Jacobian eval
+               j2pwr = max(1, yc-1)
+               j5pwr = min(ny, yc+1)
+               i2pwr = max(1,ixm1(xc,yc))
+               i5pwr = min(nx, ixp1(xc,yc))
+             endif
+             if (ParallelPandfCall.gt.0) then
+                j2pwr = j2omp
+                j5pwr = j5omp
+                i2pwr = i2omp
+                i5pwr = i5omp
+             endif
+             call src_smooth_ps(i2pwr, i5pwr, j2pwr, j5pwr, ifld, igsp,
+     .            ispsorave, isupgon(igsp), psorgc, psorxrc, psorg,
+     .            psorxr, psor, psorrg)
+           endif       #if-loop on ipsorave
+         endif         #omit whole loop if zi(ifld) = 0. (neutrals)
+        enddo          #end loop over hydrogen species (ifld)
+
+c ... Can now calc current from nucx since it is updated
+      if (cfqyn .gt. 0.) call calc_curr_cx
+
+c ... Ionization, recombination and CX of the impurity charge states
+c ... (xp_imp_chain, bbb/pandf_pairs.m). Timed as one call (it was timed
+c ... per cell: the same total, less the loop overhead)
+        if (isimpon .ge. 5 .and. nzspt .gt. 0) then
+          if (istimingon .eq. 1) tsimp = tick()
+          call xp_imp_chain(ixs1, ixf6, iys1, iyf6, ismctab, iigsp,
+     .         isupgon(1), sigvi_floor, cfcximp1, cfcximp2, cfmassfac,
+     .         fnuizx, mi, mg, zi, znucl, ne, te, ti, ni, ng, up,
+     .         psorbgg, psorg, psor, msor, psorcxg, psorrg, psorxr,
+     .         msorxr, psorbgz, nuiz, nuix, nucxi, nucx, nueli, nuelg)
+          if (istimingon .eq. 1) call timimpfj (tsimp, xc)
+        endif            # end of if (isimpon .ge. 5 .and. nzspt .gt. 0)
+
+c ... Add volume particle loss terms for quasi 1-D radial model
+      if (l_parloss .le. 1e9) call co_parloss(ixs1, ixf6, iys1, iyf6,
+     .     iysptrx, cfvlh, cfvli, l_parloss, zi, mi, te, ti, nuvl)
+
+c ... Set up nuiz & sources for hydrogen molecular gas
+      if (ishymol .eq. 1) then
+         if (nhgsp .eq. 1) then
+          call xerrab('*** nhgsp must exceed 1 for ishymol=1 ***')
+        endif
+c ...   ne_sgvi is the hydrogen loop's last value (I8: kept as today)
+        call co_rates_h2(ixs1, ixf6, iys1, iyf6, ishymol, ismolcrm,
+     .       cfizmol, sigvi_floor, fnuizx, ne_sgvi, mi(1), mg(2),
+     .       kelighi(2), kelighg(2), ne, te, ni, ng, rtau, nuiz, nuix)
+        call xp_h2_dissoc(ixs1, ixf6, iys1, iyf6, ishymol, ismolcrm,
+     .       iigsp, isupgon(1), ingb, ngbackg(2), cfcrma, cfcrmi,
+     .       ne, te, ng, nuiz, psorbgg, psorgc, psorg, psordisg,
+     .       psordis, psor)
+      endif  # end of loop for ishymol=1 (hydrogen molecules on)
+
+
+c  *** Now integrate sources over cell volume if ishosor=1 & yl(neq+1)=-1,
+c  *** where the last condition means this is only a full RHS eval, not
+c  *** a Jacobian calculation (volave, bbb/oderhs.m: the term src_volave
+c  *** of the design, already a routine with explicit arguments)
+
+         if (ishosor.eq.1) then  #full RHS eval
+
+           if (svrpkg.eq."cvode") then    # cannot access yl(neq+1)
+            call xerrab('*** svrpkg=cvode not allowed for ishosor=1 **')
+           endif
+
+          if (yl(neq+1).lt.0) then  #full RHS eval
+
+c ...    integ. sources over cells (but not for Jac) for higher-order accuracy
+
+             do ifld = 1, nfsp  # loop over ions
+                call volave(nx, ny, j2, j5, i2, i5, ixp1(0:nx+1,0:ny+1),
+     .                 ixm1(0:nx+1,0:ny+1),fsprd, vol(0:nx+1,0:ny+1),
+     .                 psor_tmpov(0:nx+1,0:ny+1), psor(0:nx+1,0:ny+1,ifld))
+                call volave(nx, ny, j2, j5, i2, i5, ixp1(0:nx+1,0:ny+1),
+     .                 ixm1(0:nx+1,0:ny+1), fsprd, vol(0:nx+1,0:ny+1),
+     .                 psor_tmpov(0:nx+1,0:ny+1), psorxr(0:nx+1,0:ny+1,ifld))
+             enddo
+
+c *** Now do the gas
+             do igsp = 1, ngsp  # now loop over gas species
+                call volave(nx, ny, j2, j5, i2, i5, ixp1(0:nx+1,0:ny+1),
+     .                ixm1(0:nx+1,0:ny+1), fsprd, vol(0:nx+1,0:ny+1),
+     .                psor_tmpov(0:nx+1,0:ny+1), psorg(0:nx+1,0:ny+1,igsp))
+                call volave(nx, ny, j2, j5, i2, i5, ixp1(0:nx+1,0:ny+1),
+     .                ixm1(0:nx+1,0:ny+1), fsprd, vol(0:nx+1,0:ny+1),
+     .                psor_tmpov(0:nx+1,0:ny+1), psorrg(0:nx+1,0:ny+1,igsp))
+                call volave(nx, ny, j2, j5, i2, i5, ixp1(0:nx+1,0:ny+1),
+     .                ixm1(0:nx+1,0:ny+1), fsprd, vol(0:nx+1,0:ny+1),
+     .                psor_tmpov(0:nx+1,0:ny+1), psorcxg(0:nx+1,0:ny+1,igsp))
+             enddo
+
+          endif   # end of if (yl(neq+1).lt.0) test
+         endif    # end of integrating over sources and ishosor test
+
+      endif              # end of big loop starting if (ifixpsor .eq. 0)
+
+c ... The fixed Gaussian source (ifixsrc) is added by calc_srcmod (stage
+c ... 16, ni_src_fixed), which zeroes snic, seic and seec on the same
+c ... range first: the copy that stood here was dead (§ 11 I14; nothing
+c ... reads the three between stages 14 and 16), removed in T481 C4
+
+      END SUBROUTINE calc_volumetric_sources
+
+
+      SUBROUTINE co_rtau(rtauxfac, rtauyfac, rt_scal, ng, rtaux, rtauy,
+     .                   rtau)
+c     The Lyman-alpha optical depth factors: the neutral line density of
+c     gas 1 summed along each row to the nearer plate (the two halves of
+c     the row are independent) and along each column to the nearer wall,
+c     and rtau = min(rtaux, rtauy). Non-local (§ 6.4): every cell of the
+c     row and the column; the Jacobian window does not cover it (design
+c     Q5: documented, not split, choices.md)
+c REACH rtaux <- ng x row y 0:0
+c REACH rtauy <- ng x 0:0 y column
+c REACH rtau <- ng x row y column
+      implicit none
+      use Dim, only: nx, ny, ngsp
+      Use(Comgeo)         # static: dx, dy
+      real, intent(in) :: rtauxfac, rtauyfac, rt_scal
+      real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: rtaux(0:nx+1,0:ny+1)
+      real, intent(inout) :: rtauy(0:nx+1,0:ny+1)
+      real, intent(inout) :: rtau(0:nx+1,0:ny+1)
+      integer ix, iy
+      real rdumx, rdumy, dr1, dr2
 
 CC .. FIRST GET THE POLOIDAL OPTICAL DEPTH FACTOR
 c ------------------------------------------------
@@ -261,501 +429,328 @@ c ... get optical-depth to outer (iy=ny+1) bdry; selection of min rtau
                rdumy = rdumy + rtauyfac*dr2*ng(ix,iy,1)
             enddo
          enddo   # ix loop
+      return
+      END SUBROUTINE co_rtau
 
-      endif     # test on rtauxfac, skip if rtauxfac is negative
 
-*     The following is a temporary recycling model.
-
-*  -- recalculate particle source psor if ifixpsor=0 --
-c...  The particle source can be frozen if ifixpsor.ne.0
-      if(ifixpsor .eq. 0) then
-            
-        igsp = 0
-        do ifld = 1, nhsp  # Hydrogen-only loop
-         if (zi(ifld) > 0.) then  #calc only for hydrogen ions
-          igsp = igsp + 1
-          do iy = iys1, iyf6
-            do ix = ixs1, ixf6
+      SUBROUTINE co_rates_h(ixs, ixe, iys, iye, ifld, igsp, icnuiz,
+     .     isrecmon, icnucx, ifxnsgi, chioniz, sigvi_floor, cne_sgvi,
+     .     cnuiz, cfrecom, cnucx, temin, mif, sigcx, rnn2cx, fnuizx,
+     .     fnucxx, ne, te, ti, ni, ng, rtau, ne_sgvi, nuiz, nurc, nucx,
+     .     nuix)
+c     The hydrogen rates of ion species ifld and its gas igsp on the
+c     source region: ionization nuiz (icnuiz 0: rsa table, 1: cnuiz,
+c     other: left as it is), recombination nurc (isrecmon), charge
+c     exchange nucx (icnucx 0: rcx, 1: cnucx, 2: sigcx form, other: left)
+c     and nuix. One loop per rate, the switches outside the loops.
+c     ne_sgvi returns the last cell's density argument of rsa (icnuiz =
+c     0): co_rates_h2 reads it (§ 11 I8, kept). Stored and restored in a
+c     local evaluation: nuiz, nurc, nucx, nuix (jacobian_store_volsources)
+c REACH nuiz <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; rtau x 0:0 y 0:0
+c REACH nurc <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; rtau x 0:0 y 0:0
+c REACH nucx <- ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ng x 0:0 y 0:0
+c REACH nuix <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; rtau x 0:0 y 0:0 ; ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ng x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp
+      Use(Phyvar)         # static: ev, mp
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld, igsp
+      integer, intent(in) :: icnuiz, isrecmon, icnucx, ifxnsgi
+      real, intent(in) :: chioniz, sigvi_floor, cne_sgvi, cnuiz
+      real, intent(in) :: cfrecom, cnucx, temin, mif, sigcx, rnn2cx
+      real, intent(in) :: fnuizx, fnucxx
+      real, intent(in) :: ne(0:nx+1,0:ny+1), te(0:nx+1,0:ny+1)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: rtau(0:nx+1,0:ny+1)
+      real, intent(inout) :: ne_sgvi
+      real, intent(inout) :: nuiz(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: nurc(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: nucx(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: nuix(0:nx+1,0:ny+1,1:ngsp)
+      integer ix, iy
+      real t0, t1
+      real rsa, rra, rcx
+      external rsa, rra, rcx
 
 c     Ionization of neutral hydrogen by electrons and recombination--
-               if (icnuiz .eq. 0) then
-                  ne_sgvi = ne(ix,iy)
-                  if (ifxnsgi.eq.1) ne_sgvi = cne_sgvi  # fix density dependence
+      select case (icnuiz)
+      case (0)
+         if (ifxnsgi.eq.1) then   # fix density dependence
+            do iy = iys, iye
+               do ix = ixs, ixe
                   nuiz(ix,iy,igsp) = chioniz *  ne(ix,iy) * (
-     .                           rsa(te(ix,iy),ne_sgvi,rtau(ix,iy),0)
+     .                           rsa(te(ix,iy),cne_sgvi,rtau(ix,iy),0)
      .                         + sigvi_floor )
-               elseif (icnuiz .eq. 1) then
-                  nuiz(ix,iy,igsp) = cnuiz
-               endif
-               if (isrecmon == 1) then
-                  nurc(ix,iy,igsp) = cfrecom * ne(ix,iy) 
+               enddo
+            enddo
+            if (ixe.ge.ixs .and. iye.ge.iys) ne_sgvi = cne_sgvi
+         else
+            do iy = iys, iye
+               do ix = ixs, ixe
+                  nuiz(ix,iy,igsp) = chioniz *  ne(ix,iy) * (
+     .                           rsa(te(ix,iy),ne(ix,iy),rtau(ix,iy),0)
+     .                         + sigvi_floor )
+               enddo
+            enddo
+            if (ixe.ge.ixs .and. iye.ge.iys) ne_sgvi = ne(ixe,iye)
+         endif
+      case (1)
+         do iy = iys, iye
+            do ix = ixs, ixe
+               nuiz(ix,iy,igsp) = cnuiz
+            enddo
+         enddo
+      end select
+      if (isrecmon == 1) then
+         do iy = iys, iye
+            do ix = ixs, ixe
+               nurc(ix,iy,igsp) = cfrecom * ne(ix,iy)
      .                         * rra(te(ix,iy),ne(ix,iy),rtau(ix,iy),1)
-               else
-                   nurc(ix,iy,igsp) = 0.
-               endif
-               psorbgg(ix,iy,igsp) = ngbackg(igsp)*( (0.9 + 0.1*
-     .                            (ngbackg(igsp)/ng(ix,iy,igsp))**ingb) ) * 
-     .                             nuiz(ix,iy,igsp) * vol(ix,iy)
-               psorgc(ix,iy,igsp) = -ng(ix,iy,igsp)*nuiz(ix,iy,igsp)*vol(ix,iy) +
-     .                              psorbgg(ix,iy,igsp)
-               psorc(ix,iy,ifld) = - psorgc(ix,iy,igsp)
-               psordis(ix,iy,2) = cfdiss*psorc(ix,iy,1)  # changed below if ishymol=1
-               psorxrc(ix,iy,ifld) = -ni(ix,iy,ifld)*nurc(ix,iy,igsp)*vol(ix,iy)
-               psorrgc(ix,iy,igsp) = -psorxrc(ix,iy,ifld)
-               msor(ix,iy,ifld) = 0.
-               msorxr(ix,iy,ifld) = 0.
-
+            enddo
+         enddo
+      else
+         do iy = iys, iye
+            do ix = ixs, ixe
+               nurc(ix,iy,igsp) = 0.
+            enddo
+         enddo
+      endif
 
 c     Charge exchange on neutral hydrogen --
-              if (icnucx .eq. 0) then
+      select case (icnucx)
+      case (0)
+         do iy = iys, iye
+            do ix = ixs, ixe
 	         t0 = max(ti(ix,iy),temin*ev)
 ccc   we omit the weak velocity dependence as it brings in ni(ix+1) in Jac
-                 t1 = t0/(mi(ifld)/mp)
+                 t1 = t0/(mif/mp)
                  nucx(ix,iy,igsp) = ni(ix,iy,ifld) * rcx(t1,ni(ix,iy,ifld),1)
-              elseif (icnucx .eq. 1) then
+            enddo
+         enddo
+      case (1)
+         do iy = iys, iye
+            do ix = ixs, ixe
                  nucx(ix,iy,igsp) = cnucx
-              elseif (icnucx == 2) then
+            enddo
+         enddo
+      case (2)
+         do iy = iys, iye
+            do ix = ixs, ixe
 	         t0 = max(ti(ix,iy),temin*ev)
-                 nucx(ix,iy,igsp) = sqrt(t0/mi(ifld))*
+                 nucx(ix,iy,igsp) = sqrt(t0/mif)*
      .                         sigcx*(ni(ix,iy,ifld)+rnn2cx*ng(ix,iy,igsp))
-              endif
-              nuix(ix,iy,igsp) = fnuizx*nuiz(ix,iy,igsp) + 
+            enddo
+         enddo
+      end select
+      do iy = iys, iye
+         do ix = ixs, ixe
+              nuix(ix,iy,igsp) = fnuizx*nuiz(ix,iy,igsp) +
      .                           fnucxx*nucx(ix,iy,igsp)
                               #dont use neutral-neutral collisions here
-c
-c   neutral particle source/sink for isupgon=1 (reset below if multispecies
-c   models are on [isimpon = 5 or 6 or 7])
-              if(isupgon(igsp) .eq. 1)then # inertia gas species is ifld+1
-                 psorc(ix,iy,ifld+1)= -psorc(ix,iy,ifld)
-                 psorxrc(ix,iy,ifld+1)= -psorxrc(ix,iy,ifld)
-                 msor(ix,iy,ifld+1)= 0.
-                 msorxr(ix,iy,ifld+1)= 0.
-              endif
-c
-            enddo   #end loop over ix
-          enddo     #end loop over iy
-         endif      #omit whole loop if zi(ifld) = 0. (neutrals)
-        enddo       #end loop over hydrogen species (ifld)
+         enddo
+      enddo
+      return
+      END SUBROUTINE co_rates_h
 
-c*****************************************************************
-c ... Average psorgc and psorc over cell vol with simple 5pt ave
-c*****************************************************************
-        igsp = 0
-        do ifld = 1, nhsp  # Hydrogen-only loop
-         if (zi(ifld) > 0.) then  #calc only for hydr ions, not neuts
-           igsp = igsp + 1
-           if (ispsorave.eq.0.) then  #use only single-cell value
-             do iy = iys1, iyf6
-               do ix = ixs1, ixf6
-                 psorg(ix,iy,igsp) = psorgc(ix,iy,igsp)
-                 psor(ix,iy,ifld) =  psorc(ix,iy,ifld)
-                 psorxr(ix,iy,ifld) = psorxrc(ix,iy,ifld)
-                 psorrg(ix,iy,igsp) = psorrgc(ix,iy,igsp)
-                 if(isupgon(igsp) .eq. 1) then # inertia gas is ifld+1
-                   psor(ix,iy,ifld+1)= -psor(ix,iy,ifld)
-                   psorxr(ix,iy,ifld+1)= -psorxr(ix,iy,ifld)
-                 endif
-               enddo
-             enddo
 
-           elseif (ispsorave > 0.) # use 5pt ave; first divide by vol
+      SUBROUTINE src_copy_ps(ixs, ixe, iys, iye, ifld, igsp, imirror,
+     .     psorgc, psorc, psorxrc, psorrgc, psorg, psor, psorxr, psorrg)
+c     The cell sources of hydrogen ion ifld and gas igsp without
+c     smoothing (ispsorave = 0): the cell-centre values; the inertial
+c     atoms (imirror = 1, slot ifld+1) take the ions' with the opposite sign
+c REACH psorg <- psorgc x 0:0 y 0:0
+c REACH psor <- psorc x 0:0 y 0:0
+c REACH psorxr <- psorxrc x 0:0 y 0:0
+c REACH psorrg <- psorrgc x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld, igsp, imirror
+      real, intent(in) :: psorgc(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: psorc(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: psorxrc(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: psorrgc(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: psorg(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: psor(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: psorxr(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: psorrg(0:nx+1,0:ny+1,1:ngsp)
+      integer ix, iy
+      do iy = iys, iye
+         do ix = ixs, ixe
+            psorg(ix,iy,igsp) = psorgc(ix,iy,igsp)
+            psor(ix,iy,ifld) =  psorc(ix,iy,ifld)
+            psorxr(ix,iy,ifld) = psorxrc(ix,iy,ifld)
+            psorrg(ix,iy,igsp) = psorrgc(ix,iy,igsp)
+         enddo
+      enddo
+      if (imirror .eq. 1) then   # inertia gas is ifld+1
+         do iy = iys, iye
+            do ix = ixs, ixe
+               psor(ix,iy,ifld+1)= -psor(ix,iy,ifld)
+               psorxr(ix,iy,ifld+1)= -psorxr(ix,iy,ifld)
+            enddo
+         enddo
+      endif
+      return
+      END SUBROUTINE src_copy_ps
 
-             if (xc < 0) then  #full RHS eval
-               j2pwr = j2
-               j5pwr = j5
-             else  # Jacobian eval
-               j2pwr = max(1, yc-1)
-               j5pwr = min(ny, yc+1)
-             endif 
-             if (ParallelPandfCall.gt.0) then
-                j2pwr = j2omp
-                j5pwr = j5omp
-             endif
-             do iy = j2pwr, j5pwr
-               if (xc < 0) then #full RHS eval
-                 i2pwr = i2
-                 i5pwr = i5
-               else  #Jacobian eval
-                 i2pwr = max(1,ixm1(xc,yc))
-                 i5pwr = min(nx, ixp1(xc,yc))
-               endif
-               if (ParallelPandfCall.gt.0) then
-                 i2pwr = i2omp
-                 i5pwr = i5omp
-               endif
-               do ix = i2pwr, i5pwr
-                 ix1 = ixm1(ix,iy)
-                 ix2 = ixp1(ix,iy)
-                 psorg(ix,iy,igsp) = (1.-ispsorave*0.5)*
-     .                                  psorgc(ix,iy,igsp)+ 
-     .                               0.125*ispsorave*vol(ix,iy)*
-     .                          ( psorgc(ix,iy-1,igsp)/vol(ix,iy-1) + 
+
+      SUBROUTINE src_smooth_ps(ixs, ixe, iys, iye, ifld, igsp, cfave,
+     .     imirror, psorgc, psorxrc, psorg, psorxr, psor, psorrg)
+c     The 5-point (plus-shape) average of the cell-centre sources of
+c     hydrogen ion ifld and gas igsp, weight cfave = ispsorave; psor and
+c     psorrg are the pair partners' values; the inertial atoms (imirror
+c     = 1, slot ifld+1) take the ions' with the opposite sign. The range is
+c     the dispatch's (§ 2.3 H2), not the source region
+c REACH psorg <- psorgc x -1:+1 y -1:+1
+c REACH psor <- psorgc x -1:+1 y -1:+1
+c REACH psorxr <- psorxrc x -1:+1 y -1:+1
+c REACH psorrg <- psorxrc x -1:+1 y -1:+1
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp
+      use Selec, only: ixm1, ixp1
+      Use(Comgeo)         # static: vol
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld, igsp, imirror
+      real, intent(in) :: cfave
+      real, intent(in) :: psorgc(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: psorxrc(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: psorg(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: psorxr(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: psor(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: psorrg(0:nx+1,0:ny+1,1:ngsp)
+      integer ix, iy, ix1, ix2
+      do iy = iys, iye
+         do ix = ixs, ixe
+            ix1 = ixm1(ix,iy)
+            ix2 = ixp1(ix,iy)
+            psorg(ix,iy,igsp) = (1.-cfave*0.5)*
+     .                                  psorgc(ix,iy,igsp)+
+     .                               0.125*cfave*vol(ix,iy)*
+     .                          ( psorgc(ix,iy-1,igsp)/vol(ix,iy-1) +
      .                            psorgc(ix,iy+1,igsp)/vol(ix,iy+1) +
-     .                            psorgc(ix1,iy,igsp)/vol(ix1,iy)   + 
+     .                            psorgc(ix1,iy,igsp)/vol(ix1,iy)   +
      .                            psorgc(ix2,iy,igsp)/vol(ix2,iy) )
-                 psorxr(ix,iy,ifld) = (1.-ispsorave*0.5)*
-     .                                 psorxrc(ix,iy,ifld) + 
-     .                                  0.125*ispsorave*vol(ix,iy)*
-     .                           ( psorxrc(ix,iy-1,ifld)/vol(ix,iy-1) + 
+            psorxr(ix,iy,ifld) = (1.-cfave*0.5)*
+     .                                 psorxrc(ix,iy,ifld) +
+     .                                  0.125*cfave*vol(ix,iy)*
+     .                           ( psorxrc(ix,iy-1,ifld)/vol(ix,iy-1) +
      .                             psorxrc(ix,iy+1,ifld)/vol(ix,iy+1) +
-     .                             psorxrc(ix1,iy,ifld)/vol(ix1,iy)   + 
+     .                             psorxrc(ix1,iy,ifld)/vol(ix1,iy)   +
      .                             psorxrc(ix2,iy,ifld)/vol(ix2,iy) )
-                 psor(ix,iy,ifld) = -psorg(ix,iy,igsp)
-                 psorrg(ix,iy,igsp) = -psorxr(ix,iy,ifld)
-                 if(isupgon(igsp) .eq. 1) then # inertia gas is ifld+1
-                   psor(ix,iy,ifld+1)= -psor(ix,iy,ifld)
-                   psorxr(ix,iy,ifld+1)= -psorxr(ix,iy,ifld)
-                 endif
-
-               enddo   #end loop over ix
-             enddo     #end loop over iy
-           endif       #if-loop on ipsorave
-         endif         #omit whole loop if zi(ifld) = 0. (neutrals)
-        enddo          #end loop over hydrogen species (ifld)
-
-c ... Can now calc current from nucx since it is updated
-      if (cfqyn .gt. 0.) call calc_curr_cx
-
-c ... Ionization and recombination of impurities.
-c     (Note that charge-exchange recombination is implemented for
-c     impurities but the corresponding terms need to be added to
-c     equations for hydrogenic-ion and gas continuity and electron
-c     and ion energy.) ???
-c     The total source is written as psor+psorxr, where
-c     psor = n_(z-1) ne K^i_(z-1) - n_z ne K^i_z     # ionization gain/loss
-c     psorxr = -n_z[ne K^r_z+ng K^cx_z]              # cx/r loss from z to z-1
-c              +n_(z+1)[ne K^r_(z+1)+ng K^cx_(z+1)]  # cx/r gain to z from z+1
-
-        if (isimpon .ge. 5 .and. nzspt .gt. 0) then
-          do iy = iys1, iyf6
-             do ix = ixs1, ixf6
-
-                  if (istimingon .eq. 1) tsimp = tick()
-                  nevol = ne(ix,iy) * vol(ix,iy)
-                  ngvol = ng(ix,iy,1) * vol(ix,iy)
-
-                  jg = nhgsp
-                  ifld_lcs = nhsp
-c                 the hydrogen gas's CX source with the impurity ions sums over
-c                 every isotope and charge state below: start it here. It was
-c                 assigned (=) in the impurity-gas branch, which dropped the
-c                 earlier isotopes, and never reset without impurity gas, where
-c                 the charge-state loop's -= grew with every RHS call (T476)
-                  psorcxg(ix,iy,1) = 0.
-                  do jz = 1, ngspmx-1           # for all impurity isotopes
-                     if (nzsp(jz)==0) break
-                     ifld_fcs = ifld_lcs + 1
-                     ifld_lcs = ifld_fcs + nzsp(jz) - 1
-                     if (ngsp .gt. nhgsp) then  # impurity gas is present
-                         jg = jg + 1
-                         if (ismctab .eq. 1) then  # rates for Z=0 gas
-                            call imprates(te(ix,iy), 0, nzsp(jz), kionz0,
-     .                                    krecz, kcxrz)
-                         elseif (ismctab .eq. 2) then
-                            call mcrates(ne(ix,iy),te(ix,iy),
-     .                                   ti(ix,iy)*mp/mi(1),
-     .                                   0, nzsp(jz), znucl(ifld_fcs),
-     .                                   kionz0, krecz, kcxrz)
-                         endif
-                         kionz0 = kionz0 + sigvi_floor
-			 psorbgg(ix,iy,jg)= ngbackg(jg)*
-     .                     (0.9+0.1*(ngbackg(jg)/ng(ix,iy,jg))**ingb) * 
-     .                                                      nevol*kionz0
-                         psorg(ix,iy,jg) = -ng(ix,iy,jg)*nevol*kionz0 +
-     .                                      psorbgg(ix,iy,jg)
-                         psor(ix,iy,ifld_fcs) = - psorg(ix,iy,jg)
-                         msor(ix,iy,ifld_fcs)= 0.  # zero gas mom. assumed
-                         if (ismctab .eq. 1) then  # rates for Z=1 ions
-                            call imprates(te(ix,iy), 1, nzsp(jz), kionz,
-     .                                    krecz, kcxrz)
-                         elseif (ismctab .eq. 2) then
-                            call mcrates(ne(ix,iy), te(ix,iy),
-     .                                   ti(ix,iy)*mp/mi(1),
-     .                                   1, nzsp(jz), znucl(ifld_fcs),
-     .                                   kionz, krecz, kcxrz)
-                            kcxrz = cfcximp1*kcxrz  # rescale if desired
-                         endif
-                         kionz = kionz + sigvi_floor # only to set kionm below
-                         kcxrzig = rcxighg(jg)*kcxrz  # K_cx of ng(jg)+ni(1)->
-                         niz_floor = nzbackg(ifld_fcs) * (0.9 + 0.1*
-     .                          (nzbackg(ifld_fcs)/ni(ix,iy,ifld_fcs))**inzb)
-                         pscx0 = ngvol*(ni(ix,iy,ifld_fcs)-niz_floor)*kcxrz - 
-     .                           ng(ix,iy,jg)*ni(ix,iy,1)*vol(ix,iy)*
-     .                                                        kcxrzig
-                         psorcxg(ix,iy,jg) = pscx0
-                         psorcxg(ix,iy,1) = psorcxg(ix,iy,1) - pscx0
-                         psorrg(ix,iy,jg) = nevol*(ni(ix,iy,ifld_fcs)-
-     .                                                   niz_floor)*krecz
-                         psorxr(ix,iy,ifld_fcs)= -psorrg(ix,iy,jg) - pscx0 
-                         psorxr(ix,iy,1) = psorxr(ix,iy,1) + pscx0
-cc                    Note: summed over ion/neutrals here backgrd source=0
-                         massfac = cfmassfac*16*mi(1)/(3*(mg(jg)+mi(1)))
-                         nuiz(ix,iy,jg) = kionz0*ne(ix,iy)
-                         nuix(ix,iy,jg) = fnuizx*nuiz(ix,iy,jg) + 
-     .                                   kcxrzig*ni(ix,iy,1) +
-     .                         massfac*( kelighi(jg)*ni(ix,iy,1) +
-     .                                   kelighg(jg)*ng(ix,iy,1) )
-                         nucxi(ix,iy,ifld_fcs) = sigcxms(ifld_fcs,jg)*
-     .                          sqrt(ti(ix,iy)/mi(ifld_fcs))*ng(ix,iy,jg)
-                         nucx(ix,iy,jg) = sigcxms(ifld_fcs,jg)*
-     .                        sqrt(ti(ix,iy)/mi(ifld_fcs))*ni(ix,iy,ifld_fcs)
-                         massfac = cfmassfac*16*mi(ifld_fcs)/
-     .                                               (3*(mg(jg)+mi(ifld_fcs)))
-                         nueli(ix,iy,ifld_fcs) = massfac*( keligii(jg)*
-     .                                                    ng(ix,iy,jg) )
-                         nuelg(ix,iy,jg) = massfac*( keligii(jg)*
-     .                                                    ni(ix,iy,ifld_fcs) )
-
-                     else                       # no impurity gas present
-                         izch = nint(zi(ifld_fcs))
-                         if (ismctab .eq. 1) then
-                            call imprates(te(ix,iy), izch, nzsp(jz), 
-     .                                   kionz, krecz, kcxrz)
-                         elseif (ismctab .eq. 2) then
-                            call mcrates(ne(ix,iy), te(ix,iy),
-     .                                   ti(ix,iy)*mp/mi(1),
-     .                                   izch, nzsp(jz), znucl(ifld_fcs),
-     .                                   kionz, krecz, kcxrz)
-                         endif
-                         kionz = kionz + sigvi_floor
-                         psor(ix,iy,ifld_fcs) = 0.   # in case nzspt=1
-                         psorxr(ix,iy,ifld_fcs) = 0.
-                         msor(ix,iy,ifld_fcs) = 0.   # in case nzspt=1
-                         msorxr(ix,iy,ifld_fcs) = 0.
-                         krecz = 0.
-                         kcxrz = 0.
-                     endif   # end if-branches for Z=1 with/wo impurity gas
-                     if (znucl(ifld_fcs)==1) then
-                         # hydrogenic impurity: include cx on ifld_fcs in nuix
-                         nuix(ix,iy,jg) = nuix(ix,iy,jg) + 
-     .                                   kcxrz*ni(ix,iy,ifld_fcs)
-                         nuix(ix,iy,1) = nuix(ix,iy,1) + 
-     .                                   kcxrzig*ni(ix,iy,ifld_fcs)
-                     endif
-
-                     kionm = kionz     # set values as previous charge state
-                     krecm = krecz
-                     kcxrm = kcxrz
-
-                     do ifld = ifld_fcs + 1, ifld_lcs  # for charge states Z > 1
-                        izch = nint(zi(ifld))
-                        if (ismctab .eq. 1) then
-                           call imprates(te(ix,iy), izch, nzsp(jz), 
-     .                                  kionz, krecz, kcxrz)
-                        elseif (ismctab .eq. 2) then
-                           call mcrates(ne(ix,iy), te(ix,iy),
-     .                                  ti(ix,iy)*mp/mi(1),
-     .                                  izch, nzsp(jz), znucl(ifld),
-     .                                  kionz, krecz, kcxrz)
-                            kcxrz = cfcximp2*kcxrz   #rescale if desired
-                        endif
-                        kionz = kionz + sigvi_floor
-			if (ifld==ifld_lcs) kionz = 0. #ensure no lcs ioniz
-                        pxri = 0.    # gets reset if ifld.eq.ifld_fcs+1
-                        z1fac = 1.   # gets reset = 0 if ifld.eq.ifld_fcs+1
-
-                        if (ifld .eq. ifld_fcs+1) then #for 2nd charge-state
-                           nizm_floor = nzbackg(ifld_fcs) * (0.9 + 0.1*
-     .                         (nzbackg(ifld_fcs)/ni(ix,iy,ifld_fcs))**inzb)
-                           psor(ix,iy,ifld_fcs) = psor(ix,iy,ifld_fcs)-
-     .                            nevol*(ni(ix,iy,ifld_fcs)-nizm_floor)*
-     .                                                            kionm
-c                          the floor is a source of nuclei: + (T476)
-			   psorbgz(ix,iy) = psorbgz(ix,iy)+nevol*nizm_floor*
-     .                                                            kionm
-	                   msor(ix,iy,ifld_fcs) = msor(ix,iy,ifld_fcs)-
-     .                            nevol*(ni(ix,iy,ifld_fcs))*
-     .                            kionm*mi(ifld_fcs)*up(ix,iy,ifld_fcs)    
-                           pxri = psorxr(ix,iy,ifld_fcs) #set in Z=1 loop
-                           z1fac = 0.
-                        endif
-
-                        niz_floor = nzbackg(ifld) * (0.9 + 0.1*
-     .                            (nzbackg(ifld)/ni(ix,iy,ifld))**inzb)
-                        psor(ix,iy,ifld) = nevol *
-     .                                     ( ni(ix,iy,ifld-1) * kionm -
-     .                             (ni(ix,iy,ifld)-niz_floor) * kionz )
-			psorbgz(ix,iy) = psorbgz(ix,iy)+nevol*niz_floor*kionz
-                        msor(ix,iy,ifld) = nevol *
-     .                                  ( ni(ix,iy,ifld-1) * kionm *
-     .                                   mi(ifld-1) * up(ix,iy,ifld-1) -
-     .                            (ni(ix,iy,ifld)) * kionz *
-     .                                     mi(ifld) * up(ix,iy,ifld) )
-                        psorxr(ix,iy,ifld-1) = pxri-z1fac*(nevol*krecm +
-     .                                                     ngvol*kcxrm) *
-     .                                    (ni(ix,iy,ifld-1)-nizm_floor) +
-     .                                   (nevol*krecz + ngvol*kcxrz) *
-     .                                                   ni(ix,iy,ifld)
-			psorbgz(ix,iy) = psorbgz(ix,iy) + z1fac*
-     .                                   (nevol*krecm + ngvol*kcxrm) *
-     .                                   nizm_floor
-                        msorxr(ix,iy,ifld-1) = 0. - (nevol*krecm +
-     .                                               ngvol*kcxrm) *
-     .                                    (ni(ix,iy,ifld-1)) *
-     .                                      mi(ifld-1)*up(ix,iy,ifld-1) +
-     .                        (nevol*krecz + ngvol*kcxrz)*ni(ix,iy,ifld)*
-     .                                            mi(ifld)*up(ix,iy,ifld)
-                        psorxr(ix,iy,1) = psorxr(ix,iy,1) + ngvol*
-     .                                               ni(ix,iy,ifld)*kcxrz
-                        psorcxg(ix,iy,1) = psorcxg(ix,iy,1) - ngvol*
-     .                                               ni(ix,iy,ifld)*kcxrz
-                        nucxi(ix,iy,ifld) = sigcxms(ifld,jg)*
-     .                              sqrt(ti(ix,iy)/mi(ifld))*ng(ix,iy,jg)
-                        nucx(ix,iy,jg) = nucx(ix,iy,jg) + sigcxms(ifld,jg)*
-     .                          sqrt(ti(ix,iy)/mi(ifld))*ni(ix,iy,ifld)
-                        massfac = cfmassfac*16*mi(ifld)/
-     .                                              (3*(mg(jg)+mi(ifld)))
-                        nueli(ix,iy,ifld) = massfac*( keligii(jg)*
-     .                                                   ng(ix,iy,jg) )
-                        nuelg(ix,iy,jg) = nuelg(ix,iy,jg) + massfac*
-     .                                  ( keligii(jg)*ni(ix,iy,ifld) )
-
-                        kionm = kionz
-                        krecm = krecz
-                        kcxrm = kcxrz
-                        nizm_floor = niz_floor
-                        if (ifld .eq. ifld_lcs) then  # last charge-state
-                          psorxr(ix,iy,ifld) = -(nevol * krecz +
-     .                                           ngvol * kcxrz) *
-     .                                          (ni(ix,iy,ifld)-niz_floor) 
-			  psorbgz(ix,iy) = psorbgz(ix,iy) + niz_floor *
-     .                                      (nevol*krecz + ngvol*kcxrz)
-                          msorxr(ix,iy,ifld) = -(nevol * krecz +
-     .                                           ngvol * kcxrz) *
-     .                                          (ni(ix,iy,ifld))*
-     .                                             mi(ifld)*up(ix,iy,ifld)
-                          nuix(ix,iy,jg) = nuix(ix,iy,jg) + nucx(ix,iy,jg) +
-     .                                     nuelg(ix,iy,jg)
-                        endif
+            psor(ix,iy,ifld) = -psorg(ix,iy,igsp)
+            psorrg(ix,iy,igsp) = -psorxr(ix,iy,ifld)
+         enddo
+      enddo
+      if (imirror .eq. 1) then   # inertia gas is ifld+1
+         do iy = iys, iye
+            do ix = ixs, ixe
+               psor(ix,iy,ifld+1)= -psor(ix,iy,ifld)
+               psorxr(ix,iy,ifld+1)= -psorxr(ix,iy,ifld)
+            enddo
+         enddo
+      endif
+      return
+      END SUBROUTINE src_smooth_ps
 
 
-                     enddo   # end do-loop on charge states for isotope jz
-                  enddo  # end do-loop on impurity isotopes
-
-                  if (istimingon .eq. 1) call timimpfj (tsimp, xc)
-c
-c   neutral particle source/sink for isupgon=1; make consistent with impurity
-c   contributions just calculated for multispecies
-              if (isupgon(1) .eq. 1) then #should be generalized to D & T
-                 psor(ix,iy,iigsp)= -psor(ix,iy,1)
-                 psorxr(ix,iy,iigsp)= -psorxr(ix,iy,1)
-              endif
-c
-            end do
-           end do
-        endif            # end of if (isimpon .ge. 5 .and. nzspt .gt. 0)
-
-c ... Add volume particle loss terms for quasi 1-D radial model
-      if (l_parloss .le. 1e9) then
-        do iy = iys1, iyf6  # core region has no loss
-          do ix = ixs1, ixf6
+      SUBROUTINE co_parloss(ixs, ixe, iys, iye, iysptrx, cfvlh, cfvli,
+     .     l_parloss, zi, mi, te, ti, nuvl)
+c     The volume parallel-loss rate of the quasi 1-D radial model: 0 on
+c     the closed rows iy <= iysptrx (inside the LCFS), the sound-speed
+c     rate over l_parloss outside (the row test split into two row ranges)
+c REACH nuvl <- te x 0:0 y 0:0 ; ti x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nfsp
+      integer, intent(in) :: ixs, ixe, iys, iye, iysptrx
+      real, intent(in) :: cfvlh, cfvli(1:nisp), l_parloss
+      real, intent(in) :: zi(1:nisp), mi(1:nisp)
+      real, intent(in) :: te(0:nx+1,0:ny+1), ti(0:nx+1,0:ny+1)
+      real, intent(inout) :: nuvl(0:nx+1,0:ny+1,1:nisp)
+      integer ix, iy, ifld
+      do iy = iys, min(iye, iysptrx)  # core region has no loss
+         do ix = ixs, ixe
             do ifld = 1, nfsp
-              if (iy .le. iysptrx) then # inside the LCFS when nxpt>1
-                                        # (see definition of iysptrx in nphygeo)
-                nuvl(ix,iy,ifld) = 0.
-              else
+               nuvl(ix,iy,ifld) = 0.
+            enddo
+         enddo
+      enddo
+      do iy = max(iys, iysptrx+1), iye
+         do ix = ixs, ixe
+            do ifld = 1, nfsp
                 nuvl(ix,iy,ifld) = ( cfvlh*
      .                             sqrt((te(ix,iy)+ti(ix,iy))/mi(1))+
      .                             cfvli(ifld)*
      .              sqrt((zi(ifld)*te(ix,iy)+ti(ix,iy))/mi(ifld)) ) /
      .                                                      l_parloss
-              endif
             enddo
-          enddo
-        enddo
-      endif
+         enddo
+      enddo
+      return
+      END SUBROUTINE co_parloss
 
-c ... Set up nuiz & sources for hydrogen molecular gas
-      if (ishymol .eq. 1) then
-         if (nhgsp .eq. 1) then
-          call xerrab('*** nhgsp must exceed 1 for ishymol=1 ***')
-        endif
-        do iy = iys1, iyf6
-         do ix = ixs1, ixf6
-           nuiz(ix,iy,2) = 
-     .          ne(ix,iy) * (  
+
+      SUBROUTINE co_rates_h2(ixs, ixe, iys, iye, ishymol, ismolcrm,
+     .     cfizmol, sigvi_floor, fnuizx, ne_sgvi, mi1, mg2, keli2,
+     .     kelg2, ne, te, ni, ng, rtau, nuiz, nuix)
+c     The hydrogen molecules' (gas 2) dissociation and ionization rate
+c     nuiz(,,2) (rsa/svdiss, or the CRM rate with ismolcrm = 1) and nuix(,,2)
+c     with the elastic collisions on ions and atoms. ne_sgvi is
+c     co_rates_h's last value (§ 11 I8). Stored and restored in a local
+c     evaluation: nuiz, nuix
+c REACH nuiz <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; rtau x 0:0 y 0:0
+c REACH nuix <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; rtau x 0:0 y 0:0 ; ni x 0:0 y 0:0 ; ng x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp
+      integer, intent(in) :: ixs, ixe, iys, iye, ishymol
+      real, intent(in) :: ismolcrm
+      real, intent(in) :: cfizmol, sigvi_floor, fnuizx, ne_sgvi
+      real, intent(in) :: mi1, mg2, keli2, kelg2
+      real, intent(in) :: ne(0:nx+1,0:ny+1), te(0:nx+1,0:ny+1)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: rtau(0:nx+1,0:ny+1)
+      real, intent(inout) :: nuiz(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: nuix(0:nx+1,0:ny+1,1:ngsp)
+      integer ix, iy
+      real massfac
+      real rsa, svdiss, sv_crumpet
+      external rsa, svdiss, sv_crumpet
+        do iy = iys, iye
+         do ix = ixs, ixe
+           nuiz(ix,iy,2) =
+     .          ne(ix,iy) * (
      .              (1-ishymol*ismolcrm)*(svdiss( te(ix,iy) )
      .              + cfizmol*rsa(te(ix,iy),ne_sgvi,rtau(ix,iy),0)
-     .              + sigvi_floor ) 
+     .              + sigvi_floor )
      .          ) - ishymol*ismolcrm*sv_crumpet( te(ix,iy), ne(ix,iy),10)
-           massfac = 16*mi(1)/(3*(mg(2)+mi(1)))
-           nuix(ix,iy,2)= fnuizx*nuiz(ix,iy,2) + 
-     .                           massfac*( kelighi(2)*ni(ix,iy,1)+
-     .                                     kelighg(2)*ng(ix,iy,1) )
+           massfac = 16*mi1/(3*(mg2+mi1))
+           nuix(ix,iy,2)= fnuizx*nuiz(ix,iy,2) +
+     .                           massfac*( keli2*ni(ix,iy,1)+
+     .                                     kelg2*ng(ix,iy,1) )
 c ...  molecule-molecule collisions would enter viscosity, not nuix
-           psorbgg(ix,iy,2) = ngbackg(2)* 
-     .                     (0.9+0.1*(ngbackg(2)/ng(ix,iy,2))**ingb ) * 
-     .                                        nuiz(ix,iy,2) * vol(ix,iy)
-           psorgc(ix,iy,2) = - ng(ix,iy,2)*nuiz(ix,iy,2)*vol(ix,iy) +
-     .                        psorbgg(ix,iy,2)
-                psorg(ix,iy,2) = psorgc(ix,iy,2)  # no mol sor averaging
-                psordisg(ix,iy,2) = -ng(ix,iy,2)*nuiz(ix,iy,2)*vol(ix,iy)
-                psordis(ix,iy,2) = 
-     .                  - (1-ishymol*ismolcrm)*2*psordisg(ix,iy,2) 
-     .                  + ishymol*ismolcrm*cfcrma*ng(ix,iy,2)*vol(ix,iy)
-     .                  * sv_crumpet(te(ix,iy),ne(ix,iy),11)
-                # 2 atoms per molecule in old model, rates from CRM for new
-                psordisg(ix,iy,1)=psordis(ix,iy,2)
-                psordis(ix,iy,1) = -cfcrmi*(2*psordisg(ix,iy,2)+
-     .                              psordis(ix,iy,2))
-                psor(ix,iy,1) = psor(ix,iy,1) + psordis(ix,iy,1)
-c ... TODO: How to deal with diffusive atom model - is it maintained?
-                if(isupgon(1) .eq. 1) then
-                  psor(ix,iy,iigsp) = psor(ix,iy,iigsp) + psordis(ix,iy,iigsp)
-                endif
          enddo
-        enddo 
-      endif  # end of loop for ishymol=1 (hydrogen molecules on)
+        enddo
+      return
+      END SUBROUTINE co_rates_h2
 
 
-c  *** Now integrate sources over cell volume if ishosor=1 & yl(neq+1)=-1,
-c  *** where the last condition means this is only a full RHS eval, not
-c  *** a Jacobian calculation
-
-         if (ishosor.eq.1) then  #full RHS eval
-
-           if (svrpkg.eq."cvode") then    # cannot access yl(neq+1)
-            call xerrab('*** svrpkg=cvode not allowed for ishosor=1 **')
-           endif 
-
-          if (yl(neq+1).lt.0) then  #full RHS eval
-
-c ...    integ. sources over cells (but not for Jac) for higher-order accuracy
-
-             do ifld = 1, nfsp  # loop over ions
-                call volave(nx, ny, j2, j5, i2, i5, ixp1(0:nx+1,0:ny+1), 
-     .                 ixm1(0:nx+1,0:ny+1),fsprd, vol(0:nx+1,0:ny+1), 
-     .                 psor_tmpov(0:nx+1,0:ny+1), psor(0:nx+1,0:ny+1,ifld))
-                call volave(nx, ny, j2, j5, i2, i5, ixp1(0:nx+1,0:ny+1), 
-     .                 ixm1(0:nx+1,0:ny+1), fsprd, vol(0:nx+1,0:ny+1), 
-     .                 psor_tmpov(0:nx+1,0:ny+1), psorxr(0:nx+1,0:ny+1,ifld))
-             enddo
-
-c *** Now do the gas
-             do igsp = 1, ngsp  # now loop over gas species
-                call volave(nx, ny, j2, j5, i2, i5, ixp1(0:nx+1,0:ny+1), 
-     .                ixm1(0:nx+1,0:ny+1), fsprd, vol(0:nx+1,0:ny+1), 
-     .                psor_tmpov(0:nx+1,0:ny+1), psorg(0:nx+1,0:ny+1,igsp))
-                call volave(nx, ny, j2, j5, i2, i5, ixp1(0:nx+1,0:ny+1), 
-     .                ixm1(0:nx+1,0:ny+1), fsprd, vol(0:nx+1,0:ny+1), 
-     .                psor_tmpov(0:nx+1,0:ny+1), psorrg(0:nx+1,0:ny+1,igsp))
-                call volave(nx, ny, j2, j5, i2, i5, ixp1(0:nx+1,0:ny+1), 
-     .                ixm1(0:nx+1,0:ny+1), fsprd, vol(0:nx+1,0:ny+1), 
-     .                psor_tmpov(0:nx+1,0:ny+1), psorcxg(0:nx+1,0:ny+1,igsp))
-             enddo
-       
-          endif   # end of if (yl(neq+1).lt.0) test
-         endif    # end of integrating over sources and ishosor test
-      
-      endif              # end of big loop starting if (ifixpsor .eq. 0) 
-
-*-----------------------------------------------------------------------
-*  -- Calculates the fixed source if it is on
-*-----------------------------------------------------------------------
-
-      if (ifixsrc .ne. 0) then
-         do iy = j2omp, j5omp
-            do ix = i2omp, i5omp
+      SUBROUTINE ni_src_fixed(ixs, ixe, iys, iye, a1n, b1n, c1n, a1i,
+     .     b1i, c1i, a1e, b1e, c1e, xxsrc, yysrc, snic, seic, seec)
+c     The fixed Gaussian sources (ifixsrc) of ion species 1, ion and
+c     electron energy, centred at (xxsrc, yysrc). ACCUM snic, seic, seec
+c     (added after their zeroing in calc_srcmod)
+      implicit none
+      use Dim, only: nx, ny, nisp
+      Use(Comgeo)         # static: vol, xcs, yyc
+      Use(Phyvar)         # static: ev
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: a1n, b1n, c1n, a1i, b1i, c1i, a1e, b1e, c1e
+      real, intent(in) :: xxsrc, yysrc
+      real, intent(inout) :: snic(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: seic(0:nx+1,0:ny+1), seec(0:nx+1,0:ny+1)
+      integer ix, iy
+         do iy = iys, iye
+            do ix = ixs, ixe
                snic(ix,iy,1) = snic(ix,iy,1) + vol(ix,iy) * a1n *
      .                          exp(-b1n*(xcs(ix)-xxsrc)**2) *
      .                          exp(-c1n*(yyc(iy)-yysrc)**2)
@@ -767,9 +762,8 @@ c *** Now do the gas
      .                          exp(-c1e*(yyc(iy)-yysrc)**2)
             end do
         end do
-      endif
-
-      END SUBROUTINE calc_volumetric_sources
+      return
+      END SUBROUTINE ni_src_fixed
 
 
 
@@ -841,21 +835,9 @@ c *** Now do the gas
 *  -- Calculates the fixed source if it is on
 *-----------------------------------------------------------------------
 
-      if (ifixsrc .ne. 0) then
-         do iy = j2omp, j5omp
-            do ix = i2omp, i5omp
-               snic(ix,iy,1) = snic(ix,iy,1) + vol(ix,iy) * a1n *
-     .                          exp(-b1n*(xcs(ix)-xxsrc)**2) *
-     .                          exp(-c1n*(yyc(iy)-yysrc)**2)
-               seic(ix,iy) = seic(ix,iy) + vol(ix,iy) * a1i * ev *
-     .                          exp(-b1i*(xcs(ix)-xxsrc)**2) *
-     .                          exp(-c1i*(yyc(iy)-yysrc)**2)
-               seec(ix,iy) = seec(ix,iy) + vol(ix,iy) * a1e * ev *
-     .                          exp(-b1e*(xcs(ix)-xxsrc)**2) *
-     .                          exp(-c1e*(yyc(iy)-yysrc)**2)
-            end do
-        end do
-      endif
+      if (ifixsrc .ne. 0) call ni_src_fixed(i2omp, i5omp, j2omp, j5omp,
+     .     a1n, b1n, c1n, a1i, b1i, c1i, a1e, b1e, c1e, xxsrc, yysrc,
+     .     snic, seic, seec)
 
 
 

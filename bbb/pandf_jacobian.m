@@ -13,6 +13,10 @@ c!include "../sptodp.h"
       integer ifld, igsp      
 
 c...  Initialize save-variables if this is a Jacobian (xc,yc > -1)
+c...  The terms of stage 14 that write these (co_rates_h, co_rates_h2,
+c...  xp_ioniz_h, xp_recomb_h, xp_imp_chain, xp_h2_dissoc;
+c...  bbb/pandf_plasma_continuity.m, bbb/pandf_pairs.m) list them in their
+c...  headers; jacobian_reset restores them (T481 C4)
 cc            write(*,*) 'Just after psordisold; xc,yc=',xc,yc
             do ifld = 1, nfsp
                psordisold(ifld) = psordis(xc,yc, ifld)
