@@ -15,8 +15,8 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
 - **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-251`) sets them (`bbb/pandf.m:67-77`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
-  (`bbb/bbb.v:1170-1172`).
-- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1173`), a column with `yc − yinc ≤ 0` uses
+  (`bbb/bbb.v:1175-1177`).
+- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1178`), a column with `yc − yinc ≤ 0` uses
   the **whole** ix range (`bbb/pandf.m:53-66`), because the integrated core-flux boundary condition couples every ix
   there.
 - **What can go wrong.** Any term whose stencil reaches beyond the window misses part of the coupling, and so does any
@@ -62,10 +62,10 @@ perturbed cell.
      `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1151-1163`), which brings in `ni` and `te`
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
-     (`bbb/pandf_plasma_momentum.m:1204-1205`), and the friction part of Q_e in `seec` of the plate cell averages
+     (`bbb/pandf_plasma_momentum.m:1214-1215`), and the friction part of Q_e in `seec` of the plate cell averages
      `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:923-927`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
-     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:680-748`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
+     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:690-758`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
      yc`, `bbb/pandf.m:175-191`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
      plate-face `frice` keeps its unperturbed value.
 
@@ -94,7 +94,7 @@ perturbed cell.
    `frice`, `upe`, `frici`, `upi` and `uup` at every plate face (`ixlb` with `ixmnbcl = 1`, `ixrb` with
    `ixmxbcl = 1`) inside `calc_fqp`'s window `xc − xlinc − 1 .. xc + xrinc`, on rows `yc − 1 .. yc + 1`, under `calc_fqp`'s
    condition (`bbb/pandf_jacobian.m:72`); `calc_friction` recomputes them with `friction_plate_face`
-   (`bbb/pandf_plasma_momentum.m:847`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:167`), in new
+   (`bbb/pandf_plasma_momentum.m:857`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:167`), in new
    threadprivate `Jacobian_restore` arrays. Probe on the fixed build (every column within 3 cells of a plate face,
    `cfnetap` 1 against 0; T291's record): none of the mismatches that vanished with `cfnetap = 0` is left in
    large_dd2c, imp7 and T320's six families, except 2 same-cell round-off entries in sf75_imp6; sf105_imp6 keeps 8
@@ -145,7 +145,7 @@ perturbed cell.
    cell's two x-faces, so `etaper(ix)` reads `te(ixm1(ix))`. `v2rd` at face ix reads `etaper(ix)` and `etaper(ix2)`
    and feeds the rows of cells ix and ix + 1: those rows respond to `te` (and `ne`) two cells to the left (dix +2, one
    beyond `xrinc`). `vyrd` (dix +1) and `ctaui` → `visx` (dix +1) stay inside the window. Active with `cfrd ≠ 0`
-   (default 0, `bbb/bbb.v:396`). Read from the code (YOLO review of T302), not measured. In an OpenMP chunk `vyrd` at
+   (default 0, `bbb/bbb.v:401`). Read from the code (YOLO review of T302), not measured. In an OpenMP chunk `vyrd` at
    the top row ye reads `etaper(ix,ye+1)`, one row above the loglambda loop's `j6omp` (older than T302; only with
    `cfrd ≠ 0`).
 

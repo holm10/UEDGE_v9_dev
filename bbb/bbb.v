@@ -360,6 +360,11 @@ cfanomvisxg real    /0./    +input #Coef. for neut x-visc ~travis(2)
 cfanomvisyg real    /0./    +input #Coef. for neut y-visc ~travis(2)
 cfvisxn   real      /1./    +input #Coef. for neutral x-visc. in up(,,iispg) eqn
 cfvisxy(1:nispmx) real /nispmx*1./    +input #Coef. mult fmixy(ifld)
+isfmixyvis integer [ ] /0/  +input #=1: the inertial atoms' (zi = 0) nonorthogonal
+                                   #viscous flux fmixy takes min(visx,visy), not visy:
+                                   #its orthogonal part then cancels fmix's (visx)
+                                   #where the poloidal flux limit makes visx < visy
+                                   #(isnonog = 1; T423); =0: visy (default)
 isvisxn_old integer /0/     +input #=1 uses sigcx,rrfac=1; =0 uses kelhihg, rrfac=rr**2
 cfvxnrr   real      /1./    +input #=1 gives rr**2 in visx gas; =0 gives old 1 factor
 cfvisyn   real      /1./    +input #Coef. for neutral y-visc. in up(,,iispg) eqn

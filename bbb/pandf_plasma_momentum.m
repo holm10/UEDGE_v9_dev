@@ -181,6 +181,7 @@ c     Also where isuponxy = 0 (no BC row there; cony is then unused).
      .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col, 
      .  t0, t1
       real ghxk, gvxk, sxyk   # this X-point's ghxpt, gvxpt, sxyxpt (locals: no shared write, T65)
+      real visfxy   # fmixy's viscosity: visy, or min(visx,visy) for atoms with isfmixyvis = 1 (T423)
       real ave
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
 
@@ -228,13 +229,22 @@ c     The density-stencil dxnog has to be averaged as well.
      .                  fymxv(ix,iy,0)*up(ix ,iy1 ,ifld)-
      .                  fypxv(ix,iy,0)*up(ix ,iy+1,ifld) )*2/
      .                              (dxnog(ix,iy)+dxnog(ix1,iy))
+c ...          fmix carries visx, fmixy subtracts the orthogonal part with
+c ...          its own coefficient: the sum leaves (visx - visfxy)*du*gx*sx.
+c ...          With isfmixyvis = 1 the atoms take min(visx,visy), which
+c ...          removes that where visx < visy (the poloidal flux limit;
+c ...          up to fmix's vol*gx vs fmixy's mean sx), and scales the
+c ...          oblique term grdnv/cos by visx/visy there too (form A, T423)
+               visfxy = visy(ix,iy,ifld)
+               if (isfmixyvis .eq. 1 .and. zi(ifld) .eq. 0.)
+     .            visfxy = min(visx(ix,iy,ifld), visy(ix,iy,ifld))
                if (isgxvon .eq. 0) then
-                  fmixy(ix,iy,ifld) = cfvisxy(ifld)*visy(ix,iy,ifld) *
+                  fmixy(ix,iy,ifld) = cfvisxy(ifld)*visfxy *
      .              ( grdnv/cos(0.5*(angfx(ix1,iy)+angfx(ix,iy))) - 
      .               (up(ix,iy,ifld) - up(ix1,iy,ifld))*gx(ix,iy) ) *
      .              0.5*(sx(ix1,iy)+sx(ix,iy))
                elseif (isgxvon .eq. 1) then
-                  fmixy(ix,iy,ifld) = cfvisxy(ifld)*visy(ix,iy,ifld) *
+                  fmixy(ix,iy,ifld) = cfvisxy(ifld)*visfxy *
      .              ( grdnv/cos(0.5*(angfx(ix1,iy)+angfx(ix,iy))) - 
      .               (up(ix,iy,ifld) - up(ix1,iy,ifld))*
      .                     ( 2*gxf(ix,iy)*gxf(ix1,iy) /
