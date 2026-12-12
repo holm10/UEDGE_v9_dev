@@ -1,0 +1,140 @@
+# Jacobian locality: couplings outside the Jacobian window
+
+A catalogue of the places where UEDGE's residual depends on cells **outside the window** that the Jacobian's local
+evaluation recomputes, so the finite-difference Jacobian misses or misstates that coupling. It belongs to no ticket:
+add an entry whenever a locality check, a probe or a review finds a new one (what is missed, where, when active, the
+evidence, whether it was investigated and what was decided, with who decided it). This module is the only live copy.
+It was moved here from the Confluence page `Non-local stencils: couplings outside the Jacobian window` (SD space, page
+17661953, started 2026-10-26 from the locality data of AIUE-100 and AIUE-101), which is a frozen archive copy as of
+2026-11-18 (owner, tracker #5). Code citations re-checked at f09c7888.
+
+## How the window works
+
+- **Building the Jacobian.** `jac_calc` builds it column by column (`bbb/oderhs.m:1095-1226`): it perturbs one
+  variable of cell (xc, yc) by `dyl = del·(|y| + dylconst/suscal)` (`bbb/oderhs.m:1156`) and calls
+  `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
+- **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-248`) sets them (`bbb/pandf.m:67-77`): poloidal
+  `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
+  (`bbb/bbb.v:1111-1113`).
+- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1114`), a column with `yc − yinc ≤ 0` uses
+  the **whole** ix range (`bbb/pandf.m:53-66`), because the integrated core-flux boundary condition couples every ix
+  there.
+- **What can go wrong.** Any term whose stencil reaches beyond the window misses part of the coupling, and so does any
+  term computed over a narrower range than the window inside `pandf`. Newton still converges if the miss is small, but
+  the Jacobian is not exact there.
+
+## How a missed coupling is found: the locality check
+
+- For a perturbed column, the full evaluation's change Δfull is compared with the windowed one's Δlocal; the mismatch
+  d = Δfull − Δlocal scores |d| / (tol_r + rtol·|Δfull|), its size in units of that row's round-off tolerance. A real
+  missed coupling's score grows in proportion to δ.
+- At δ = 1e-6 (the suite's setting), entries above M_loc = 100 form the asserted pattern; 1-100 is an unasserted band.
+  The planted range mutations score 1.2e4 to 2e7.
+- Code: `tests/yldot/harness/locality.py`; per-family causes in `tests/yldot/families/<family>/family.toml` under
+  `[locality.causes]`; the stored patterns from `yldot-data-v4` on, every variant's from v13 (`Store.locality_pattern`;
+  `testing.md`).
+
+Labels: `ti[1](2,3)` = equation, Fortran species, cell (ix, iy); "dix +2" = the affected row is 2 cells right of the
+perturbed cell.
+
+## Catalogue
+
+1. **`isnonog = 1`: neutral heat-conductivity 4-point average in `feixy` (ti two cells right).** The `ti` residual at
+   dix +2 (diy −1..+1) responds to `ni` (ion and inertial-atom slots) and `ti` at the perturbed cell. Where:
+   `bbb/pandf_plasma_energy.m:476-477`, `cftiexclg*cfneut*cfneutsor_ei*0.25*(hcyn(ix,iy)+hcyn(ix,iy1)+hcyn(ix2,iy)+hcyn(ix4,iy1))`:
+   the `hcyn(ix4,iy1)` corner reaches ix − 1, so `feix(ix)` depends on ix − 1 and `resei(ix+1)`
+   (`bbb/pandf_plasma_energy.m:1034-1036`) on a cell one beyond `xrinc`; the code says so
+   (`bbb/pandf_plasma_energy.m:458-459`). Active with `com.isnonog = 1` and `cfneutsor_ei`, `cftiexclg` nonzero.
+   Largest score at δ = 1e-6: d_only, d_mols, d_c 15 (all in the band); large_dd2c 87; dnull_imp2 5.5e3 (136 above
+   M_loc); imp7 2.4e3 (41). Every entry above M_loc in the owner families has this signature (AIUE-101); ortho and
+   slab_phi (`isnonog = 0`) show none. Investigated (AIUE-100 D2: probe chain `feixy` → `feix` → `resei`; with
+   `cfneutsor_ei = 0` or `cftiexclg = 0` every column is bit-identical). **By design** (owner, 2026-10-22, AIUE-100
+   D2): stored and asserted as the expected pattern; entries near M_loc are accepted as this signature (owner,
+   2026-10-25, AIUE-101).
+2. **`isimpon = 6, 7` with the potential on: the plate-face electron friction in the te row of a plate cell (bug
+   T291).** The `te` row of a plate cell (`ixlb+1`, `ixrb`) responds to `ni` and `te` one cell further in (`ixlb+2`,
+   `ixrb−1`, dix ∓1) and, where the plate-face current is saturated, to `phi` (and `ni`, `te`) at iy ±1. The cells
+   are inside the window, but one array on the path is recomputed over a narrower range:
+   - `fqp` at a plate face is extrapolated from the next face, `bbb/pandf_potencur.m:503-509` (left: `pre` and `te` at
+     `ixlb+2`) and `bbb/pandf_potencur.m:527-533` (right: cell `ixrb−1`), and limited by the saturation current
+     (`bbb/pandf_potencur.m:511-523`, `bbb/pandf_potencur.m:535-547`). With `isfdiax ≠ 0` (default 0) the saturation
+     current `fqpsatlb`/`fqpsatrb` holds `v2ce`, which brings in `phi` at iy ±1, and the diamagnetic plate flux
+     `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1138-1150`), which brings in `ni` and `te`
+     at iy ±1;
+   - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
+     (`bbb/pandf_plasma_momentum.m:1116-1117`), and the friction part of Q_e in `seec` of the plate cell averages
+     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:920-924`);
+   - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
+     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:665-731`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
+     yc`, `bbb/pandf.m:172-188`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:69-137`). The
+     plate-face `frice` keeps its unperturbed value.
+
+   Active with `isimpon = 6` or `7` (not 5: `mombal` sets `fqp` itself and `calc_fqp2` is skipped) and
+   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:610`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
+   the geometry, as long as `cfnetap` and `frfqpn` are nonzero (both 1 by default); the iy ±1 part needs
+   `isfdiax ≠ 0` too (sf105_imp6, large_dd2c and imp7 set 1). Stored default entries at δ = 1e-6 in te plate rows:
+   sf105_imp6 81 of 326, 2 above M_loc (`te(59,14) → te(58,14)` 646 and `ni(59,14) → te(58,14)` 357, half 2's left
+   plate, `ixlb(2) = 57`; the band holds `phi(0-1,11/13) → te(1,12)` 40-41, `fqp(0,12)` at the saturation limit);
+   large_dd2c 35 of 184, all in the band
+   (largest `te[1](2,1) → te[1](1,1)` 29.8 with the synthetic rate files, `yldot-data-v26`, T169; 38 with the real
+   tables); imp7 none at δ = 1e-6. Earlier counts, not re-attributed one by one: large_dd2c 13 of 44 asserted entries
+   at δ = 1e-5 and about 18 % of the 887 entries above 1 on the full grid at δ = 1e-6; imp7 3-17 entries from
+   δ = 1e-5 (AIUE-101, real tables). **Investigated** (T250, 2026-11-29, probes in `../uedge-wt/data/T250/`, serial
+   -O3 macOS build of 99d67398): on column `te(59,14)` the miss predicted from Δ`frice(57,14)` through `seec(58,14)`
+   equals the full − local `resee(58,14)` (1.594e-05); with `cfnetap = 0` every te plate-row mismatch is exactly 0
+   on the columns of the stored te plate-row entries (`ni` at ion slot 1): sf105_imp6 113 in 69 columns, |d|/|Δfull|
+   up to 0.145 with it on; large_dd2c 42 in 33 columns, up to 0.656; imp7 at both plates on sample columns. Earlier
+   recorded as unattributed (`te_ix_minus_1`; owner, 2026-10-25, AIUE-101). **A bug** (owner, 2026-11-29, T250): fix
+   ticket T291 (epic T107); default `yldot` is not affected, the stored locality patterns are. The INGRID snowflake
+   families (T300) show it at their plate cells, the cut plates included: 1-2 entries above M_loc per family at
+   δ = 1e-6 (largest sf15a_imp6 te(39,8) from te(40,8), 228), on sf15_imp6 also te(39,6) from phi at diy ±1 (104),
+   filed as T320 (owner, 2026-11-30); with `cfnetap = 0` each of T320's entries and sf75_imp6's three
+   (`te_ix_minus_1`, T237) is exactly 0 (T250 probe 8, build dbf92792), so they are this miss.
+3. **`isjaccorall = 0`: the core-boundary rows couple across all ix.** With the switch off: d_c `ni` rows at dix +1,
+   diy −1, −2 from `ni`/`up` (82 above M_loc); slab_phi `ti`/`te` rows 3-4 cells right at iy 0 (20). Covered **by
+   design** by the default 1 (`bbb/pandf.m:53-66`); the variant documents why the default matters (AIUE-101 variant
+   patterns, Linux-image preview of f6122cb).
+4. **`difgx4order ≠ 0`: 4th-order poloidal gas diffusion.** `ng` rows at dix −2 (diy −2..0) respond to `ni`/`up`.
+   Where: `bbb/pandf_gas_continuity.m:940-954` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux). Active with
+   `difgx4order(igsp) ≠ 0` and `isngon(igsp) = 1` (default 0). d_mols with `difgx4order = 1`: 2008 new entries, 1584
+   above M_loc (AIUE-101 preview). **Not investigated**; open: widen the window when it is on, as `isjaccorall` does?
+5. **`ispsorave > 0`: 5-point average of the particle sources.** `ni` rows at diy −1, dix −1..+1 respond to
+   `ni`/`up`, inside the window, so the averaged source apparently uses values the local evaluation does not
+   recompute. Where: `bbb/pandf_plasma_continuity.m:347-398` (`psorg`, `psor` averaged over the neighbours;
+   `bbb/bbb.v:182`). With `ispsorave = 1`: d_mols 14,042 new entries, 14,016 above M_loc; ortho 8 above; d_only 37
+   new, none above. **Not investigated**.
+6. **Minor: `ishosor = 1`, `ineudif = 3`, `dif_use`.** 1-2 new entries each in d_only and d_mols, all below M_loc at
+   δ = 1e-6. `ishosor` is documented as full RHS only (`bbb/bbb.v:180`), so a local miss is expected. Not
+   investigated; low priority.
+7. **The window inputs themselves.** `xrinc = 0` misses the ix+1 couplings everywhere (above M_loc: d_only 133, d_mols
+   111, ortho 131, d_c 1355, slab_phi 7735): expected, it confirms the check works. `xlinc = 3` on slab_phi: 28
+   **new** entries above M_loc, `up` rows three cells left and two rows down, at the new window edge; a wider window
+   should only remove misses. **Not investigated**; possibly an edge cell recomputed with stale neighbour data.
+   `yinc = 3`: no change.
+
+8. **Drift heating of the neutrals on `isnonog = 1` (bug T191).** The `tg[1]` rows, and with molecules also `ti[1]`,
+   respond to a column two cells to the left (dix +2, one cell beyond `xrinc`). Where: the cell speeds
+   `bbb/pandf_plasma_energy.m:714-715` (`vycc`, `v2cc`, in `seik` and `seak`, `bbb/pandf_plasma_energy.m:749`) and
+   `bbb/pandf_gas_energy.m:418-428` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
+   one cell more (read from the code; the switch responses below are measured). Active with `cfnidhgy`, `cfnidhg2`
+   (and, with molecules, `cfnidhdis`, `cfnidhmol`) nonzero, all 0 by default. Default patterns: d_mols_tg 12 entries,
+   largest score 2.63 (4 with `cfnidhdis = 0` or `cfnidhmol = 0`, 8 with `cfnidhgy = cfnidhg2 = 0`, 8 with
+   `cfneutsor_ei = 0`); d_only_tg 4, largest 3.89 (none with `cfnidhgy = cfnidhg2 = 0`). All in the band (tracker T22
+   probe, d124e4f4, macOS). Owner, 2026-11-24: a bug, not by design.
+
+**Not a stencil issue, but it blocks the check:** `isupgon(1)` 1 → 0 after the restore makes `pandf` not repeatable
+(the `up[2]` residual grows on every call), so no locality comparison is possible; left out of the 8x4 families'
+locality scope (owner, 2026-10-25). Bug AIUE-208 (Jira archive).
+
+## Open items (no ticket yet)
+
+| # | Item | Suggested next step |
+|---|---|---|
+| 4 | `difgx4order` stencil beyond the window | Decide: widen the window when on, or document as a known approximation |
+| 5 | `ispsorave` misses inside the window | Probe the averaging range in the local evaluation |
+| 7 | `xlinc = 3` creates new misses at the window edge | Probe an edge cell; check the `i1`/`i2p` bounds (`bbb/pandf.m:67-77`) |
+
+Data: the probes, tables and scripts are in `../uedge-wt/data/AIUE-100/` and `../uedge-wt/data/AIUE-101/calibrate/`
+(`d3_table.txt`, `near_attr.txt`, `coupling_geometry.txt`, the Linux-image preview `linux-small/`); catalogue 2's
+probes in `../uedge-wt/data/T250/` (`README.md` lists them; the AIUE-100 method of comparing every intermediate array,
+full vs local, on one column is `probe2.py`, which flags the arrays `jacobian_reset` restores as stale).

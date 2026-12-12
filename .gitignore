@@ -78,3 +78,29 @@ tests/yldot/families/sf75i_imp6/gridue
 *.gcno
 *.gcda
 *.gcov
+
+# YOLO line (tracker epic T455): no rate tables or case data on the public fork. Tracked files are not affected (the
+# base's own pyexamples/, jupyter/, builder/ and rates/aph/crumpet_* stay); a synthetic file that must be committed
+# needs git add -f and a line in its findings.
+# rate tables
+*.dat
+b2frates*
+rates.adpak
+rates.strahl
+*.adpak
+*.strahl
+api.inelrates
+mc_rates*
+# saved states, grids, case data
+*.h5
+*.hdf5
+*.pdb
+*.nc
+*.npy
+*.npz
+*.pkl
+gridue
+gridue_*
+!/doc/gridue/
+# second venv of the YOLO worktree (OpenMP build)
+.venv-omp/
