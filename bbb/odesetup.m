@@ -2153,8 +2153,9 @@ c----------------------------------------------------------------------c
 
 c ... Stop if the limiter pair's stencil leaves the mesh (T438): with
 c ... islimon on, limiter_patch, convsr_aux2 and nonorthg read the cells
-c ... ix_lim-2 .. ix_lim+2 (ix_lim-3 .. ix_lim+3 in nonorthg with
-c ... redopltvtag = 1) with no bounds test, and the arrays run 0:nx+1:
+c ... ix_lim-2 .. ix_lim+2 (ix_lim+3 in limiter_patch's tg rows, T229;
+c ... ix_lim-3 .. ix_lim+3 in nonorthg with redopltvtag = 1) with no
+c ... bounds test, and the arrays run 0:nx+1:
 c ... ix_lim = 1 or nx read outside them (NaN, or a segfault). The pair
 c ... must also not touch a plate cell: ix_lim = nx-1 (pair nx-1, nx),
 c ... the mirror of ix_lim = 1, leaves the atoms' iy = 0 row of cell nx
@@ -2181,7 +2182,7 @@ c ... would be refused.
      .     'Error in subroutine chklimidx: islimon with ix_lim = ',
      .     ix_lim, ' (nx = ', nx, ') is not supported: the'//
      .     ' limiter pair needs ', lo, ' <= ix_lim <= ', hi,
-     .     ' (its stencil reads ix_lim-2..ix_lim+2, -3 with'//
+     .     ' (its stencil reads ix_lim-2..ix_lim+3, -3 with'//
      .     ' redopltvtag = 1, and must not touch a plate cell)'
          call xerrab(trim(xerrmsg))
       endif
@@ -2349,16 +2350,20 @@ c ...    both sides (an index-2 constraint): refused since T431, the default is 
      .                     '0, 1, 2, and 3 with islbcn = 3')
          if (isphion==1 .and. (islbcp < 0 .or. islbcp > 2))
      .      call bcselstop('islbcp', islbcp, '', 0, 0, 0, '0, 1, 2')
-c ...    the limiter surfaces' tg rows code forms 0, 1 and 5 only (T229)
+c ...    the limiter's SOL faces take the plates' tg selectors (ix_lim
+c ...    istgrb, ix_lim+1 istglb) and code forms 0, 1 and 5 only, so a
+c ...    limiter deck refuses 2-4 at its plates too (T229)
          do igsp = 1, ngsp
             if (istgon(igsp)==1 .and. (istglb(igsp) == 2 .or.
      .          istglb(igsp) == 3 .or. istglb(igsp) == 4))
      .         call bcselstop('istglb', istglb(igsp), ' at igsp = ', igsp,
-     .              0, 1, '0, 1, 5 with islimon /= 0 (T229)')
+     .              0, 1, '0, 1, 5 with islimon /= 0: the limiter'//
+     .              ' faces use it too (T229)')
             if (istgon(igsp)==1 .and. (istgrb(igsp) == 2 .or.
      .          istgrb(igsp) == 3 .or. istgrb(igsp) == 4))
      .         call bcselstop('istgrb', istgrb(igsp), ' at igsp = ', igsp,
-     .              0, 1, '0, 1, 5 with islimon /= 0 (T229)')
+     .              0, 1, '0, 1, 5 with islimon /= 0: the limiter'//
+     .              ' faces use it too (T229)')
          enddo
       endif
 
