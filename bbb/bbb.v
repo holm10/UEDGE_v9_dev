@@ -197,7 +197,7 @@ isbcwdt   integer /0/   +solver +input #include dtreal in B.C. if isbcwdt=1
                                         #limiter-pair rows (islbcn, islbce, islbci or islbcg=3), which keep a differential
                                         #row's dtuse and carry their own time term (T249, T400, T419)
 ishosor   integer /0/   +input #if=1, integrate hydr. sources over cell; full RHS only
-iseesorave real   /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave elec eng sors
+iseesorave real   /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave elec eng sors (conservative exchange with the 4 neighbours, none with guard cells; monotone for <= 1)
 ispsorave real    /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave of psorg,psor,etc.
 fsprd     real /.0625 / +input #fraction of eng. sor. spread to each of 4 neighbors
 issyvxpt0 integer /0/   +input #if=1, set syv=0 around x-point; ambig. rad. mom. flux

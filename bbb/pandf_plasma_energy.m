@@ -40,6 +40,8 @@ c!include "../sptodp.h"
      .  igsp, iy_min, iy_max, j2pwr, j5pwr, i2pwr, i5pwr, ifld, nsm1, zn,
      .  znuc, zmax, iixt, iym1, iyp1, iyp2
       integer jxregion
+      integer iscellin, iwm, iwp, iwd, iwu
+      real srcxch
       real grdnv, fcd, t0, t1, vttn, vttp, isfe, l0, feexflr, feixflr, 
      .  ne_sgvi, dene, rdum, radmc, radz(0:1), erl1, erl2, 
      .  up1cc, upgcc, vycc, v2cc, tsimp, tick, emissbs, radneq,  
@@ -695,13 +697,32 @@ c*************************************************************
               do ix = i2pwr, i5pwr
                 ix1 = ixm1(ix,iy)
                 ix2 = ixp1(ix,iy)
-                vsoree(ix,iy) = (1.-iseesorave*0.5)*
-     .                                  vsoreec(ix,iy)+ 
-     .                               0.125*iseesorave*vol(ix,iy)*
-     .                           ( vsoreec(ix,iy-1)/vol(ix,iy-1) + 
-     .                             vsoreec(ix,iy+1)/vol(ix,iy+1) +
-     .                             vsoreec(ix1,iy)/vol(ix1,iy)   + 
-     .                             vsoreec(ix2,iy)/vol(ix2,iy) )
+c ... Conservative 5-point smoothing (T476): each pair of neighbouring
+c     cells exchanges 0.125*iseesorave*srcxch, nothing with a guard cell;
+c     the total is kept. On a uniform interior grid it is the old
+c     (1-a/2)*S + a/8*sum S_nb; the old density form took S_nb/vol_nb from
+c     the guard cells (tiny volumes) and lost the total on uneven volumes.
+c     The own-cell weight tends to 1-a when the neighbours are much larger:
+c     monotone for iseesorave <= 1
+                iwd = iscellin(ix,iy-1)
+                iwu = iscellin(ix,iy+1)
+                iwm = iscellin(ix1,iy)
+                iwp = iscellin(ix2,iy)
+                if (iscellin(ix,iy) .eq. 0) then  # a guard: no exchange
+                  iwd = 0
+                  iwu = 0
+                  iwm = 0
+                  iwp = 0
+                endif
+                vsoree(ix,iy) = vsoreec(ix,iy) + 0.125*iseesorave*(
+     .            srcxch(vsoreec(ix,iy),vol(ix,iy),vsoreec(ix,iy-1),
+     .                                            vol(ix,iy-1),iwd) +
+     .            srcxch(vsoreec(ix,iy),vol(ix,iy),vsoreec(ix,iy+1),
+     .                                            vol(ix,iy+1),iwu) +
+     .            srcxch(vsoreec(ix,iy),vol(ix,iy),vsoreec(ix1,iy),
+     .                                            vol(ix1,iy),iwm) +
+     .            srcxch(vsoreec(ix,iy),vol(ix,iy),vsoreec(ix2,iy),
+     .                                            vol(ix2,iy),iwp) )
               enddo
             enddo
 
@@ -897,24 +918,57 @@ cc         elseif (ishosor .ne. 0)
               do ix = i2pwr, i5pwr
                 ix1 = ixm1(ix,iy)
                 ix2 = ixp1(ix,iy)
-                pwrze(ix,iy) = (1.-iseesorave*0.5)*pwrzec(ix,iy) + 
-     .                                            0.125*iseesorave*
-     .                         ( pwrzec(ix,iy-1)+ pwrzec(ix,iy+1)+
-     .                           pwrzec(ix1,iy) + pwrzec(ix2,iy) )
+c ... Densities [W/m**3]: the conservative smoothing of the amounts
+c     density*vol (srcxch), divided by vol (T476)
+                iwd = iscellin(ix,iy-1)
+                iwu = iscellin(ix,iy+1)
+                iwm = iscellin(ix1,iy)
+                iwp = iscellin(ix2,iy)
+                if (iscellin(ix,iy) .eq. 0) then  # a guard: no exchange
+                  iwd = 0
+                  iwu = 0
+                  iwm = 0
+                  iwp = 0
+                endif
+                pwrze(ix,iy) = pwrzec(ix,iy) + 0.125*iseesorave*(
+     .            srcxch(pwrzec(ix,iy)*vol(ix,iy),vol(ix,iy),
+     .                pwrzec(ix,iy-1)*vol(ix,iy-1),vol(ix,iy-1),iwd) +
+     .            srcxch(pwrzec(ix,iy)*vol(ix,iy),vol(ix,iy),
+     .                pwrzec(ix,iy+1)*vol(ix,iy+1),vol(ix,iy+1),iwu) +
+     .            srcxch(pwrzec(ix,iy)*vol(ix,iy),vol(ix,iy),
+     .                pwrzec(ix1,iy)*vol(ix1,iy),vol(ix1,iy),iwm) +
+     .            srcxch(pwrzec(ix,iy)*vol(ix,iy),vol(ix,iy),
+     .                pwrzec(ix2,iy)*vol(ix2,iy),vol(ix2,iy),iwp) )/
+     .                                                     vol(ix,iy)
                 if (isimpon < 4) prad(ix,iy) = pwrze(ix,iy)
                 if (isimpon >= 4) then  #prad, pradz only diagnostic
-                  prad(ix,iy) = (1.-iseesorave*0.5)*pradc(ix,iy) + 
-     .                                         0.125*iseesorave*
-     .                          ( pradc(ix,iy-1)+ pradc(ix,iy+1)+
-     .                            pradc(ix1,iy) + pradc(ix2,iy) )
+                  prad(ix,iy) = pradc(ix,iy) + 0.125*iseesorave*(
+     .            srcxch(pradc(ix,iy)*vol(ix,iy),vol(ix,iy),
+     .                pradc(ix,iy-1)*vol(ix,iy-1),vol(ix,iy-1),iwd) +
+     .            srcxch(pradc(ix,iy)*vol(ix,iy),vol(ix,iy),
+     .                pradc(ix,iy+1)*vol(ix,iy+1),vol(ix,iy+1),iwu) +
+     .            srcxch(pradc(ix,iy)*vol(ix,iy),vol(ix,iy),
+     .                pradc(ix1,iy)*vol(ix1,iy),vol(ix1,iy),iwm) +
+     .            srcxch(pradc(ix,iy)*vol(ix,iy),vol(ix,iy),
+     .                pradc(ix2,iy)*vol(ix2,iy),vol(ix2,iy),iwp) )/
+     .                                                     vol(ix,iy)
                   do igsp = nhgsp+1, ngsp
                     jz = igsp - nhgsp
                     do ifld = 0, nzsp(jz)
-                      pradz(ix,iy,ifld,jz) = (1.-iseesorave*0.5)*
-     .                                        pradzc(ix,iy,ifld,jz) + 
-     .                                            0.125*iseesorave*
-     .              ( pradzc(ix,iy-1,ifld,jz)+ pradzc(ix,iy+1,ifld,jz)+
-     .                pradzc(ix1,iy,ifld,jz) + pradzc(ix2,iy,ifld,jz) )
+                      pradz(ix,iy,ifld,jz) = pradzc(ix,iy,ifld,jz) +
+     .                                          0.125*iseesorave*(
+     .                  srcxch(pradzc(ix,iy,ifld,jz)*vol(ix,iy),
+     .                    vol(ix,iy),pradzc(ix,iy-1,ifld,jz)*
+     .                    vol(ix,iy-1),vol(ix,iy-1),iwd) +
+     .                  srcxch(pradzc(ix,iy,ifld,jz)*vol(ix,iy),
+     .                    vol(ix,iy),pradzc(ix,iy+1,ifld,jz)*
+     .                    vol(ix,iy+1),vol(ix,iy+1),iwu) +
+     .                  srcxch(pradzc(ix,iy,ifld,jz)*vol(ix,iy),
+     .                    vol(ix,iy),pradzc(ix1,iy,ifld,jz)*
+     .                    vol(ix1,iy),vol(ix1,iy),iwm) +
+     .                  srcxch(pradzc(ix,iy,ifld,jz)*vol(ix,iy),
+     .                    vol(ix,iy),pradzc(ix2,iy,ifld,jz)*
+     .                    vol(ix2,iy),vol(ix2,iy),iwp) )/vol(ix,iy)
                     enddo
                   enddo
                 endif
@@ -952,6 +1006,49 @@ c******************************************************************
       enddo
 
       END SUBROUTINE calc_plasma_energy
+
+c-----------------------------------------------------------------------
+      real function srcxch(sc, vc, sn, vn, iw)
+c ... The amount a cell (amount sc, volume vc) gains from its neighbour
+c     (sn, vn) in the conservative smoothing of iseesorave (T476):
+c     m*(sn/vn - sc/vc) with the symmetric m = 2*vc*vn/(vc+vn), so the
+c     pair's two exchanges cancel; 0 if iw = 0 (neighbour a guard cell).
+c     Equal volumes: sn - sc
+      implicit none
+      real sc, vc, sn, vn
+      integer iw
+      srcxch = 0.
+      if (iw .eq. 1) srcxch = 2.*(vc*sn - vn*sc)/(vc + vn)
+      return
+      end
+
+c-----------------------------------------------------------------------
+      integer function iscellin(ix, iy)
+c ... 1 if (ix,iy) is a cell of the domain, 0 for a guard cell: iy = 0 or
+c     ny+1, a plate guard column ixlb(jx) or ixrb(jx)+1, or the midplane
+c     guard columns nxc, nxc+1 of an up-down symmetric (isudsym = 1) or
+c     dnXtarget grid, whose faces the fluxes close, and the limiter guard
+c     columns ix_lim, ix_lim+1 (the list of bbb/geometry.m's nonorthogonal
+c     stencil, T476)
+      implicit none
+      Use(Dim)                 # nx,ny,nxpt
+      Use(Xpoint_indices)      # ixlb,ixrb
+      Use(Share)               # nxc,isudsym,geometry,islimon,ix_lim
+      integer ix, iy, jx
+      iscellin = 1
+      if (iy .le. 0 .or. iy .ge. ny+1 .or. ix .le. 0 .or. ix .ge. nx+1)
+     .   iscellin = 0
+      do jx = 1, nxpt
+        if (ix .eq. ixlb(jx) .or. ix .eq. ixrb(jx)+1) iscellin = 0
+      enddo
+      if ((isudsym==1 .or. geometry=='dnXtarget') .and. nxc > 1) then
+        if (ix .eq. nxc .or. ix .eq. nxc+1) iscellin = 0
+      endif
+      if (islimon .ne. 0) then
+        if (ix .eq. ix_lim .or. ix .eq. ix_lim+1) iscellin = 0
+      endif
+      return
+      end
 
 
 
