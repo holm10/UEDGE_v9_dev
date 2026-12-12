@@ -1,0 +1,133 @@
+"""Case registry of the YOLO convergence tools (T463, epic T455 F5).
+
+Every case's data (deck, grid, EFIT files, saved state) lives OUTSIDE the repository, under DATA_ROOT/cases/<name>/.
+Rate tables are never copied: a deck points at the directory where the tables already live on this machine.
+Nothing in this file is case data; it only names paths.
+
+A case entry:
+  name      registry key
+  dir       directory holding the deck and its input files; each run links them into a fresh run directory
+  deck      deck file in `dir`: set-up only (it calls bbb.allocate() but no exmain and no hdf5_restore)
+  state     saved state restored after the deck (None: the deck sets initial profiles itself, `seed = "profiles"`)
+  seed      "state" (restore `state`) or "profiles" (the deck's own initial profiles, no restore)
+  origin    where the deck and the state come from
+  rates     where its rate tables are read from (never in a repository)
+  ramp      the T424 ramp benchmark step for this case: list of (python expression to exec after restore), or []
+  td        optional: python statements run before each time-dependent (rundt) rung, e.g. bbb.isbcwdt = 1
+  status    "ready" or "placeholder"
+
+Use from Python: `from cases import CASES, get`; from the shell: `python tools/yolo/cases.py` lists them and checks
+that their files exist.
+"""
+import os
+import sys
+
+# Case data lives outside the repository: $YOLO_DATA_ROOT, or <parent of this worktree>/data/T455
+# (../uedge-wt/data/T455 for the worktree ../uedge-wt/yolo).
+DATA_ROOT = os.environ.get("YOLO_DATA_ROOT") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "data", "T455")
+CASES_ROOT = os.path.join(DATA_ROOT, "cases")
+
+CASES = {
+    "owner": dict(
+        dir=os.path.join(CASES_ROOT, "owner"),
+        deck="input.py",
+        state="state.h5",
+        seed="state",
+        origin="the owner's example case (deck, grid, converged state); to be supplied before yolo/v1.0-bugfix "
+               "(epic T455 Assumptions). Until then the stand-in below is the baseline case.",
+        rates="to be named when the case arrives",
+        ramp=[],
+        status="placeholder",
+    ),
+    "standin_dnull_imp2": dict(
+        dir=os.path.join(CASES_ROOT, "standin_dnull_imp2"),
+        deck="input.py",
+        state="reference_state.h5",
+        seed="state",
+        origin="yldot owner family dnull_imp2 (82x44 double null, D + D0 + force-balance C, drifts and potential on, "
+               "neq 27048): input.py at fd5734c8 (= yolo/v0.0-base), reference_state.h5/gridue.hdf5/inputs.h5 of "
+               "release yldot-data-v21 (the owner's fwdB.hdf5, round-trip fixed point). The deck's rate paths point "
+               "at the real local tables (fmax 1.9e-9 with them; with the synthetic yldot tables the state is not "
+               "converged, fmax 1.45).",
+        rates="aph.aphdir = <local rate directory>/aph (ehr2.dat); com.coronalimpfname = "
+              "<main checkout>/.claude/work/AIUE-91/data/mist_c.dat (the case's own "
+              "mist.dat, sha256 82a79755...)",
+        ramp=["bbb.pcoree *= 1.2", "bbb.pcorei *= 1.2"],
+        status="ready",
+    ),
+    "d3dHsm": dict(
+        dir=os.path.join(CASES_ROOT, "d3dHsm"),
+        deck="input.py",
+        state="d3dHsm.h5",
+        seed="state",
+        origin="pyexamples/d3dHsmNew/rd_d3dHsm_in.py (DIII-D single null from EFIT aeqdsk/neqdsk, 16x8, analytic "
+               "rates) up to its restore block; state d3dHsm.h5 of pyexamples/d3dHsmNew (pyexamples/d3dHsm has the "
+               "same deck and EFIT files but no state).",
+        rates="none (com.istabon = 0, analytic)",
+        ramp=["bbb.ncore[0] *= 1.2"],
+        status="ready",
+    ),
+    "box2": dict(
+        dir=os.path.join(CASES_ROOT, "box2"),
+        deck="input.py",
+        state=None,
+        seed="profiles",
+        origin="pyexamples/box2/box2_in.py (slab, generated grid, analytic rates, inertial atoms) plus runcase.py's "
+               "flat initial profiles; no saved state exists, so the first (prepare) run converges it from profiles.",
+        rates="none (com.istabon = 0, analytic)",
+        ramp=["bbb.pcoree *= 1.2", "bbb.pcorei *= 1.2"],
+        td=["bbb.isbcwdt = 1"],  # runcase.py's time-dependent set-up
+        status="ready",
+    ),
+    "input_example": dict(
+        dir=os.path.join(CASES_ROOT, "input_example"),
+        deck="input.py",
+        state="solution.h5",
+        seed="state",
+        origin="pyexamples/input_example (single null from gridue, D only with inertial atoms, potential on); "
+               "input.py with its hdf5_restore removed; state solution.h5.",
+        rates="com.istabon = 7 (Campbell polynomial fits, no table read)",
+        ramp=["bbb.ncore[0] *= 1.2"],
+        status="ready",
+    ),
+}
+
+BASELINE_CASES = ["standin_dnull_imp2", "d3dHsm", "box2", "input_example"]
+
+
+def get(name):
+    if name not in CASES:
+        raise Exception("unknown case '{}'; known: {}".format(name, ", ".join(sorted(CASES))))
+    c = dict(CASES[name])
+    c["name"] = name
+    if c["state"] is not None:
+        c["state_path"] = os.path.join(c["dir"], c["state"])
+    else:
+        c["state_path"] = None
+    c["deck_path"] = os.path.join(c["dir"], c["deck"])
+    return c
+
+
+def check(name):
+    """Return a list of problems (missing files) for a case."""
+    c = get(name)
+    problems = []
+    if not os.path.isdir(c["dir"]):
+        problems.append("missing directory " + c["dir"])
+    if not os.path.isfile(c["deck_path"]):
+        problems.append("missing deck " + c["deck_path"])
+    if c["state_path"] is not None and not os.path.isfile(c["state_path"]):
+        problems.append("missing state " + c["state_path"])
+    return problems
+
+
+if __name__ == "__main__":
+    bad = 0
+    for n in CASES:
+        c = get(n)
+        p = check(n)
+        print("{:20s} {:12s} {}".format(n, c["status"], "ok" if not p else "; ".join(p)))
+        if p and c["status"] == "ready":
+            bad += 1
+    sys.exit(1 if bad else 0)
