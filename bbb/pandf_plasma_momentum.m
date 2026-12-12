@@ -402,11 +402,14 @@ cccMER erroneous multiplicative factor -1/2 (from original code) ???
          do iy = j2omp, j5omp
             do ix = i2omp, i5omp
                ix2 = ixp1(ix,iy)
+c ... Reset for every species of the loop, before the charge test: a zi = 0
+c     slot with isupgon(1) = 0 was never reset and its later additions
+c     accumulated over RHS calls (T146, T422)
+               resmo(ix,iy,ifld) = 0.
                if (zi(ifld) .ne. 0) then  # additions only for charged ions
                   dp1 =  cngmom(ifld)*(1/fac2sp)*
      .                      ( ng(ix2,iy,1)*tg(ix2,iy,1)-
      .                        ng(ix ,iy,1)*tg(ix ,iy,1) ) 
-                  resmo(ix,iy,ifld) = 0.
                   resmo(ix,iy,ifld) = 
      .                  smoc(ix,iy,ifld)
      .                + smov(ix,iy,ifld) * up(ix,iy,ifld)
