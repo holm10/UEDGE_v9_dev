@@ -2716,6 +2716,26 @@ c...  Special fix for core-only cases
          ixp1(nx,ny+1) = 1
       endif
 
+c...  Refuse a one-legged single null (T443): an X-point on a plate
+c...  (ixpt1 = 0 with ixpt2 < nx, or ixpt2 = nx with ixpt1 > 0) with its
+c...  cut wired above. The closed cut then sends the iy = 0 walk of walsor
+c...  around the core (ixp1(ixpt2,0) = 1) or onto the guard cell nx+1,
+c...  and it never reaches ixrb. ixpt1 = 0 with ixpt2 = nx is the
+c...  periodic core (limiter) and passes; a half slab passes as above.
+      if (nxpt==1 .and. iysptrx1(1) > 0 .and. isfixlb(1) /= 2 .and.
+     .    isfixrb(1) /= 2 .and. ixpt1(1) >= 0 .and. ixpt2(1) <= nx
+     .    .and. ((ixpt1(1)==0 .and. ixpt2(1) < nx) .or.
+     .           (ixpt2(1)==nx .and. ixpt1(1) > 0))) then
+         write (xerrmsg,'(a,3(a,i0),a)')
+     .      'Error in subroutine set_indirect_address: ',
+     .      'one-legged single null (ixpt1=', ixpt1(1), ' ixpt2=',
+     .      ixpt2(1), ' nx=', nx, '): an X-point on a plate is not'//
+     .      ' supported (walsor never reaches ixrb); supported:'//
+     .      ' a half slab (isfixlb or isfixrb = 2) and the'//
+     .      ' periodic core (ixpt1 = 0 and ixpt2 = nx)'
+         call xerrab(trim(xerrmsg))
+      endif
+
 c...  Refuse neighbour indices outside 0:nx+1 (T226). Since T230 a
 c...  half slab (ixpt1 < 0, or its mirror ixpt2 > nx) is wired as
 c...  singly connected above, its cut closed for every isfix value, so
