@@ -7,9 +7,11 @@ ppp.OMPParallelPandf1 = 1, ppp.Nxptchunks = 1, every ppp.Nxchunks of NXS with ev
 threads. In each, every row must be bitwise the serial one, at the stored state and at REPS states moved by a random
 1e-2 (the parallel RHS is called first, so it can't read what a serial call at that state left), and ppp.Nxchunks and
 ppp.Nychunks must keep the user's values. RECHUNK switches the limiter on after a first exmain without it, on a layout
-whose chunk boundary then splits the pair: the chunks must be made again. With 2 threads it fails now and then (7 of
-40 runs, 2026-12-10) on te rows all over the grid. That fault isn't the limiter's: after a second exmain with
-icntnunk = 1, 2 threads do it on v9-develop too, without T415 (10 of 52) and with no limiter at all (3 of 12; T53).
+whose chunk boundary then splits the pair: the chunks must be made again. It runs with 1 thread only: with 2
+threads it failed now and then (7 of 40 runs, 2026-12-10) on te rows all over the grid, a fault that isn't the
+limiter's (after a second exmain with icntnunk = 1, 2 threads do it on v9-develop too, without T415 (10 of 52) and
+with no limiter at all (3 of 12)). The owner dropped the 2-thread run (2026-12-11); T53 tracks the fault, and its fix
+brings the run back.
 PLATE moves the limiter near the right plate, where fewer x-chunks than 15 leave no cell to move a chunk to.
 Only the rows of `T53` (in CHILD) are not judged: limiter_d's X-point chunks hold the plates (its cuts are there) and
 never call bouncon, limiter or not (T53).
@@ -41,7 +43,7 @@ FAMILY = YLDOT / "families" / "limiter_d"
 NXS = (1, 2, 3, 4, 8, 9, 15, 16)
 NYS = (1, 2)
 THREADS = (1, 2)
-RECHUNK = [{"nx": 2, "ny": 1, "threads": t, "rechunk": 1} for t in THREADS]
+RECHUNK = [{"nx": 2, "ny": 1, "threads": 1, "rechunk": 1}]  # 2 threads: T53 (see the docstring)
 PLATE = [{"nx": 12, "ny": 2, "threads": 2, "ix_lim": 13}, {"nx": 11, "ny": 2, "threads": 2, "ix_lim": 14}]
 REPS = 5
 T53_ROWS = 72  # the rows not judged: ni[1:2], up[1:2], te, ti and phi at 2 x 4 cells, up[1:2] at 2 x 4 more
