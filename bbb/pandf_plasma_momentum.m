@@ -122,7 +122,9 @@ c ... A zero-gradient up BC on a wall (isupwi/isupwo = 2) means no viscous
 c     flux through that face. With isnonog = 1 fd2tra's face values mix in
 c     the poloidal neighbours, so up(,0) = up(,1) alone does not zero it, and
 c     the unlimited corner visy there (qsh = 0) made a wall momentum source
-c     (the T303 fold of input_example)
+c     (the T303 fold of input_example). The inertial atoms only, on purpose:
+c     the ions' cony on such faces has the same leak (follow-up T303-1).
+c     Also where isuponxy = 0 (no BC row there; cony is then unused).
                if ((iy == 0 .and. isixcore(ix) == 0 .and.
      .              isupwiix(ix,ifld) == 2) .or.
      .             (iy == ny .and. isupwoix(ix,ifld) == 2))
