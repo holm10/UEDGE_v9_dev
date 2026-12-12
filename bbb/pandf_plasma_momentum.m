@@ -214,19 +214,16 @@ c     The density-stencil dxnog has to be averaged as well.
      .                  fymxv(ix,iy,0)*up(ix ,iy1 ,ifld)-
      .                  fypxv(ix,iy,0)*up(ix ,iy+1,ifld) )*2/
      .                              (dxnog(ix,iy)+dxnog(ix1,iy))
-               if (isgxvon .eq. 0) then
-                  fmixy(ix,iy,ifld) = cfvisxy(ifld)*visy(ix,iy,ifld) *
-     .              ( grdnv/cos(0.5*(angfx(ix1,iy)+angfx(ix,iy))) - 
-     .               (up(ix,iy,ifld) - up(ix1,iy,ifld))*gx(ix,iy) ) *
-     .              0.5*(sx(ix1,iy)+sx(ix,iy))
-               elseif (isgxvon .eq. 1) then
-                  fmixy(ix,iy,ifld) = cfvisxy(ifld)*visy(ix,iy,ifld) *
+c ... The orthogonal part subtracted from grdnv takes the distance between
+c     velocity-cell centres, 2*gxf(ix)*gxf(ix1)/(gxf(ix)+gxf(ix1)), whatever
+c     isgxvon says (T457): with gx(ix), the cell's own width, the correction is
+c     not zero on an orthogonal mesh with a graded dx.
+               fmixy(ix,iy,ifld) = cfvisxy(ifld)*visy(ix,iy,ifld) *
      .              ( grdnv/cos(0.5*(angfx(ix1,iy)+angfx(ix,iy))) - 
      .               (up(ix,iy,ifld) - up(ix1,iy,ifld))*
      .                     ( 2*gxf(ix,iy)*gxf(ix1,iy) /
      .                        (gxf(ix,iy)+gxf(ix1,iy)) ) ) *
      .                     0.5*(sx(ix1,iy)+sx(ix,iy))
-               endif
 c...  Now flux limit with flalfvgxy if ifld=2
                if (ifld==2) then
                  t0 = max(tg(ix,iy,1),tgmin*ev)
