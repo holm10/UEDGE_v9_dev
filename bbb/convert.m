@@ -632,7 +632,7 @@ c...  Calculates various plasmas quantities used repeatedly in pandf
       integer is, ie, js, je, k, l
       integer ifld, id
       integer impflag, inegt, inegng
-      integer jx,ixlp1,ixlp2,ixrm1
+      integer jx,ixlp1,ixlp2,ixrm1,ixv0,ixv3
       #Former Aux module variables
       integer ix,iy,igsp,ix1,ix2
       real t1,t2
@@ -1094,30 +1094,38 @@ c.... cheaper than checking
          endif 
          
       if (is.lt.0 .or. ie.lt.0 .or. ie.gt.nx) goto 45
+c ... A closed core (ixpt1 = 0, ixpt2 = nx, a periodic seam): cells 0 and nx+1 are guard
+c ... cells, so the vertex average takes the four interior cells 1 and nx, each twice (T446)
+      ixv0 = is
+      ixv3 = ie+1
+      if (is .eq. 0 .and. ie .eq. nx) then
+         ixv0 = is+1
+         ixv3 = ie
+      endif
 c ... Last test (ie.gt.nx) to fix parallel version with mpi - check
       phiv(is,js) = 0.125*( 
-     .              phi(is,js)+phi(is+1,js)+phi(is,js+1)+phi(is+1,js+1)+
-     .              phi(ie,js)+phi(ie+1,js)+phi(ie,js+1)+phi(ie+1,js+1) )
+     .              phi(ixv0,js)+phi(is+1,js)+phi(ixv0,js+1)+phi(is+1,js+1)+
+     .              phi(ie,js)+phi(ixv3,js)+phi(ie,js+1)+phi(ixv3,js+1) )
       phiv(ie,js) = phiv(is,js)
       tiv(is,js) = 0.125*(
-     .              ti(is,js)+ti(is+1,js)+ti(is,js+1)+ti(is+1,js+1)+ 
-     .              ti(ie,js)+ti(ie+1,js)+ti(ie,js+1)+ti(ie+1,js+1) )
+     .              ti(ixv0,js)+ti(is+1,js)+ti(ixv0,js+1)+ti(is+1,js+1)+ 
+     .              ti(ie,js)+ti(ixv3,js)+ti(ie,js+1)+ti(ixv3,js+1) )
       tiv(ie,js) = tiv(is,js)
       tev(is,js) = 0.125*(
-     .              te(is,js)+te(is+1,js)+te(is,js+1)+te(is+1,js+1)+ 
-     .              te(ie,js)+te(ie+1,js)+te(ie,js+1)+te(ie+1,js+1) )
+     .              te(ixv0,js)+te(is+1,js)+te(ixv0,js+1)+te(is+1,js+1)+ 
+     .              te(ie,js)+te(ixv3,js)+te(ie,js+1)+te(ixv3,js+1) )
       tev(ie,js) = tev(is,js)
       prev(is,js) = 0.125*(
-     .              pre(is,js)+pre(is+1,js)+pre(is,js+1)+pre(is+1,js+1)+ 
-     .              pre(ie,js)+pre(ie+1,js)+pre(ie,js+1)+pre(ie+1,js+1) )
+     .              pre(ixv0,js)+pre(is+1,js)+pre(ixv0,js+1)+pre(is+1,js+1)+ 
+     .              pre(ie,js)+pre(ixv3,js)+pre(ie,js+1)+pre(ixv3,js+1) )
       prev(ie,js) = prev(is,js)
       prtv(is,js) = prev(is,js)
 
       do 43 ifld = 1, nisp
-      priv(is,js,ifld) = 0.125*(pri(is,js  ,ifld) + pri(is+1,js  ,ifld) 
-     .                        + pri(is,js+1,ifld) + pri(is+1,js+1,ifld)
-     .                        + pri(ie,js  ,ifld) + pri(ie+1,js  ,ifld)
-     .                        + pri(ie,js+1,ifld) + pri(ie+1,js+1,ifld) )
+      priv(is,js,ifld) = 0.125*(pri(ixv0,js  ,ifld) + pri(is+1,js  ,ifld) 
+     .                        + pri(ixv0,js+1,ifld) + pri(is+1,js+1,ifld)
+     .                        + pri(ie,js  ,ifld) + pri(ixv3,js  ,ifld)
+     .                        + pri(ie,js+1,ifld) + pri(ixv3,js+1,ifld) )
       priv(ie,js,ifld) = priv(is,js,ifld)
       if (zi(ifld).ne.0.) 
      .  prtv(is,js) = prtv(is,js) + priv(is,js,ifld)
@@ -1142,7 +1150,7 @@ c...  Simple averages are used
       implicit none
 
 *  -- local variables
-      integer is,ie,js,je,jx,ifld
+      integer is,ie,js,je,jx,ifld,ixv0,ixv3,ixu0,ixu3
       #Former Aux module variables
       integer ix,iy,igsp,ix1,ix2
 
@@ -1231,35 +1239,47 @@ c.. Now reset x-point values; mostly 8-pt ave
             endif
         endif 
           if (is.lt.0 .or. ie.lt.0 .or. ie.gt.nx) return
+c ... A closed core (ixpt1 = 0, ixpt2 = nx): the interior cells 1 and nx only, each twice; the velocity
+c ... takes the seam face nx for its guard face 0 and the plate face nx for face nx+1 (T446)
+          ixv0 = is
+          ixv3 = ie+1
+          ixu0 = is
+          ixu3 = ie+1
+          if (is .eq. 0 .and. ie .eq. nx) then
+             ixv0 = is+1
+             ixv3 = ie
+             ixu0 = ie
+             ixu3 = ie
+          endif
 c ... Last test (ie.gt.nx) to fix parallel version with mpi - check
           tev(is,js) = 0.125*(
-     .              te(is,js)+te(is+1,js)+te(is,js+1)+te(is+1,js+1)+ 
-     .              te(ie,js)+te(ie+1,js)+te(ie,js+1)+te(ie+1,js+1) )
+     .              te(ixv0,js)+te(is+1,js)+te(ixv0,js+1)+te(is+1,js+1)+ 
+     .              te(ie,js)+te(ixv3,js)+te(ie,js+1)+te(ixv3,js+1) )
           tev(ie,js) = tev(is,js)
           tiv(is,js) = 0.125*(
-     .              ti(is,js)+ti(is+1,js)+ti(is,js+1)+ti(is+1,js+1)+ 
-     .              ti(ie,js)+ti(ie+1,js)+ti(ie,js+1)+ti(ie+1,js+1) )
+     .              ti(ixv0,js)+ti(is+1,js)+ti(ixv0,js+1)+ti(is+1,js+1)+ 
+     .              ti(ie,js)+ti(ixv3,js)+ti(ie,js+1)+ti(ixv3,js+1) )
           tiv(ie,js) = tiv(is,js)
           phiv(is,js) = 0.125*( 
-     .              phi(is,js)+phi(is+1,js)+phi(is,js+1)+phi(is+1,js+1)+
-     .              phi(ie,js)+phi(ie+1,js)+phi(ie,js+1)+phi(ie+1,js+1) )
+     .              phi(ixv0,js)+phi(is+1,js)+phi(ixv0,js+1)+phi(is+1,js+1)+
+     .              phi(ie,js)+phi(ixv3,js)+phi(ie,js+1)+phi(ixv3,js+1) )
           phiv(ie,js) = phiv(is,js)
          
           do ifld = 1, nisp
-            niv(is,js,ifld) = 0.125*( ni(is,js,ifld)+ni(is+1,js,ifld)+
-     .                                ni(is,js+1,ifld)+ni(is+1,js+1,ifld)+ 
-     .                                ni(ie,js,ifld)+ni(ie+1,js,ifld)+
-     .                                ni(ie,js+1,ifld)+ni(ie+1,js+1,ifld) )
+            niv(is,js,ifld) = 0.125*( ni(ixv0,js,ifld)+ni(is+1,js,ifld)+
+     .                                ni(ixv0,js+1,ifld)+ni(is+1,js+1,ifld)+ 
+     .                                ni(ie,js,ifld)+ni(ixv3,js,ifld)+
+     .                                ni(ie,js+1,ifld)+ni(ixv3,js+1,ifld) )
             niv(ie,js,ifld) = niv(is,js,ifld)
-            upv(is,js,ifld) = 0.25*( up(is,js,ifld)+up(is,js+1,ifld)+
-     .                               up(ie,js,ifld)+up(ie+1,js+1,ifld) )
+            upv(is,js,ifld) = 0.25*( up(ixu0,js,ifld)+up(is,js+1,ifld)+
+     .                               up(ie,js,ifld)+up(ixu3,js+1,ifld) )
           enddo
 
           do igsp = 1, ngsp
-            ngv(is,js,igsp) = 0.125*( ng(is,js,igsp)+ng(is+1,js,igsp)+
-     .                                ng(is,js+1,igsp)+ng(is+1,js+1,igsp)+ 
-     .                                ng(ie,js,igsp)+ng(ie+1,js,igsp)+
-     .                                ng(ie,js+1,igsp)+ng(ie+1,js+1,igsp) )
+            ngv(is,js,igsp) = 0.125*( ng(ixv0,js,igsp)+ng(is+1,js,igsp)+
+     .                                ng(ixv0,js+1,igsp)+ng(is+1,js+1,igsp)+ 
+     .                                ng(ie,js,igsp)+ng(ixv3,js,igsp)+
+     .                                ng(ie,js+1,igsp)+ng(ixv3,js+1,igsp) )
             ngv(ie,js,igsp) = ngv(is,js,igsp)
           enddo
             

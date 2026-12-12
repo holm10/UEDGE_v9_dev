@@ -4458,7 +4458,8 @@ c ... End special coding for no divertor leg at ix = nx
 
         SUBROUTINE closed_row_guard(neq, yldot, ixg, ixi, iy)
 c ... Guard-cell rows of a closed core row (T413 S6): on a row that closes on itself (closed_face) the plate
-c ... guard cells 0 and nx+1 are read by no flux of the row, so their rows are zero-gradient copies of the
+c ... guard cells 0 and nx+1 are read by no flux of the row (only by the iy = 0 corner rows and, before T446, the
+c ... X-point vertex average), so their rows are zero-gradient copies of the
 c ... neighbouring interior cell ixi, with the norm of the code's own zero-gradient rows. Called at the end of the
 c ... plate routines' standard iy loop, so it overwrites the plate rows; ni is set in the density loops (S4).
         IMPLICIT NONE
