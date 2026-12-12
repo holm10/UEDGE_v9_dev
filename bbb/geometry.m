@@ -2133,8 +2133,11 @@ c...  cells at ix_lim and ix_lim+1.
            angfx(ixlb(2),iy) = 2*angfx(ixlb(2)+1,iy) - angfx(ixlb(2)+2,iy)
            vtag(ixlb(2),iy) = 2*vtag(ixlb(2)+1,iy) - vtag(ixlb(2)+2,iy)
          endif
-         angfx(nx,iy) = 2*angfx(nx-1,iy) - angfx(nx-2,iy)
-         vtag(nx,iy) = 2*vtag(nx-1,iy) - vtag(nx-2,iy)
+c...     Not at the closing face of a closed core row, which is interior (T441)
+         if (.not. closed_face(nx,iy)) then
+           angfx(nx,iy) = 2*angfx(nx-1,iy) - angfx(nx-2,iy)
+           vtag(nx,iy) = 2*vtag(nx-1,iy) - vtag(nx-2,iy)
+         endif
          angfx(nx+1,iy) = angfx(nx,iy)    # not really used
          vtag(nx+1,iy) = vtag(nx,iy)      # not really used
        enddo
