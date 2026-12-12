@@ -1266,7 +1266,8 @@ c----------------------------------------------------------------------c
       Use(Gradients)
       Use(Interp)
       integer ifld, ix, iv1, ii, jx, iv2, iimp, iv, ix1, nzsp_rt, igsp,
-     .  jz, igsp2, iv3, ix3, ix4, iy, ixt, ixc1, ix_fl_bc, ix2
+     .  jz, igsp2, iv3, ix3, ix4, iy, ixt, ixc1, ix_fl_bc, ix2,
+     .  jzc, ifld_lcs, igz
       integer jxregion
       real wsmo, vyn, fng_chem, flx_incid, nharmave, fng_alb, 
      .  albe, fniy_recy, nbound, tbound, fngyw, eng_sput, yld96, 
@@ -1274,7 +1275,8 @@ c----------------------------------------------------------------------c
      .  feiytotc, fmiytotc, fngytotc, fngmtotc, fniytotc, fqytotc,
      .  sytotc, 
      .  sfeeytotc, sfeiytotc, lengg, uztotc, uztotc1, uztotc2,
-     .  upbdry1, upbdry2, upbdry, r_major, xtotc, zflux, ut0
+     .  upbdry1, upbdry2, upbdry, r_major, xtotc, zflux, ut0,
+     .  fngztotc
       real ave, t0,t1
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
 
@@ -1426,19 +1428,16 @@ c
                      yldot(iv1) = -nurlxn*( ni(ix,0,ifld) -
      .                                ni(ixp1(ix,0),0,ifld) ) / n0(ifld)
                      if (ix.eq.ix_fl_bc) then
-                        ii=ixc1
-                        fniytotc=fniy(ii,0,ifld)-fniycbo(ii,ifld)
-                        fngytotc = fngy(ii,0,1)  # atoms (gas 1)
+                        fniytotc = 0.
+                        fngytotc = 0.            # atoms (gas 1)
                         fngmtotc = 0.            # molecules (gas 2)
-                        if (ishymol == 1) fngmtotc = fngy(ii,0,2)
-                        do
-                          ii=ixp1(ii,0)
+                        do ii = 0, nx+1   # every core-boundary cell (T398)
+                          if (isixcore(ii) /= 1) cycle
                           fniytotc = fniytotc + fniy(ii,0,ifld) -
      .                                          fniycbo(ii,ifld)
                           fngytotc = fngytotc + fngy(ii,0,1)
                           if (ishymol == 1) fngmtotc = fngmtotc +
      .                                                 fngy(ii,0,2)
-                          if (ii==ix_fl_bc) break
                         enddo
 c...  Every hydrogen nucleus entering the core as a neutral returns as
 c...  an ion, times recycc: atoms, and two per molecule (ishymol = 1;
@@ -1618,19 +1617,39 @@ c     the adjacent cells.
      .                                                         n0(iimp)
                      endif
                   elseif (isnicore(iimp) .eq. 3) then # const ni; ion outflux
-                                      # = curcore/qe, no neutral term (T331)
+                       # = curcore/qe; with isrecyccimp = 1 the highest
+                       # charge state adds recycc times its own gas influx
                      yldot(iv) = -nurlxn*( ni(ix,0,iimp) -
      .                                 ni(ixp1(ix,0),0,iimp) ) / n0(iimp)
                      if (ix.eq.ix_fl_bc) then
-                        ii=ixc1
-                        fniytotc=fniy(ii,0,iimp)-fniycbo(ii,iimp)
-                        do
-                          ii=ixp1(ii,0)
+c ... Own gas of the impurity whose highest charge state is iimp (T398):
+c ... gas nhgsp+jzc of impurity jzc, if it exists and is on
+                        igz = 0
+                        if (isrecyccimp == 1 .and. isimpon >= 5) then
+                          ifld_lcs = nhsp
+                          do jzc = 1, size(nzsp)   # 1:ngspmx-1
+                            if (nzsp(jzc) == 0) break
+                            ifld_lcs = ifld_lcs + nzsp(jzc)
+                            if (ifld_lcs == iimp .and. nhgsp+jzc <= ngsp) then
+                              if (isngon(nhgsp+jzc) == 1) igz = nhgsp + jzc
+                            endif
+                          enddo
+                        endif
+                        fniytotc = 0.
+                        fngztotc = 0.
+                        do ii = 0, nx+1   # every core-boundary cell (T398)
+                          if (isixcore(ii) /= 1) cycle
                           fniytotc=fniytotc+fniy(ii,0,iimp)-fniycbo(ii,iimp)
-                          if (ii==ix_fl_bc) break
+                          if (igz > 0) fngztotc = fngztotc + fngy(ii,0,igz)
                         enddo
-                        yldot(iv)= -nurlxn*(qe*fniytotc-
+                        if (igz > 0) then
+                          yldot(iv)= -nurlxn*(qe*fniytotc +
+     .                                 qe*recycc(igz)*fngztotc -
      .                               curcore(iimp))/(qe*vpnorm*n0(iimp))
+                        else
+                          yldot(iv)= -nurlxn*(qe*fniytotc-
+     .                               curcore(iimp))/(qe*vpnorm*n0(iimp))
+                        endif
                      endif
                   elseif (isnicore(iimp) .eq. 4) then  # use bndry impur source
                      yldot(iv) = -nurlxn *

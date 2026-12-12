@@ -967,7 +967,8 @@ recycmrb(0:ny+1,ngspmx,nxptmx) _real   +maybeinput #total outer plt mom recyclin
 recyce           real       /0./       +input #energy recycling/Rp for inertial gas
 recycwe          real       /0./       +input #energy recycling/Rp for inertial gas on walls and prfs
 recycml          real       /0.1/      +input #momentum recycling/Rp for gas at limtr
-recycc(ngspmx)   real       /6*1./     +input #core recycling coeff. if isnicore=3: hydrogen gases only (1 atoms, 2 molecules if ishymol=1)
+recycc(ngspmx)   real       /6*1./     +input #core recycling coeff. if isnicore=3: hydrogen gases (1 atoms, 2 molecules if ishymol=1), and impurity gas nhgsp+jz with isrecyccimp=1
+isrecyccimp      integer [ ] /0/      +input #=1: impurity own-gas core recycling into the highest charge state (isnicore=3, isimpon>=5; recycc(nhgsp+jz), T398); =0: no impurity neutral term
 albedoc(ngspmx)  real       /6*1./     +input #core neut albedo for isngcore=0
 albedolb(ngspmx,nxptmx) _real /1./       +input #albedo at inner plate if ndatlb=0
 albedorb(ngspmx,nxptmx) _real /1./       +input #albedo at outer plate if ndatrb=0
