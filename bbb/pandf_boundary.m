@@ -1298,7 +1298,8 @@ c...  if extrapolation b.c. on p.f. region, isextrpf=1, otherwise isextrpf=0
       end if
       if (geometry=='snowflake135' .or. geometry=='snowflake105') then 
         ix_fl_bc = min(ixpt1(2), nx)
-      else if ((geometry(1:9)=="snowflake" .and. geometry(10:11).ne."15")
+      else if ((geometry(1:9)=="snowflake" .and. geometry(10:11).ne."15"
+     &          .and. geometry(10:12).ne."165")   # 165 as 15 (T296)
      &                     .or. geometry=="dnXtarget") then
         ix_fl_bc = min(ixpt2(1), nx) # last core cell;use for flux BC
       else
