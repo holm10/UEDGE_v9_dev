@@ -554,7 +554,8 @@ cc                    Note: summed over ion/neutrals here backgrd source=0
                            psor(ix,iy,ifld_fcs) = psor(ix,iy,ifld_fcs)-
      .                            nevol*(ni(ix,iy,ifld_fcs)-nizm_floor)*
      .                                                            kionm
-			   psorbgz(ix,iy) = psorbgz(ix,iy)-nevol*nizm_floor*
+c                          the floor is a source of nuclei: + (T476)
+			   psorbgz(ix,iy) = psorbgz(ix,iy)+nevol*nizm_floor*
      .                                                            kionm
 	                   msor(ix,iy,ifld_fcs) = msor(ix,iy,ifld_fcs)-
      .                            nevol*(ni(ix,iy,ifld_fcs))*
@@ -568,7 +569,7 @@ cc                    Note: summed over ion/neutrals here backgrd source=0
                         psor(ix,iy,ifld) = nevol *
      .                                     ( ni(ix,iy,ifld-1) * kionm -
      .                             (ni(ix,iy,ifld)-niz_floor) * kionz )
-			psorbgz(ix,iy) = psorbgz(ix,iy)-nevol*niz_floor*kionz
+			psorbgz(ix,iy) = psorbgz(ix,iy)+nevol*niz_floor*kionz
                         msor(ix,iy,ifld) = nevol *
      .                                  ( ni(ix,iy,ifld-1) * kionm *
      .                                   mi(ifld-1) * up(ix,iy,ifld-1) -
