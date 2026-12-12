@@ -712,7 +712,7 @@ c   -------------------------------------------------------------------------
       Use(Bcond)    # islimsor,rlimiter
       Use(Parallv)  # nxg,nyg
       Use(Xpoint_indices)  # ixpt1,ixpt2,iysptrx
-      Use(Share)    # nxomit
+      Use(Share)    # nxomit,geometry
 
 *  -- local scalars --
       real effvni, effvup, effvpe, effvpi, effvjel, zc, rc, ivolcurt,
@@ -752,13 +752,21 @@ c...  Initialize values and arrays
       enddo        
 cccMER NOTE: generalize the following for multiple x-points
 cc Define index ranges for a localized ion-loss sink; crude & temporary
+cc The default x range is the second half of the core range; snowflake
+cc 105/135 have the core between the X-points, (ixpt2(1),ixpt1(2)], and
+cc (ixpt1(1),ixpt2(1)] there is a PF cell (T309). Their second half is the
+cc outboard one (larger R), as for single null.
       if (ix_sjcsor .gt. 0) then
         isxjcsor = ix_sjcsor
+      elseif (geometry=='snowflake105' .or. geometry=='snowflake135') then
+        isxjcsor = (ixpt2(1) + ixpt1(2))/2
       else
         isxjcsor = (ixpt1(1) + ixpt2(1))/2
       endif
       if (ix_ejcsor .gt. 0) then
         iexjcsor = ix_ejcsor
+      elseif (geometry=='snowflake105' .or. geometry=='snowflake135') then
+        iexjcsor = ixpt1(2)
       else
         iexjcsor = ixpt2(1)
       endif
