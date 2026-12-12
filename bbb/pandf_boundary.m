@@ -1582,8 +1582,8 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
                elseif (isupwiix(ix,ifld)==3) then   # PF bdry
                   yldot(iv2) = -nurlxu * nm(ix,0,ifld) / fnorm(ifld) *
      .                         ( up(ix,0,ifld) - up(ix,1,ifld)*
-     .                            (2*gyf(ix,0)*lyup(1)-1)/
-     .                                     (2*gyf(ix,0)*lyup(1)+1) )
+     .                            (2*gyf(ix,0)*lyupix(1,ix,ifld)-1)/
+     .                                     (2*gyf(ix,0)*lyupix(1,ix,ifld)+1) )
                else                          # PF bdry
                   yldot(iv2) = nurlxu * nm(ix,0,ifld) / fnorm(ifld) *
      .                                      (0. - up(ix,0,ifld))
@@ -2086,6 +2086,19 @@ ccc  - - - - - - - - - - - - - -
             yldot(iv3) = nurlxp*( (phi(ix,1) - phi(ix,0)) -
      .                             0.5*(phi(ix,1) + phi(ix,0))/
      .                              (gyf(ix,0)*lyphiix(1,ix)) )/temp0
+c           PF cells take iphibcwi for every isnewpot, as the outer wall
+c           takes iphibcwo (T123); with isnewpot=1 the block below sets
+c           the same rows again (same gate: phi on at iy = 0 and 1)
+            if (isixcore(ix)==0 .and. isphionxy(ix,1)==1) then
+               if (iphibcwiix(ix) == 0) then
+                  yldot(iv3) = nurlxp*( phi(ix,1) - phi(ix,0) )/temp0
+               elseif (iphibcwiix(ix) == 1) then
+                  yldot(iv3) = nurlxp*
+     .                     (phintewi*te(ix,0)/ev - phi(ix,0))/temp0
+               elseif (iphibcwiix(ix) == 4) then
+                  yldot(iv3) = nurlxp*(phiwi(ix) - phi(ix,0))/temp0
+               endif   # iphibcwiix = 3 is the lyphiix row above
+            endif
             if (isnewpot==-1) then
                if (isixcore(ix)==1) then   # ix is part of the core boundary:
                   ix4 = ixm1(ix,0)
@@ -2521,11 +2534,11 @@ c...  Do the parallel velocity BC along iy = ny+1
                elseif (isupwoix(ix,ifld)==2) then  #  d(up)/dy = 0
                   yldot(iv2) = nurlxu * nm(ix,ny,ifld) / fnorm(ifld) *
      .                           (up(ix,ny,ifld) - up(ix,ny+1,ifld))
-               elseif (isupwoix(ix,ifld)==3) then  # d(up)/dy = up/lyup
+               elseif (isupwoix(ix,ifld)==3) then  # d(up)/dy = up/lyupix
                   yldot(iv2) = -nurlxu * nm(ix,ny,ifld) / fnorm(ifld) *
      .                             ( up(ix,ny+1,ifld) - up(ix,ny,ifld)*
-     .                                (2*gyf(ix,ny)*lyup(2)-1)/
-     .                                      (2*gyf(ix,ny)*lyup(2)+1) )
+     .                                (2*gyf(ix,ny)*lyupix(2,ix,ifld)-1)/
+     .                                      (2*gyf(ix,ny)*lyupix(2,ix,ifld)+1) )
                else
                   yldot(iv2) = nurlxu * nm(ix,ny,ifld) / fnorm(ifld) *
      .                                      (0. - up(ix,ny+1,ifld))
@@ -2968,7 +2981,8 @@ CCC   isnewpot*isphion=1000, so one can generally ignore this if section)
       integer iy, ifld, iv1, iv2, igsp, iv, jx, ixt, ixt1, ixt2, ixt3,
      .  nzsp_rt, jz, iimp, ihyd, igsp2
       real t1, vxn, flux_inc, ta0, vxa, t0, vyn, nbound, kfeix, sumb, 
-     .  ueb, vparn, vbound, lambdae, fqpsate, arglgphi, expkmx, kappa, 
+     .  ueb, uebi, vparn, vbound, wbohm, lambdae, fqpsate, arglgphi, expkmx,
+     .  kappa,
      .  isphion2, f_cgpld, faceel, faceel2, totfnex, totfnix,  
      .  hflux, zflux_chm, eng_sput, yld96, flx_incid, yld_chm,  
      .  t0p, tbound, fng_alb, cfalbe, zflux
@@ -3226,9 +3240,15 @@ c       Next, the momentum equations --
      .                   (up(ixt2,iy,ifld)-up(ixt1,iy,ifld))/gx(ixt1,iy) 
                 vbound = min(vbound, -ueb)   # forces uu & fnix =< 0
                 yldot(iv2) = nurlxu*(vbound - up(ixt,iy,ifld))/vpnorm
-              elseif (isupss(ifld)==-3) then # modified Bohm condition
-                vbound = -ueb -2*cs*uu(ixt1,iy,ifld)/(uu(ixt1,iy,ifld)-cs)
-                vbound = min(vbound, -ueb)   # forces uu & fnix =< 0
+              elseif (isupss(ifld)==-3) then # soft Bohm condition (T124):
+c               plate-face up+ueb = harmonic mean of cs and up+ueb on the
+c               interior face ixt1 (its own ueb; rbfbt of the cell beside
+c               the plate, as the plate-face ueb takes rbfbt(ixt)), flow
+c               toward the plate only (no pole, uu & fnix =< 0)
+                uebi = cfueb*( cf2ef*v2ce(ixt1,iy,ifld)*rbfbt(ixt1,iy) -
+     .                vytan(ixt1,iy,ifld) ) / rrv(ixt1,iy)
+                wbohm = max(-(up(ixt1,iy,ifld)+uebi), 0.)
+                vbound = -ueb - 2*cs*wbohm/(cs+wbohm)
                 yldot(iv2) = nurlxu * (vbound-up(ixt,iy,ifld))/vpnorm
               endif # end if-test on isupss
             endif # end if-test on isupgon
@@ -3428,8 +3448,8 @@ c       Do hydrogenic gas equations --
      .               recylb(iy,igsp,jx) > -2.) then  #fix density nglfix
                yldot(iv)=nurlxg*(nglfix - ng(ixt,iy,igsp))/n0g(igsp)
              elseif (recylb(iy,igsp,jx) <= -2.) then #zero gradient
-               yldot(iv1) = nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
-     .                                                         n0g(ifld)
+               yldot(iv) = nurlxg*(ng(ixt1,iy,igsp) -
+     .                                      ng(ixt,iy,igsp))/n0g(igsp)
              endif
              if (is1D_gbx.eq.1) yldot(iv) = nurlxg*(ng(ixt1,iy,igsp) -
      .                                      ng(ixt,iy,igsp))/n0g(igsp)
@@ -3671,7 +3691,8 @@ c ... End special coding for no divertor leg at ix = 0
       integer iy, ifld, iv1, iv2, igsp, iv, jx, ixt, ixt1, ixt2, ixt3,
      .  nzsp_rt, jz, iimp, ihyd, igsp2
       real t1, vxn, flux_inc, ta0, vxa, t0, vyn, nbound, kfeix, sumb, 
-     .  ueb, vparn, vbound, lambdae, fqpsate, arglgphi, expkmx, kappa, 
+     .  ueb, uebi, vparn, vbound, wbohm, lambdae, fqpsate, arglgphi, expkmx,
+     .  kappa,
      .  isphion2, f_cgpld, faceel, faceel2, totfnex, totfnix,  
      .  hflux, zflux_chm, eng_sput, yld96, flx_incid, yld_chm, 
      .  t0p, tbound, fng_alb, cfalbe, zflux
@@ -3953,10 +3974,15 @@ cc     .                             exp(-up(ixt,iy,ifld)/vgmomp)) )
      .                   (up(ixt3,iy,ifld)-up(ixt2,iy,ifld))/gx(ixt1,iy) 
                 vbound = max(vbound, -ueb)   # forces uu & fnix >= 0
                 yldot(iv2) = nurlxu*(vbound - up(ixt1,iy,ifld))/vpnorm
-              elseif (isupss(ifld)==-3) then # modified Bohm condition
-                vbound = -ueb +2*cs*uu(ixt2,iy,ifld)/
-     .                             (uu(ixt2,iy,ifld)+rrv(ixt,iy)*cs)
-                vbound = max(vbound, -ueb)   # forces uu & fnix >= 0
+              elseif (isupss(ifld)==-3) then # soft Bohm condition (T124):
+c               plate-face up+ueb = harmonic mean of cs and up+ueb on the
+c               interior face ixt2 (its own ueb; rbfbt of the cell beside
+c               the plate, as the plate-face ueb takes rbfbt(ixt)), flow
+c               toward the plate only (no pole, uu & fnix >= 0)
+                uebi = cfueb*( cf2ef*v2ce(ixt2,iy,ifld)*rbfbt(ixt1,iy) -
+     .                vytan(ixt2,iy,ifld) ) / rrv(ixt2,iy)
+                wbohm = max(up(ixt2,iy,ifld)+uebi, 0.)
+                vbound = -ueb + 2*cs*wbohm/(cs+wbohm)
                 yldot(iv2) = nurlxu * (vbound-up(ixt1,iy,ifld))/vpnorm
               endif # end if-test on isupss
 

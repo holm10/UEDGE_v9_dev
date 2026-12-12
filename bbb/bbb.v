@@ -461,12 +461,14 @@ iphibcc 	integer /3/	+input #core BC at iy=1 when isnewpot=1;iy=0
                                 #>3 or <1 refused: the >3 branch set
 				#dphi(ix,1)=dphi_iy1 (isutcore at ix=ixmp), but
 				#those core rows do not depend on phi (T120, T332)
-iphibcwi        integer /0/   +input #=0, d(ey)/dy=0
+iphibcwi        integer /0/   +input #=0, dphi/dy=0
 				#=1, phi(ix,0) = phintewi*te(ix,0)/ev
-				#=3, d(phi)/dy/phi = 1/lyphi(1)
+				#=3, d(phi)/dy/phi = 1/lyphiix(1,ix)
 				#=4, phi(ix,0)=phiwi(ix) in PF region
+				#PF cells for every isnewpot; core cells
+				#only with isphicore0=1 and isnewpot=1
 iphibcwiix(0:nx+1) _integer +input # pol depend iphibcwi if ispfbcvsix=1
-iphibcwo        integer /0/    +input  #=0, d(ey)/dy=0
+iphibcwo        integer /0/    +input  #=0, dphi/dy=0
 				#=1, phi(ix,ny+1) = phintewi*te(ix,ny+1)/ev
 				#=3, d(phi)/dy/phi = 1/lyphi(2)
 				#=4, phi(ix,ny+1)=phiwo(ix)
@@ -596,14 +598,17 @@ tiwallo(0:nx+1) _real [eV] +input #/(nx+2)*0./
                              #outer wall Ti for istiwc=1.; = tedge if not set
 tgwall(ngspmx)   real [eV] /ngspmx*0.025/ +input #Wall gas temp BC
 lyte(1:2)  real /2*1e20/ [m] +input #decaying rad Te grad leng;(1,2) istepfc,wc=3
-lyteix(2,0:nx+1)    _real [m] +input # pol dep radial te grad length if set < 1e5
+lyteix(2,0:nx+1)    _real [m] +input # pol dep radial te grad length; filled
+                             # from lyte unless ispfbcvsix/iswobcvsix=1
                              # istepfc,wc=3: 1:2=i:o, 2nd dim ix
 lyti(1:2)  real /2*1e20/ [m] +input #decaying rad Ti grad leng;(1,2) istipfc,wc=3
 lytg(1:2,ngspmx) real /12*1e20/ +input #rad tg scale length: PF (1,; Outer(2,
-lytiix(2,0:nx+1)    _real [m] +input # pol dep radial ti grad length if set < 1e5
+lytiix(2,0:nx+1)    _real [m] +input # pol dep radial ti grad length; filled
+                             # from lyti unless ispfbcvsix/iswobcvsix=1
                              # istipfc,wc=3: 1:2=i:o, 2nd dim ix
 lyphi(1:2) real /2*1e20/ [m] +input #decaying rad phi grad leng;(1,2) iphibcwi,o=3
-lyphiix(2,0:nx+1)   _real [m] +input # pol dep radial phi grad length if set < 1e5
+lyphiix(2,0:nx+1)   _real [m] +input # pol dep radial phi grad length; filled
+                             # from lyphi unless ispfbcvsix/iswobcvsix=1
                              # isphipfc,wc=3: 1:2=i:o, 2nd dim ix
 isextrnp  integer   /0/      +input #=1 sets extrap. b.c. at div. plate bound'y for ni
 isextrnpf integer   /0/      +input #=1 sets extrap. b.c. at p.f. bound'y for ni
@@ -619,6 +624,9 @@ ifluxni   integer  /1/       +input #flag for setting iy=0,ny+1 dens flux to 0 (
 ckinfl    real    /1./       +input #includes kinetic viscosity in energy bound. cond.
 isupss(nispmx) integer /nispmx*0/ +input
                              #=0, up=cs; =1, up>=1; =-1, dup/dx=0 at plates
+                             #=-2, extrapolation; =-3, soft Bohm: plate-face
+                             #up+ueb = harmonic mean of cs and up+ueb on the
+                             #interior face, flow toward the plate only
 isbohmms  integer /0/       +input  #=0 for single-species Bohm; =1 for multispecies B
 isnwconi(1:nispmx) integer /nispmx*0/ +input 
 		#switch for private-flux wall (iy=0) density B.C.
@@ -640,14 +648,14 @@ nwimin(nispmx)  real [m**-3] /nispmx*1e16/  +input # min inner wall dens if isnw
 nwomin(nispmx)  real [m**-3] /nispmx*1e16/  +input # min outer wall dens if isnwcono=3
 ncoremin(nispmx) real [m**-3] /nispmx*1e10/ +input # min ncore for isnicore=5
 lyni(2)         real [m]     /2*1e20/       +input #rad dens grad length -isnwconi,o=3
-lyniix(2,0:nx+1,nisp) _real [m] +input # pol dep radial dens grad length if set < 1e5
+lyniix(2,0:nx+1,nisp) _real [m] +input # pol dep radial dens grad length; filled
+			         # from lyni unless ispfbcvsix/iswobcvsix=1
 			         # isnwconi,o=3: 1:2=i:o, 2nd dim ix, 3rd spec
 lynicore(nispmx) real [m] /nispmx*1e20/     +input # ni core BC rad scale-length if
 					    # isnicore=5
 lyup(2) real    /2*1e20/     +input #radial up grad length if isupwi,o=3: 1:2=i:o
-isulyupx        integer      /0/            #if=0, lyupx filled with lyup
-					    #if=1, user values of lynup used
-lyupix(2,0:nx+1,nisp) _real [m] +input # pol dep radial up grad length if set < 1e5
+lyupix(2,0:nx+1,nisp) _real [m] +input # pol dep radial up grad length; filled
+			       # from lyup unless ispfbcvsix/iswobcvsix=1
 			       # isupwi,o=3: indices,1:2=i:o, 2nd dim ix, 3rd spec
 nwsor     integer    /1/     +input #number of sources on wall; must be < 10
 igasi(10) real [Amp] /10*0./ +input #Gas currents from inner wall (iy=0)
@@ -745,13 +753,13 @@ isupwi(nispmx) integer /nispmx*2/ +input #options for up BC on inner (PF) wall
                         #=0 sets up=0 on inner wall
                         #=1 sets fmiy=0 (parallel mom-dens y-flux)
               			#=2 sets dup/dy=0 on inner wall
-              			#=3 sets (1/up)dup/dy=1/lyup(1) scale length
+              			#=3 sets (1/up)dup/dy=1/lyupix(1,ix,ifld) scale length
 isupwiix(0:nx+1,nispmx) _integer +input #pol depend BC for isupwi if ispfbcvsix=1
 isupwo(nispmx) integer /nispmx*2/ +input #options for up BC on outer (main-chamber) wall
                         #=0 sets up=0 on outer wall
                         #=1 sets fmiy=0 (parallel mom-dens y-flux)
               			#=2 sets dup/dy=0 on outer wall
-              			#=3 sets (1/up)dup/dy=1/lyup(2) scale length
+              			#=3 sets (1/up)dup/dy=1/lyupix(2,ix,ifld) scale length
 isupwoix(0:nx+1,nispmx) _integer +input #pol depend BC for isupwo if iswobcvsix=1
 islbcn    integer      /2/	+input 
                 # b.c. for ni at limiter guard cells;
