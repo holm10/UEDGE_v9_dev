@@ -2862,6 +2862,7 @@ c ... Common blocks:
 
 c ... Local variables:
       integer ix,iy,ix1,ix2,ix3,ix4,iimp,id,igsp,jz,jx,ixt,ixt1,ixr,ixr1
+      logical closed_face
       real ave,a1,a2,t1,t2,thetaix,thetaix2,eta_dup2dy,sv_crumpet
       external sv_crumpet
 
@@ -2931,6 +2932,8 @@ c                (ix,iy+1/2) takes the mean of its two corners (T449)
          ixr  = ixrb(jx)
          ixr1 = ixr - 1
          do 15 iy = 0, ny
+c ...       not on a closed core row: face ixrb is interior there (T440)
+            if (closed_face(ixr,iy)) goto 15
             fetx(ixt,iy) = 0.
             fetx(ixr,iy) = 0.
             do id = 1, nfsp
@@ -3288,6 +3291,7 @@ c ... Use as diagnostic called from BASIS/Python parser (alt. to balancee)
 
 c  Local variables
       integer iu,jx,id,ixi,ixo 
+      logical closed_face
       #Former Aux module variables
       integer ix,iy
       real tempvo,tempvi
@@ -3308,6 +3312,16 @@ c  Local variables
         do iy=1,ny+1
           sxo(iy,jx) = sx(ixo,iy)/(cosangfx(ixo,iy))
           sxi(iy,jx) = sx(ixi,iy)/(cosangfx(ixi,iy))
+c ...     a closed core row has no plate: zero plate fluxes (T440)
+          if (closed_face(ixo,iy)) then
+            do id = 1, nfsp
+              gdilb(iy,id,jx) = 0.
+              gdirb(iy,id,jx) = 0.
+              engilb(iy,id,jx) = 0.
+              engirb(iy,id,jx) = 0.
+            enddo
+            cycle
+          endif
           do id = 1, nfsp
 	    gdilb(iy,id,jx) = -fnix(ixi,iy,id)/sxi(iy,jx)
 	    gdirb(iy,id,jx) =  fnix(ixo,iy,id)/sxo(iy,jx)
@@ -3353,6 +3367,10 @@ c  Local variables
           iu = 2*(jx/2)+1  # iu/iu+1 gives "odd/even" plates (in/out)
           sdrlb(iy,jx) = pwr_plth(iy,iu)+pwr_pltz(iy,iu)
           sdrrb(iy,jx) = pwr_plth(iy,iu+1)+pwr_pltz(iy,iu+1)
+          if (closed_face(ixrb(jx),iy)) then   # no plate (T440)
+            sdrlb(iy,jx) = 0.
+            sdrrb(iy,jx) = 0.
+          endif
         enddo
       enddo
 
@@ -3363,6 +3381,22 @@ c  Local variables
         do iy=1,ny+1
           sdirb(iy,jx) = 0.
           sdilb(iy,jx) = 0.
+c ...     a closed core row has no plate: zero plate fluxes (T440)
+          if (closed_face(ixo,iy)) then
+            do id = 1, nfsp
+              sdirbd(iy,id,jx) = 0.
+              sdilbd(iy,id,jx) = 0.
+            enddo
+            sbindrb(iy,jx) = 0.
+            sbindlb(iy,jx) = 0.
+            sderb(iy,jx) = 0.
+            sdelb(iy,jx) = 0.
+            sdtrb(iy,jx) = 0.
+            sdtlb(iy,jx) = 0.
+            sdnrb(iy,jx) = 0.
+            sdnlb(iy,jx) = 0.
+            cycle
+          endif
           do id = 1, nfsp
            if (zi(id) .gt. 0) then
 	    sdirbd(iy,id,jx) = ( 0.5*mi(id)*upi(ixo,iy,id)**2*
