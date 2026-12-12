@@ -1281,7 +1281,7 @@ c ... Add rad flux of 4th order diff operator; damp grid-scale oscillations
       Use(Xpoint_indices)
       Use(Comtra)
       Use(Bcond)
-      integer ifld, iy, ix, jx
+      integer ifld, iy, ix, ixseg
       real sycore, corecells, fniycboave
 c ... Setup a correction to surface-flux for grad_B and grad_P effects at iy=0
       fniycbo = 0.0
@@ -1291,28 +1291,44 @@ c ... Setup a correction to surface-flux for grad_B and grad_P effects at iy=0
      .                            cfniydbo*(1-cfydd)*vycp(:,0,ifld) )
       enddo
 
-c ... Normalize core flux to zero to avoid introducing artifical core source/sink
+c ... Normalize core flux to zero to avoid introducing artifical core source/sink.
+c ... The core is the ring isixcore (bbb/geometry.m), not (ixpt1(jx),ixpt2(jx)]:
+c ... the two differ for snowflake45/75/105/135 and dnXtarget (tracker T299).
+c ... One SUM per contiguous segment of isixcore, in ascending ix, so the sum is
+c ... bit for bit the former one wherever the segments are those ranges.
+c ... isfniycbozero < 0 zeroes the core-ring cells instead.
       do ifld = 1, nfsp
-          if (isfniycbozero(ifld) .gt. 0) then 
+          if (isfniycbozero(ifld) .gt. 0) then
             fniycboave = 0
             corecells = 0
             sycore = 0
-            do jx = 1, nxpt
-                fniycboave = fniycboave + SUM(fniycbo(ixpt1(jx)+1:ixpt2(jx), ifld))
-                corecells =  corecells + (ixpt2(jx) - ixpt1(jx))
-            end do
-c ... TODO: Add double-null fix here (now only does one half-mesh...)            
+            ixseg = 0
+            do ix = 0, nx+1
+              if (isixcore(ix) .eq. 1) then
+                if (ix .eq. 0) then
+                  ixseg = ix
+                elseif (isixcore(ix-1) .ne. 1) then
+                  ixseg = ix
+                endif
+                if (ix .eq. nx+1) then
+                  fniycboave = fniycboave + SUM(fniycbo(ixseg:ix, ifld))
+                  corecells = corecells + (ix - ixseg + 1)
+                elseif (isixcore(ix+1) .ne. 1) then
+                  fniycboave = fniycboave + SUM(fniycbo(ixseg:ix, ifld))
+                  corecells = corecells + (ix - ixseg + 1)
+                endif
+              endif
+            enddo
             fniycboave = fniycboave / corecells
-            do jx = 1, nxpt
-                do ix = ixpt1(jx)+1, ixpt2(jx)
-                  fniycbo(ix, ifld) = fniycbo(ix, ifld) - isfniycbozero(ifld)*fniycboave
-                end do
-            end do
-          else if (isfniycbozero(ifld) .lt. 0) then 
-            do jx = 1, nxpt
-              fniycbo(ixpt1(jx)+1:ixpt2(jx), ifld) = 0
-
-            end do
+            do ix = 0, nx+1
+              if (isixcore(ix) .eq. 1) then
+                fniycbo(ix, ifld) = fniycbo(ix, ifld) - isfniycbozero(ifld)*fniycboave
+              endif
+            enddo
+          else if (isfniycbozero(ifld) .lt. 0) then
+            do ix = 0, nx+1
+              if (isixcore(ix) .eq. 1) fniycbo(ix, ifld) = 0
+            enddo
           end if
       end do
              
