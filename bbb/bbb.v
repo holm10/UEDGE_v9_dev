@@ -38,6 +38,13 @@ methg     integer         /33/  +input
                                 #neut. gas eqn: 22-cd, 33-uw, 44-hyb, 55-p-law
                                 #66 nonorth. log intrp, 77 nonorth. 1/ng intrp
 methp     integer         /33/  +input #potential eqn: 22-cd, 33-uw, 44-hyb, 55-p-law
+cfupwsm   real   [ ]      /0./  +input #[ ] 0: upwind (meth 3) takes |flux| as is, a kink where
+                                #the face flux changes sign; > 0: fd2tra's upwind (meth 3,
+                                #x and y) takes sqrt(f**2+e**2) for |f|, e = cfupwsm*|dif| of
+                                #the face: smooth in f, monotone for any value, adds at most
+                                #cfupwsm/2 of the face's own diffusion (at f = 0), less as |f|
+                                #grows; a face with dif = 0 keeps its kink. 0.01 suggested
+                                #(T478, the kinks of T465)
 isgxvon   integer         /0/   +input #=0 uses gx in fmix; =1 for harmonic ave of gxf
 ishavisy  integer         /1/   +input #=1 uses harmonic ave for conxi up
 cfaccony  real            /1./  +input #scales conxi for up
