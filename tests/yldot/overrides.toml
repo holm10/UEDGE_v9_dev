@@ -420,7 +420,7 @@ others = "same as a listed value: < 1 as 0, > 3 as 2 (tests >= 1, >= 2, == 3; 35
 reason = "plate impurity-gas sputtering: 1 physical, 2 + chemical from ions, 3 + chemical from H neutrals (3505, 4240); AIUE-257 D2"
 
 # Limiter selectors (owner, 2026-11-29, tracker T15): every coded value in limiter_d, the only family with islimon = 1;
-# the other families keep the default rule's id. limiter_patch, bbb/pandf_boundary.m:4566-5200, closed field lines
+# the other families keep the default rule's id. limiter_patch, bbb/pandf_boundary.m:4551-5318, closed field lines
 # iy < iy_lims. islbcg stays on the default rule: limiter_d evolves no ng (INERT).
 
 ["bbb.islbcn"]
@@ -433,30 +433,30 @@ reason = "limiter ni BC: 0, 1 ni in 2 cells, 2 (default) ni in 1 cell and fnix a
 values = [0, 1, 2, 3, 4, 6]
 families = ["limiter_d"]
 others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
-reason = "limiter up BC: 0, 1 up in 3 cells, 2 up in 2 cells and fmix, 3, 4, 6 fmix at the interface, 5 (default) fmix-fmixy (4641); T15"
+reason = "limiter up BC: 0, 1 up in 3 cells, 2 up in 2 cells and fmix, 3, 4, 6 fmix at the interface, 5 (default) fmix-fmixy (4702); T15"
 
 ["bbb.islbce"]
 values = [0, 1]
 families = ["limiter_d"]
-others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
-reason = "limiter te BC: 0, 1 te in 2 cells, 2 (default) te in 1 cell and feex at the interface (4699); T15"
+others = "value 3 runs only with islbcn = 3 (T400; ueinit stops otherwise) and is in the sets set:limiter-pair3*; any other value is not a coded option: ueinit stops with xerrab (chkbcsel, T122)"
+reason = "limiter te BC: 0, 1 te in 2 cells, 2 (default) te in 1 cell and feex at the interface (4737); T15"
 
 ["bbb.islbci"]
 values = [0, 1]
 families = ["limiter_d"]
-others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
-reason = "limiter ti BC: 0, 1 ti in 2 cells, 2 (default) ti in 1 cell and feix at the interface (4730); T15"
+others = "value 3 runs only with islbcn = 3 (T400; ueinit stops otherwise) and is in the sets set:limiter-pair3*; any other value is not a coded option: ueinit stops with xerrab (chkbcsel, T122)"
+reason = "limiter ti BC: 0, 1 ti in 2 cells, 2 (default) ti in 1 cell and feix at the interface (4814); T15"
 
 ["bbb.islbcp"]
 values = [0, 1]
 families = ["limiter_d"]
 others = "not a coded option: ueinit stops with xerrab (chkbcsel, T122); before, limiter_patch's if-chain had no else and the closed-field-line limiter rows got no equation (T15)"
-reason = "limiter phi BC: 0, 1 phi in 2 cells, 2 (default) phi in 1 cell and fqx at the interface (4799); T15"
+reason = "limiter phi BC: 0, 1 phi in 2 cells, 2 (default) phi in 1 cell and fqx at the interface (4932); T15"
 
 ["bbb.recycml"]
 values = [0.11, -10.0]
 families = ["limiter_d"]
-reason = "gas momentum recycling at the limiter (default 0.1): 0.11 the default rule's multiplier, -10 the recycml <= -9.9 branch, up(ix_lim-2) extrapolated (4864, 4879); T15"
+reason = "gas momentum recycling at the limiter (default 0.1): 0.11 the default rule's multiplier, -10 the recycml <= -9.9 branch, up(ix_lim-2) extrapolated (4984, 4999); T15"
 
 # ---------------------------------------------------------------- old-only coverage (tracker T20; owner 2026-11-27)
 # Values the retired pytests suite ran and the d+1 rule did not (AIUE-107's old-only group A). As in the D2 lists,

@@ -2251,10 +2251,14 @@ c ... limiter (limiter_patch, closed field lines), per equation that is on
          if (maxval(isupon(1:nusp))==1 .and.
      .       (islbcu < 0 .or. islbcu > 6))
      .      call bcselstop('islbcu', islbcu, '', 0, 0, 0, '0 to 6')
-         if (isteon==1 .and. (islbce < 0 .or. islbce > 2))
-     .      call bcselstop('islbce', islbce, '', 0, 0, 0, '0, 1, 2')
-         if (istion==1 .and. (islbci < 0 .or. islbci > 2))
-     .      call bcselstop('islbci', islbci, '', 0, 0, 0, '0, 1, 2')
+         if (isteon==1 .and. (islbce < 0 .or. islbce > 3 .or.
+     .       (islbce==3 .and. islbcn /= 3)))
+     .      call bcselstop('islbce', islbce, '', 0, 0, 0,
+     .                     '0, 1, 2, and 3 with islbcn = 3')
+         if (istion==1 .and. (islbci < 0 .or. islbci > 3 .or.
+     .       (islbci==3 .and. islbcn /= 3)))
+     .      call bcselstop('islbci', islbci, '', 0, 0, 0,
+     .                     '0, 1, 2, and 3 with islbcn = 3')
          if (maxval(isngon(1:ngsp))==1 .and.
      .       (islbcg < 0 .or. islbcg > 2))
      .      call bcselstop('islbcg', islbcg, '', 0, 0, 0, '0, 1, 2')

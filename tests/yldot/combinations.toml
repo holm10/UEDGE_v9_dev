@@ -1180,3 +1180,54 @@ assign = { "bbb.islbcn" = 3, "bbb.ineudif" = 3 }
 families = ["limiter_d"]
 config = "timestep"
 reason = "the log-variable n_old of the inertial atoms (zi = 0, ineudif = 3: exp(ylodt), 4644) in the merged-pair time term"
+
+# ================================================================ limiter pair on closed field lines (islbce, islbci = 3; tracker T400)
+# docs/physics_specs/T400-limiter-pair-energy-gas-balance.md section 8.3: the merged-pair te and ti rows. Value 3 is in
+# no single-value entry of islbce or islbci (overrides.toml): ueinit refuses it unless islbcn = 3, which every set here
+# assigns, so the rows are judged in the intended combination. Lines below are bbb/pandf_boundary.m at the T400 commit
+# (limiter_patch, the islbce = 3 branch 4745-4790 and the islbci = 3 branch 4822-4874). With isupgon(1) = 0 the atoms'
+# momentum equation is off too (isupon(2) = 0): left on, their resmo grows with every evaluation (tracker T422), so the
+# two evaluations of a run differ.
+
+["set:limiter-pair3"]
+assign = { "bbb.islbcn" = 3, "bbb.islbce" = 3, "bbb.islbci" = 3 }
+families = ["limiter_d"]
+reason = "the merged-pair te and ti rows (4745, 4822), rescaled as rscalf (4776, 4858), the tip face closed at iy = iy_lims-1 (4763, 4831)"
+
+["set:limiter-pair3-te"]
+assign = { "bbb.islbcn" = 3, "bbb.islbce" = 3 }
+families = ["limiter_d"]
+reason = "the merged-pair te row alone (4745-4790)"
+
+["set:limiter-pair3-ti"]
+assign = { "bbb.islbcn" = 3, "bbb.islbci" = 3 }
+families = ["limiter_d"]
+reason = "the merged-pair ti row alone (4822-4874)"
+
+["set:limiter-pair3-dt"]
+assign = { "bbb.islbcn" = 3, "bbb.islbce" = 3, "bbb.islbci" = 3 }
+families = ["limiter_d"]
+config = "timestep"
+reason = "the merged-pair te and ti rows' own time term with their dtuse (isbcwdt = 0, dtreal < 1e15, nksol; 4782, 4864)"
+
+["set:limiter-pair3-bcwdt"]
+assign = { "bbb.islbcn" = 3, "bbb.islbce" = 3, "bbb.islbci" = 3, "bbb.isbcwdt" = 1 }
+families = ["limiter_d"]
+config = "timestep"
+reason = "the merged-pair te and ti rows without their own time term (isbcwdt = 1, 4782, 4864), which add_timestep supplies"
+
+["set:limiter-pair3-isflxvar1"]
+assign = { "bbb.islbcn" = 3, "bbb.islbce" = 3, "bbb.islbci" = 3, "bbb.isflxvar" = 1 }
+families = ["limiter_d"]
+config = "timestep"
+reason = "the energy form of the merged-pair te and ti rows (isflxvar = 1: not rescaled, 4779, 4861; the time term's content with the density, 4784, 4866)"
+
+["set:limiter-pair3-isupgon0"]
+assign = { "bbb.islbcn" = 3, "bbb.islbce" = 3, "bbb.islbci" = 3, "bbb.isupgon" = { value = 0, at = [0] }, "bbb.isupon" = { value = 0, at = [1] } }
+families = ["limiter_d"]
+reason = "the merged-pair ti row's isupgon(1) = 0 form (4850-4856: the atoms in the ion sum, the gas by cngtgx(1) = 0)"
+
+["set:limiter-pair3-diffgas"]
+assign = { "bbb.islbcn" = 3, "bbb.islbce" = 3, "bbb.islbci" = 3, "bbb.isupgon" = { value = 0, at = [0] }, "bbb.isupon" = { value = 0, at = [1] }, "bbb.isngon" = { value = 1, at = [0] }, "bbb.cngtgx" = { value = 1.0, at = [0] } }
+families = ["limiter_d"]
+reason = "the pair's diffusive-gas balance in the merged-pair ti row (isupgon(1) = 0, isngon(1) = 1, cngtgx(1) = 1; 4851-4855)"

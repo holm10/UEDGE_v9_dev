@@ -182,9 +182,9 @@ isbcwdt   integer /0/   +solver #include dtreal in B.C. if isbcwdt=1
                                         #internal BC rows such as cuts, limiter, symmetry, and every phi row), and
                                         #the Jacobian skips their -1/dtuse; dtphi<1e10 still relaxes phi rows;
                                         #the time term enters only for dtreal<1e15 under nksol (yl(neq+1)<0) or petsc;
-                                        #set_dt and get_fnrm give algebraic rows dtuse=1e20, except the islbcn=3
-                                        #merged limiter-pair ni rows, which keep a differential row's dtuse and
-                                        #carry their own time term (T249)
+                                        #set_dt and get_fnrm give algebraic rows dtuse=1e20, except the merged
+                                        #limiter-pair rows (islbcn, islbce or islbci=3), which keep a differential
+                                        #row's dtuse and carry their own time term (T249, T400)
 ishosor   integer /0/   +input #if=1, integrate hydr. sources over cell; full RHS only
 iseesorave real   /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave elec eng sors
 ispsorave real    /0./  +input #cell ave factor; 0 ctr only; 1 5 pt ave of psorg,psor,etc.
@@ -779,10 +779,14 @@ islbce    integer      /2/	+input
                 # b.c. for te at limiter guard cells;
 				# =0,1 set te in 2 cells
 				# =2 set te in 1 cell, feex at interface
+				# =3 te in 1 cell (copy), merged-pair energy balance with time term, tip face closed, on closed field
+				# lines; needs islbcn=3, else ueinit stops. With jhswitch=1 the tip face's Joule heating is kept (T400)
 islbci    integer      /2/	+input 
                 # b.c. for ti at limiter guard cells;
 				# =0,1 set ti in 2 cells
 				# =2 set ti in 1 cell, feix at interface
+				# =3 ti in 1 cell (copy), merged-pair energy balance with time term, tip face closed, on closed field
+				# lines; needs islbcn=3, else ueinit stops (T400)
 islbcg    integer      /2/	+input 
                 # b.c. for ng at limiter guard cells;
 				# =0,1 set ng in 2 cells
@@ -3846,9 +3850,9 @@ get_fnrm(dtreal_try:real)					real function
 	# Returns the norm nksol sees for a step dtreal_try with model_dt = 0:
 	# sqrt(sum((yldot*sfscal)**2)) with dtuse = dtreal_try, and 1e20 on the
 	# algebraic rows (iseqalg = 1) when isbcwdt = 0, as set_dt does, except
-	# the islbcn = 3 merged limiter-pair ni rows (dtreal_try, T249). pandf adds
-	# the time term only for dtreal < 1e15 under nksol with yl(neq+1) < 0, or
-	# petsc. dtreal is restored; dtuse is left set (ueinit resets it to 1e20
+	# the merged limiter-pair rows, islbcn, islbce or islbci = 3 (dtreal_try,
+	# T249, T400). pandf adds the time term only for dtreal < 1e15 under nksol
+	# with yl(neq+1) < 0, or petsc. dtreal is restored; dtuse is left set (ueinit resets it to 1e20
 	# at each exmain)
 
 test_opt(;optarg:string)					subroutine

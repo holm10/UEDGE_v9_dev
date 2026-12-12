@@ -5,11 +5,11 @@ later with "Jacobian row = 0 for eqn iv = N", which names no input. Since T122, 
 refuses such a value with xerrab, naming the variable, the cell or species and the allowed values, wherever its
 equation is on; istglb/istgrb = 4 is refused for a gas without isupgon = 1 (no tg plate row then). One case per check,
 and one gated-off case per kind of gate (the equation off, an inertial gas, the limiter off, a core cell for a PF
-per-cell selector) that must run. A refusal's whole message is compared, so a wrong variable, index, value or list of
-allowed values fails (T418). Each case runs in a fresh process under a hard timeout (a Fortran loop never returns to
-Python): the family's input.py, the case's PRE settings, allocate, its value (a per-cell *ix array set alone needs
-ispfbcvsix or iswobcvsix = 1, else exmain's allocate copies the scalar over it, as in the yldot sets), then exmain
-from restart = 0 with ftol = 1e30.
+per-cell selector) that must run; and one sequence of three runs in a process (T400). A refusal's whole message is
+compared, so a wrong variable, index, value or list of allowed values fails (T418). Each case runs in a fresh process
+under a hard timeout (a Fortran loop never returns to Python): the family's input.py, the case's PRE settings,
+allocate, its value (a per-cell *ix array set alone needs ispfbcvsix or iswobcvsix = 1, else exmain's allocate copies
+the scalar over it, as in the yldot sets), then exmain from restart = 0 with ftol = 1e30.
 HOME in tmp_path (no .uedgerc.py), the synthetic rate files of tests/yldot/data.
 """
 import json
@@ -28,6 +28,9 @@ TIMEOUT_S = 120  # a case takes about 1-2 s (macOS arm64, T122)
 PER_CELL = {"istepfcix": "ispfbcvsix", "istipfcix": "ispfbcvsix", "iphibcwiix": "ispfbcvsix",
             "istgpfcix": "ispfbcvsix", "istewcix": "iswobcvsix", "istiwcix": "iswobcvsix",
             "iphibcwoix": "iswobcvsix", "istgwcix": "iswobcvsix"}
+
+# islbce, islbci = 3 (T400): the limiter pair's merged energy rows need its merged density row
+ENERGY = " is not a valid option; allowed: 0, 1, 2, and 3 with islbcn = 3"
 
 # (family, variable, index or None (numpy, 0-based), value, PRE settings {name: value}, the whole message after
 # "Error in subroutine ueinit: " or None for a case that must run)
@@ -61,8 +64,11 @@ CASES = [
                                               "allowed: 0 to 5"),
     ("limiter_d", "islbcn", None, 4, {}, "islbcn = 4 is not a valid option; allowed: 0, 1, 2, 3"),
     ("limiter_d", "islbcu", None, 7, {}, "islbcu = 7 is not a valid option; allowed: 0 to 6"),
-    ("limiter_d", "islbce", None, 3, {}, "islbce = 3 is not a valid option; allowed: 0, 1, 2"),
-    ("limiter_d", "islbci", None, 3, {}, "islbci = 3 is not a valid option; allowed: 0, 1, 2"),
+    ("limiter_d", "islbce", None, 3, {}, "islbce = 3" + ENERGY),
+    ("limiter_d", "islbci", None, 3, {}, "islbci = 3" + ENERGY),
+    ("limiter_d", "islbci", None, 3, {"islbcn": 1}, "islbci = 3" + ENERGY),
+    ("limiter_d", "islbce", None, 4, {"islbcn": 3}, "islbce = 4" + ENERGY),
+    ("limiter_d", "islbci", None, -1, {"islbcn": 3}, "islbci = -1" + ENERGY),
     ("limiter_d", "islbcp", None, 3, {}, "islbcp = 3 is not a valid option; allowed: 0, 1, 2"),
     ("limiter_d", "islbcg", None, 3, {"isngon": 1}, "islbcg = 3 is not a valid option; allowed: 0, 1, 2"),
     # gated off: the equation is off, the gas is inertial, no gas equation at the limiter, the limiter is off, a core
@@ -71,11 +77,18 @@ CASES = [
     ("d_only_tg", "istglb", (0,), 4, {}, None),
     ("limiter_d", "islbcg", None, 3, {}, None),
     ("d_only", "islbcn", None, 4, {}, None),
+    ("limiter_d", "islbce", None, 3, {"isteon": 0}, None),
+    ("limiter_d", "islbci", None, 3, {"istion": 0}, None),
+    ("d_only", "islbce", None, 3, {}, None),
+    # the limiter pair's energy rows with the density row they need (T400): each alone, and both
+    ("limiter_d", "islbce", None, 3, {"islbcn": 3}, None),
+    ("limiter_d", "islbci", None, 3, {"islbcn": 3}, None),
+    ("limiter_d", "islbci", None, 3, {"islbcn": 3, "islbce": 3}, None),
     ("d_only", "istepfcix", (4,), 7, {}, None),
     ("d_only", "iphibcwiix", (4,), 2, {}, None),
 ]
 
-DECK = '''import json, os, sys
+SETUP = '''import json, os, sys
 job = json.loads(sys.argv[1])
 os.chdir("fam")
 exec(compile(open("input.py").read(), "input.py", "exec"), {"__name__": "__family_input__"})
@@ -87,7 +100,9 @@ for k, v in job["pre"].items():
 bbb.restart = 0
 bbb.ftol = 1e30
 bbb.allocate()
-if job["switch"]:
+'''
+
+DECK = SETUP + '''if job["switch"]:
     setattr(bbb, job["switch"], 1)
 if job["idx"] is None:
     setattr(bbb, job["name"], job["value"])
@@ -101,24 +116,40 @@ except RuntimeError as e:
 print("RAN", flush=True)
 '''
 
+# (restart, islbcn) of each exmain, in one process
+RESTART_DECK = SETUP + '''for restart, islbcn in ((0, 3), (1, 2), (1, 3)):
+    bbb.restart, bbb.islbcn = restart, islbcn
+    try:
+        bbb.exmain()
+    except RuntimeError as e:
+        print("REFUSED " + str(e).replace("\\n", " "), flush=True)
+    else:
+        print("RAN", flush=True)
+'''
+
 
 def case_id(c):
     return "{}-{}{}{}".format(c[0], c[1], "" if c[2] is None else list(c[2]), "-gated" if c[5] is None else "")
 
 
-@pytest.mark.parametrize("family, name, idx, value, pre, text", CASES, ids=[case_id(c) for c in CASES])
-def test_bc_selector(tmp_path, family, name, idx, value, pre, text):
+def run_deck(tmp_path, family, deck, job):
+    """The deck in a fresh process, with the family's input.py and gridue in tmp_path/fam."""
     (tmp_path / "fam").mkdir()
     for f in ("input.py", "gridue"):
         shutil.copy(SUITE / "families" / family / f, tmp_path / "fam" / f)
-    job = {"data": str(DATA), "name": name, "idx": list(idx) if idx else None, "value": value, "pre": pre,
-           "switch": PER_CELL.get(name)}
     try:
-        p = subprocess.run([sys.executable, "-I", "-c", DECK, json.dumps(job)], cwd=tmp_path, capture_output=True,
-                           text=True, errors="replace", timeout=TIMEOUT_S,
-                           env=dict(os.environ, HOME=str(tmp_path), UEDGE_BANNER="0", OMP_NUM_THREADS="1"))
+        return subprocess.run([sys.executable, "-I", "-c", deck, json.dumps(job)], cwd=tmp_path, capture_output=True,
+                              text=True, errors="replace", timeout=TIMEOUT_S,
+                              env=dict(os.environ, HOME=str(tmp_path), UEDGE_BANNER="0", OMP_NUM_THREADS="1"))
     except subprocess.TimeoutExpired:
         pytest.fail("{}: no result after {} s".format(job, TIMEOUT_S))
+
+
+@pytest.mark.parametrize("family, name, idx, value, pre, text", CASES, ids=[case_id(c) for c in CASES])
+def test_bc_selector(tmp_path, family, name, idx, value, pre, text):
+    job = {"data": str(DATA), "name": name, "idx": list(idx) if idx else None, "value": value, "pre": pre,
+           "switch": PER_CELL.get(name)}
+    p = run_deck(tmp_path, family, DECK, job)
     out = p.stdout + p.stderr
     if text is None:
         assert p.returncode == 0 and "RAN" in p.stdout.splitlines(), out[-2000:]
@@ -126,3 +157,14 @@ def test_bc_selector(tmp_path, family, name, idx, value, pre, text):
         assert p.returncode == 3, out[-2000:]
         line = next(x for x in p.stdout.splitlines() if x.startswith("REFUSED "))
         assert line == "REFUSED Error in subroutine ueinit: " + text
+
+
+def test_limiter_energy3_restart(tmp_path):
+    """T400 (spec 8.2, V15): ueinit checks the selectors at every exmain, not only the first. limiter_d with islbcn =
+    islbce = islbci = 3 runs; islbcn = 2 then stops the next exmain (restart = 1); with islbcn = 3 again it runs."""
+    p = run_deck(tmp_path, "limiter_d", RESTART_DECK, {"data": str(DATA), "pre": {"islbce": 3, "islbci": 3}})
+    out = p.stdout + p.stderr
+    assert p.returncode == 0, out[-2000:]
+    got = [x for x in p.stdout.splitlines() if x.startswith(("RAN", "REFUSED "))]
+    assert len(got) == 3 and got[0] == got[2] == "RAN", (got, out[-2000:])
+    assert "Error in subroutine ueinit: islbce = 3" + ENERGY in got[1], got
