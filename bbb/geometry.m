@@ -2086,13 +2086,13 @@ c...  Set angfx and vtag in the y-guard cells to adjacent values
 
 c...  reset values around x-point - make orthogonal for now
       do jx = 1, nxpt
-         if (ixpt1(jx) .gt. 0) then
-            angfx(ixpt1(jx),iysptrx1(jx)-1) = 0.
+         if (ixpt1(jx) .gt. 0) then   # no iy = -1 row when iysptrx1 = 0 (T389)
+            if (iysptrx1(jx) .gt. 0) angfx(ixpt1(jx),iysptrx1(jx)-1) = 0.
             angfx(ixpt1(jx),iysptrx1(jx)  ) = 0.
             angfx(ixpt1(jx),iysptrx1(jx)+1) = 0.
          endif
          if (ixpt2(jx) .gt. 0) then
-            angfx(ixpt2(jx),iysptrx2(jx)-1) = 0.
+            if (iysptrx2(jx) .gt. 0) angfx(ixpt2(jx),iysptrx2(jx)-1) = 0.
             angfx(ixpt2(jx),iysptrx2(jx)  ) = 0.
             angfx(ixpt2(jx),iysptrx2(jx)+1) = 0.
          endif

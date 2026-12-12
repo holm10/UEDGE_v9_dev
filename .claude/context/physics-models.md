@@ -51,7 +51,7 @@ Every selector, its options and the known issues: `boundary-conditions.md`.
 | Viscosity | `cfvisx` `bbb/bbb.v:346`, `cfvisy` `bbb/bbb.v:347` | 1.0 | `calc_plasma_viscosities` | pre-spec |
 | Monte-Carlo neutral coupling | `ismcnon` `bbb/bbb.v:2365` | off | `bbb/ext_neutrals.m`, `initialize_ismcnon` `bbb/pandf_plasma_continuity.m:7` | pre-spec |
 | Neoclassical transport (NCLASS) | `ncl/ncl.v` | off | `ncl/ncl_driver.m` | pre-spec |
-| Limiter pair, closed field lines: merged-pair particle balance (`com.islimon = 1`) | `islbcn` `bbb/bbb.v:767` (guard, on at 3) | 2 | `limiter_patch` `bbb/pandf_boundary.m:4551` (the `islbcn = 3` branch `bbb/pandf_boundary.m:4620`); the merged rows' `dtuse` in `set_dt_algebraic` `bbb/oderhs.m:2649` (called by `set_dt` and `get_fnrm`) | `docs/physics_specs/T249-limiter-conservative-pair-bc.md` |
+| Limiter pair, closed field lines: merged-pair particle balance (`com.islimon = 1`) | `islbcn` `bbb/bbb.v:767` (guard, on at 3) | 2 | `limiter_patch` `bbb/pandf_boundary.m:4557` (the `islbcn = 3` branch `bbb/pandf_boundary.m:4626`); the merged rows' `dtuse` in `set_dt_algebraic` `bbb/oderhs.m:2649` (called by `set_dt` and `get_fnrm`) | `docs/physics_specs/T249-limiter-conservative-pair-bc.md` |
 
 ## Adding a row
 
