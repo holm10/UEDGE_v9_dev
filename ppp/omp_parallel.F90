@@ -34,7 +34,7 @@ CONTAINS
     INTEGER, ALLOCATABLE, DIMENSION(:,:), INTENT(OUT)::  rangechunk
     INTEGER, ALLOCATABLE, DIMENSION(:,:):: xlims(:,:), ylims(:,:)
     INTEGER, DIMENSION(nxpt,nx+2,2):: xlims_loc
-    INTEGER:: ix, iy, ixpt, Nxchunks_loc(nxpt), Nxmade
+    INTEGER:: ix, iy, ixpt, Nxchunks_loc(nxpt), Nxmade, Noff
 
     if (nxpt.eq.2) then
         Nxchunks_loc(1) = int(Nxchunks * (ixrb(1)+1) / (nx + 1))
@@ -58,10 +58,14 @@ CONTAINS
     ! Nxchunks stays the user's number: InitOMPPandf1 rechunks when it changes. Fewer chunks may have been made
     Nxmade = SUM(Nxchunks_loc)
     ALLOCATE( xlims(Nxmade, 2))
+    ! The x-chunks of X-point region ixpt follow those of the regions before it (T53): for nxpt = 2 the second
+    ! region's rows are N1+1..N1+N2 (they were written to N1+1..N2, leaving rows of xlims unset)
+    Noff = 0
     do ixpt = 1, nxpt
-        xlims((ixpt-1)*Nxchunks_loc(1)+1:Nxchunks_loc(ixpt), :) = &
+        xlims(Noff+1:Noff+Nxchunks_loc(ixpt), :) = &
         &       xlims_loc(ixpt, 1:Nxchunks_loc(ixpt), :) + ixlb(ixpt)
-    end do     
+        Noff = Noff + Nxchunks_loc(ixpt)
+    end do
 
     ! Chunk in Y-direction
     call MakeYChunks(Nychunks, ylims, ny)
@@ -729,6 +733,7 @@ END SUBROUTINE InitOMPPandf1
     USE omp_lib
     USE PandfTiming
     USE Imslwrk, ONLY: emcoef
+    USE ParallelEval, ONLY: OMPWorkersStale
     IMPLICIT NONE
 
     integer,intent(inout)::nnz(NchunksJac)
@@ -750,29 +755,12 @@ END SUBROUTINE InitOMPPandf1
     integer ::NchunksJaccopy,nnzmxperchunkcopy
     real :: TimeJacRowcopy(neq)
     integer:: ichunk,tid,nnzlocal,ifresh
+    integer:: ierrchunk(NchunksJac)   ! error code of each chunk, set by LocalJacBuilder on a worker (T53 R4)
     DOUBLE PRECISION :: TimeThread
     OMPTimeCopy=tick() 
     if (OMPJacDebug.gt.0) write(*,*) OMPJacStamp,' Copying data....'
     call pandf (-1, -1, neq, 0.0, yl, ylcopy)
-    ! Copy the threadprivate scalars before the arrays. The generated OmpCopyPointer<var>
-    ! routines write array(1:n) on each worker with the worker's own copy of a threadprivate
-    ! bound n (e.g. nxdata_api for the api Imslwrk spline tables). Copied the other way round,
-    ! the workers still hold the DATA defaults of those bounds and copy only element 1, so
-    ! the impurity radiation (isimpon=7) is evaluated on zero tables (AIUE-8, root cause C1).
-    ! With OMPCopyScalar=0 and OMPCopyArray=1 (debug switches) that hazard comes back.
-    if (OMPCopyScalar.gt.0) then
-        if (OMPJacDebug.gt.0) write(*,*) OMPJacStamp,' Copying scalar....'
-        call OmpCopyScalarbbb
-        call OmpCopyScalarcom
-        call OmpCopyScalarapi
-    endif
-
-    if (OMPCopyArray.gt.0) then
-        if (OMPJacDebug.gt.0) write(*,*) OMPJacStamp,' Copying array....'
-        call OmpCopyPointerbbb
-        call OmpCopyPointercom
-        call OmpCopyPointerapi
-    endif
+    call OMPCopyToWorkers
 
     !   We cannot use variables in the parallel construct declarations below when these variables are not in the scope of the subroutine
     NchunksJaccopy=NchunksJac
@@ -781,6 +769,7 @@ END SUBROUTINE InitOMPPandf1
     ivmaxcopy(1:NchunksJac)=OMPivmax(1:NchunksJac)
     TimeJacRowcopy(1:neq)=0
     iJacRowCopy(1:neq)=0
+    ierrchunk(1:NchunksJac)=0
     ylcopy(1:neq+2)=yl(1:neq+2) ! a very barbarian use of yl(neq+1) is implemented as a switch in pandf... Error-prone!
     wkcopy(1:neq)=wk(1:neq) ! Could be set equal to zero as well. The worker wk is not an output...
 
@@ -809,7 +798,7 @@ END SUBROUTINE InitOMPPandf1
             ! columns don't depend on the history of this thread (AIUE-8 root cause C2).
             call LocalJacBuilder(ivmincopy(ichunk),ivmaxcopy(ichunk),neq, t, ylcopy,yldot00,ml,mu,&
                 iJacCol(:,ichunk),rJacElem(:,ichunk),iJacRowcopy,ichunk,nnzlocal,nnzmxperchunk,TimeJacRowcopy,&
-                ifresh)
+                ifresh,ierrchunk(ichunk))
             if (OMPJacDebug.gt.0) write(*,*) OMPJacStamp,',',tid,' nzlocal:',nnzlocal
 
             !!!!$omp  critical
@@ -836,12 +825,58 @@ END SUBROUTINE InitOMPPandf1
         enddo loopthread
       !$omp  END PARALLEL DO
     OMPTotTimeLocal=OMPTotTimeLocal+tock(OMPTimeLocal)
+    ! The workers' threadprivate state is now what their last local pandf left, not the master's: the next
+    ! parallel RHS copies the master's state to them first (T53 Q6)
+    OMPWorkersStale = 1
 
     if (OMPJacDebug.gt.0) then
         write(*,*) OMPJacStamp,' End of parallel loop....'
     endif
+    ! A chunk that stopped on an error (T53 R4): xerrab here, on the master, never on a worker
+    do ichunk=1,NchunksJac
+        if (ierrchunk(ichunk).eq.1) then
+            call xerrab('Error in subroutine LocalJacBuilder: more storage needed for Jacobian. Increase omplenpfac.')
+        elseif (ierrchunk(ichunk).eq.2) then
+            call xerrab('Error in subroutine LocalJacBuilder: non-zero jac_elem at irstop,icstop')
+        elseif (ierrchunk(ichunk).eq.3) then
+            call xerrab('Error in subroutine LocalJacBuilder: NaN in the wk array')
+        elseif (ierrchunk(ichunk).eq.4) then
+            call xerrab('Error in subroutine LocalJacBuilder: wk modified on the second call to pandf')
+        endif
+    enddo
     RETURN
   END SUBROUTINE OMPJacBuilder
+
+
+  SUBROUTINE OMPCopyToWorkers
+    ! Copies the master's threadprivate state to the OpenMP workers (the copy block of OMPJacBuilder; T53).
+    USE ParallelDebug, ONLY: OMPJacDebug,OMPCopyArray,OMPCopyScalar
+    USE OMPJacSettings, ONLY: OMPJacStamp
+    USE OmpCopybbb
+    USE OmpCopycom
+    USE OmpCopyapi
+    IMPLICIT NONE
+    ! Copy the threadprivate scalars before the arrays. The generated OmpCopyPointer<var>
+    ! routines write array(1:n) on each worker with the worker's own copy of a threadprivate
+    ! bound n (e.g. nxdata_api for the api Imslwrk spline tables). Copied the other way round,
+    ! the workers still hold the DATA defaults of those bounds and copy only element 1, so
+    ! the impurity radiation (isimpon=7) is evaluated on zero tables (AIUE-8, root cause C1).
+    ! With OMPCopyScalar=0 and OMPCopyArray=1 (debug switches) that hazard comes back.
+    if (OMPCopyScalar.gt.0) then
+        if (OMPJacDebug.gt.0) write(*,*) OMPJacStamp,' Copying scalar....'
+        call OmpCopyScalarbbb
+        call OmpCopyScalarcom
+        call OmpCopyScalarapi
+    endif
+
+    if (OMPCopyArray.gt.0) then
+        if (OMPJacDebug.gt.0) write(*,*) OMPJacStamp,' Copying array....'
+        call OmpCopyPointerbbb
+        call OmpCopyPointercom
+        call OmpCopyPointerapi
+    endif
+    RETURN
+  END SUBROUTINE OMPCopyToWorkers
 
 
 #endif
@@ -1026,7 +1061,7 @@ END SUBROUTINE OMPSplitIndex
     USE PandfTiming, ONLY: TimePandf, TotTimePandf, TimingPandfOn, TimeNeudif, &
     &   TotTimeNeudif
     USE OMPTiming, ONLY: ParaTime, SerialTime
-    USE ParallelEval, ONLY: ParallelPandfCall
+    USE ParallelEval, ONLY: ParallelPandfCall, OMPWorkersStale
     USE OMPPandf1, ONLY: neq_old
 
     USE UEpar, ONLY: igas
@@ -1054,6 +1089,13 @@ END SUBROUTINE OMPSplitIndex
 
     ! The chunking was marked stale by allocate (T55): rebuild it now that igyl is filled
     if ((ijactot.gt.0).and.(neq_old.ne.neq)) call InitOMPPandf1(1)
+    ! The workers hold state the master no longer has (an exmain, ueinit, or a Jacobian since the last copy;
+    ! T53 R2/R3/Q6): a full serial pandf on the master, then the copy OMPJacBuilder makes
+    if ((ijactot.gt.0).and.(OMPWorkersStale.ne.0)) then
+        call pandf (-1, -1, neq, time, yl, yldotsave)
+        call OMPCopyToWorkers
+        OMPWorkersStale = 0
+    endif
     ParallelPandfCall = 1
     ylcopy = yl
     yldotcopy = yldot

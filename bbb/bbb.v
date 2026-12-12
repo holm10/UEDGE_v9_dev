@@ -4171,6 +4171,9 @@ writeToLog(message:string)    subroutine
 ParallelJac     integer /0/        # [0]: serial jacobian calc [1] parallel jacobian calc
 ParallelPandf1     integer /0/        # [0]: serial pandf1 calc [1] parallel pandf1 calc
 ParallelPandfCall integer /0/       
+OMPWorkersStale   integer [ ] /1/  # [0/1] 1: the OpenMP workers' threadprivate state is not the master's (set by
+                                   # allocate, ueinit and each OpenMP Jacobian); the next parallel RHS
+                                   # (OMPPandf1Rhs) runs a serial pandf and copies the master's state to them (T53)
 ParallelMatsol      integer /0/     # [0]: serial matrix solve [1] parallel matrix solve
 ParallelMatfac      integer /0/     # [0]: serial matrix factorization [1] parallel matrix factorization
 

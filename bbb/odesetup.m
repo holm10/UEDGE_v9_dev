@@ -818,6 +818,7 @@ c-----------------------------------------------------------------------
       Use(Cut_indices)	# ixcut1,iycut1,ixcut2,iycut2,ixcut3,iycut3
                         # ixcut4,iycut4
       Use(Gradients) #eymask1d
+      Use(ParallelEval)   # OMPWorkersStale
 
 
 *  -- external routines --
@@ -846,6 +847,8 @@ c-----------------------------------------------------------------------
       if (nx.lt.1 .or. ny.lt.1 .or. nhsp.lt.1) then
          call xerrab ('ueinit -- faulty argument nx, ny, nhsp')
       end if
+c ... The master's state changes below; the OpenMP workers get it at the next parallel RHS (T53)
+c!omp OMPWorkersStale = 1
 
 *  -- Initialize some switches:
 ccc      if (ngsp .eq. 1) then

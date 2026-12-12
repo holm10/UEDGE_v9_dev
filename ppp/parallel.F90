@@ -4,9 +4,12 @@
 SUBROUTINE InitParallel
 
     USE ParallelSettings,ONLY: OMPParallelJac,OMPParallelPandf1,ParallelWARNING
-    USE ParallelEval, ONLY: ParallelJac,ParallelPandf1
+    USE ParallelEval, ONLY: ParallelJac,ParallelPandf1,OMPWorkersStale
     USE OMPPandf1, ONLY: neq_old
     IMPLICIT NONE
+
+    ! allocate (every exmain) runs this: the workers' threadprivate state no longer matches the master's (T53)
+    OMPWorkersStale = 1
 
     if (OMPParallelJac==1) then
         if (ParallelWARNING.gt.0) then
@@ -163,7 +166,7 @@ END SUBROUTINE jac_calc_parallel
 
 !-------------------------------------------------------------------------------------------------
 SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacElem,iJacRow,ichunk,nnz,&
-                            nnzmxperchunk,TimeJacRow,ifresh)
+                            nnzmxperchunk,TimeJacRow,ifresh,ierr)
     ! ... Calculate Jacobian matrix (derivatives with respect to each
     ! ... Calculate Jacobian matrix (derivatives with respect to each
     !     dependent variable of the right-hand side of each rate equation).
@@ -190,6 +193,10 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
 
     integer,intent(in):: ichunk,nnzmxperchunk,ivmin,ivmax,neq
     integer,intent(in):: ifresh   ! 1: start the chunk from the fresh full-RHS state (AIUE-61)
+    ! Error code of this chunk (T53 R4): 0 ok; 1 storage overflow, 2 istopjac stop, 3 NaN in wk, 4 wk modified on a
+    ! second pandf. This runs on OpenMP worker threads, where xerrab must not be called: the chunk stops and
+    ! OMPJacBuilder calls xerrab on the master after the parallel loop.
+    integer,intent(out):: ierr
     integer,intent(inout)::nnz
     real,intent(in):: t           ! physical time
     real,intent(inout) ::yl(*)       ! dependent variables
@@ -215,6 +222,7 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
     external:: xerrab, kaboom
 
     nnz=1
+    ierr=0
     ! Start this chunk from the fresh full-RHS state, so its columns don't depend on what this thread evaluated
     ! before (AIUE-61; AIUE-8 root cause C2: column history). wk is re-initialised from yldot00 for every column.
     if (ifresh.gt.0) call pandf (-1, -1, neq, t, yl, wk)
@@ -303,7 +311,8 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
                 if (nnz .gt. nnzmxperchunk) then
                     write(*,*) 'nnz=',nnz,'nnzmxperchunk=',nnzmxperchunk
                     write(*,*) 'chunk',ichunk,'*** jac_calc -- More storage needed for Jacobian. Increase omplenpfac.'
-                    call xerrab('Error in subroutine LocalJacBuilder: more storage needed for Jacobian. Increase omplenpfac.')
+                    ierr = 1
+                    return
                 endif
                 iJacCol(nnz)=ii
                 rJacElem(nnz)=jacelem
@@ -317,7 +326,8 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
                 endif
                 call remark("***** non-zero jac_elem at irstop,icstop")
                 write(*,*) 'irstop = ', irstop, ', icstop = ', icstop
-                call xerrab('Error in subroutine LocalJacBuilder: non-zero jac_elem at irstop,icstop')
+                ierr = 2
+                return
             endif check
 
         enddo loopii
@@ -337,11 +347,13 @@ SUBROUTINE LocalJacBuilder(ivmin,ivmax,neq, t, yl, yldot00,ml, mu,iJacCol,rJacEl
             do ii=ii1,ii2
                 if (isnan(yl_check(ii))) then
                     write(*,*) 'NaN at ii=',ii,'equation #', mod(ii,numvar)+1
-                    call xerrab('*** Nan in wk array in jac_calc ***')
+                    ierr = 3
+                    return
                 endif
                 if (yl_check(ii).ne.wk(ii)) then
                     write(*,'(a,i5,e20.12,e20.12)') ' *** wk modified on second call to pandf1 at ii=', ii,yl_check(ii),wk(ii)
-                    call xerrab('*** Stop ***')
+                    ierr = 4
+                    return
                 endif
 
             enddo
