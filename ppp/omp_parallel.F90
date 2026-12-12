@@ -175,7 +175,7 @@ CONTAINS
   END SUBROUTINE MakeYChunks
 
   SUBROUTINE MakeXptChunks(Nxptchunks, Nxptmax, rangexptchunk)
-    Use Dim, ONLY: nxpt
+    Use Dim, ONLY: nxpt, nx
     Use Xpoint_indices, ONLY: iysptrx1, iysptrx2, ixpt1, ixpt2
     IMPLICIT NONE
     INTEGER, INTENT(INOUT):: Nxptchunks(nxpt)
@@ -186,22 +186,11 @@ CONTAINS
     INTEGER, ALLOCATABLE:: xlimsxpt(:,:,:,:), ylimsxpt(:,:,:,:)
     INTEGER, DIMENSION(nxpt,2):: xxpt, yxpt
 
-    ! Number of X-point chunks; 0 is valid (T54): the cut cells then stay in the bulk chunks, whose evaluation of
-    ! them equals serial for d3dHsm, box2 and input_example (iysptrx1 = 2, 2, 1), while one X-point chunk does not for
-    ! box2 and input_example (the chunk reaches the plate cells, where OMPPandf_XPT calls no bouncon; for
-    ! iysptrx1 = 1 it is the row iy = 2 above the cut only). Zero chunks used to write index 0 and 1 of a zero-extent
-    ! dimension below (heap corruption); those writes are skipped now
-    do ixpt = 1, nxpt
-        Nxptchunks(ixpt) = MAX(0, MIN(Nxptchunks(ixpt),iysptrx1(ixpt)-1))
-        dyxpt(ixpt) = real(iysptrx1(ixpt)-1)/MAX(1, Nxptchunks(ixpt))
-    end do
-    Nxptmax = MAXVAL(Nxptchunks)
-    ALLOCATE( xlimsxpt(nxpt, 2, MAXVAL(Nxptchunks),2), &
-    &       ylimsxpt(nxpt, 2, MAXVAL(Nxptchunks),2), &
-    &       rangexptchunk(nxpt,2,MAXVAL(Nxptchunks),4))
-    xlimsxpt = 0
-    ylimsxpt = 0
-    rangexptchunk = 0
+    ! Number of X-point chunks (T54). 0 is valid: the cut cells then stay in the bulk chunks, which equals serial
+    ! with one bulk chunk per row band (box2, input_example at their defaults) but not with several (cut cells at
+    ! iy = 2). An X-point chunk is dropped where it would be wrong: with iysptrx1 = 1 (only the row iy = 2 above
+    ! the cut) or when it reaches a guard or plate cell (a slab's ixpt1 = -1), as OMPPandf_XPT calls no bouncon.
+    ! Zero chunks used to write index 0 and 1 of a zero-extent dimension below (heap corruption); now skipped
     ! Coding to connect the X-point cuts
     if (nxpt.eq.1) then
         yxpt(1,1) = iysptrx1(1)
@@ -218,6 +207,20 @@ CONTAINS
         xxpt(2,1) = ixpt2(1)
         xxpt(2,2) = ixpt1(2)
     endif
+    do ixpt = 1, nxpt
+        Nxptchunks(ixpt) = MAX(0, MIN(Nxptchunks(ixpt),iysptrx1(ixpt)-1))
+        ! An X-point chunk spans xxpt..xxpt+2 on each side of the cut; one that reaches a guard or plate cell
+        ! (a slab's ixpt1 = -1, a cut next to a plate) gives wrong rows, as OMPPandf_XPT calls no bouncon (T54)
+        if ((MINVAL(xxpt(ixpt,:)).lt.1).or.(MAXVAL(xxpt(ixpt,:))+2.gt.nx)) Nxptchunks(ixpt) = 0
+        dyxpt(ixpt) = real(iysptrx1(ixpt)-1)/MAX(1, Nxptchunks(ixpt))
+    end do
+    Nxptmax = MAXVAL(Nxptchunks)
+    ALLOCATE( xlimsxpt(nxpt, 2, MAXVAL(Nxptchunks),2), &
+    &       ylimsxpt(nxpt, 2, MAXVAL(Nxptchunks),2), &
+    &       rangexptchunk(nxpt,2,MAXVAL(Nxptchunks),4))
+    xlimsxpt = 0
+    ylimsxpt = 0
+    rangexptchunk = 0
     
 
 
@@ -474,7 +477,9 @@ SUBROUTINE InitOMPPandf1(rechunk_in)
         endif
         do ixpt = 1, nxpt
             if (Nxptchunks(ixpt).eq.0) then
-                Nxptchunks(ixpt) = int(iysptrx1(ixpt)/5)
+                ! At least one X-point chunk: with several bulk chunks and none, cut cells at iy = 2 differ from
+                ! serial (d3dHsm, Nxchunks = Nychunks = 3); MakeXptChunks drops a chunk that would be wrong (T54)
+                Nxptchunks(ixpt) = MAX(1, int(iysptrx1(ixpt)/5))
             endif
         enddo 
 
