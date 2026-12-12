@@ -304,7 +304,15 @@ c
 c      Change the flux from MKS to cgs units to use old cgs routines
 c      conversion done on 2/20/98
       FLUX_cgs  = 1e4*FLUX
- 
+
+c ... Options 1-7 only: YCHEM is not set otherwise (T108). A caller
+c ... reaches 0 when isph_sput, isi_sputpf, isi_sputw or islim_sput
+c ... is 2 or more for a gas with isch_sput = 0.
+      if (IOPTCHEM < 1 .or. IOPTCHEM > 7) call xerrab('Error in '//
+     .   'subroutine sputchem: ioptchem (isch_sput of the gas) must '//
+     .   'be 1 to 7; 0 is reached when isph_sput, isi_sputpf, '//
+     .   'isi_sputw or islim_sput is 2 or more with isch_sput = 0')
+
       IF      (IOPTCHEM.EQ.1) THEN
         YCHEM = YGARCIA(E0,TEMP,FLUX_cgs)
       ELSE IF (IOPTCHEM.EQ.2) THEN

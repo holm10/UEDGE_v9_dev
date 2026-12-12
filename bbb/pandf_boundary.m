@@ -1120,7 +1120,7 @@ c   Compute fluxes along left (inner divertor - need to change sign)
           ue_part_fluxelb(iy,jx) = ue_ion_flux_sum - fqx(ixlb(jx),iy)/
      .                                                        qe/sxcos
           ue_part_fluxh2lb(iy,jx) = 0.25*sqrt(8*tg(ixlb(jx),iy,1)/
-     .                                        (pi*mg(1)))*ng(nxt1,iy,1)
+     .                                   (pi*mg(1)))*ng(ixlb(jx),iy,1)
           ue_heat_fluxh2p1lb(iy,jx) = -(feix(ixlb(jx),iy) +0.5*mi(1)*
      .               up(ixlb(jx),iy,1)**2*fnix(ixlb(jx),iy,1))/sxcos +
      .               ue_part_fluxelb(iy,jx)*kappal(iy,jx)*te(ixlb(jx),iy)
