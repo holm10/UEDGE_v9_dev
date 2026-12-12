@@ -99,7 +99,8 @@ unless `islbcn = 3`), `islbcg`/`islbcp` (0-2) and `islbcu` (0-6).
 Since T108 (YOLO line) also the sputtering inputs `isch_sput(igsp)` (0-7, every gas), `ipsputt_s` (1 or more) and
 `ipsputt_e` (`nisp` or less; below `ipsputt_s` means no ion sputtering); `sputchem` (`api/sputt.m`) itself stops on an
 option outside 1-7, which a caller reaches with `isch_sput = 0` and `isph_sput`/`isi_sputpf`/`isi_sputw`/`islim_sput` ≥ 2.
-`tests/yldot/test_bc_selectors.py` runs one case per check. Not checked: the catch-all selectors and the ones that
+`tests/yldot/test_bc_selectors.py` runs one case per check on the guarded line; the YOLO line has no `tests/`, and
+its T410 and T108 checks were probed by hand only (findings T410, T108). Not checked: the catch-all selectors and the ones that
 stop by themselves.
 
 Probe on d_only before T122, AIUE-257 (unwritten rows):
