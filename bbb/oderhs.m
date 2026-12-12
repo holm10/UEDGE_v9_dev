@@ -4595,7 +4595,8 @@ c ... neoclassical effects
             ix2 = ixm1(ix,iy)
 c     At a leg's last cell ixrb(jx) (nx in a single null, also the inner
 c     leg of a double null) ix1 is the guard cell: half-cell gradient
-c     (T447; before, the test was ix < nx)
+c     (T447; before, the test was ix < nx). Not covered: a periodic core
+c     (ixpt1 = 0, ixpt2 = nx), where ixrb(1) = nx is an interior cell
             isplate = .false.
             do jx = 1, nxpt
                if (ix == ixrb(jx)) isplate = .true.

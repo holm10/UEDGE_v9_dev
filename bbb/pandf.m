@@ -157,6 +157,9 @@ c...  of the turbulence.
          i6 = nx+1 
          i7 = nx+1 
          i8 = nx+1 
+c     fngx4ord crosses the cuts through ixm1/ixp1 (T447): full range too
+         i2p = 1
+         i5m = nx-1
       endif
 
 c...  Define range for source terms to minimize calls to adpak-based routines

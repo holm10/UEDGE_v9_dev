@@ -3,13 +3,13 @@
 Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point boundaries for RHS OMP",
 "Fixes RHS padding for arbitrary chunking", "Fixes core boundary X-pt cut padding").
 
-## Two evaluation modes of `pandf` (`bbb/pandf.m:513`)
+## Two evaluation modes of `pandf` (`bbb/pandf.m:516`)
 
 - **Full RHS:** `xc = yc = -1`.
-- **Local (Jacobian column):** `xc, yc ≥ 0` — `initialize_ranges` (`bbb/pandf.m:31-248`) shrinks loop bounds
+- **Local (Jacobian column):** `xc, yc ≥ 0` — `initialize_ranges` (`bbb/pandf.m:31-251`) shrinks loop bounds
   `i1..i8`, `j1..j8` (module `Selec`) to a stencil box around the perturbed cell using `xlinc`, `xrinc`, `yinc`.
   Every loop in the `pandf` tree must use these ranges, or the Jacobian is either wrong (too small) or slow (too big).
-- `jacobian_store_momentum` / `jacobian_store_volsources` save/restore state between columns (`bbb/pandf.m:565-568`).
+- `jacobian_store_momentum` / `jacobian_store_volsources` save/restore state between columns (`bbb/pandf.m:568-571`).
 
 ## OpenMP parallelism (`ppp/`)
 
@@ -35,7 +35,7 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   state that no Jacobian has copied (below, "Copy order") would fit.
 - **R1 (T53, done in T415):** the inertial-neutral loop that sets `hcxn`/`hcyn` runs to `i6pomp`, since `feixy` reads
   `hcyn(ixp1)`; the two lines in it that add to `hcxi`/`hcyi` stay within `i6omp`, as nothing resets those one cell
-  further (`bbb/pandf_plasma_energy.m:1505`). In serial code `i6pomp = i6omp` (`bbb/pandf.m:226-227`), so it
+  further (`bbb/pandf_plasma_energy.m:1505`). In serial code `i6pomp = i6omp` (`bbb/pandf.m:229-230`), so it
   changes nothing there. At a cut `ixp1(xe,iy)` is not `xe+1`, so it does not cure `feixy` there.
 - Jacobian: `jac_calc_omp` / `OMPJacBuilder` (`ppp/omp_parallel.F90:546`, `ppp/omp_parallel.F90:710`) — each thread builds columns with its own copy of
   module state; `Selec` ranges are `copyin`'d (`ppp/omp_parallel.F90:714`, `ppp/omp_parallel.F90:787`).
@@ -88,9 +88,9 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
 
 `bbb.jac` after `exmain` is not the matrix `jac_calc` returned: `sfsetnk` scales its columns by `1/suscal`,
 and `psetnk` also scales rows by `sfscal`, normalises rows and factorises it. To get the unscaled matrix, set
-`bbb.jaccapture = K` (group `Jacobian_capture`, `bbb/bbb.v:4261`). `jac_calc_interface` (`bbb/oderhs.m:4777`) then
-copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/oderhs.m:4817`, routine
-`jac_capture` at `bbb/oderhs.m:4839`) into slots `1..bbb.jaccapn`:
+`bbb.jaccapture = K` (group `Jacobian_capture`, `bbb/bbb.v:4261`). `jac_calc_interface` (`bbb/oderhs.m:4778`) then
+copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/oderhs.m:4818`, routine
+`jac_capture` at `bbb/oderhs.m:4840`) into slots `1..bbb.jaccapn`:
 
 - What is captured is the `jac_calc`/`jac_calc_parallel` output: finite-difference `d(yldot)/d(yl)` including the
   `-1/dtuse`, `-1/dtphi` and `-nufak` diagonal terms, with entries `|J*sfscal| <= jaccliplim` dropped (`sfscal`

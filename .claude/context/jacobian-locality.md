@@ -13,7 +13,7 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
 - **Building the Jacobian.** `jac_calc` builds it column by column (`bbb/oderhs.m:1095-1226`): it perturbs one
   variable of cell (xc, yc) by `dyl = del·(|y| + dylconst/suscal)` (`bbb/oderhs.m:1156`) and calls
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
-- **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-248`) sets them (`bbb/pandf.m:67-77`): poloidal
+- **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-251`) sets them (`bbb/pandf.m:67-77`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
   (`bbb/bbb.v:1144-1146`).
 - **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1147`), a column with `yc − yinc ≤ 0` uses
@@ -66,11 +66,11 @@ perturbed cell.
      `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:922-926`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
      `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:665-731`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
-     yc`, `bbb/pandf.m:172-188`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
+     yc`, `bbb/pandf.m:175-191`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
      plate-face `frice` keeps its unperturbed value.
 
    Active with `isimpon = 6` or `7` (not 5: `mombal` sets `fqp` itself and `calc_fqp2` is skipped) and
-   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:610`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
+   `isphion + isphiofft = 1` (`calc_fqp`, `bbb/pandf.m:613`) at every plate with `ixmnbcl`/`ixmxbcl = 1`, whatever
    the geometry, as long as `cfnetap` and `frfqpn` are nonzero (both 1 by default); the iy ±1 part needs
    `isfdiax ≠ 0` too (sf105_imp6, large_dd2c and imp7 set 1). Stored default entries at δ = 1e-6 in te plate rows:
    sf105_imp6 81 of 326, 2 above M_loc (`te(59,14) → te(58,14)` 646 and `ni(59,14) → te(58,14)` 357, half 2's left
@@ -106,8 +106,8 @@ perturbed cell.
    design** by the default 1 (`bbb/pandf.m:53-66`); the variant documents why the default matters (AIUE-101 variant
    patterns, Linux-image preview of f6122cb).
 4. **`difgx4order ≠ 0`: 4th-order poloidal gas diffusion.** `ng` rows at dix −2 (diy −2..0) respond to `ni`/`up`.
-   Where: `bbb/pandf_gas_continuity.m:949-963` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux; since T447 on the YOLO line its neighbours
-   come from `ixm1`/`ixp1`, so it crosses the cuts, and `ueinit` refuses it with `nxpt > 1`). Active with
+   Where: `bbb/pandf_gas_continuity.m:950-964` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux; since T447 on the YOLO line its neighbours
+   come from `ixm1`/`ixp1`, so it crosses the cuts, `initialize_ranges` widens its `i2p`/`i5m` to 1..nx-1 with `xccuts`, and `ueinit` refuses it with `nxpt > 1`). Active with
    `difgx4order(igsp) ≠ 0` and `isngon(igsp) = 1` (default 0). d_mols with `difgx4order = 1`: 2008 new entries, 1584
    above M_loc (AIUE-101 preview). **Not investigated**; open: widen the window when it is on, as `isjaccorall` does?
 5. **`ispsorave > 0`: 5-point average of the particle sources.** `ni` rows at diy −1, dix −1..+1 respond to

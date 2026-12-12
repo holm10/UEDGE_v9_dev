@@ -945,7 +945,8 @@ c...  Add 4th order radial diffusion op; damp grid-scale oscill
 c...  Add 4th order poloidal diffusion op; damp grid-scale oscill
 C...  Neighbours along the field line through ixm1/ixp1, so the cuts are
 c...  crossed as the second-order fluxes cross them (T447); one X-point
-c...  only: ueinit refuses difgx4order with nxpt > 1 (plate faces inside)
+c...  only: ueinit refuses difgx4order with nxpt > 1 (plate faces inside).
+c...  Not covered: the periodic face nx of a periodic core (faces 1..nx-1)
         if (abs(difgx4order(igsp)) > 1.e-50 .and. isngon(igsp)==1) then
           do ix = i2p, i5m   #limits to range ix=1:nx-1 for fngx4ord
             do iy = j4omp, j8omp
