@@ -684,7 +684,7 @@
   "bbb.islbce": {"attrs": ["input", "restart"], "dynamic": false, "group": "Bcond", "type": "integer", "value": 2},
   "bbb.islbcg": {"attrs": ["input", "restart"], "dynamic": false, "group": "Bcond", "type": "integer", "value": 2},
   "bbb.islbci": {"attrs": ["input", "restart"], "dynamic": false, "group": "Bcond", "type": "integer", "value": 2},
-  "bbb.islbcn": {"attrs": ["input", "restart"], "dynamic": false, "group": "Bcond", "type": "integer", "value": 2},
+  "bbb.islbcn": {"attrs": ["input", "restart"], "dynamic": false, "group": "Bcond", "type": "integer", "value": 3},
   "bbb.islbcp": {"attrs": ["input", "restart"], "dynamic": false, "group": "Bcond", "type": "integer", "value": 2},
   "bbb.islbcu": {"attrs": ["input", "restart"], "dynamic": false, "group": "Bcond", "type": "integer", "value": 5},
   "bbb.islim_sput": {"attrs": ["input", "restart"], "dynamic": false, "group": "Bcond", "type": "integer", "value": {"fill": 0, "shape": [6]}},
