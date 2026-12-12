@@ -182,14 +182,22 @@ CONTAINS
     INTEGER, ALLOCATABLE:: xlimsxpt(:,:,:,:), ylimsxpt(:,:,:,:)
     INTEGER, DIMENSION(nxpt,2):: xxpt, yxpt
 
+    ! Number of X-point chunks; 0 is valid (T54): the cut cells then stay in the bulk chunks, whose evaluation of
+    ! them equals serial for d3dHsm, box2 and input_example (iysptrx1 = 2, 2, 1), while one X-point chunk does not for
+    ! box2 and input_example (the chunk reaches the plate cells, where OMPPandf_XPT calls no bouncon; for
+    ! iysptrx1 = 1 it is the row iy = 2 above the cut only). Zero chunks used to write index 0 and 1 of a zero-extent
+    ! dimension below (heap corruption); those writes are skipped now
     do ixpt = 1, nxpt
-        Nxptchunks(ixpt) = MIN(Nxptchunks(ixpt),iysptrx1(ixpt)-1) ! Number of X-point chunks
-        dyxpt(ixpt) = real(iysptrx1(ixpt)-1)/(Nxptchunks(ixpt))
+        Nxptchunks(ixpt) = MAX(0, MIN(Nxptchunks(ixpt),iysptrx1(ixpt)-1))
+        dyxpt(ixpt) = real(iysptrx1(ixpt)-1)/MAX(1, Nxptchunks(ixpt))
     end do
     Nxptmax = MAXVAL(Nxptchunks)
     ALLOCATE( xlimsxpt(nxpt, 2, MAXVAL(Nxptchunks),2), &
     &       ylimsxpt(nxpt, 2, MAXVAL(Nxptchunks),2), &
     &       rangexptchunk(nxpt,2,MAXVAL(Nxptchunks),4))
+    xlimsxpt = 0
+    ylimsxpt = 0
+    rangexptchunk = 0
     ! Coding to connect the X-point cuts
     if (nxpt.eq.1) then
         yxpt(1,1) = iysptrx1(1)
@@ -211,6 +219,7 @@ CONTAINS
 
 
     do ixpt = 1, nxpt ! Separate chunks for each X-point
+        if (Nxptchunks(ixpt).eq.0) cycle   ! no X-point chunk here (T54)
         ! Calculate Y-chunks
         ylimsxpt(ixpt,1,1,1) = 2; ylimsxpt(ixpt,1,1,2)=1+max(1,int(dyxpt(ixpt)))
         ylimsxpt(ixpt,2,1,1) = 2; ylimsxpt(ixpt,2,1,2)=1+max(1,int(dyxpt(ixpt)))
@@ -311,7 +320,9 @@ CONTAINS
         iscut=0
     enddo
     Nmax = MAXVAL(Niv)
-    Nivxptmax = MAXVAL(Nivxpt)
+    ! MAXVAL of a zero-size array is -HUGE: no X-point chunk means no X-point iv (T54)
+    Nivxptmax = 0
+    if (SIZE(Nivxpt).gt.0) Nivxptmax = MAXVAL(Nivxpt)
 
   END SUBROUTINE MakeIndexChunks
     
