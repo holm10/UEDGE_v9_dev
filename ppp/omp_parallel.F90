@@ -1069,7 +1069,7 @@ END SUBROUTINE OMPSplitIndex
     USE ParallelEval, ONLY: ParallelPandfCall, OMPWorkersStale
     USE OMPPandf1, ONLY: neq_old
 
-    USE UEpar, ONLY: igas
+    USE UEpar, ONLY: igas, ineudif
     USE Xpoint_indices, ONLY: ixrb, ixlb
     USE Indices_domain_dcl, ONLY: iymnbcl,iymxbcl, ixmnbcl, ixmxbcl
     USE Share, ONLY: isudsym, geometry, islimon, ix_lim, nxc
@@ -1092,6 +1092,8 @@ END SUBROUTINE OMPSplitIndex
     real tick, tock
     external tick, tock
 
+    ! exmain refuses ineudif /= 2 (T70); an RHS called from Python after a change of ineudif is refused here
+    if (ineudif.ne.2) call xerrab('Error in subroutine OMPPandf1Rhs: the OpenMP parallel RHS needs ineudif = 2')
     ! An xerrab inside an earlier call (CheckPandf1, a worker) skips the reset at the end: the refresh's pandf
     ! below must see the full ranges (T53)
     ParallelPandfCall = 0
