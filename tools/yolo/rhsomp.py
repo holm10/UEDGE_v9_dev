@@ -15,6 +15,8 @@ OMPParallelPandf1 = 0). This one does, per case (tools/yolo/cases.py), per threa
     pert:<eps>    yl1 = yl0*(1 + eps*r), r uniform in [-1, 1]: P(yl1), S(yl1), P(yl1) again
     afrac:<f>     bbb.afrac *= f on the master only (no Jacobian follows): P, S; then restored, P, S
     atau:<f>      the same for bbb.atau
+    afracstale:<f>, ataustale:<f>  the same, with bbb.OMPWorkersStale = 1 after each change (the documented remedy
+                  for a threadprivate input changed from Python: the next parallel RHS refreshes the workers; T478)
     ueinit        bbb.ueinit() (what every exmain runs first; reallocates the api Imslwrk tables), then P, S
     reexmain      a second exmain, icntnunk = 0, ftol = 1e20 (a new Jacobian after ueinit), then P, S at its yl
     cont          two exmain as rundt takes them: dtreal = 1e-9, icntnunk = 0, itermx = 2 (forced iterations), then
@@ -184,15 +186,21 @@ def _child(spec_path):
                 pc = par(yl1)
                 compare("pert{}/P1".format(arg), pa, s1)
                 compare("pert{}/P2-after-S".format(arg), pc, s1)
-            elif kind in ("afrac", "atau"):
+            elif kind in ("afrac", "atau", "afracstale", "ataustale"):
                 fac = float(arg)
-                arr = getattr(bbb, kind)
+                stale = kind.endswith("stale")
+                arr = getattr(bbb, kind.replace("stale", ""))
                 saved = np.array(arr)
                 arr[...] = saved * fac
+                if stale:
+                    # the documented remedy for a threadprivate input changed from Python (openmp-jacobian.md, T53)
+                    bbb.OMPWorkersStale = 1
                 pa = par(yl0)
                 s = ser(yl0)
                 compare("{}{}/P1".format(kind, arg), pa, s)
                 arr[...] = saved
+                if stale:
+                    bbb.OMPWorkersStale = 1
                 pa = par(yl0)
                 s = ser(yl0)
                 compare("{}{}/restored".format(kind, arg), pa, s)
