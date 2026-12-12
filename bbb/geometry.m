@@ -675,7 +675,7 @@ c-----------------------------------------------------------------------
       #Former Aux module variables
       integer ix,iy,ix1,ix3,ix2
       integer jside
-      logical cutl, cutr
+      logical cutl, cutr, closed_face
       data nj/0/
       real dxc, dyc, dz, str, ctr, rm0, zm0, cossr, cossp, s_bphi, rmmax,
      .     lcon_wk1, lcon_wk2
@@ -1674,8 +1674,12 @@ ccccc** Shouldn't matter as up=cs BC, but also fx0v should =1
             do jx = 1, nxpt
               fxmv(ixlb(jx),iy,iu) = 0.
               fxmyv(ixlb(jx),iy,iu) = 0.
-              fxpv(ixrb(jx),iy,iu) = 0.
-              fxpyv(ixrb(jx),iy,iu) = 0.
+c ...         face ixrb of a closed core row is interior: its stencil reads
+c             cell ixlb+1 (T441)
+              if (.not. closed_face(ixrb(jx),iy)) then
+                fxpv(ixrb(jx),iy,iu) = 0.
+                fxpyv(ixrb(jx),iy,iu) = 0.
+              endif
             enddo
           enddo
         enddo
@@ -2009,7 +2013,7 @@ c-----------------------------------------------------------------------
       real z4, r4, delrm, delzm, thetax, thetay
       integer ifxfail, ifyfail, nj, itry, ik
       integer jside
-      logical cutl, cutr
+      logical cutl, cutr, closed_face
       #Former Aux module variables
       integer ix,iy,ix1,ix3
       data errlim/1.e-10/, bigslp/1.e20/, eps/1e-3/
@@ -2494,16 +2498,15 @@ c...  Reset plate guard-cell fy to orthogonal stencil
               fymx(ix,iy,0) = 0.
               fypx(ix,iy,0) = 0.
            ix = ixrb(jx)
+c ...      not on a closed core row: there cell ixrb's stencil reads cell
+c          ixlb+1, not a plate guard cell (T441)
+           if (.not. closed_face(ix,iy)) then
               fym(ix,iy,1)  = 0.
               fy0(ix,iy,1)  = 1.
               fyp(ix,iy,1)  = 0.
               fymx(ix,iy,1) = 0.
               fypx(ix,iy,1) = 0.
-              fym(ix,iy,1)  = 0.
-              fy0(ix,iy,1)  = 1.
-              fyp(ix,iy,1)  = 0.
-              fymx(ix,iy,1) = 0.
-              fypx(ix,iy,1) = 0.
+           endif
         enddo
       enddo
 

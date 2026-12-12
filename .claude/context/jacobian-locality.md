@@ -62,10 +62,10 @@ perturbed cell.
      `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1151-1163`), which brings in `ni` and `te`
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
-     (`bbb/pandf_plasma_momentum.m:1182-1183`), and the friction part of Q_e in `seec` of the plate cell averages
+     (`bbb/pandf_plasma_momentum.m:1184-1185`), and the friction part of Q_e in `seec` of the plate cell averages
      `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:922-926`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
-     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:667-735`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
+     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:669-737`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
      yc`, `bbb/pandf.m:175-191`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
      plate-face `frice` keeps its unperturbed value.
 
@@ -94,7 +94,7 @@ perturbed cell.
    `frice`, `upe`, `frici`, `upi` and `uup` at every plate face (`ixlb` with `ixmnbcl = 1`, `ixrb` with
    `ixmxbcl = 1`) inside `calc_fqp`'s window `xc − xlinc − 1 .. xc + xrinc`, on rows `yc − 1 .. yc + 1`, under `calc_fqp`'s
    condition (`bbb/pandf_jacobian.m:72`); `calc_friction` recomputes them with `friction_plate_face`
-   (`bbb/pandf_plasma_momentum.m:834`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:167`), in new
+   (`bbb/pandf_plasma_momentum.m:836`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:167`), in new
    threadprivate `Jacobian_restore` arrays. Probe on the fixed build (every column within 3 cells of a plate face,
    `cfnetap` 1 against 0; T291's record): none of the mismatches that vanished with `cfnetap = 0` is left in
    large_dd2c, imp7 and T320's six families, except 2 same-cell round-off entries in sf75_imp6; sf105_imp6 keeps 8
