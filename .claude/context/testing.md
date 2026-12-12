@@ -264,6 +264,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `set:wallpuff-nomat` and d_only's `set:wallpuff`, all SENSITIVE (T402, T386 (i)), and `bbb.isnicore=other`'s new
   EXCLUDED reason in d_c, d_mols, d_only, ortho and slab_phi; no stored dataset, class or locality pattern moves; audit
   0 findings and no failure; generate 18 min on a Xeon 6975P-C (child wall 290-549 s per family).
+  `v62` (run 48915279378 from d2b68b9d, batch T107-B7: T400, sweep) adds limiter_d's eight `set:limiter-pair3`,
+  `-te`, `-ti`, `-dt`, `-bcwdt`, `-isflxvar1` (SENSITIVE) and `-diffgas`, `-isupgon0` (EQSET), and the new EXCLUDED
+  reasons of `bbb.islbce=other` and `bbb.islbci=other`; no stored dataset, class or locality pattern moves; audit 0
+  findings; generate 18 min on an AMD EPYC 9V45 (child wall 2850 s over 2308 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
