@@ -1092,6 +1092,9 @@ END SUBROUTINE OMPSplitIndex
     real tick, tock
     external tick, tock
 
+    ! An xerrab inside an earlier call (CheckPandf1, a worker) skips the reset at the end: the refresh's pandf
+    ! below must see the full ranges (T53)
+    ParallelPandfCall = 0
     ! The chunking was marked stale by allocate (T55): rebuild it now that igyl is filled
     if ((ijactot.gt.0).and.(neq_old.ne.neq)) call InitOMPPandf1(1)
     ! The workers hold state the master no longer has (an exmain, ueinit, or a Jacobian since the last copy;
