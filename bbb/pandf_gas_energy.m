@@ -23,6 +23,7 @@ c --------------------------------------------------------------------------
       real t0,t1,t2,tv,a
       Use(Dim)      # nx,ny,nhsp,nisp,ngsp,nxpt
       Use(Xpoint_indices)      # ixlb,ixpt1,ixpt2,ixrb,iysptrx1
+      logical closed_face      # closed core row (T413)
       Use(Share)    # geometry,nxc,isnonog,cutlo,islimon,ix_lim,iy_lims
       Use(Phyvar)   # pi,me,mp,ev,qe,rt8opi
       Use(UEpar)    # methg,
@@ -149,8 +150,9 @@ c... flux-limit occurs in building hcxg - do not flux-limit 2nd time
               endif
             endif
             if(ixmxbcl==1) then #real div plt -need for parallel UEDGE
-              iixt = ixrb(jx) # right plate
-              if(fngx(iixt,iy,igsp) < 0.) then
+              iixt = ixrb(jx) # right plate (none on a closed core row, T413)
+              if(fngx(iixt,iy,igsp) < 0. .and.
+     .           .not. closed_face(iixt,iy)) then
                 floxge(iixt,iy,igsp) = floxge(iixt,iy,igsp) -
      .                   (1.-cfloxiplt)*cfcvti*2.5*fngx(iixt,iy,igsp)
               endif

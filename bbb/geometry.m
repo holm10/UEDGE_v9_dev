@@ -16,6 +16,31 @@ c ... Return true if cell (ix,iy) is a guard cell, otherwise false.
       return
       end
 c-----------------------------------------------------------------------
+      logical function closed_face (ix, iy)
+c ... True if face ix of row iy is the closing face of a closed core row
+c ... of a limiter geometry (mhdgeo = 2 with plates, one X-point and a
+c ... SOL, no fixed boundary): face ixrb(1) leads to cell ixlb(1)+1, so
+c ... it is an interior face, not a plate. The plate code at ix = ixrb
+c ... skips such a row (tracker T413).
+      implicit none
+
+      Use(Dim)                  # nxpt,ny
+      Use(Selec)                # ixp1
+      Use(Xpoint_indices)       # ixlb,ixrb,iysptrx
+      Use(Indices_domain_dcl)   # ixmnbcl,ixmxbcl
+      Use(UEint)                # mhdgeo
+      Use(Bcond)                # isfixlb,isfixrb
+
+      integer ix,iy
+
+      closed_face = .false.
+      if (mhdgeo .ne. 2 .or. nxpt .ne. 1) return
+      if (ixmnbcl .ne. 1 .or. ixmxbcl .ne. 1 .or. iysptrx .ge. ny) return
+      if (isfixlb(1) .ne. 0 .or. isfixrb(1) .ne. 0) return
+      if (ix .ne. ixrb(1)) return
+      closed_face = ixp1(ix,iy) .eq. ixlb(1)+1
+      end
+c-----------------------------------------------------------------------
       subroutine guardc
       implicit none
       Use(Dim)            # nx,nxm,ny
