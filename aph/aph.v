@@ -2,7 +2,7 @@ aph   # Atomic physics (hydrogenic)
 
 ***** Physical_constants:
 ev_aph	real	/1.6022e-19/   # 1 electron volt in Joules
-m_prot  real    /1.67e-27/     # proton mass
+m_prot  real [kg] /1.67262192369e-27/  # proton mass; set from bbb.mp in ueinit (T335)
 
 ***** Data_input:
 # type of data and directory where it is located

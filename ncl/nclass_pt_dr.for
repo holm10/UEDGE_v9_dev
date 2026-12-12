@@ -104,7 +104,7 @@
       z_j7kv=1.6022e-16
       z_mu0=1.2566e-06
       z_pi=ACOS(-1.0)
-      z_protonmass=1.6726e-27
+      z_protonmass=1.67262192369e-27
 !Set default data
 !  k_out-option for output to nout (-)
 !       =1 errors only

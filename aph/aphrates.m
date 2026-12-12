@@ -1476,15 +1476,14 @@ c ... Zero-crossing – linear interpolation
 c----------------------------------------------------------------------c
       return
       end
-
-
-
-
-
-
-
-
-
-
-
-
+c-----------------------------------------------------------------------
+      subroutine aphsetmp(mpb)
+c ... Set aph's proton mass from bbb.mp (setmprot in ueinit, T335): bbb
+c ... cannot Use aph's groups; returns the value now held, for the check
+      implicit none
+Use(Physical_constants)   # m_prot
+      real mpb
+      m_prot = mpb
+      mpb = m_prot
+      return
+      end

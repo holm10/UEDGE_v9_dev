@@ -958,6 +958,7 @@ c     call sscal (nisp, mp, mi, 1)
       iigsp = 1
       call chkziin
       call chkneutslot
+      call setmprot
       do 1 ifld = 1, nhsp    # determine mi, zi, iigsp, and mg for hydrogen
 	 mi(ifld) = minu(ifld)*mp
          zi(ifld) = ziin(ifld)
@@ -2207,6 +2208,35 @@ c ... neutrals (isupgon(1) = 0 and no such slot, e.g. nisp = 1) pass.
      .     'with ziin(ifld) = 0 (inertial neutrals) needs '//
      .     'isupgon(1) = 1; for diffusive neutrals use nhsp = 1 '//
      .     'and isngon(1) = 1')
+      endif
+      return
+      end
+
+c-----------------------------------------------------------------------
+      subroutine setmprot
+
+c ... One proton mass (T335): bbb.mp is the input. Packages cannot Use
+c ... one another's groups (Makefile.Forthon), so aph.m_prot and
+c ... api.promas (the reduced-ion constants; inicon, called by allocate
+c ... before ueinit, sets the literal) are set from it here, through
+c ... aph's and api's setters, and read back. All three .v defaults and
+c ... ncl.z_protonmass (nclass_mod.f's local copies, used only by the
+c ... Python-called NCLASS) are the CODATA 2018 value.
+
+      implicit none
+      Use(Phyvar)   # mp
+      real mpa, mpi
+      external aphsetmp, apisetmp
+
+      mpa = mp
+      call aphsetmp(mpa)
+      mpi = mp
+      call apisetmp(mpi)
+      if (mpa .ne. mp .or. mpi .ne. mp) then
+         write (*,*) '*** bbb.mp = ', mp, ', aph.m_prot = ', mpa,
+     .               ', api.promas = ', mpi
+         call xerrab('Error in subroutine ueinit: aph.m_prot or '//
+     .     'api.promas did not take bbb.mp')
       endif
       return
       end

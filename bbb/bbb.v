@@ -1385,7 +1385,9 @@ isyloext        integer /0/  #=1 allows d(yl)/dt using ext. yloext
 #Values of some physical constants
 pi              real            /3.14159265358979323e0/ #Pi
 me              real            /9.1096e-31/            #Electron mass
-mp              real            /1.6726e-27/            #Proton mass
+mp              real [kg]       /1.67262192369e-27/   #Proton mass (CODATA 2018); ueinit copies
+                                                        #it to aph.m_prot and api.promas (setmprot,
+                                                        #T335)
 ev              real            /1.6022e-19/            #1 electron volt
 qe              real            /1.6022e-19/            #Elementary charge
 mu0             real            /1.25663706e-6/         #Vac. magnetic perm.
@@ -1691,9 +1693,9 @@ iprtrundt       integer /1/     # =1, then print rundt diag; .ne.1, no printing
 
 ***** Compla:
 #Variables in common -- plasma parameters
-mi(1:nisp)         _real [kg] /1.67e-27/ #ion mass in kg, calculated from minu
+mi(1:nisp)         _real [kg] /1.67262192369e-27/ #ion mass in kg, calculated from minu
 zi(1:nisp)         _real [ ]  /1./       #ion charge number, calc. from ziin
-mg(1:ngsp)         _real [kg] /1.67e-27/ #gas species mass, calc. fr minu
+mg(1:ngsp)         _real [kg] /1.67262192369e-27/ #gas species mass, calc. fr minu
 facmg(1:nispmx)        real /nispmx*1./  #scale factor for mg to recov old case
 znucl(1:nisp)              _integer [ ]   #tot. nucl. charge, calc. from znuclin
 ni(0:nx+1,0:ny+1,1:nisp)   _real  [m^-3]  +threadprivate #ion density in primary cell (ix,iy)

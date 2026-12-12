@@ -198,7 +198,7 @@ z2avgbs(te:real,nratio:real,ntau:real)	real function
 # Constants used within reduced-ion routines
  coulom		real	[coulomb]	# Elementary charge
  epsilo		real	[farad/m]	# Permittivity of free space
- promas		real	[kg]	# Proton mass
+ promas		real	[kg]	/1.67262192369e-27/ # Proton mass; set from bbb.mp in ueinit (T335)
  xj7kv		real	[J/keV]	# Joules/keV units conversion
  one		real	[none]	# Unity
  pi0		real	[none]	# Pi

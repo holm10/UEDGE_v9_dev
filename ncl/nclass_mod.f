@@ -206,7 +206,7 @@
       z_j7kv=1.6022e-16
       z_mu0=1.2566e-06
       z_pi=ACOS(-1.0)
-      z_protonmass=1.6726e-27
+      z_protonmass=1.67262192369e-27
 !Find significant charge states and mapping
       m_s=0
       DO im=1,m_i
@@ -839,7 +839,7 @@
 !  Physical and conversion constants
       z_coulomb=1.6022e-19
       z_pi=ACOS(-1.0)
-      z_protonmass=1.6726e-27
+      z_protonmass=1.67262192369e-27
 !  Zero out arrays
       CALL RARRAY_ZERO(m_s,ykb_s)
       CALL RARRAY_ZERO(m_s,ykp_s)
@@ -1075,7 +1075,7 @@
       IF(init.eq.0) THEN
 !  Physical and conversion constants
         z_pi=ACOS(-1.0)
-        z_protonmass=1.6726e-27
+        z_protonmass=1.67262192369e-27
 !  Set integration points and weights
         h=bmax/(mpnts-1)
         x(1)=0.0
@@ -1343,7 +1343,7 @@
       z_coulomb=1.6022e-19
       z_epsilon0=8.8542e-12
       z_pi=ACOS(-1.0)
-      z_protonmass=1.6726e-27
+      z_protonmass=1.67262192369e-27
 !  Zero out arrays
       CALL RARRAY_ZERO(mx_mi*m_i,amnt_ii)
       CALL RARRAY_ZERO(mx_ms*m_s,tau_ss)

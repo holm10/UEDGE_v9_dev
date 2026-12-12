@@ -309,7 +309,7 @@ c*****	Elementary charge - (coulomb).
 c*****	Permittivity of free space - (farad/meter).
 	epsilo=8.8419e-12
 c*****	Proton mass - (kilogram).
-	promas=1.6726e-27
+	promas=1.67262192369e-27
 c*****	Unit conversions.
 c*****	Joules per keV.
 	xj7kv=1.6022e-16
@@ -1247,3 +1247,15 @@ c-----------------------------------------------------------------------
 	end
 c---- End of subroutine zsource ----------------------------------------
 c-----------------------------------------------------------------------
+c-----------------------------------------------------------------------
+      subroutine apisetmp(mpb)
+c ... Set api's proton mass (reduced-ion constants) from bbb.mp (setmprot
+c ... in ueinit, after inicon, T335): bbb cannot Use api's groups;
+c ... returns the value now held, for the check
+      implicit none
+      Use(Reduced_ion_constants)   # promas
+      real mpb
+      promas = mpb
+      mpb = promas
+      return
+      end

@@ -47,7 +47,7 @@ z_electronmass real /9.1095e-31/
 z_j7kv real /1.6022e-16/
 z_mu0 real /1.2566e-06/
 z_pi real /-1.57/
-z_protonmass real /1.6726e-27/
+z_protonmass real /1.67262192369e-27/
 
 iflag integer
 m_s integer
