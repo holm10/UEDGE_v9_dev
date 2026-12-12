@@ -10,8 +10,8 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
 
 ## How the window works
 
-- **Building the Jacobian.** `jac_calc` builds it column by column (`bbb/oderhs.m:1125-1256`): it perturbs one
-  variable of cell (xc, yc) by `dyl = del·(|y| + dylconst/suscal)` (`bbb/oderhs.m:1186`) and calls
+- **Building the Jacobian.** `jac_calc` builds it column by column (`bbb/oderhs.m:1154-1287`): it perturbs one
+  variable of cell (xc, yc) by `dyl = del·(|y| + dylconst/suscal)` (`bbb/oderhs.m:1215`) and calls
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
 - **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-251`) sets them (`bbb/pandf.m:67-77`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
@@ -41,10 +41,10 @@ perturbed cell.
 
 1. **`isnonog = 1`: neutral heat-conductivity 4-point average in `feixy` (ti two cells right).** The `ti` residual at
    dix +2 (diy −1..+1) responds to `ni` (ion and inertial-atom slots) and `ti` at the perturbed cell. Where:
-   `bbb/pandf_plasma_energy.m:489-490`, `cftiexclg*cfneut*cfneutsor_ei*0.25*(hcyn(ix,iy)+hcyn(ix,iy1)+hcyn(ix2,iy)+hcyn(ix4,iy1))`:
+   `bbb/pandf_plasma_energy.m:492-493`, `cftiexclg*cfneut*cfneutsor_ei*0.25*(hcyn(ix,iy)+hcyn(ix,iy1)+hcyn(ix2,iy)+hcyn(ix4,iy1))`:
    the `hcyn(ix4,iy1)` corner reaches ix − 1, so `feix(ix)` depends on ix − 1 and `resei(ix+1)`
-   (`bbb/pandf_plasma_energy.m:1050-1052`) on a cell one beyond `xrinc`; the code says so
-   (`bbb/pandf_plasma_energy.m:471-472`). Active with `com.isnonog = 1` and `cfneutsor_ei`, `cftiexclg` nonzero.
+   (`bbb/pandf_plasma_energy.m:1053-1055`) on a cell one beyond `xrinc`; the code says so
+   (`bbb/pandf_plasma_energy.m:474-475`). Active with `com.isnonog = 1` and `cfneutsor_ei`, `cftiexclg` nonzero.
    Largest score at δ = 1e-6: d_only, d_mols, d_c 15 (all in the band); large_dd2c 87; dnull_imp2 5.5e3 (136 above
    M_loc); imp7 2.4e3 (41). Every entry above M_loc in the owner families has this signature (AIUE-101); ortho and
    slab_phi (`isnonog = 0`) show none. Investigated (AIUE-100 D2: probe chain `feixy` → `feix` → `resei`; with
@@ -63,7 +63,7 @@ perturbed cell.
      at iy ±1;
    - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
      (`bbb/pandf_plasma_momentum.m:1204-1205`), and the friction part of Q_e in `seec` of the plate cell averages
-     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:922-926`);
+     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:923-927`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
      `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:680-748`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
      yc`, `bbb/pandf.m:175-191`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:122-211`). The
@@ -126,13 +126,20 @@ perturbed cell.
 
 8. **Drift heating of the neutrals on `isnonog = 1` (bug T191).** The `tg[1]` rows, and with molecules also `ti[1]`,
    respond to a column two cells to the left (dix +2, one cell beyond `xrinc`). Where: the cell speeds
-   `bbb/pandf_plasma_energy.m:729-730` (`vycc`, `v2cc`, in `seik` and `seak`, `bbb/pandf_plasma_energy.m:764`) and
-   `bbb/pandf_gas_energy.m:421-431` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
+   `bbb/pandf_plasma_energy.m:732-733` (`vycc`, `v2cc`, in `seik` and `seak`, `bbb/pandf_plasma_energy.m:767`) and
+   `bbb/pandf_gas_energy.m:422-432` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
    one cell more (read from the code; the switch responses below are measured). Active with `cfnidhgy`, `cfnidhg2`
    (and, with molecules, `cfnidhdis`, `cfnidhmol`) nonzero, all 0 by default. Default patterns: d_mols_tg 12 entries,
    largest score 2.63 (4 with `cfnidhdis = 0` or `cfnidhmol = 0`, 8 with `cfnidhgy = cfnidhg2 = 0`, 8 with
    `cfneutsor_ei = 0`); d_only_tg 4, largest 3.89 (none with `cfnidhgy = cfnidhg2 = 0`). All in the band (tracker T22
-   probe, d124e4f4, macOS). Owner, 2026-11-24: a bug, not by design.
+   probe, d124e4f4, macOS). Owner, 2026-11-24: a bug, not by design. **Fixed on the YOLO line (T191):** the function
+   `xrinc_jac` in `bbb/oderhs.m` gives `jac_calc` (and `jac_calc_interface`, for the OpenMP workers' copyin) `xrinc = 2`
+   while `isnonog = 1` and `cfnidhgy` or `cfnidhg2` is nonzero, or `ishymol = 1` with `cfnidhdis·cfnidhmol` nonzero; set
+   and restored on the master, never inside `pandf`. With `cfnidhgy = cfnidhg2 = 1` (the rows are `ti` there, via
+   `seik`) the stored Jacobian's misses went from 15563 to 0 on standin_dnull_imp2 and from 38 to 8 on input_example
+   (the 8 are `phi` rows outside the band, item 2 of jaccheck's report). `tests/yldot`'s locality harness evaluates
+   with `bbb.xrinc` (1), not `xrinc_jac`, so it still reports the pattern for d_only_tg and d_mols_tg. Item 9's `cfrd`
+   coupling is not covered.
 9. **`cfrd ≠ 0`: the resistive drift reads the cell value of loglambda (YOLO line, T302).** Since T302 the statement
    function `etaper` (`calc_driftterms1`, `calc_driftterms2` in `bbb/pandf_potencur.m`) averages loglambda over the
    cell's two x-faces, so `etaper(ix)` reads `te(ixm1(ix))`. `v2rd` at face ix reads `etaper(ix)` and `etaper(ix2)`

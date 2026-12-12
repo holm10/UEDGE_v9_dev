@@ -70,7 +70,8 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
     (adding back `feey`, `feiy`, and taking out that face's work and the tip row's radial viscous heating:
     `limiter_tip_work`, `bbb/pandf_boundary.m:5596`, which repeats formulas of `calc_srcmod` and the `wvh` loop, so a
     change there belongs in it too), less `1.5·T` times the pair's particle rate from `resco` (`rscalf`'s rescaling,
-    `isflxvar = 0` and `isrscalf = 1`), minus its own time term as `islbcn = 3`'s; the `ix_lim+1` rows are value 2's
+    `isflxvar = 0` and `isrscalf = 1`; with `isrscalfodt = 1`, T421 on the YOLO line, the interior rows take the old
+    step's `T` there and these rows still the new one), minus its own time term as `islbcn = 3`'s; the `ix_lim+1` rows are value 2's
     copies. They read plasma quantities and `ylodt`, never the solution vector `yl`. `jhswitch = 1`'s Joule heating
     through the tip face is kept. They need `islbcn = 3` (Values outside an option list, below). `islbcg = 3` (T419, YOLO line) is the
     same merged-pair balance for a diffusive gas (`resng`, time term, ix_lim+1 copy, the tip add-back weighted as `resng`
@@ -193,8 +194,8 @@ The selectors with no `else` are listed under issue #14 below; all are refused s
 Under nksol (`yl(neq+1) < 0`) or petsc, with `dtreal < 1e15` (`bbb/pandf.m:741`), `add_timestep` adds
 `-(yl - ylodt)/dtuse` and the `(1 - fdt*xy)` factor to each row. With `isbcwdt = 0`, the default, it skips both on every
 algebraic row (`iseqalg = 1`: guard cells, internal BC rows such as cuts, limiter and symmetry, and every phi row,
-`bbb/pandf_boundary.m:189`), and the Jacobian skips their `-1/dtuse` (`bbb/oderhs.m:1202`); `set_dt` sets `dtuse = 1e20`
-there through `set_dt_algebraic` (`bbb/oderhs.m:2702`, the one copy of the rule). With `isbcwdt = 0` it also skips the
+`bbb/pandf_boundary.m:189`), and the Jacobian skips their `-1/dtuse` (`bbb/oderhs.m:1231`); `set_dt` sets `dtuse = 1e20`
+there through `set_dt_algebraic` (`bbb/oderhs.m:2758`, the one copy of the rule). With `isbcwdt = 0` it also skips the
 `up` rows at `ix = nx` (`bbb/pandf.m:449`), except on a closed core row (`closed_face`, T413) or with no plate at ixrb
 (`ixmxbcl = 0`, T445), where up(nx) is a differential row. So `fdt*xy` acts on BC rows only with `isbcwdt = 1` (AIUE-254 D1, kept by
 T136 (b); `bbb/bbb.v:190`). `get_fnrm(dt)` (`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, by the
