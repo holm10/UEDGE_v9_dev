@@ -112,6 +112,7 @@ c  (ineudif = 2; the only model of the parallel RHS)
 c ======================================================================
 c
       subroutine neudifpg
+c STAGE 15 OUT conxg,floxg,conyg,floyg,vygtan,fngx,fngy,fngxy,flngx,flngy,flngxy,fngx4ord,fngy4ord,uug,uuxg,vyg,vy,uu,v2 IN ng,tg,logtg,logng,lng,pg,logpg,ngy0,ngy1,pgy0,pgy1,nuix,nuiz,uu,up,vy
 
       implicit none
       integer methgx, methgy, igsp
@@ -356,8 +357,8 @@ c     cmneutdiv_fng .ne. 0): sng_ue(,,1) = -div(fngx_ue, fngy_ue) of slot
 c     1; resng(,,igsp) += cmneutdiv*cmneutdiv_fng*sng_ue(,,igsp), as
 c     today (slot igsp, not 1: a gas species igsp > nfl reads past
 c     sng_ue, findings T481)
-c REACH resng <- fngx_ue x -1:0 y 0:0 ; fngy_ue x 0:0 y -1:0 ; ng x 0:0 y 0:0 ; ti x 0:0 y 0:0
-c REACH sng_ue <- fngx_ue x -1:0 y 0:0 ; fngy_ue x 0:0 y -1:0 ; ng x 0:0 y 0:0 ; ti x 0:0 y 0:0
+c REACH resng <- fngx_ue x -1:0 y 0:0 ; fngy_ue x 0:0 y -1:0 ; ng x 0:0 y 0:0 ; ti x 0:0 y 0:0 if get_neutral_moments == 1 and cmneutdiv_fng != 0
+c REACH sng_ue <- fngx_ue x -1:0 y 0:0 ; fngy_ue x 0:0 y -1:0 ; ng x 0:0 y 0:0 ; ti x 0:0 y 0:0 if get_neutral_moments == 1 and cmneutdiv_fng != 0
       implicit none
       use Dim, only: nx, ny, ngsp
       use MCN_dim, only: nfl
@@ -448,6 +449,7 @@ c   (ineudif = 3)
 c --------------------------------------------------------------------------
 
       subroutine neudifl
+c STAGE 15 OUT conxg,floxg,conyg,floyg,vygtan,fngx,fngy,fngxy,flngx,flngy,flngxy,fngx4ord,fngy4ord,uug,uuxg,vyg,vy,uu,v2 IN ng,tg,logtg,logng,lng,pg,logpg,ngy0,ngy1,pgy0,pgy1,nuix,nuiz,uu,up,vy
 
       implicit none
       integer methgx, methgy, igsp, iy
@@ -532,6 +534,7 @@ c END subroutine neudifl
 c --------------------------------------------------------------------------
 c --------------------------------------------------------------------------
       subroutine neudifo
+c STAGE 15 OUT conxg,floxg,conyg,floyg,vygtan,fngx,fngy,fngxy,flngx,flngy,flngxy,fngx4ord,fngy4ord,uug,uuxg,vyg,vy,uu,v2 IN ng,tg,logtg,logng,lng,pg,logpg,ngy0,ngy1,pgy0,pgy1,nuix,nuiz,uu,up,vy
 
 c ..  Older version of neudif where the gas velocities are deduced from
 c ..  the gas fluxes and then used to form fnix if isupgon(igsp)=1
@@ -1602,8 +1605,8 @@ ccc   MER NOTE:  no xy flux limit for ix=0 or ix=nx in original code
      .     fngy)
 c     The 4th-order radial gas diffusion flux fngy4ord (difgy4order),
 c     added to fngy (ineudif = 2)
-c REACH fngy4ord <- ng x 0:0 y -1:+2
-c REACH fngy <- ng x 0:0 y -1:+2
+c REACH fngy4ord <- ng x 0:0 y -1:+2 if difgy4order != 0
+c REACH fngy <- ng x 0:0 y -1:+2 if difgy4order != 0
       implicit none
       use Dim, only: nx, ny, ngsp
       use Comgeo, only: gyf, gy, sy
@@ -1639,8 +1642,8 @@ c REACH fngy <- ng x 0:0 y -1:+2
 c     The 4th-order poloidal gas diffusion flux fngx4ord
 c     (difgx4order), along the field line through ixm1/ixp1, added
 c     to fngx (ineudif = 2)
-c REACH fngx4ord <- ng x -1:+2 y 0:0
-c REACH fngx <- ng x -1:+2 y 0:0
+c REACH fngx4ord <- ng x -1:+2 y 0:0 if difgx4order != 0
+c REACH fngx <- ng x -1:+2 y 0:0 if difgx4order != 0
       implicit none
       use Dim, only: nx, ny, ngsp
       use Comgeo, only: gxf, gx, sx

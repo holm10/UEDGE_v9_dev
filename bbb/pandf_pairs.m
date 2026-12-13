@@ -153,10 +153,10 @@ c REACH nuix <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ni x 0:0 y 0:
 c REACH nuiz <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0
 c REACH nucx <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ni x 0:0 y 0:0
 c REACH nucxi <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ng x 0:0 y 0:0
-c REACH nueli <- ti x 0:0 y 0:0 ; ni x 0:0 y 0:0
-c REACH nuelg <- ti x 0:0 y 0:0 ; ng x 0:0 y 0:0
-c REACH psorbgg <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0
-c REACH psorbgz <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0
+c REACH nueli <- ti x 0:0 y 0:0 ; ni x 0:0 y 0:0 ; ng x 0:0 y 0:0
+c REACH nuelg <- ti x 0:0 y 0:0 ; ng x 0:0 y 0:0 ; ni x 0:0 y 0:0
+c REACH psorbgg <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ng x 0:0 y 0:0
+c REACH psorbgz <- ne x 0:0 y 0:0 ; te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; ni x 0:0 y 0:0 ; ng x 0:0 y 0:0
       implicit none
       use Dim, only: nx, ny, nisp, ngsp, nhsp, nhgsp, nzsp
       use UEpar, only: nzbackg, ngbackg, inzb, ingb

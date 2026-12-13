@@ -11,7 +11,7 @@
 #      rhsomp.py on both OpenMP builds (parallel RHS against serial in one process, 1, 2 and 4 threads, the default
 #      chunk layout and Nxchunks = Nychunks = 3 with Nxptchunks = 1). B passes when every case that passes on A
 #      passes on B (a case failing on A, the T53 standin_dnull_imp2 race, is listed for both);
-#   3. reach.py on this worktree (lint, window);
+#   3. reach.py --defaults on this worktree (lint, STAGE use, window at the .v defaults, xrinc_jac rules);
 #   4. rhstime.py serial (and omp with the OpenMP builds): ABAB, the +3 % per-step budget.
 # Not run here: the level-N rerun with --nofma builds (build both with --nofma, then run this script on them) and the
 # OpenMP Jacobian against serial (rhsomp's steps include the parallel Jacobian only through jaccheck; § 7.4 at the
@@ -87,8 +87,8 @@ PYEOF
   done
 fi
 echo "## reach.py" | tee -a "$SUM"
-python3 "$HERE/reach.py" --out "$OUT/reach" > "$OUT/reach.stdout" 2>&1 || RC=1
-grep -E "REACH declarations|^Needed|^Given|^## Lint" "$OUT/reach/report.md" | tee -a "$SUM" || true
+python3 "$HERE/reach.py" --defaults --out "$OUT/reach" > "$OUT/reach.stdout" 2>&1 || RC=1
+grep -E "REACH declarations|^Needed|^Given|^## Lint|reproduced" "$OUT/reach/report.md" | tee -a "$SUM" || true
 if [ $TIME = 1 ]; then
   echo "## rhstime serial" | tee -a "$SUM"
   python3 "$HERE/rhstime.py" run --a "$A" --b "$B" --out "$OUT/time" --mode serial > "$OUT/time-serial.stdout" 2>&1 || RC=1

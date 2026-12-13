@@ -33,20 +33,20 @@ c-----------------------------------------------------------------------
 *
 *  4. references
 *
-*
 *  5. arguments
-*
 *
 *  6. error indicators
 *
 *     If an error in the inputs is detected the routine will abort
 *     through a call to subroutine xerrab.
 *
-*
-*  7. auxiliary routines
-*
-*     none
-*
+*  7. auxiliary routines: none
+c     REACH (T481 C8) for pos = 0, the face right of or above the cell;
+c     with pos = 1 (momentum's methu) the x face is ixp1 and the x boxes
+c     shift by -1, declared when stage 26 gets its REACH lines
+c REACH trax <- phi x 0:+1 y 0:0 ; flox x 0:0 y 0:0 ; difx x 0:0 y 0:0
+c REACH tray <- phi x 0:0 y 0:+1 ; floy x 0:0 y 0:0 ; dify x 0:0 y 0:0
+c REACH tray <- phi x -1:+1 y 0:+1 if isnonog == 1
 *
 *=======================================================================
 *//declarations//

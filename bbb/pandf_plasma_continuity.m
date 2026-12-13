@@ -365,9 +365,9 @@ c     the row are independent) and along each column to the nearer wall,
 c     and rtau = min(rtaux, rtauy). Non-local (§ 6.4): every cell of the
 c     row and the column; the Jacobian window does not cover it (design
 c     Q5: documented, not split, choices.md)
-c REACH rtaux <- ng x row y 0:0
-c REACH rtauy <- ng x 0:0 y column
-c REACH rtau <- ng x row y column
+c REACH rtaux <- ng x row y 0:0 if rtauxfac > 0
+c REACH rtauy <- ng x 0:0 y column if rtauxfac > 0
+c REACH rtau <- ng x row y column if rtauxfac > 0
       implicit none
       use Dim, only: nx, ny, ngsp
       Use(Comgeo)         # static: dx, dy
@@ -561,10 +561,10 @@ ccc   we omit the weak velocity dependence as it brings in ni(ix+1) in Jac
 c     The cell sources of hydrogen ion ifld and gas igsp without
 c     smoothing (ispsorave = 0): the cell-centre values; the inertial
 c     atoms (imirror = 1, slot ifld+1) take the ions' with the opposite sign
-c REACH psorg <- psorgc x 0:0 y 0:0
-c REACH psor <- psorc x 0:0 y 0:0
-c REACH psorxr <- psorxrc x 0:0 y 0:0
-c REACH psorrg <- psorrgc x 0:0 y 0:0
+c REACH psorg <- psorgc x 0:0 y 0:0 if ispsorave == 0
+c REACH psor <- psorc x 0:0 y 0:0 if ispsorave == 0
+c REACH psorxr <- psorxrc x 0:0 y 0:0 if ispsorave == 0
+c REACH psorrg <- psorrgc x 0:0 y 0:0 if ispsorave == 0
       implicit none
       use Dim, only: nx, ny, nisp, ngsp
       integer, intent(in) :: ixs, ixe, iys, iye, ifld, igsp, imirror
@@ -604,10 +604,10 @@ c     hydrogen ion ifld and gas igsp, weight cfave = ispsorave; psor and
 c     psorrg are the pair partners' values; the inertial atoms (imirror
 c     = 1, slot ifld+1) take the ions' with the opposite sign. The range is
 c     the dispatch's (§ 2.3 H2), not the source region
-c REACH psorg <- psorgc x -1:+1 y -1:+1
-c REACH psor <- psorgc x -1:+1 y -1:+1
-c REACH psorxr <- psorxrc x -1:+1 y -1:+1
-c REACH psorrg <- psorxrc x -1:+1 y -1:+1
+c REACH psorg <- psorgc x -1:+1 y -1:+1 if ispsorave > 0
+c REACH psor <- psorgc x -1:+1 y -1:+1 if ispsorave > 0
+c REACH psorxr <- psorxrc x -1:+1 y -1:+1 if ispsorave > 0
+c REACH psorrg <- psorxrc x -1:+1 y -1:+1 if ispsorave > 0
       implicit none
       use Dim, only: nx, ny, nisp, ngsp
       use Selec, only: ixm1, ixp1
@@ -1169,8 +1169,8 @@ c     The Monte Carlo neutral flux of the atom slot ifld (get_neutral_
 c     moments with cmneutdiv_fng .ne. 0): sng_ue(,,1) = -div(fngx_ue,
 c     fngy_ue) of the main ions' slot 1, added to resco times
 c     cmneutdiv*cmneutdiv_fng on the cells with an ni equation
-c REACH resco <- fngx_ue x -1:0 y 0:0 ; fngy_ue x 0:0 y -1:0 ; ng x 0:0 y 0:0 ; ti x 0:0 y 0:0
-c REACH sng_ue <- fngx_ue x -1:0 y 0:0 ; fngy_ue x 0:0 y -1:0 ; ng x 0:0 y 0:0 ; ti x 0:0 y 0:0
+c REACH resco <- fngx_ue x -1:0 y 0:0 ; fngy_ue x 0:0 y -1:0 ; ng x 0:0 y 0:0 ; ti x 0:0 y 0:0 if get_neutral_moments == 1 and cmneutdiv_fng != 0
+c REACH sng_ue <- fngx_ue x -1:0 y 0:0 ; fngy_ue x 0:0 y -1:0 ; ng x 0:0 y 0:0 ; ti x 0:0 y 0:0 if get_neutral_moments == 1 and cmneutdiv_fng != 0
       implicit none
       use Dim, only: nx, ny, nisp, ngsp
       use MCN_dim, only: nfl
@@ -1718,7 +1718,7 @@ c REACH fniy <- fngy x 0:0 y 0:0
      .                      fniy4ord, fniy)
 c     The 4th-order radial flux fniy4ord = dif4*d3ni/dy3*sy/gyf**2,
 c     added to fniy; iy-1 and iy+2 clipped to 0:ny+1
-c REACH fniy4ord <- ni x 0:0 y -1:+2
+c REACH fniy4ord <- ni x 0:0 y -1:+2 if dif4order != 0
 c REACH fniy <- ni x 0:0 y -1:+2
       implicit none
       use Dim, only: nx, ny, nisp
