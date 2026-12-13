@@ -270,6 +270,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `-te`, `-ti`, `-dt`, `-bcwdt`, `-isflxvar1` (SENSITIVE) and `-diffgas`, `-isupgon0` (EQSET), and the new EXCLUDED
   reasons of `bbb.islbce=other` and `bbb.islbci=other`; no stored dataset, class or locality pattern moves; audit 0
   findings; generate 18 min on an AMD EPYC 9V45 (child wall 2850 s over 2308 evaluations).
+  `v63` (run 49042848559 from fad9d898, batch T107-B10: T413, sweep) moves limiter_d's default and its variants (the
+  closed core rows, `iy <= iysptrx`: guard cells 0 and 17, `up` at cell 16, `te`, `ti`, `phi` in cells 1 and 16); adds
+  `bbb.islbcn=2` and `set:limiter-islbcn2-dt`, removes `bbb.islbcn=3`, `set:limiter-islbcn3-dt` and `-bcwdt` (1036 ->
+  1035 variables); `bbb.isnfmiy` and `bbb.issyvxpt0` go INERT -> SENSITIVE (the X-point options read `up(16,4)`, T489)
+  and `bbb.b0`, `bbb.cfgpijr` and `bbb.cfqym` MARGINAL -> SENSITIVE (`phi`, inside the declared block); `--checkbounds`
+  audit 1002 evaluated, 0 findings, 4 failed = the 4 INVALID; generate 23 min on an AMD EPYC 9V74 (child wall 4030 s
+  over 2311 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
