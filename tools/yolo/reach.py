@@ -921,12 +921,13 @@ def main():
               "## xrinc_jac's rules from the composition", "",
               "Each rule's switches on and off, on top of the .v defaults and --set; xrinc needed by the local boxes.",
               "", "| rule | xrinc on | xrinc off | result |", "|---|---|---|---|"] + xrows + [
-              "", "## Dummies joined to other arrays (%d)" % len(renamed), ""] + (
+              "", "## Dummies joined to other arrays (%d; every call site, REACH conditions not applied)" % len(
+                  renamed), ""] + (
               ["- %s: %s -> %s" % (rt, d, ", ".join(v)) for rt, d, v in renamed] or ["none"]) + [
               "", "## Lint (%d)" % len(findings), ""]
     lines += ["- " + x for x in findings] or ["none"]
     lines += ["", "## L2/L5 subscripts not resolved (%d; not checked, listed so none passes silently)" % len(l2u), ""]
-    lines += ["- %s %s:%d %s(%s, %s)" % u for u in l2u] or ["none"]
+    lines += ["- %s %s:%d %s(%s, %s)" % u for u in sorted(l2u)] or ["none"]
     txt = "\n".join(lines) + "\n"
     print(txt)
     if a.out:
