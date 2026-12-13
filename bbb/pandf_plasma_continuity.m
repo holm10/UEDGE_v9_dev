@@ -1719,7 +1719,7 @@ c REACH fniy <- fngy x 0:0 y 0:0
 c     The 4th-order radial flux fniy4ord = dif4*d3ni/dy3*sy/gyf**2,
 c     added to fniy; iy-1 and iy+2 clipped to 0:ny+1
 c REACH fniy4ord <- ni x 0:0 y -1:+2 if dif4order != 0
-c REACH fniy <- ni x 0:0 y -1:+2
+c REACH fniy <- ni x 0:0 y -1:+2 if dif4order != 0
       implicit none
       use Dim, only: nx, ny, nisp
       Use(Comgeo)         # static: gy, gyf, sy

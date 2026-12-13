@@ -23,7 +23,7 @@ What it does:
         as the routine has dummies (no explicit interfaces in fixed-form MPPL, § 10.2);
      L4 an actual argument passed to an intent(inout) or intent(out) dummy of a REACH routine is +threadprivate in
         bbb/bbb.v or is not a .v variable (§ 10.6 a);
-     L5 per output (T481 C8): a data-flow scan of the body. Each assignment's reads (the declared inputs at their
+     L5 per output (T481 C8; reads it cannot place are listed with L2's): a data-flow scan of the body. Each assignment's reads (the declared inputs at their
         offsets, the scalars and local arrays assigned before, the conditions of the enclosing ifs) are carried to
         the output array element it writes, and on to an output that reads an output written above it (fngx
         += fngx4ord); a read of an input that has no `REACH <that output> <- <input>`, or lies outside that
@@ -414,7 +414,7 @@ def _split_if(t):
     return None, t
 
 
-def flow_body(r, decl_in, decl_pair, outs):
+def flow_body(r, decl_in, decl_pair, outs, unresolved=None):
     """L5: per-output reads. decl_in: the inputs with a REACH line; decl_pair: {(out, inp): [boxes]};
     outs: the REACH outputs of the routine. Returns findings."""
     locals_x, locals_y = {}, {}
@@ -494,6 +494,11 @@ def flow_body(r, decl_in, decl_pair, outs):
                             r["name"], r["file"], n, lhs, inp, lhs, inp))
                     continue
                 if None in (dx, dy, ox, oy):
+                    key = ("unres", lhs, inp)
+                    if unresolved is not None and key not in seen:
+                        seen.add(key)
+                        unresolved.append((r["name"], r["file"], n, "L5 %s <- %s (first; offset not placed)" % (
+                            lhs, inp), "?", "?"))
                     continue
                 rx, ry = dx - ox, dy - oy
                 if not any(inside(rx, b[0]) and inside(ry, b[1]) for b in boxes):
@@ -707,7 +712,7 @@ def main():
         pairs = {}
         for e in es:
             pairs.setdefault((e["out"], e["inp"]), []).append((e["x"], e["y"]))
-        findings += flow_body(r, set(declared), pairs, set(e["out"] for e in es))
+        findings += flow_body(r, set(declared), pairs, set(e["out"] for e in es), l2u)
     # L3, L4
     tp, allv = threadprivate(a.root)
     ncalls = 0
@@ -731,6 +736,13 @@ def main():
     # dummy -> actual names, per call site
     sites = call_sites(routines, calls)
     site_nm = site_names(routines, sites)
+    raw_actuals = {}
+    for f, n, callee, nargs, args, caller in calls:
+        r = routines.get(callee)
+        if r is None or nargs != len(r["args"]):
+            continue
+        k = len([1 for key in raw_actuals if key[0] == callee])
+        raw_actuals[(callee, k)] = {d: a.strip() for d, a in zip(r["args"], args)}
 
     def site_ids(rt):
         return list(range(len(sites.get(rt, [])))) or [None]
@@ -812,19 +824,36 @@ def main():
     findings = list(dict.fromkeys(findings))
 
     # compose
+    def site_sets(rt, k, sw):
+        """sw plus the dummies this call site passes as numeric literals (a condition such as `pos == 0`)."""
+        if k is None:
+            return sw
+        lit = {}
+        for d, a in raw_actuals.get((rt, k), {}).items():
+            try:
+                lit[d] = float(a)
+            except ValueError:
+                pass
+        if not lit:
+            return sw
+        out = dict(sw)
+        out.update(lit)
+        return out
+
     def edges_for(sw):
         ed, unres = {}, set()
         for e in reach:
             if "error" in e:
                 continue
-            ok, missing = cond_true(e["cond"], sw)
-            if missing:
-                unres.update(missing)
-            if ok:
-                for k in site_ids(e["routine"]):
-                    for o in site_nm(e["routine"], k, e["out"]):
-                        for i in site_nm(e["routine"], k, e["inp"]):
-                            ed.setdefault(o, []).append((i, e["x"], e["y"]))
+            for k in site_ids(e["routine"]):
+                ok, missing = cond_true(e["cond"], site_sets(e["routine"], k, sw))
+                if missing:
+                    unres.update(missing)
+                if not ok:
+                    continue
+                for o in site_nm(e["routine"], k, e["out"]):
+                    for i in site_nm(e["routine"], k, e["inp"]):
+                        ed.setdefault(o, []).append((i, e["x"], e["y"]))
         return ed, unres
 
     edges, unresolved = edges_for(sets)
@@ -836,6 +865,16 @@ def main():
     need = window_need(boxes)
     nonlocal_pairs = ["%s <- %s" % k for k, v in sorted(boxes.items()) if v[2]]
     short = [k for k in need if need[k] > getattr(a, k)]
+    # inputs reached from a residual that no REACH line produces and that are not state: the composition ends
+    # there, so the boxes are partial until their producers are declared (review C6-C8 I1-M1)
+    reach_set, todo = set(), list(RESID)
+    while todo:
+        x = todo.pop()
+        for i, _, _ in edges.get(x, []):
+            if i not in reach_set:
+                reach_set.add(i)
+                todo.append(i)
+    leaves = sorted(i for i in reach_set if i not in edges and i not in STATE)
     xrows = []
     for label, on, off in XRINC_RULES:
         base = dict(vdef)
@@ -870,7 +909,14 @@ def main():
     lines += ["", "## Window", "",
               "Needed from the local boxes: xlinc >= %(xlinc)d, xrinc >= %(xrinc)d, yinc >= %(yinc)d." % need,
               "Given: xlinc %d, xrinc %d, yinc %d. %s" % (a.xlinc, a.xrinc, a.yinc,
-                                                          ("SHORT: " + ", ".join(short)) if short else "covered"),
+                                                          ("SHORT: " + ", ".join(short)) if short else (
+                                                              "covered by the declared terms (PARTIAL: %d inputs "
+                                                              "have no producer, below)" % len(leaves)
+                                                              if leaves else "covered")),
+              "Inputs with no REACH producer (not state; their dependence on the state is not composed): %s" % (
+                  ", ".join(leaves) or "none"),
+              "Species slots are not told apart: a term that writes one slot of an array (the atoms' vy(,,iigsp) "
+              "in ng_cf_vel_*) joins every reader of that array.",
               "Non-local (ring, row, column; § 6.4): %s" % (", ".join(nonlocal_pairs) or "none"), "",
               "## xrinc_jac's rules from the composition", "",
               "Each rule's switches on and off, on top of the .v defaults and --set; xrinc needed by the local boxes.",
@@ -879,7 +925,7 @@ def main():
               ["- %s: %s -> %s" % (rt, d, ", ".join(v)) for rt, d, v in renamed] or ["none"]) + [
               "", "## Lint (%d)" % len(findings), ""]
     lines += ["- " + x for x in findings] or ["none"]
-    lines += ["", "## L2 subscripts not resolved (%d; not checked, listed so none passes silently)" % len(l2u), ""]
+    lines += ["", "## L2/L5 subscripts not resolved (%d; not checked, listed so none passes silently)" % len(l2u), ""]
     lines += ["- %s %s:%d %s(%s, %s)" % u for u in l2u] or ["none"]
     txt = "\n".join(lines) + "\n"
     print(txt)
