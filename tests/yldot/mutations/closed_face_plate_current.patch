@@ -1,0 +1,27 @@
+Mutation: closed_face_plate_current
+Kind: boundary
+Equation: phi
+Fault: gating
+Check: yldot
+Configs: steady, timestep
+Blocks: limiter_d: primary phi[1], te[1]; coupled up[1], up[2]
+Intermediate: fqp
+Families: limiter_d
+Source: bbb/pandf_potencur.m:529 (at bc76a808)
+Description: calc_fqp2's plate current formula runs at face 16 of the closed core rows again (iy 1..4), in place of
+ the interior parallel current: fqp, then fqx and the potential rows of cells 1 and 16, and te through the cthe*fqp
+ term of floxe (tracker T413; line number in T413's fix, on top of bc76a808). The saturation limit keeps its row
+ test. Only limiter_d has closed core rows; every other family is a quiet control.
+
+diff --git a/bbb/pandf_potencur.m b/bbb/pandf_potencur.m
+--- a/bbb/pandf_potencur.m
++++ b/bbb/pandf_potencur.m
+@@ -526,7 +526,7 @@
+ c                 a closed core row's face ixrm1 is interior: fqp keeps
+ c                 calc_fqp1's value and is not limited, but fqpsatrb is
+ c                 still set, as right_boundary divides by it (T413)
+-                  if (.not. closed_face(ixrm1,iy)) then
++                  if (.true.) then
+                   fqp_old = fqp(ix,iy)
+                   nbarx = ne(ixrm1,iy)
+                   sigbarx = zfac*cfsigm*sigma1*rrv(ixrm2,iy)*

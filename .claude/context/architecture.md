@@ -24,17 +24,17 @@
 | `odesetup.m` (~8k lines) | Problem setup, allocation (`gchange`), indexing `yl`↔(ix,iy,eq), `exmain` prelims |
 | `odesolve.m` | `exmain`/`uedriv` — solver loop, time stepping |
 | `oderhs.m` | Rates, sources, MC-neutral glue, misc RHS helpers |
-| `pandf.m` | **RHS driver** `pandf(xc,yc,neq,time,yl,yldot)` (`bbb/pandf.m:513`), `initialize_ranges` (`bbb/pandf.m:31`), `calc_rhs` (`bbb/pandf.m:251`), `add_timestep` (`bbb/pandf.m:390`) |
+| `pandf.m` | **RHS driver** `pandf(xc,yc,neq,time,yl,yldot)` (`bbb/pandf.m:517`), `initialize_ranges` (`bbb/pandf.m:31`), `calc_rhs` (`bbb/pandf.m:251`), `add_timestep` (`bbb/pandf.m:392`) |
 | `pandf_plasma_{continuity,momentum,energy}.m` | Ion continuity, parallel momentum, Te/Ti equations |
 | `pandf_gas_{continuity,energy}.m` | Neutral gas equations |
 | `pandf_potencur.m` | Potential & currents (`calc_currents`, `calc_fqp`) |
 | `pandf_boundary.m` (~5k lines) | `bouncon` — all boundary conditions |
 | `pandf_jacobian.m` | Finite-difference Jacobian helpers (`jacobian_store_*`) |
-| `geometry.m`, `griddubl.m` | Metric coefficients; grid refinement/interp |
+| `geometry.m`, `griddubl.m` | Metric coefficients; grid refinement/interp; `closed_face` (a limiter's closed core face `ixrb`, T413) |
 | `convert.m` | `convsr_vo`/`convsr_aux`: unpack `yl` → `ni`, `up`, `te`, … |
 | `turbulence.m`, `ext_neutrals.m` | Anomalous-transport models; external/MC neutrals coupling |
 
-## RHS evaluation order (`bbb/pandf.m:513-747`)
+## RHS evaluation order (`bbb/pandf.m:517-751`)
 
 `initialize_ranges(xc,yc,…)` → (`jacobian_store_*` if local) → `convsr_vo` / `convsr_aux` (unpack `yl`) →
 `calc_plasma_diffusivities` → `initialize_driftterms` / `calc_driftterms` → `calc_currents`, `calc_fqp` (if `isphion`) →

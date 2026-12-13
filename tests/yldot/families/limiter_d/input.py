@@ -16,6 +16,7 @@ except:
 bbb.mhdgeo = 2		# circular toroidal annulus (limiter family, tracker T15)
 bbb.gengrid = 0		# read the annulus from gridue (generated once by torangrd; owner, 2026-11-29, T15)
 com.islimon = 1		# limiter at ix_lim, ix_lim+1 (tracker T15)
+bbb.islbcn = 3		# limiter ni: merged-pair balance, so a time step can converge (T249); tracker T413
 bbb.ngrid = 1
 com.nxleg[0, :] = 0		# mhdgeo = 2 index layout (bbb/odesetup.m:116): no legs, core periodic
 com.nxcore[0, 0] = 8

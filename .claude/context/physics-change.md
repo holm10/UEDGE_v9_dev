@@ -54,7 +54,7 @@ diff` block, the only block of its file. Keys (grammar in `impact.py`'s docstrin
   class SENSITIVE, EQSET or INERT; a family-level switch such as `bbb.ishymol` is EXCLUDED everywhere).
 - `Blocks` (and `Flag blocks` for the flag-difference part): per family `primary <eq[sp]>, …; coupled <eq[sp]>, …`.
   **Primary** = the residuals the term enters; each must fire in the family's base run. **Coupled** = blocks it may
-  move, each only with a **residual-level route** named in `Description`: `rscalf` (`bbb/pandf.m:724`,
+  move, each only with a **residual-level route** named in `Description`: `rscalf` (`bbb/pandf.m:728`,
   `bbb/oderhs.m:537-692`: a change to an ion density residual moves the `up`, `te` and `ti` rows; a change to a gas
   density residual moves that gas species' `tg` row where `tg` is evolved, `yl(iv)*nbg2dot(igsp)`; and depending on
   the family's switches also others: the inertial atoms' density (`isupgon(1)=1`) reaches `ti` through `cftiexclg`
@@ -87,7 +87,7 @@ diff` block, the only block of its file. Keys (grammar in `impact.py`'s docstrin
   defaults; absent: reported, not judged).
 - **Equation-off variants** (derived, T359). `--variants all` runs each family's stored per-cell equation-off
   timestep variants (`bbb.fdtnixy`, `fdtupxy`, `fdttexy`, `fdttixy`, `fdtngxy`, `fdttgxy`, `fdtphixy` = 1, in every
-  manifest). `add_timestep` (called for the unflagged evaluation only, `bbb/pandf.m:738-741`) scales the physics part
+  manifest). `add_timestep` (called for the unflagged evaluation only, `bbb/pandf.m:742-745`) scales the physics part
   of that equation's residual by `(1 - fdt…xy)`, so a term in that residual moves its block's flag difference
   (`yldot_J - yldot`) in the matching variant, for every guard set that switches the term on (T267 rehearsal:
   sources in `tg[1]` and `ti[1]` fired the flag difference under `fdttgxy` and `fdttixy`, run switch-all-1, exit 3).
@@ -96,7 +96,7 @@ diff` block, the only block of its file. Keys (grammar in `impact.py`'s docstrin
   when `Check` names yldot and `Configs` timestep, the timestep flag difference of every declared yldot block of that
   equation, primary and coupled (owner, 2026-12-03), is expected and listed apart as derived (`impact.md` →
   Derived), never a problem and never a miss. Not the base run, and not phi: `add_timestep` touches phi rows only
-  with `isbcwdt = 1` (`bbb/pandf.m:492`), and `bbb.fdtphixy` is INERT in every manifest. Probed for the other six
+  with `isbcwdt = 1` (`bbb/pandf.m:496`), and `bbb.fdtphixy` is INERT in every manifest. Probed for the other six
   equations on a build with a term added in both evaluations (T361-B2 probe P1, 1b2becb9): each moves its flag
   difference on every row only in its own off variant, and so do blocks moved through `rscalf`. These need no
   `Flag blocks` or `Variant blocks` entry; any other flag difference (another equation's block, a block not in the

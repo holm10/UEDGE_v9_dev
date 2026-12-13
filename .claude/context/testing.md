@@ -66,7 +66,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   made once on a synthetic equilibrium (INGRID is not a suite dependency, T238 D5). Their reference states are
   sf105_imp6's state mapped onto each grid and accepted unrelaxed (T238 D2: `rundt` cannot take a first step), so
   every block misses the ratio rule and all 14 are accepted at sigma 0.05 (owner, T300 task 3; `accepted_ratio`).
-  Each grid's `fy search failure` faces (16-26, on the separatrix rows; `bbb/geometry.m:2396-2402`) take the
+  Each grid's `fy search failure` faces (16-26, on the separatrix rows; `bbb/geometry.m:2423-2429`) take the
   orthogonal y-stencil on the failed side, accepted (T300 D4, `family.toml` `grid_notes`); they store today's
   behaviour of the faults of epic T294 (T296: sf165_imp6's `ix_fl_bc`; T297: sf15_imp6's and sf15a_imp6's `ixmp` on
   the cut guard; T299: the isfniycbozero range). A child takes 0.26 s steady, about 350 CPU-s for the sweep on an M4
@@ -84,7 +84,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   converged); `bbb.isfixlb` stays EXCLUDED with its old reason text, which every manifest stores (owner).
   Their mirrors (T236; owner, 2026-11-29) are the family-level `bbb.isfixrb`'s: `slab_fixrb2` (`isfixrb = 2`, neq 4522)
   and `slab_fixrb1` (`isfixrb = 1`, neq 4284), the plate at ix = 0 and the isfixrb boundary at nx+1 (ixpt1, ixpt2 =
-  24, 33). UEDGE cannot generate that mesh (`mhdgeo = -1` always builds the core first, `bbb/geometry.m:508-510`, and
+  24, 33). UEDGE cannot generate that mesh (`mhdgeo = -1` always builds the core first, `bbb/geometry.m:535-537`, and
   a negative `com.nxomit` is not applied to a generated mesh), so `tests/yldot/tools/make_mirror_family.py` writes
   slab_fixlb2's and slab_fixlb1's generated mesh mirrored and shifted to R0 (`--r0`: slab_fixrb2 10 m since T306,
   slab_fixrb1 100 m, the tool's default) into a committed `gridue.hdf5`,
@@ -101,9 +101,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   as `gridue` and read with `gengrid = 0` (`tools/make_limiter_family.py grid` regenerates it, byte for byte on macOS arm64; another platform may differ
   in the last digit, presumed, not probed). The gridue route keeps
   `ixmnbcl = ixmxbcl = 1`, so the SOL ends at sheath plates at ix = 0 and nx+1 with the limiter between them (the
-  generator sets both to 0 for `mhdgeo = 2`, `bbb/odesetup.m:126-127`). Its reference state is UEDGE's `restart = 0`
-  profile, not relaxed (`make_limiter_family.py start`): no time step from it converges (T249, T395), and the suite needs
-  none. Five blocks miss the ratio rule, accepted (`accepted_ratio`); `[regions]` takes the `mhdgeo = 1` rule
+  generator sets both to 0 for `mhdgeo = 2`, `bbb/odesetup.m:126-127`). Its deck sets `bbb.islbcn = 3` (T413). Its
+  reference state is UEDGE's `restart = 0` profile, not relaxed (`make_limiter_family.py start`); the suite needs no
+  time step from it. Before T413 none converged (T249, T395): the plate code ran on the closed core rows, which
+  `tests/yldot/test_closed_core.py` now checks (rows, face forms, a first step, and the scope: a generated annulus,
+  core-only rows, `isfixrb` and a slab without legs keep the plate). Five blocks miss the ratio rule, accepted (`accepted_ratio`); `[regions]` takes the `mhdgeo = 1` rule
   (`ixpt1 = 0`, `ixpt2 = nx`: no legs). `overrides.toml` lists every coded value of the limiter selectors
   (`islbcn`, `islbcu`, `islbce`, `islbci`, `islbcp`) and `recycml = -10` in `limiter_d` only (owner, 2026-11-29).
   Its shard takes 195 of `limiter_patch`'s 281 executable lines (`--coverage` at 086a1812): untaken are the `islbcg`
@@ -268,6 +270,13 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `-te`, `-ti`, `-dt`, `-bcwdt`, `-isflxvar1` (SENSITIVE) and `-diffgas`, `-isupgon0` (EQSET), and the new EXCLUDED
   reasons of `bbb.islbce=other` and `bbb.islbci=other`; no stored dataset, class or locality pattern moves; audit 0
   findings; generate 18 min on an AMD EPYC 9V45 (child wall 2850 s over 2308 evaluations).
+  `v63` (run 49042848559 from fad9d898, batch T107-B10: T413, sweep) moves limiter_d's default and its variants (the
+  closed core rows, `iy <= iysptrx`: guard cells 0 and 17, `up` at cell 16, `te`, `ti`, `phi` in cells 1 and 16); adds
+  `bbb.islbcn=2` and `set:limiter-islbcn2-dt`, removes `bbb.islbcn=3`, `set:limiter-islbcn3-dt` and `-bcwdt` (1036 ->
+  1035 variables); `bbb.isnfmiy` and `bbb.issyvxpt0` go INERT -> SENSITIVE (the X-point options read `up(16,4)`, T489)
+  and `bbb.b0`, `bbb.cfgpijr` and `bbb.cfqym` MARGINAL -> SENSITIVE (`phi`, inside the declared block); `--checkbounds`
+  audit 1002 evaluated, 0 findings, 4 failed = the 4 INVALID; generate 23 min on an AMD EPYC 9V74 (child wall 4030 s
+  over 2311 evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
@@ -445,7 +454,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   unasserted band (owner, 2026-10-22, D3). `family.toml` `[locality]`: `delta_loc = 1e-6`, `m_loc = 100` (the only
   grid δ with no stored entry within 3× of M_loc), the calibration record and the causes. The isnonog = 1 families
   (d_only, d_mols, d_c) have a by-design default pattern, all in the band at 1e-6: the neutral-conductivity
-  4-point average in `feixy` (`bbb/pandf_plasma_energy.m:459-460,477-478`) reaches ix−1, one cell beyond `xrinc`
+  4-point average in `feixy` (`bbb/pandf_plasma_energy.m:471-472,489-490`) reaches ix−1, one cell beyond `xrinc`
   (owner, D2); ortho and slab_phi are bit-identical on every column. Every column of the five takes about 12 s.
   Nightly tier (PRD §7.5 "Columns and tiers"; AIUE-101): `Runner.evaluate(..., locality=δ, columns=...)` also runs
   with a variant and in the timestep configuration. `[locality]` adds `columns` (`"all"`, or `"special"` with
@@ -460,10 +469,11 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   9036; dnbot_d 4956): D3 qualified no δ, their near-margin entries are the nonog signature (owner, 2026-10-25; dnbot_d
   2026-11-29, T14); the 3× rule
   calibrates δ on the default pattern only, variant patterns are stored and asserted as they are.
-- **Mutations** (PRD §7.8, decision 25) `tests/yldot/mutations/*.patch`: 38 patches. PRD §7.8's 27 (AIUE-89,
+- **Mutations** (PRD §7.8, decision 25) `tests/yldot/mutations/*.patch`: 40 patches. PRD §7.8's 27 (AIUE-89,
   AIUE-90): a sign flip, a factor 2 and a dropped term per equation, the X-point off-by-one, a wrong `cf*` multiplier,
-  two range and two flag-gating mutations; `composition()` requires exactly those. Plus 11 `Kind: boundary`
-  mutations of `bbb/pandf_boundary.m` and `setwallbcarrays` (owner, 2026-11-13, AIUE-257), checked by yldot and
+  two range and two flag-gating mutations; `composition()` requires exactly those. Plus 13 `Kind: boundary`
+  mutations of `bbb/pandf_boundary.m`, `setwallbcarrays` (owner, 2026-11-13, AIUE-257) and `calc_fqp2` (the two
+  `closed_face_*` ones, limiter_d only, T413), checked by yldot and
   outside that composition, among them the fault `wrong selector` (a selector or its per-cell array read in place of
   another, AIUE-269's class); four of them run through stored small-family sets or variants. A `Key: value` header (`Mutation`, `Kind`, `Equation`, `Fault`, `Check`, `Configs`,
   `Blocks` per family, optional `Cells`, `Intermediate`, `Families` with the inner-loop family first, optional
@@ -500,7 +510,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   (7dc61891), confirmed on the fitted ones (2ffd0521)). The
   two range mutations
   (AIUE-100) are `initialize_ranges`' `i5` bound (`bbb/pandf.m:73`) and the point-wise `vsoree` copy
-  (`bbb/pandf_plasma_energy.m:647`, a weak `te` self-coupling; owner, D1, after the `j5p` site proved window padding).
+  (`bbb/pandf_plasma_energy.m:661`, a weak `te` self-coupling; owner, D1, after the `j5p` site proved window padding).
   Drafting a mutation, list for each family in `Families` at least one interior cell (not a guard cell that another
   boundary writes) where the mutated expression changes value, under the defaults or, for a `Variant` mutation, the
   variant's stored `applied` values; do it before the run, so a header mismatch is not first seen as a miss
@@ -731,7 +741,7 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   family's run of an equation-off timestep variant (`bbb.fdtnixy`, `fdtupxy`, `fdttexy`, `fdttixy`, `fdtngxy`,
   `fdttgxy`, any value; not the family's base), when `Check` names yldot and `Configs` timestep, the timestep flag
   difference of every block of that equation the yldot part allows (primary and coupled) is expected and listed apart
-  (`impact.md` → Derived): `add_timestep` (`bbb/pandf.m:738-741`) scales only the unflagged evaluation's physics part
+  (`impact.md` → Derived): `add_timestep` (`bbb/pandf.m:742-745`) scales only the unflagged evaluation's physics part
   by `(1 - fdt…xy)`. Probed on a build with a term added in both evaluations (T361-B2, 1b2becb9): each of ni, up, te,
   ti, ng, tg moves its flag difference on every row only in its own off variant, and so do blocks moved through
   `rscalf`; phi never (`add_timestep` touches phi rows only with `isbcwdt = 1`, `bbb.fdtphixy` INERT in every
@@ -875,15 +885,15 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   nightly plans, 2052 tests, 8 min at 8 workers on an M4 Pro, 2026-11-29; `../uedge-wt/data/T16/coverage-db8078e6/`;
   1 failed: slab_fixlb1's `bbb.icnucx`, the -O0 build against the -O3 macOS preview, that variant's FMA difference)
   take `isfixlb`'s lines of pandf_boundary.F: the interior-boundary setup for isfixlb = 2 (since T301 one loop over
-  both sides' closed cuts, `bbb/pandf_boundary.m:261`),
-  the ix = 0 block (`bbb/pandf_boundary.m:3002`, to its `endif` at 3108) for ni, up, te, ti and phi under isfixlb 1 and
+  both sides' closed cuts, `bbb/pandf_boundary.m:264`),
+  the ix = 0 block (`bbb/pandf_boundary.m:3009`, to its `endif` at 3108) for ni, up, te, ti and phi under isfixlb 1 and
   2 with its rlimiter branches for up, te and ti, and its gas and tg rows, those beyond rlimiter and `is1D_gbx = 1`'s
   through slab_fixlb2's three `set:isfixlb2-*` sets (owner, 2026-11-29, T16 Q5; at 2cff32ea, without them, those three
   branches were untaken). Untaken: the `ishymol` row (ngsp = 1 in these families).
   T236's mirrors (coverage build of 746db073, run at da2b8d71 on their host preview, both families' PR and nightly
   plans, 2048 tests, 12 min at 6 workers on an M4 Pro, 2026-11-30; `../uedge-wt/data/T236/coverage/`; 1 failed:
   slab_fixrb1's `bbb.thetar`, the -O0 build against the -O3 macOS preview) take the `isfixrb = 2` side of that setup
-  and the ix = nx+1 block (`bbb/pandf_boundary.m:3710`), except its `ishymol` row (ngsp = 1; line numbers of
+  and the ix = nx+1 block (`bbb/pandf_boundary.m:3729`), except its `ishymol` row (ngsp = 1; line numbers of
   that build). T301 (batch T107-B4) rewrote both blocks as mirrors and moved the closed cut's up rows to `bouncon`;
   its coverage run (`impact.py coverage` on the batch declaration) leaves the `ishymol` rows of both sides untaken,
   deferred to T390 with T230's reworded backstop message in `set_indirect_address`. The `isfixrb` lines of `bbb/geometry.m` (1478-1484, 1543-1552, 2106-2113) run only
@@ -1004,8 +1014,10 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `tests/yldot/test_default.py` the live steady and timestep defaults of every family whose manifest names a
   reference file against the stored ones, the Jacobian-flag difference under the same tolerance, the story-1
   headline, and `test_timestep_exercised` (timestep − steady equals minus the stored timestep flag difference bit
-  for bit, and the rows beyond tolerance are those where that term exceeds tol_i; owner, 2026-10-23, AIUE-92; about
-  2 s); `tests/yldot/test_thresholds.py` the synthetic threshold test (PRD §7.11 b) of the full-vector,
+  for bit, and the rows beyond tolerance are those where that term exceeds tol_i; owner, 2026-10-23, AIUE-92; except
+  the limiter-pair rows with islbcn, islbce or islbci = 3, which write their own time term (T249, T400): found from
+  the deck's settings, read in one fresh process per family, and the stored index arrays, their flag difference
+  must be 0; owner, 2026-12-12, T413; about 6 s with `-n 8`); `tests/yldot/test_thresholds.py` the synthetic threshold test (PRD §7.11 b) of the full-vector,
   flag-difference and sketch comparators on the stored defaults, and for a sketch store the single-entry check (the
   stored thresholds recomputed; 10 δ_b on one entry fails that block alone, 0.1 δ_b passes; AIUE-92), pure Python. The session fetches absent reference files first; one still absent fails both through `open_store`
   (decision 23, AIUE-156); `tests/yldot/test_locality.py` the locality check of every family with `[locality]` (one

@@ -1,0 +1,27 @@
+Mutation: closed_face_bohm
+Kind: boundary
+Equation: up
+Fault: gating
+Check: yldot
+Configs: steady, timestep
+Blocks: limiter_d: primary up[1], up[2]
+Intermediate: none
+Families: limiter_d
+Source: bbb/pandf_boundary.m:3964 (at bc76a808)
+Description: the right plate's momentum rows run on the closed core rows again: the Bohm row (ions) and the
+ recycm row (inertial atoms) overwrite up(16, iy), iy 1..4, the momentum balance of an interior face (tracker T413;
+ line number in T413's fix, on top of bc76a808). Only limiter_d has closed core rows (closed_face true at iy 0..4);
+ every other family is a quiet control, the row test being false there.
+
+diff --git a/bbb/pandf_boundary.m b/bbb/pandf_boundary.m
+--- a/bbb/pandf_boundary.m
++++ b/bbb/pandf_boundary.m
+@@ -3961,7 +3961,7 @@
+ c       face ixt1 is interior and up(ixt1) keeps resmo; T413) --
+         do ifld = 1, nusp
+           if (isuponxy(ixt,iy,ifld)==1 .and.
+-     .                   .not. closed_face(ixrb(jx),iy)) then
++     .                   .true.) then
+             iv2 = idxu(ixt1,iy,ifld)  #ixt1 ~ nx
+ 	    iv = idxu(ixt,iy,ifld)    #ixt ~ nx+1
+             cs = csfacrb(ifld,jx)*sqrt( (te(ixt,iy)+

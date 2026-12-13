@@ -1163,17 +1163,15 @@ reason = "gas density at ix = nx+1 with is1D_gbx = 1: dng/dx = 0 overrides the f
 # configuration (dtreal = 1e-6, ylodt the reference state), so the time term and its two alternatives are stored and
 # checked. Lines below are bbb/pandf_boundary.m at the T249 commit (limiter_patch, the islbcn = 3 branch 4620-4650).
 
-["set:limiter-islbcn3-dt"]
-assign = { "bbb.islbcn" = 3 }
-families = ["limiter_d"]
-config = "timestep"
-reason = "the merged-pair row's own time term with its dtuse (isbcwdt = 0, dtreal < 1e15, nksol; 4641-4647)"
+# Since T413 limiter_d's deck sets islbcn = 3, so its timestep default is the merged-pair row's own time term (isbcwdt
+# = 0, 4641-4647; formerly set:limiter-islbcn3-dt) and bbb.isbcwdt's variant the row without it (formerly
+# set:limiter-islbcn3-bcwdt); the code's default islbcn = 2 keeps a timestep set of its own (owner, 2026-12-11, T413 Q3).
 
-["set:limiter-islbcn3-bcwdt"]
-assign = { "bbb.islbcn" = 3, "bbb.isbcwdt" = 1 }
+["set:limiter-islbcn2-dt"]
+assign = { "bbb.islbcn" = 2 }
 families = ["limiter_d"]
 config = "timestep"
-reason = "the merged-pair row without its own time term (isbcwdt = 1, 4641), which add_timestep supplies (bbb/pandf.m:437)"
+reason = "the code's default islbcn = 2 (ni in 1 cell, fnix at the interface) in the timestep configuration, limiter_d's deck having islbcn = 3 (tracker T413)"
 
 ["set:limiter-islbcn3-ineudif3"]
 assign = { "bbb.islbcn" = 3, "bbb.ineudif" = 3 }

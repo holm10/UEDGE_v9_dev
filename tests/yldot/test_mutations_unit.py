@@ -27,11 +27,11 @@ def stores():
 
 
 def test_set_is_valid(stores):
-    """Every header and diff, against the stored references, and the set's composition (27; PRD 7.8), plus the 11
-    boundary-condition mutations outside it (owner, 2026-11-13, AIUE-257)."""
+    """Every header and diff, against the stored references, and the set's composition (27; PRD 7.8), plus the 13
+    boundary-condition mutations outside it (owner, 2026-11-13, AIUE-257; the two closed_face ones, tracker T413)."""
     ms = rm.load_set(stores=stores)
-    assert len(ms) == 38
-    assert sum(m.kind == "boundary" for m in ms) == 11
+    assert len(ms) == 40
+    assert sum(m.kind == "boundary" for m in ms) == 13
 
 
 @pytest.mark.parametrize("patch", PATCHES, ids=[p.stem for p in PATCHES])

@@ -112,7 +112,7 @@ c************************************************************************
       Use(Share)   # islimon, ix_lim, iy_lims, geometry, nxc
 
       integer ifld, ii, iyc
-      logical cutl, cutr
+      logical cutl, cutr, closed_face
       #Former Aux module variables
       integer ix,iy,igsp
 c ... Initialize the iseqalg array to zero (==>differential equation)
@@ -201,7 +201,10 @@ c ... Now set iseqalg=1 for boundary equations and potential equation
            do ifld = 1, nusp
 	    if (isuponxy(nx+1,iy,ifld)*isuponxy(nx,iy,ifld).eq.1) then
                iseqalg(idxu(nx+1,iy,ifld)) = 1
-	       iseqalg(idxu(nx,iy,ifld)) = 1
+c ... face nx of a closed core row is interior: up(nx) keeps its
+c ... momentum equation there (tracker T413)
+	       if (.not. closed_face(nx,iy))
+     .            iseqalg(idxu(nx,iy,ifld)) = 1
 	    endif
            enddo
 	    if (isteonxy(nx+1,iy).eq.1) then
@@ -1268,6 +1271,7 @@ c----------------------------------------------------------------------c
       integer ifld, ix, iv1, ii, jx, iv2, iimp, iv, ix1, nzsp_rt, igsp,
      .  jz, igsp2, iv3, ix3, ix4, iy, ixt, ixc1, ix_fl_bc, ix2
       integer jxregion
+      logical closed_face
       real wsmo, vyn, fng_chem, flx_incid, nharmave, fng_alb, 
      .  albe, fniy_recy, nbound, tbound, fngyw, eng_sput, yld96, 
      .  yld_chm, cfalbe, vxn, flux_inc, ta0, vxa, feeytotc,
@@ -2179,7 +2183,9 @@ c...  Now do the corners: the ion density corners are done elsewhere
        if ((xcnearrb.or.openbox) .and. ixmxbcl*iymnbcl.eq.1) then
          do ifld = 1, nusp
            do jx = 1, nxpt
-	     if(isuponxy(ixrb(jx),0,ifld)==1) then
+c ... not on a closed core row, where up(ixrb,0) keeps its core row (T413)
+	     if(isuponxy(ixrb(jx),0,ifld)==1 .and.
+     .                         .not. closed_face(ixrb(jx),0)) then
                yldot(idxu(ixrb(jx),0,ifld)) = - nurlxu*
      .                      ( up(ixrb(jx),0,ifld) -
      .             0.5*(up(ixrb(jx)-1,0,ifld)+up(ixrb(jx),1,ifld)) )
@@ -2980,6 +2986,7 @@ CCC   isnewpot*isphion=1000, so one can generally ignore this if section)
       Use(Imprad)
       integer iy, ifld, iv1, iv2, igsp, iv, jx, ixt, ixt1, ixt2, ixt3,
      .  nzsp_rt, jz, iimp, ihyd, igsp2
+      logical closed_face
       real t1, vxn, flux_inc, ta0, vxa, t0, vyn, nbound, kfeix, sumb, 
      .  ueb, uebi, vparn, vbound, wbohm, lambdae, fqpsate, arglgphi, expkmx,
      .  kappa,
@@ -3129,7 +3136,12 @@ c     First, the density equations --
 
             if(isnionxy(ixt,iy,ifld)==1) then
               iv1 = idxn(ixt,iy,ifld)
-              if (isupgon(1)==1 .and. zi(ifld)==0.0) then   ## neutrals
+              if (closed_face(ixrb(jx),iy)) then
+c...            closed core row (ixp1(ixrb) = ixlb+1): no plate, and no
+c...            flux reads the guard cell, so zero gradient (T413)
+                yldot(iv1) = nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
+     .                                                          n0(ifld)
+              elseif (isupgon(1)==1 .and. zi(ifld)==0.0) then  ## neutrals
                 if (recylb(iy,1,jx) .gt. 0.) then           # recycling
                   t0 = max(tg(ixt1,iy,1),tgmin*ev) 
                   vxn = 0.25 * sqrt( 8*t0/(pi*mi(ifld)) )
@@ -3600,11 +3612,17 @@ c ... Neutral temperature - test if tg eqn is on, then set BC
           endif
         enddo
 
+c ...   A closed core row: zero-gradient guard rows instead (T413)
+        if (closed_face(ixrb(jx),iy))
+     .     call closed_row_guard(neq, yldot, ixt, ixt1, iy)
+
       enddo # end big do-loop on iy
 
 c ...   Make electric field at plate uniform over last 2 cells --
+c ...   (not on a closed core row, where phi(ixt1) is interior; T413)
         do iy = j2, j5
-           if (isphionxy(ixt1,iy)==1 .and. isexunif==1) then
+           if (isphionxy(ixt1,iy)==1 .and. isexunif==1 .and.
+     .                     .not. closed_face(ixrb(jx),iy)) then
               iv = idxphi(ixt1,iy)  # next formula assumes uniform mesh
               yldot(iv)=-nurlxp*(3*phi(ixt1,iy)-2*phi(ixt,iy)-
      .                                            phi(ixt2,iy))/temp0
@@ -3690,6 +3708,7 @@ c ... End special coding for no divertor leg at ix = 0
       real yldot(neq)
       integer iy, ifld, iv1, iv2, igsp, iv, jx, ixt, ixt1, ixt2, ixt3,
      .  nzsp_rt, jz, iimp, ihyd, igsp2
+      logical closed_face
       real t1, vxn, flux_inc, ta0, vxa, t0, vyn, nbound, kfeix, sumb, 
      .  ueb, uebi, vparn, vbound, wbohm, lambdae, fqpsate, arglgphi, expkmx,
      .  kappa,
@@ -3855,7 +3874,12 @@ c     First, the density equations --
 
 	    if (isnionxy(ixt,iy,ifld)==1) then
               iv1 = idxn(ixt,iy,ifld)
-              if (isupgon(1)==1 .and. zi(ifld)==0.0) then   ## neutrals
+              if (closed_face(ixrb(jx),iy)) then
+c...            closed core row (ixp1(ixrb) = ixlb+1): no plate, and no
+c...            flux reads the guard cell, so zero gradient (T413)
+                yldot(iv1) = nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
+     .                                                          n0(ifld)
+              elseif (isupgon(1)==1 .and. zi(ifld)==0.0) then  ## neutrals
                 if (recyrb(iy,1,jx) .gt. 0. .and.
      .                         ixp1(ixt1,iy) .ne. ixt) then
 c...              periodic core (ixp1(nx) = 1): no plate, and no flux reads
@@ -3933,9 +3957,11 @@ c     Now do the parallel velocity and other variables --
         enddo # end do-loop on ifld for Bohm condition
         sumb = sqrt(abs(sumb/ne(ixt,iy)))
 
-c       Next, the momentum equations --
+c       Next, the momentum equations (not on a closed core row, where
+c       face ixt1 is interior and up(ixt1) keeps resmo; T413) --
         do ifld = 1, nusp
-          if (isuponxy(ixt,iy,ifld)==1) then
+          if (isuponxy(ixt,iy,ifld)==1 .and.
+     .                   .not. closed_face(ixrb(jx),iy)) then
             iv2 = idxu(ixt1,iy,ifld)  #ixt1 ~ nx
 	    iv = idxu(ixt,iy,ifld)    #ixt ~ nx+1
             cs = csfacrb(ifld,jx)*sqrt( (te(ixt,iy)+
@@ -4348,12 +4374,18 @@ c ... Neutral temperature - test if tg eqn is on, then set BC
           endif
         enddo
 
+c ...   A closed core row: zero-gradient guard rows instead (T413)
+        if (closed_face(ixrb(jx),iy))
+     .     call closed_row_guard(neq, yldot, ixt, ixt1, iy)
+
       enddo # end big do-loop on iy
 
 c ...   Make electric field at plate uniform over last 2 cells --
+c ...   (not on a closed core row, where phi(ixt1) is interior; T413)
         if (isexunif.eq.1) then
            do iy = j2, j5
-	     if(isphionxy(ixt1,iy)==1) then
+	     if(isphionxy(ixt1,iy)==1 .and.
+     .                     .not. closed_face(ixrb(jx),iy)) then
                iv = idxphi(ixt1,iy)  # next formula assumes uniform mesh
                yldot(iv)=-nurlxp*(3*phi(ixt1,iy)-2*phi(ixt,iy)-
      .                                            phi(ixt2,iy))/temp0
@@ -4412,6 +4444,60 @@ c ... End special coding for no divertor leg at ix = nx
 
 
         END SUBROUTINE right_boundary
+
+        SUBROUTINE closed_row_guard(neq, yldot, ixg, ixi, iy)
+c ... The guard cell ixg of a closed core row (closed_face, tracker T413):
+c ... the row continues through face ixrb to cell ixlb+1, so there is no
+c ... plate, and the guard cell is read by no flux of the row. Each of its
+c ... unknowns (but ni, set in the density loops) gets a zero gradient
+c ... from the cell ixi beside it, with the norm of an existing row. It
+c ... overwrites the plate rows after they are computed, so the arrays
+c ... they set (kappar, bcer, upi) are as before.
+        IMPLICIT NONE
+      Use(Dim)       # nusp,ngsp
+      Use(UEpar)     # is*onxy, nurlx*
+      Use(Indexes)   # idx*
+      Use(Compla)    # up,te,ti,ne,phi,ng,tg
+      Use(Ynorm)     # vpnorm,ennorm,temp0,n0g
+      Use(Phyvar)    # ev
+        integer neq, ixg, ixi, iy
+        real yldot(neq)
+        integer ifld, igsp, iv
+
+        do ifld = 1, nusp
+          if (isuponxy(ixg,iy,ifld) == 1) then
+            iv = idxu(ixg,iy,ifld)
+            yldot(iv) = nurlxu*(up(ixi,iy,ifld) - up(ixg,iy,ifld))/vpnorm
+          endif
+        enddo
+        if (isteonxy(ixg,iy) == 1) then
+          iv = idxte(ixg,iy)
+          yldot(iv) = nurlxe*(te(ixi,iy) - te(ixg,iy))
+     .                                    * 1.5 * ne(ixg,iy)/ennorm
+        endif
+        if (istionxy(ixg,iy) == 1) then
+          iv = idxti(ixg,iy)
+          yldot(iv) = nurlxi*(ti(ixi,iy) - ti(ixg,iy))
+     .                                    * 1.5 * ne(ixg,iy)/ennorm
+        endif
+        do igsp = 1, ngsp
+          if (isngonxy(ixg,iy,igsp) == 1) then
+            iv = idxg(ixg,iy,igsp)
+            yldot(iv) = nurlxg*(ng(ixi,iy,igsp) - ng(ixg,iy,igsp))/
+     .                                                       n0g(igsp)
+          endif
+          if (istgonxy(ixg,iy,igsp) == 1) then
+            iv = idxtg(ixg,iy,igsp)
+            yldot(iv) = nurlxg*(tg(ixi,iy,igsp) - tg(ixg,iy,igsp))/
+     .                                                     (temp0*ev)
+          endif
+        enddo
+        if (isphionxy(ixg,iy) == 1) then
+          iv = idxphi(ixg,iy)
+          yldot(iv) = nurlxp*(phi(ixi,iy) - phi(ixg,iy))/temp0
+        endif
+
+        END SUBROUTINE closed_row_guard
 
         SUBROUTINE dnull_patch(neq, yldot)
         IMPLICIT NONE
