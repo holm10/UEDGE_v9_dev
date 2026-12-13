@@ -114,14 +114,16 @@ perturbed cell.
    design** by the default 1 (`bbb/pandf.m:53-66`); the variant documents why the default matters (AIUE-101 variant
    patterns, Linux-image preview of f6122cb).
 4. **`difgx4order ≠ 0`: 4th-order poloidal gas diffusion.** `ng` rows at dix −2 (diy −2..0) respond to `ni`/`up`.
-   Where: `bbb/pandf_gas_continuity.m:952-966` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux; since T447 on the YOLO line its neighbours
+   Where: `ng_fx_4ord` `bbb/pandf_gas_continuity.m:1640` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux; since T447 on the YOLO line its neighbours
    come from `ixm1`/`ixp1`, so it crosses the cuts, `initialize_ranges` widens its `i2p`/`i5m` to 1..nx-1 with `xccuts`, and `ueinit` refuses it with `nxpt > 1`). Active with
    `difgx4order(igsp) ≠ 0` and `isngon(igsp) = 1` (default 0). d_mols with `difgx4order = 1`: 2008 new entries, 1584
    above M_loc (AIUE-101 preview). **Covered on the YOLO line (T478):** two reaches. Left: `initialize_ranges` set
    `fngx4ord`'s first face `i2p` from `xrinc` (`xc-xrinc-1`), so the face `xc-xlinc-1` that feeds row `xc-xlinc` was
    left out; it is `xc-xlinc-1` now (`bbb/pandf.m:73`). Right: the face ix+1 reads `ng(ixm1(ix+1))`, so the `ng` row
    of ix+2 responds to ix (dix +2); `xrinc_jac` gives `xrinc = 2` while `difgx4order(igsp) ≠ 0` and
-   `isngon(igsp) = 1`. d3dHsm with `difgx4order = 1`: 47 entries above 1e-8 (35 above 1e-6, all `ng ← ng`, dix +2)
+   `isngon(igsp) = 1`. `tools/yolo/reach.py --defaults` derives this rule from the REACH lines (`fngx4ord <- ng x
+   -1:+2`, `resng <- fngx x -1:0`: xrinc 2 with the switch on, 1 off; T481 C8); the other `xrinc_jac` rules need the
+   energy and momentum terms' REACH lines (T482-T484). d3dHsm with `difgx4order = 1`: 47 entries above 1e-8 (35 above 1e-6, all `ng ← ng`, dix +2)
    → 0 in the stored Jacobian; `isxrincauto = 0` brings them back.
 5. **`ispsorave > 0`: 5-point average of the particle sources.** `ni` rows at diy −1, dix −1..+1 respond to
    `ni`/`up`, inside the window, so the averaged source apparently uses values the local evaluation does not
@@ -176,7 +178,7 @@ perturbed cell.
    range (`isextr*`) now widens the band only, no longer cuts it back (`bbb/oderhs.m`, `ppp/parallel.F90`). With
    `premeth = 'banded'` the banded storage grows with the band (about 3x). **Open:** the 4th-order radial terms
    (`kye4order`, `kyi4order`, `difgy4order`; faces read iy−1..iy+2, `bbb/pandf_plasma_energy.m:405-430`,
-   `bbb/pandf_gas_continuity.m:929-940`) couple at diy ±2 too and keep the default band when `isphion = 0` (all off
+   `ng_fy_4ord` `bbb/pandf_gas_continuity.m:1604`) couple at diy ±2 too and keep the default band when `isphion = 0` (all off
    by default; not measured).
 
 11. **`isqshcons = 1`: the inertial atoms' radial viscosity limiter (YOLO line, T478, T303-2).** With the switch on

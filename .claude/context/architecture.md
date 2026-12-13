@@ -47,14 +47,21 @@ runs the same numbers in its own order and range nesting (the file's header list
 
 The interface layer (design: tracker `docs/T455-create-a-yolo-branch/yolo/context/interface-layer.md`) puts each term
 into a routine of its equation's file with its arrays as arguments and `c REACH out <- in x lo:hi y lo:hi` lines
-under its header; a stage routine dispatches on switches and methods. Done so far (T481 C3-C5), in
-`bbb/pandf_plasma_continuity.m`: the volumetric sources of stage 14 (`co_rtau`, `co_rates_h`, `co_rates_h2`,
-`co_parloss`, `src_copy_ps`/`src_smooth_ps`; `ni_src_fixed` in stage 16), the ion particle fluxes of stages 22-23
-(`ni_fx_*`, `ni_fy_*`, `bc_fx_zero`, `ni_fy_4ord`, `ni_fy_corecbo`) and the ion continuity residual of stage 31
-(`ni_asm`, `ni_asm_mcflux`). Shared helpers (`div_cell`, `div_ucell`, `yint_lin`/`yint_log`, `sp_lists`,
-`rng_runs`/`rng_rect` run lists) are in `bbb/pandf_ifc.m`; the exchange pairs (`xp_ioniz_h`, `xp_recomb_h`,
-`xp_imp_chain` with `imp_rate`, `xp_h2_dissoc`), which write both partners' sources, are in `bbb/pandf_pairs.m`.
-`tools/yolo/reach.py` lints the REACH lines and composes them into the Jacobian window they need.
+under its header (`c STAGE n OUT ... IN ...` on the stage routine); a stage routine dispatches on switches and
+methods. Done so far (T481), in `bbb/pandf_plasma_continuity.m`: the volumetric sources of stage 14 (`co_rtau`,
+`co_rates_h`, `co_rates_h2`, `co_parloss`, `src_copy_ps`/`src_smooth_ps`; `ni_src_fixed` in stage 16), the ion
+particle fluxes of stages 22-23 (`ni_fx_*`, `ni_fy_*`, `bc_fx_zero`, `ni_fy_4ord`, `ni_fy_corecbo`) and the ion
+continuity residual of stage 31 (`ni_asm`, `ni_asm_mcflux`); in `bbb/pandf_gas_continuity.m`: stage 15's four
+`ineudif` models (`neudif`, `neudifpg`, `neudifl`, `neudifo`) as dispatches of `ng_cf_x_<v>`/`ng_cf_y_<v>` (v = n,
+pg, log, old), `fd2tra` (`bbb/oderhs.m`), the non-orthogonal fluxes and limits, `ng_fx_4ord`/`ng_fy_4ord` and the
+velocities, and the gas residual of stage 32 (`ng_asm`, `ng_asm_mcflux`, `ng_src_gbox`). Shared helpers (`div_cell`,
+`div_ucell`, `yint_lin`/`yint_log`, `sp_lists`, `rng_runs`/`rng_rect` run lists) are in `bbb/pandf_ifc.m`; the
+exchange pairs (`xp_ioniz_h`, `xp_recomb_h`, `xp_imp_chain` with `imp_rate`, `xp_h2_dissoc`), which write both
+partners' sources, are in `bbb/pandf_pairs.m`. `tools/yolo/reach.py` lints the REACH and STAGE lines (per-output
+data flow, each stage's inputs and outputs), joins the terms through their call sites' actual arguments, and composes
+them into the Jacobian window they need; with `--defaults` it takes the `.v` defaults for the switches the REACH
+conditions name, and it checks which of `xrinc_jac`'s rules the declarations reproduce (the `difgx4order` one, so
+far).
 
 `xc = yc = -1` → full-domain RHS. Otherwise only a box around `(xc,yc)` is evaluated (Jacobian column).
 
