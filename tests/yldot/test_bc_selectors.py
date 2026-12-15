@@ -6,12 +6,12 @@ refuses such a value with xerrab, naming the variable, the cell or species and t
 equation is on; istglb/istgrb = 4 is refused for a gas without isupgon = 1 (no tg plate row then). One case per check,
 and one gated-off case per kind of gate (the equation off, an inertial gas, the limiter off, a core cell for a PF
 per-cell selector, ipsputt_e below ipsputt_s) that must run; and one sequence of three runs in a process (T400). T108
-adds the sputtering ranges (ipsputt_s, ipsputt_e, isch_sput), T410 the PF and outer wall density selectors isnwconiix
-and isnwconoix (the inertial atoms never read them). A refusal's whole message is
-compared, so a wrong variable, index, value or list of allowed values fails (T418). Each case runs in a fresh process
-under a hard timeout (a Fortran loop never returns to Python): the family's input.py, the case's PRE settings,
-allocate, its value (a per-cell *ix array set alone needs ispfbcvsix or iswobcvsix = 1, else exmain's allocate copies
-the scalar over it, as in the yldot sets), then exmain from restart = 0 with ftol = 1e30.
+adds the sputtering ranges (ipsputt_s, ipsputt_e, isch_sput) and isch_sput = 0 where a sputchem call reads it, T410
+the PF and outer wall density selectors isnwconiix and isnwconoix (the inertial atoms never read them). A refusal's
+whole message is compared, so a wrong variable, index, value or list of allowed values fails (T418). Each case runs in
+a fresh process under a hard timeout (a Fortran loop never returns to Python): the family's input.py, the case's PRE
+settings, allocate, its value (a per-cell *ix array set alone needs ispfbcvsix or iswobcvsix = 1, else exmain's
+allocate copies the scalar over it, as in the yldot sets), then exmain from restart = 0 with ftol = 1e30.
 HOME in tmp_path (no .uedgerc.py), the synthetic rate files of tests/yldot/data.
 """
 import json
@@ -79,6 +79,14 @@ CASES = [
     ("d_only", "ipsputt_e", None, 3, {}, "ipsputt_e = 3 is not a valid option; allowed: nisp or less"),
     ("d_only", "isch_sput", (0,), 8, {}, "isch_sput(igsp) = 8 at igsp = 1 is not a valid option; allowed: 0 to 7"),
     ("d_only", "isch_sput", (0,), -1, {}, "isch_sput(igsp) = -1 at igsp = 1 is not a valid option; allowed: 0 to 7"),
+    # T108 (I1-B1): isch_sput = 0 where a sputchem call reads it without testing isch_sput /= 0; d_c's carbon gas
+    # (igsp = 2) has isph_sput = 3 (the plates), and with isph_sput = 1 the PF or the outer wall's ion term
+    ("d_c", "isch_sput", (1,), 0, {}, "isch_sput(igsp) = 0 at igsp = 2 is not a valid option; "
+                                      "allowed: 1 to 7 with isph_sput(igsp) >= 2"),
+    ("d_c", "isch_sput", (1,), 0, {"isph_sput": 1, "isi_sputpf": 2},
+     "isch_sput(igsp) = 0 at igsp = 2 is not a valid option; allowed: 1 to 7 with isi_sputpf(igsp) >= 2"),
+    ("d_c", "isch_sput", (1,), 0, {"isph_sput": 1, "isi_sputw": 2},
+     "isch_sput(igsp) = 0 at igsp = 2 is not a valid option; allowed: 1 to 7 with isi_sputw(igsp) >= 2"),
     # T410: the PF and outer wall density selectors, per cell and species
     ("d_only", "isnwconi", None, 4, {}, "isnwconiix(ix,ifld) = 4 at ix, ifld = 0, 1 is not a valid option; "
                                         "allowed: 0 to 3"),
@@ -108,6 +116,11 @@ CASES = [
     ("d_only", "isnwconiix", (4, 0), 4, {}, None),
     ("d_only", "isnwconiix", (1, 1), 4, {}, None),
     ("d_only", "isnwconoix", (1, 1), 4, {}, None),
+    # T108 (I1-B1): isch_sput = 0 where no sputchem call reads it: physical sputtering only (isph_sput = 1, the
+    # walls' ion terms at 1), the gas row off (isngon = 0), no impurity gas at the limiter (limiter_d: isimpon = 2)
+    ("d_c", "isch_sput", (1,), 0, {"isph_sput": 1, "isi_sputpf": 1, "isi_sputw": 1}, None),
+    ("d_c", "isch_sput", (1,), 0, {"isngon": 0}, None),
+    ("limiter_d", "isch_sput", (0,), 0, {"islim_sput": 2}, None),
 ]
 
 SETUP = '''import json, os, sys
@@ -155,10 +168,12 @@ def case_id(c):
 
 
 def run_deck(tmp_path, family, deck, job):
-    """The deck in a fresh process, with the family's input.py and gridue in tmp_path/fam."""
+    """The deck in a fresh process, with the family's input.py and grid file (gridue, d_c's gridue_16x8) in
+    tmp_path/fam."""
     (tmp_path / "fam").mkdir()
-    for f in ("input.py", "gridue"):
-        shutil.copy(SUITE / "families" / family / f, tmp_path / "fam" / f)
+    src = SUITE / "families" / family
+    for f in ["input.py"] + sorted(p.name for p in src.glob("gridue*")):
+        shutil.copy(src / f, tmp_path / "fam" / f)
     try:
         return subprocess.run([sys.executable, "-I", "-c", deck, json.dumps(job)], cwd=tmp_path, capture_output=True,
                               text=True, errors="replace", timeout=TIMEOUT_S,
