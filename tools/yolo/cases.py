@@ -176,8 +176,10 @@ for _v, _p, _what in [
         ("input_example_ineudif3", "input_example", "ineudif = 3 (T444-1)"),
         ("input_example_ineudif3_nolim", "input_example", "ineudif = 3, flalfgxy = 1e20: flngxy unlimited, the "
                                                           "pre-T444 behaviour (T444-1)"),
-        ("input_example_gpye1", "input_example", "isgpye = 1 (old B2 -vy dp/dy)"),
-        ("input_example_gpye2", "input_example", "isgpye = 2 (Knoll's -vy dp/dy)"),
+        ("input_example_gpye1", "input_example", "isgpye = 1 (old B2 -vy dp/dy), isfoldan = 0 (the fold needs "
+                                                 "isgpye = 0, T464-17)"),
+        ("input_example_gpye2", "input_example", "isgpye = 2 (Knoll's -vy dp/dy), isfoldan = 0 (the fold needs "
+                                                 "isgpye = 0, T464-17)"),
         ("box2_eesorave", "box2", "iseesorave = 1 (cell-averaged atomic sources)"),
         ("d_mols_tg_cfx05", "d_mols_tg", "cftiexclg = 0.5 with molecules and the atom tg equation (T464-1)"),
         ("d_mols_tg_neudifo", "d_mols_tg", "ineudif = 0: the old gas model neudifo with molecules"),

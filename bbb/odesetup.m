@@ -2580,6 +2580,17 @@ c ... sets none of them and left the momentum coefficients and the
 c ... viscosities' limiter scratch unset (T482; T481 C6-C8 review m1)
       if (isgxvon .ne. 0 .and. isgxvon .ne. 1)
      .   call bcselstop('isgxvon', isgxvon, '', 0, 0, 0, '0, 1')
+
+c ... isfoldan (not a BC selector, T464-17): the fold of the radial
+c ... anomalous v.grad(p) into convection is written for the isgpye = 0
+c ... ion term only; isgpye = 1, 2 move -vy.grad(pe) between the species
+c ... (isgpye = 2: electrons only), with no derivation of the fold there
+      if (isfoldan .ne. 0 .and. isfoldan .ne. 1)
+     .   call bcselstop('isfoldan', isfoldan, '', 0, 0, 0, '0, 1')
+      if (isfoldan == 1 .and. isgpye /= 0)
+     .   call xerrab('Error in subroutine ueinit: isfoldan = 1 (the '//
+     .      'fold of the radial anomalous v.grad(p), T464-17) needs '//
+     .      'isgpye = 0; set bbb.isfoldan = 0 with isgpye = 1 or 2')
       return
       end
 

@@ -5615,7 +5615,9 @@ c ... too. Reads no seec, seic or wvh: each pandf zeroes them outside its range.
       Use(Noggeo)
       integer ix, ix1, ix2, ix3, ifld
       real t0, t1, t2, gtip, sinth, wgt, dupdx, dupdy, ave
-      real upp, up0, upm, visyc
+      real upp, up0, upm, visyc, fan0, fdd0
+      real veyanom
+      external veyanom
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
       worke = 0.
       worki = 0.
@@ -5627,11 +5629,17 @@ c ... too. Reads no seec, seic or wvh: each pandf zeroes them outside its range.
         gtip = ave(gy(ix,iy),gy(ix,iy+1))*gpey(ix,iy)/gyf(ix,iy)
 c ... the tip face's share of calc_srcmod's t2new; its lower face, with
 c ... its own vey since T435, stays in resee
-        worke = worke + (1-oldseec)*.5*cvgp*vol(ix,iy)*vey(ix,iy)*gtip
+c ... (isfoldan = 1, T464-17: without vey's anomalous part, as t2new)
+        fan0 = 0.
+        if (isfoldan == 1) fan0 = veyanom(ix,iy)
+        worke = worke + (1-oldseec)*.5*cvgp*vol(ix,iy)*
+     .                                    (vey(ix,iy)-fan0)*gtip
         do ifld = 1, nusp
           t1 = 0.
+          fdd0 = 0.
+          if (isfoldan == 1) fdd0 = vydd(ix,iy,ifld)
           if (isgpye .eq. 0) t1 = .5*cvgp*
-     .                            vygp(ix,iy,ifld)*gpiy(ix,iy,ifld)
+     .                  (vygp(ix,iy,ifld)-fdd0)*gpiy(ix,iy,ifld)
           if (isgpye.eq.1 .or. isgpye.eq.2) t1 =
      .                           -0.5*vy(ix,iy,ifld)*gpey(ix,iy)
           if (zi(ifld) .le. 1.e-20) t1 = 0.

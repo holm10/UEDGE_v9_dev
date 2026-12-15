@@ -93,6 +93,8 @@ def _child(spec_path):
         from uedge.hdf5 import hdf5_restore
         bbb.restart = 1
         hdf5_restore(spec["state"])
+        for st in spec.get("sets", []):   # --set: statements after the restore (e.g. bbb.isfoldan = 0)
+            exec(st, {"bbb": bbb, "com": com})
         # initialise (sfscal, all arrays) without moving the state: nksol stops at its first norm test
         bbb.dtreal = 1e20
         bbb.isbcwdt = 0
@@ -193,7 +195,7 @@ def analyse(np, bbb, com, spec, keep=None):
     v0 = base["yldot"] * sfscal
     meta["fnrm_max"] = float(np.max(np.abs(v0)))
     for k in ("isgpye", "cvgp", "oldseec", "cfjve", "cf2ef", "cf2bf", "cf2dd", "cfyef", "cfybf", "cfydd", "cfrd",
-              "cfvycf", "cfvycr", "cfvyavis", "isnewpot", "isybdrywd", "isphion", "isimpon", "cftiexclg",
+              "cfvycf", "cfvycr", "cfvyavis", "isnewpot", "isybdrywd", "isfoldan", "isphion", "isimpon", "cftiexclg",
               "cfvisx", "cfvisy", "cpgx", "cmfx", "cmfy", "cfupcx", "cfneut", "cfneutsor_mi", "methu", "cfupwsm",
               "fracvgpgp", "isupdrag", "isofric", "cfnetap", "cthe", "ckinfl", "bcei", "bcee", "cmneutdiv",
               "isfixlb", "isfixrb", "isudsym", "cfqydt", "fupe_cur"):
@@ -262,6 +264,9 @@ def analyse(np, bbb, com, spec, keep=None):
     # ===== thermal side: arrays (state after the base evaluation) =====
     cvgp = float(bbb.cvgp)
     oldseec = float(bbb.oldseec)
+    # isfoldan = 1 (T464-17): the code drops the radial anomalous (vydd) part of vey.grad pe and of the ions'
+    # isgpye = 0 vygp.grad pi: those parts are 0 here (floye/floyi convect that energy)
+    fold = int(bbb.isfoldan) if has("isfoldan") else 0
     gpex, gpey = A("gpex"), A("gpey")
     gpix, gpiy = A("gpix"), A("gpiy")
     ne, ni, up, upi, upe = A("ne"), A("ni"), A("up"), A("upi"), A("upe")
@@ -370,7 +375,8 @@ def analyse(np, bbb, com, spec, keep=None):
         for k, v in vexc.items():
             parts["e_pol:" + k] = ("te", (1 - oldseec) * cvgp * xcell(v, gpex))
         for k, v in comps_y.items():
-            parts["e_rad:" + k] = ("te", (1 - oldseec) * cvgp * ycell(v, gpey))
+            ff = 0.0 if (fold == 1 and k.startswith("anom_")) else 1.0
+            parts["e_rad:" + k] = ("te", ff * (1 - oldseec) * cvgp * ycell(v, gpey))
         if oldseec != 0:
             t1old = 0.5 * cvgp * (upe * rrv * ave(gx, gx[ixp1, IY]) * gpex / gxf
                                   + upe[ixm1, IY] * rrv[ixm1, IY] * ave(gx, gx[ixm1, IY]) * gpex[ixm1, IY]
@@ -411,6 +417,8 @@ def analyse(np, bbb, com, spec, keep=None):
                 cx["unidentified"] = v2xgp - sum(cx.values())
                 for k in set(cy) | set(cx):
                     a_y = cy.get(k, np.zeros_like(vol))
+                    if fold == 1 and k.startswith("anom_"):
+                        a_y = np.zeros_like(vol)   # folded (isfoldan = 1); the poloidal part stays
                     a_x = cx.get(k, np.zeros_like(vol))
                     # vygp(ix,iy-1) with iy-1 (not clipped): rows iy >= 1 only are cells
                     t = 0.5 * cvgp * (a_y * gpiy[:, :, i] + a_y[IX, IYm] * gpiy[IX, IYm, i]
@@ -1248,8 +1256,11 @@ def run_case(python, case, state, out, label, task="kinetic"):
         shutil.rmtree(rundir)
     reconverge._link_case(case, rundir)
     spec = dict(rundir=rundir, deck=os.path.join(rundir, case["deck"]), state=os.path.abspath(state),
-                case=case["name"], label=label, ftol=FTOL, task=task)
+                case=case["name"], label=label, ftol=FTOL, task=task, sets=list(SETS))
     return _spawn(python, rundir, spec), rundir
+
+
+SETS = []   # python statements run in the child after the restore (--set)
 
 
 def run_uetools(python, out, name, src, state, boot, yaml, label, task="kinetic"):
@@ -1258,7 +1269,7 @@ def run_uetools(python, out, name, src, state, boot, yaml, label, task="kinetic"
         shutil.rmtree(rundir)
     shutil.copytree(src, rundir, symlinks=True)
     spec = dict(rundir=rundir, mode="uetools", boot=os.path.abspath(boot), yaml=yaml, state=os.path.abspath(state),
-                case=name, label=label, ftol=FTOL, task=task)
+                case=name, label=label, ftol=FTOL, task=task, sets=list(SETS))
     return _spawn(python, rundir, spec), rundir
 
 
@@ -1273,8 +1284,8 @@ def case_md(b):
     m = b["meta"]
     pc = m["p_core_W"]
     L.append("Core power input (feey + feiy through the core boundary) %.4g W; fnrm max %.2e; reproducible %s; "
-             "isgpye %s, isphion %s, isnewpot %s, cftiexclg %s, methu %s, cfupwsm %s"
-             % (pc, m["fnrm_max"], m["reproducible"], m.get("isgpye"), m.get("isphion"),
+             "isgpye %s, isfoldan %s, isphion %s, isnewpot %s, cftiexclg %s, methu %s, cfupwsm %s"
+             % (pc, m["fnrm_max"], m["reproducible"], m.get("isgpye"), m.get("isfoldan"), m.get("isphion"),
                 m.get("isnewpot"), m.get("cftiexclg"), m.get("methu"), m.get("cfupwsm")))
     L.append("")
     L.append("Velocity rebuilds (max |rebuild - array| / max |array| over the faces used): " +
@@ -1557,7 +1568,11 @@ def main():
     p.add_argument("--boot", default=None)
     p.add_argument("--yaml", default="input.yaml")
     p.add_argument("--md-only", action="store_true", help="rebuild engbal.md from the JSON files")
+    for sp in sub.choices.values():
+        if "--python" in sp._option_string_actions:
+            sp.add_argument("--set", action="append", default=[], help="python statement after the restore")
     a = ap.parse_args()
+    SETS.extend(getattr(a, "set", []) or [])
     if a.cmd == "child":
         _child(a.spec)
         return 0

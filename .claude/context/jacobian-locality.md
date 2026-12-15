@@ -15,8 +15,8 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
 - **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-254`) sets them (`bbb/pandf.m:67-80`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
-  (`bbb/bbb.v:1187-1189`).
-- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1190`), a column with `yc − yinc ≤ 0` uses
+  (`bbb/bbb.v:1204-1206`).
+- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1207`), a column with `yc − yinc ≤ 0` uses
   the **whole** ix range (`bbb/pandf.m:53-66`), because the integrated core-flux boundary condition couples every ix
   there.
 - **What can go wrong.** Any term whose stencil reaches beyond the window misses part of the coupling, and so does any
@@ -71,7 +71,7 @@ perturbed cell.
      at iy ±1;
    - `mombalni` (`up_cf_mombalni`) puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
      (`bbb/pandf_plasma_momentum.m:1510-1511`), and the friction part of Q_e in `seec` of the plate cell averages
-     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:918-922`);
+     `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:928-932`);
    - `fqp` is recomputed over the window, but in a local evaluation `calc_friction`'s face list holds only the faces
      `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:724-738`, the force balance `up_cf_mombalni`
      per face; `ixs1 = ixf6 = xc`, `iys1 = iyf6 = yc`, `bbb/pandf.m:178-194`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:126-215`). The
@@ -128,10 +128,10 @@ perturbed cell.
 5. **`ispsorave > 0`: 5-point average of the particle sources.** `ni` rows at diy −1, dix −1..+1 respond to
    `ni`/`up`, inside the window, so the averaged source apparently uses values the local evaluation does not
    recompute. Where: `src_smooth_ps`, `bbb/pandf_plasma_continuity.m:600-655` (`psorg`, `psor` averaged over the neighbours;
-   `bbb/bbb.v:212`). With `ispsorave = 1`: d_mols 14,042 new entries, 14,016 above M_loc; ortho 8 above; d_only 37
+   `bbb/bbb.v:223`). With `ispsorave = 1`: d_mols 14,042 new entries, 14,016 above M_loc; ortho 8 above; d_only 37
    new, none above. **Not investigated**.
 6. **Minor: `ishosor = 1`, `ineudif = 3`, `dif_use`.** 1-2 new entries each in d_only and d_mols, all below M_loc at
-   δ = 1e-6. `ishosor` is documented as full RHS only (`bbb/bbb.v:210`), so a local miss is expected. Not
+   δ = 1e-6. `ishosor` is documented as full RHS only (`bbb/bbb.v:221`), so a local miss is expected. Not
    investigated; low priority.
 7. **The window inputs themselves.** `xrinc = 0` misses the ix+1 couplings everywhere (above M_loc: d_only 133, d_mols
    111, ortho 131, d_c 1355, slab_phi 7735): expected, it confirms the check works. `xlinc = 3` on slab_phi: 28
@@ -161,7 +161,7 @@ perturbed cell.
    cell's two x-faces, so `etaper(ix)` reads `te(ixm1(ix))`. `v2rd` at face ix reads `etaper(ix)` and `etaper(ix2)`
    and feeds the rows of cells ix and ix + 1: those rows respond to `te` (and `ne`) two cells to the left (dix +2, one
    beyond `xrinc`). `vyrd` (dix +1) and `ctaui` → `visx` (dix +1) stay inside the window. Active with `cfrd ≠ 0`
-   (default 0, `bbb/bbb.v:411`). Read from the code (YOLO review of T302). Measured (T478, input_example with
+   (default 0, `bbb/bbb.v:422`). Read from the code (YOLO review of T302). Measured (T478, input_example with
    `cfrd = 1`): small here, `ni`, `te`, `ti`, `up` rows at dix +2 between 1e-10 and 1e-8 of the row scale, none above
    1e-8 beyond item 1's. **Covered on the YOLO line (T478):** `xrinc_jac` gives `xrinc = 2` while `cfrd ≠ 0` (stored
    misses above 1e-8: 22 → 0). In an OpenMP chunk `vyrd` at
