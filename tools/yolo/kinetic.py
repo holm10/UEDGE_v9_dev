@@ -92,6 +92,8 @@ def _child(spec_path):
         from uedge.hdf5 import hdf5_restore
         bbb.restart = 1
         hdf5_restore(spec["state"])
+        for st in spec.get("sets", []):   # --set (probe T464-9 fold): after the restore
+            exec(st, {"bbb": bbb, "com": com})
         # initialise (sfscal, all arrays) without moving the state: nksol stops at its first norm test
         bbb.dtreal = 1e20
         bbb.isbcwdt = 0
@@ -1245,6 +1247,9 @@ def _spawn(python, rundir, spec):
                                 stdout=lf, stderr=subprocess.STDOUT)
 
 
+SETS = []   # python statements run after the restore (--set; probe T464-9 fold)
+
+
 def run_case(python, case, state, out, label, task="kinetic"):
     import reconverge
     rundir = os.path.join(out, case["name"])
@@ -1252,7 +1257,7 @@ def run_case(python, case, state, out, label, task="kinetic"):
         shutil.rmtree(rundir)
     reconverge._link_case(case, rundir)
     spec = dict(rundir=rundir, deck=os.path.join(rundir, case["deck"]), state=os.path.abspath(state),
-                case=case["name"], label=label, ftol=FTOL, task=task)
+                case=case["name"], label=label, ftol=FTOL, task=task, sets=list(SETS))
     return _spawn(python, rundir, spec), rundir
 
 
@@ -1563,7 +1568,11 @@ def main():
     p.add_argument("--boot", default=None)
     p.add_argument("--yaml", default="input.yaml")
     p.add_argument("--md-only", action="store_true", help="rebuild engbal.md from the JSON files")
+    for sp in sub.choices.values():
+        if "--python" in sp._option_string_actions:
+            sp.add_argument("--set", action="append", default=[], help="python statement after the restore")
     a = ap.parse_args()
+    SETS.extend(getattr(a, "set", []) or [])
     if a.cmd == "child":
         _child(a.spec)
         return 0

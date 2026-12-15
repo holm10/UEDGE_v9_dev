@@ -806,6 +806,8 @@ c     (added after their zeroing in calc_srcmod)
      .  vyiy0, vyiym1, v2ix0, v2ixm1, t2, nexface, nizm_floor, tv
       real rsa, rra, rcx, tick, svdiss, sv_crumpet, tock, ave
       external rsa, rra, rcx, svdiss, sv_crumpet
+      real veyanom, fan0, fanm1
+      external veyanom
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
 ************************************************************************
 *   We Calculate the source terms now.
@@ -869,9 +871,16 @@ c ... v.grad(p) terms of seec and seic below: a change here belongs there
      .          vex(ix1,iy)*
      .          ave(gx(ix,iy),gx(ix1,iy))*gpex(ix1,iy)/gxf(ix1,iy) )
 c ...       each radial face's own vey, as t1new and the ions (T435)
-            t2new = .5*cvgp*( vey(ix,iy)*
+c ...       isfoldan >= 1 (probe T464-9): without vey's anomalous part
+            fan0 = 0.
+            fanm1 = 0.
+            if (isfoldan >= 1) then
+               fan0 = veyanom(ix,iy)
+               fanm1 = veyanom(ix,iym1)
+            endif
+            t2new = .5*cvgp*( (vey(ix,iy)-fan0)*
      .          ave(gy(ix,iy),gy(ix,iyp1))*gpey(ix,iy)/gyf(ix,iy) +
-     .          vey(ix,iym1)*
+     .          (vey(ix,iym1)-fanm1)*
      .          ave(gy(ix,iy),gy(ix,iym1))*gpey(ix,iym1)/gyf(ix,iym1)
      .                                                            )
             seec(ix,iy) = seec(ix,iy)
@@ -944,6 +953,10 @@ c...  Add friction part of Q_e here
      .                               gpix(ix ,iy,ifld)/gxf(ix ,iy) +    
      .                    v2xgp(ix1,iy,ifld)*ave(gx(ix,iy),gx(ix1,iy))*
      .                               gpix(ix1,iy,ifld)/gxf(ix1,iy) )     
+c ...          isfoldan = 2 (probe T464-9): without vygp's anomalous vydd
+               if (isfoldan == 2) t1 = t1 - .5*cvgp*(
+     .                       vydd(ix,iy  ,ifld)*gpiy(ix,iy  ,ifld) +
+     .                       vydd(ix,iy-1,ifld)*gpiy(ix,iy-1,ifld) )
                t2 = t1
              elseif (isgpye == 1) then    # Old B2 model with Jperp=0
                t1 = -0.5*( vy(ix,iy  ,ifld)*gpey(ix,iy  ) +
@@ -1831,3 +1844,30 @@ c REACH fniycbo <- ni x ring y 0:0 ; vycb x ring y 0:0 ; vycp x ring y 0:0
       END SUBROUTINE ni_fy_corecbo
 
 
+
+
+      real function veyanom(ix, iy)
+c ... The anomalous (vydd) part of the electron radial velocity vey on the
+c ... y face (ix,iy), as calc_elec_velocities builds vey: the ion-charge
+c ... weighted vydd, vydd(,,1) alone on iy = 0 with isnewpot = 1 and on the
+c ... isybdrywd wall faces (YOLO probe T464-9, isfoldan).
+      IMPLICIT NONE
+      Use(Dim)
+      Use(Compla)
+      Use(UEpar)
+      Use(Bcond)
+      integer ix, iy, ifld
+      real sumq
+      sumq = 0.
+      do ifld = 1, nfsp
+         if (zi(ifld) > 0.) sumq = sumq + vydd(ix,iy,ifld)*zi(ifld)*
+     .                     0.5*( niy0(ix,iy,ifld)+niy1(ix,iy,ifld) )
+      enddo
+      veyanom = sumq/(0.5*( ney0(ix,iy)+ney1(ix,iy) ))
+      if (iy == 0 .and. isnewpot == 1) veyanom = vydd(ix,0,1)
+      if (isybdrywd == 1) then
+         if (iy == 0 .and. matwalli(ix) > 0) veyanom = vydd(ix,0,1)
+         if (iy == ny .and. matwallo(ix) > 0) veyanom = vydd(ix,ny,1)
+      endif
+      return
+      end

@@ -386,6 +386,9 @@ isvhyha   integer   /0/     +input #switch (=1) for harmonic y-ave of up in visc
 upvhflr   real      /1.e2/  +input #min denom for up harmc ave (isvhyha=1); visc heat
 vboost    real      /1./    +input #previously scaled eqp; no longer in use
 cvgp      real      /1./    +input #Coef for v.Grad(p) ion/elec eng. terms
+isfoldan  integer [ ] /0/   +input #probe (T464-9): 1 drops the anomalous (vydd) part of the electron
+                                    #radial vey.grad(pe) from seec; 2 also drops the vydd part of the ion
+                                    #isgpye=0 vygp.grad(pi) term from seic and seec; 0 = today
 cvgpg     real      /1./    +input #Coef for v.Grad(pg) gas eng. terms
 cfvgpx(1:nispmx) real /nispmx*1./ +input #Coefs for x components of v.grad(p) in ti-eq
 cftiexclg real      /1./    +input #Coef =1.0 for including atom gas contrib. in Ti eq. Make it 0.0 when turn on atom temperature.
