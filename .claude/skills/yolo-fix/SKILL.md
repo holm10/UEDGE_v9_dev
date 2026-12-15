@@ -88,6 +88,12 @@ When the change touches the `pandf` tree, the Jacobian (`bbb/pandf_jacobian.m`, 
 `Checked:` evidence. Fix what it finds that is a real defect; record what you leave and why in the findings. No
 second round.
 
+Every other diff, and every conclusion in the findings that closes a question without a run that tests it ("physical",
+"not a defect", "by design", "dead code", "round-off", "unreachable"): one light adversarial check, a fresh
+`uedge-reviewer` agent with `model: sonnet` in its "Light check" mode (`CLAUDE.md` → Owner's standing rules). Its
+`FOLLOW-UP` flags become `status.md` rows; its `OWNER-PHYSICS` flags go to `choices.md` as proposals and into the
+findings' summary, never decided here.
+
 ## 4. Commit
 
 ```bash

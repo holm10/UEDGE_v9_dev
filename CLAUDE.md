@@ -155,7 +155,22 @@ These live in the guarded session's memory, which a YOLO session may not load; t
 - **Decide autonomously, record it.** Where the guarded line asks the owner about UEDGE structure (what an index, term
   or flag means, or an open owner question on a ticket), the YOLO line takes the best option it can justify from the
   code and the physics, and records the choice and its reason in `choices.md`. Never patch a check, tolerance or
-  test to make it pass.
+  test to make it pass. The exception is a physics-model question that the light adversarial check below flags
+  `OWNER-PHYSICS`: that is the owner's to decide.
+- **A light adversarial check on every conclusion and every unreviewed diff** (owner, 2026-12-15, T464-9). One
+  short pass by a fresh `uedge-reviewer` agent with `model: sonnet` (YOLO mode, "Light check" in its file), before the
+  conclusion is recorded or the commit made, on:
+  - every finding that classifies a measured effect: "physical", "not a defect", "by design", "dead code",
+    "round-off", "conserved", "unreachable", "pre-existing", or anything else that closes a question without a run
+    that tests it (T464 called the net v.grad p work "physical"; nothing had checked the energy's other side);
+  - every commit diff that does not get the full `uedge-reviewer` pass (tools, Python, build, context), to catch
+    a bug the change brings in.
+  Give it the claim (or the diff) and the evidence, not the reasoning that led to it. It returns each point as `OK`,
+  `OWNER-PHYSICS` (a physics-model question: which closure, which term is right, whether energy or momentum is
+  meant to be conserved and where it goes; the YOLO line does not settle it: a proposal in `choices.md`, named in the
+  findings' summary and in the ticket's F12 comment), or `FOLLOW-UP` (a possible defect or a missing check: a
+  `status.md` row). One pass, no rounds; it does not replace the full pass on the `pandf` tree, the Jacobian, `ppp/`
+  or a `.v` file. The findings file lists its flags and what was done with each.
 - **`nisp = 1` stays supported.** Fix a species-slot-2 out-of-bounds access; never `xerrab` on `nisp = 1`.
 - **Time stepping uses `rundt`** (`UeRun.converge` with `t_stop`), never a hand-written `exmain` loop.
 - **Forced Newton iterations** need a tiny `ftol` **and** a tiny `stptol`; `ftol` alone stops on `stptol`.
