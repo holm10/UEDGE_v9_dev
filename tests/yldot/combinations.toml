@@ -300,7 +300,7 @@ reason = "PF gas puff with a 0.2 m cosine width: abs(argi) >= pi/2 beyond it, so
 ["set:recypf-region"]
 assign = { "bbb.recypf_use" = { noise = [0.25, 0.2, 38601] } }
 families = ["dnull_imp2"]
-reason = "PF recycling coefficient per cell, gas and PF region (recypf_use(ix,igsp,jx), recycwit = recycw + recypf_use, pandf_boundary.m 1033-1037): each element its own value in [0.05, 0.45), so the two jx slots of a cell differ and the PF atom row reads the slot of its own region, jxregion(ix) (1379-1389); every gas stays on the recycling branch (recycwit > 0; owner 2026-12-11, R4); dnull_imp2: nxpt = 2, both PF regions material (tracker T386 item (ii))"
+reason = "PF recycling coefficient per cell, gas and PF region (recypf_use(ix,igsp,jx), recycwit = recycw + recypf_use, pandf_boundary.m 1040): each element its own value in [0.05, 0.45), so the two jx slots of a cell differ and the PF atom row reads the slot of its own region, jxregion(ix) (1379-1389); every gas stays on the recycling branch (recycwit > 0; owner 2026-12-11, R4); dnull_imp2: nxpt = 2, both PF regions material (tracker T386 item (ii))"
 
 # ================================================================ outer wall (owall_boundary 2391, iy = ny+1)
 
