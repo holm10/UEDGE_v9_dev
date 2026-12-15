@@ -2151,9 +2151,10 @@ c ... Not checked: selectors with a catch-all branch (isupwi, isupwo,
 c ... istgcore, iflcore, isupss, isbohmms, isphilbc, isphirbc,
 c ... inertial isngcore), selectors that stop by themselves (isnicore:
 c ... the ion core chain runs every ifld up to nisp; isupcore, iphibcc,
-c ... istglb/istgrb 2 and > 5, isngcore = 2 in allocate), and
-c ... isnwconi/isnwcono (not yet: checking them moves stored entries of
-c ... the owner families; T107). Option 5 of the per-cell istgpfcix and
+c ... istglb/istgrb 2 and > 5, isngcore = 2 in allocate). The per-cell
+c ... isnwconiix/isnwconoix are checked where the PF or outer wall row
+c ... reads them, for every species but the inertial atoms (T410).
+c ... Option 5 of the per-cell istgpfcix and
 c ... istgwcix is accepted: T118 (T107 batch B2) reads it per cell.
 
       implicit none
@@ -2164,7 +2165,8 @@ c ... istgwcix is accepted: T118 (T107 batch B2) reads it per cell.
                     # isupgon,isteonxy,istionxy,istgonxy,isphionxy
       Use(Bcond)    # the selectors, isch_sput
       Use(Rccoef)   # ipsputt_s, ipsputt_e
-      integer ix, igsp, jx
+      Use(Compla)   # zi
+      integer ix, igsp, jx, ifld
 
 c ... PF (iy = 0, not core) and outer (iy = ny+1) wall, per cell
       do ix = 0, nx+1
@@ -2205,6 +2207,17 @@ c ... PF (iy = 0, not core) and outer (iy = ny+1) wall, per cell
      .          (istgwcix(ix,igsp) < 0 .or. istgwcix(ix,igsp) > 5))
      .         call bcselstop('istgwcix(ix,igsp)', istgwcix(ix,igsp),
      .                        ' at ix, igsp = ', ix, igsp, 2, '0 to 5')
+         enddo
+         do ifld = 1, nisp
+            if (isupgon(1)==1 .and. zi(ifld)==0.) cycle  # inertial atoms
+            if (isixcore(ix)==0 .and. isnionxy(ix,0,ifld)==1 .and.
+     .          (isnwconiix(ix,ifld) < 0 .or. isnwconiix(ix,ifld) > 3))
+     .         call bcselstop('isnwconiix(ix,ifld)', isnwconiix(ix,ifld),
+     .                        ' at ix, ifld = ', ix, ifld, 2, '0 to 3')
+            if (isnionxy(ix,ny+1,ifld)==1 .and.
+     .          (isnwconoix(ix,ifld) < 0 .or. isnwconoix(ix,ifld) > 3))
+     .         call bcselstop('isnwconoix(ix,ifld)', isnwconoix(ix,ifld),
+     .                        ' at ix, ifld = ', ix, ifld, 2, '0 to 3')
          enddo
       enddo
 

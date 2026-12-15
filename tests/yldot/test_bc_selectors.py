@@ -6,7 +6,8 @@ refuses such a value with xerrab, naming the variable, the cell or species and t
 equation is on; istglb/istgrb = 4 is refused for a gas without isupgon = 1 (no tg plate row then). One case per check,
 and one gated-off case per kind of gate (the equation off, an inertial gas, the limiter off, a core cell for a PF
 per-cell selector, ipsputt_e below ipsputt_s) that must run; and one sequence of three runs in a process (T400). T108
-adds the sputtering ranges (ipsputt_s, ipsputt_e, isch_sput). A refusal's whole message is
+adds the sputtering ranges (ipsputt_s, ipsputt_e, isch_sput), T410 the PF and outer wall density selectors isnwconiix
+and isnwconoix (the inertial atoms never read them). A refusal's whole message is
 compared, so a wrong variable, index, value or list of allowed values fails (T418). Each case runs in a fresh process
 under a hard timeout (a Fortran loop never returns to Python): the family's input.py, the case's PRE settings,
 allocate, its value (a per-cell *ix array set alone needs ispfbcvsix or iswobcvsix = 1, else exmain's allocate copies
@@ -28,7 +29,8 @@ TIMEOUT_S = 120  # a case takes about 1-2 s (macOS arm64, T122)
 
 PER_CELL = {"istepfcix": "ispfbcvsix", "istipfcix": "ispfbcvsix", "iphibcwiix": "ispfbcvsix",
             "istgpfcix": "ispfbcvsix", "istewcix": "iswobcvsix", "istiwcix": "iswobcvsix",
-            "iphibcwoix": "iswobcvsix", "istgwcix": "iswobcvsix"}
+            "iphibcwoix": "iswobcvsix", "istgwcix": "iswobcvsix", "isnwconiix": "ispfbcvsix",
+            "isnwconoix": "iswobcvsix"}
 
 # islbce, islbci = 3 (T400): the limiter pair's merged energy rows need its merged density row
 ENERGY = " is not a valid option; allowed: 0, 1, 2, and 3 with islbcn = 3"
@@ -77,6 +79,15 @@ CASES = [
     ("d_only", "ipsputt_e", None, 3, {}, "ipsputt_e = 3 is not a valid option; allowed: nisp or less"),
     ("d_only", "isch_sput", (0,), 8, {}, "isch_sput(igsp) = 8 at igsp = 1 is not a valid option; allowed: 0 to 7"),
     ("d_only", "isch_sput", (0,), -1, {}, "isch_sput(igsp) = -1 at igsp = 1 is not a valid option; allowed: 0 to 7"),
+    # T410: the PF and outer wall density selectors, per cell and species
+    ("d_only", "isnwconi", None, 4, {}, "isnwconiix(ix,ifld) = 4 at ix, ifld = 0, 1 is not a valid option; "
+                                        "allowed: 0 to 3"),
+    ("d_only", "isnwconiix", (1, 0), -1, {}, "isnwconiix(ix,ifld) = -1 at ix, ifld = 1, 1 is not a valid option; "
+                                             "allowed: 0 to 3"),
+    ("d_only", "isnwcono", None, 4, {}, "isnwconoix(ix,ifld) = 4 at ix, ifld = 0, 1 is not a valid option; "
+                                        "allowed: 0 to 3"),
+    ("d_only", "isnwconoix", (1, 0), 5, {}, "isnwconoix(ix,ifld) = 5 at ix, ifld = 1, 1 is not a valid option; "
+                                            "allowed: 0 to 3"),
     # gated off: the equation is off, the gas is inertial, no gas equation at the limiter, the limiter is off, a core
     # cell (d_only's isixcore = 1 at ix 3-6) for a PF per-cell selector (isnewpot = 0, so iphibcwiix too)
     ("d_only", "ibctepl", None, 3, {"isteon": 0}, None),
@@ -92,8 +103,11 @@ CASES = [
     ("limiter_d", "islbci", None, 3, {"islbcn": 3, "islbce": 3}, None),
     ("d_only", "istepfcix", (4,), 7, {}, None),
     ("d_only", "iphibcwiix", (4,), 2, {}, None),
-    # T108: ipsputt_e < ipsputt_s (no ion sputtering) is allowed
+    # T108: ipsputt_e < ipsputt_s (no ion sputtering) is allowed; T410: a core cell (PF wall), the inertial atoms
     ("d_only", "ipsputt_e", None, 0, {}, None),
+    ("d_only", "isnwconiix", (4, 0), 4, {}, None),
+    ("d_only", "isnwconiix", (1, 1), 4, {}, None),
+    ("d_only", "isnwconoix", (1, 1), 4, {}, None),
 ]
 
 SETUP = '''import json, os, sys
