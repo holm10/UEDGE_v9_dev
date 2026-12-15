@@ -165,7 +165,7 @@ The selectors with no `else` are listed under issue #14 below; all are refused s
 | Selector | Values |
 |---|---|
 | `isnwconiix` (`bbb/pandf_boundary.m:1552`) | 0 zero flux (`ifluxni`) or zero gradient (impurities: `fnzysi`); 1 `nwalli`; 2 extrapolation; 3 `lyniix` + `nwimin` |
-| `isupwiix` (`bbb/pandf_boundary.m:1657`) | 1 `fmiy` = 0; 2 dup/dy = 0 (YOLO line: the inertial atoms' `cony` on the face is 0 too, since with `isnonog` = 1 the face stencil otherwise leaves a viscous flux; same for `isupwoix` = 2; T303 fold); 3 `lyupix(1,ix,ifld)` (T119); else up = 0 |
+| `isupwiix` (`bbb/pandf_boundary.m:1657`) | 1 `fmiy` = 0; 2 dup/dy = 0 (YOLO line: the inertial atoms' `cony` on the face is 0 too, since with `isnonog` = 1 the face stencil otherwise leaves a viscous flux; same for `isupwoix` = 2; T303 fold; `bc_up_cony_wall` since T482); 3 `lyupix(1,ix,ifld)` (T119); else up = 0 |
 | `istepfcix`/`istipfcix` (`bbb/pandf_boundary.m:1868`, `bbb/pandf_boundary.m:1919`) | 0 zero flux; 1 `tewalli`/`tiwalli`; 2 extrapolation ≥ `tbmin`; 3 `lyteix`/`lytiix`; 4 `bceew`/`bceiw` sheath-like (Ti: ion flux + `bcenw`, `cgengw`) |
 | `istgpfcix` (`bbb/pandf_boundary.m:2121`) | 0 `tgwall`; 1 extrapolation; 2 `lytg(1,)`; 3 Maxwellian `cgengmw`; 4 half-Maxwellian; 5 `cftgtipfc` |
 | `iphibcwiix` (`bbb/pandf_boundary.m:2187`, `bbb/pandf_boundary.m:2433`) | every `isnewpot` on PF cells with phi on at iy = 0 and 1 (T123; before, only `isnewpot=1`): 0 dphi/dy = 0; 1 `phintewi`·Te; 3 `lyphiix` (≡ 0 at 1e20); 4 `phiwi`; core cells only with `isphicore0 = isnewpot = 1` |
@@ -194,8 +194,8 @@ The selectors with no `else` are listed under issue #14 below; all are refused s
 Under nksol (`yl(neq+1) < 0`) or petsc, with `dtreal < 1e15` (`bbb/pandf.m:663`), `add_timestep` adds
 `-(yl - ylodt)/dtuse` and the `(1 - fdt*xy)` factor to each row. With `isbcwdt = 0`, the default, it skips both on every
 algebraic row (`iseqalg = 1`: guard cells, internal BC rows such as cuts, limiter and symmetry, and every phi row,
-`bbb/pandf_boundary.m:189`), and the Jacobian skips their `-1/dtuse` (`bbb/oderhs.m:1257`); `set_dt` sets `dtuse = 1e20`
-there through `set_dt_algebraic` (`bbb/oderhs.m:2814`, the one copy of the rule). With `isbcwdt = 0` it also skips the
+`bbb/pandf_boundary.m:189`), and the Jacobian skips their `-1/dtuse` (`bbb/oderhs.m:1260`); `set_dt` sets `dtuse = 1e20`
+there through `set_dt_algebraic` (`bbb/oderhs.m:2817`, the one copy of the rule). With `isbcwdt = 0` it also skips the
 `up` rows at `ix = nx` (`bbb/pandf.m:452`), except on a closed core row (`closed_face`, T413) or with no plate at ixrb
 (`ixmxbcl = 0`, T445), where up(nx) is a differential row. So `fdt*xy` acts on BC rows only with `isbcwdt = 1` (AIUE-254 D1, kept by
 T136 (b); `bbb/bbb.v:202`). `get_fnrm(dt)` (`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, by the

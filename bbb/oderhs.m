@@ -42,11 +42,14 @@ c-----------------------------------------------------------------------
 *
 *  7. auxiliary routines: none
 c     REACH (T481 C8) for pos = 0, the face right of or above the cell;
-c     pos = 1 (momentum's methu: x face ixp1, x boxes shift by -1) is
-c     declared when stage 26 gets REACH; reach.py skips those calls
+c     pos = 1 (momentum's methu, T482 M4): the x face ix2 = ixp1(ix),
+c     so the x boxes shift by -1 relative to the written element
 c REACH trax <- phi x 0:+1 y 0:0 ; flox x 0:0 y 0:0 ; difx x 0:0 y 0:0 if pos == 0
 c REACH tray <- phi x 0:0 y 0:+1 ; floy x 0:0 y 0:0 ; dify x 0:0 y 0:0 if pos == 0
 c REACH tray <- phi x -1:+1 y 0:+1 if isnonog == 1 and pos == 0
+c REACH trax <- phi x -1:0 y 0:0 ; flox x 0:0 y 0:0 ; difx x 0:0 y 0:0 if pos == 1
+c REACH tray <- phi x 0:0 y 0:+1 ; floy x 0:0 y 0:0 ; dify x 0:0 y 0:0 if pos == 1
+c REACH tray <- phi x -1:+1 y 0:+1 if isnonog == 1 and pos == 1
 *
 *=======================================================================
 *//declarations//

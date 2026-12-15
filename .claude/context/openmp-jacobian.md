@@ -88,7 +88,7 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   `remark` calls (`convert.m`, `pandf_boundary.m`, `oderhs.m`, …) that run on workers: a SIGSEGV instead of a message
   if one fires there (open).
 - **Clip rule, serial vs parallel.** `LocalJacBuilder` keeps an entry when `abs(jacelem*sfscal(ii)) > jaccliplim`
-  with `ii` the row (equation), as `jac_calc` does (`ppp/parallel.F90:329`, `bbb/oderhs.m:1272`; AIUE-60 fixed a
+  with `ii` the row (equation), as `jac_calc` does (`ppp/parallel.F90:329`, `bbb/oderhs.m:1275`; AIUE-60 fixed a
   column index there). Keep the two loops in step. Known remaining differences (not races): the parallel builder
   subtracts the diagonal `1/dtuse` for every `svrpkg` and `nufak` also for `cvode`; both agree for `nksol`. The
   PETSc path (`svr/petsc-uedge.F90`) still clips with `sfscal(iv)` (AIUE-69).
@@ -124,9 +124,9 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
 
 `bbb.jac` after `exmain` is not the matrix `jac_calc` returned: `sfsetnk` scales its columns by `1/suscal`,
 and `psetnk` also scales rows by `sfscal`, normalises rows and factorises it. To get the unscaled matrix, set
-`bbb.jaccapture = K` (group `Jacobian_capture`, `bbb/bbb.v:4332`). `jac_calc_interface` (`bbb/oderhs.m:4997`) then
-copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/oderhs.m:5045`, routine
-`jac_capture` at `bbb/oderhs.m:5067`) into slots `1..bbb.jaccapn`:
+`bbb.jaccapture = K` (group `Jacobian_capture`, `bbb/bbb.v:4332`). `jac_calc_interface` (`bbb/oderhs.m:5000`) then
+copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/oderhs.m:5048`, routine
+`jac_capture` at `bbb/oderhs.m:5070`) into slots `1..bbb.jaccapn`:
 
 - What is captured is the `jac_calc`/`jac_calc_parallel` output: finite-difference `d(yldot)/d(yl)` including the
   `-1/dtuse`, `-1/dtphi` and `-nufak` diagonal terms, with entries `|J*sfscal| <= jaccliplim` dropped (`sfscal`

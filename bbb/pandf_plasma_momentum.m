@@ -5,55 +5,68 @@ c!include "../sptodp.h"
 
 
       SUBROUTINE calc_plasma_momentum_coeffs
+c     Stage 25 (T482 M4): per species with a momentum equation the
+c     convective and viscous conductances of the x faces (flox, conx) and
+c     of the y faces (floy, cony; up_cf_tra_x, up_cf_tra_y), then the
+c     inertial atoms' cony = 0 on a wall face with a zero-gradient up BC
+c     (bc_up_cony_wall)
+c STAGE 25 OUT flox,conx,floy,cony IN uu,up,v2,vytan,nm,visx,vy,vyup_use,visy
       IMPLICIT NONE
       Use(UEpar)
       Use(Compla)
       Use(Dim)
       Use(Selec)
       Use(Locflux)
-      Use(Imprad)
-      Use(Comgeo)
-      Use(Bfield)
-      Use(Coefeq)
       Use(Conduc)
-      Use(Xpoint_indices)
-      Use(Indices_domain_dcg)
-      Use(Npes_mpi)
-      Use(Comflo)
-      Use(Share)
-      Use(Noggeo)
-      Use(Phyvar)
-      Use(Comtra)
-      Use(Rhsides)
-      Use(Bcond)
-      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, k, k1, k2
-      real uuv, grdnv, vtn, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
-     .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col, 
-     .  t0, t1
-      real ave
-      ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
-
-*****************************************************************
-*  Here starts the old MOMBAL_B2
-*****************************************************************
-
-
-*  ---------------------------------------------------------------------
-*  loop over all species.
-*  ---------------------------------------------------------------------
+      integer ifld
 
       do ifld = 1, nusp
       if(isupon(ifld) .ne. 0) then
-*     ------------------------------------------------------------------
-*     compute the residual.
-*     ------------------------------------------------------------------
+         call up_cf_tra_x(i2omp, i6pomp, j4omp, j8omp, ifld, uu, up, v2,
+     .        vytan, nm, visx, flox, conx)
+         call up_cf_tra_y(i4omp, i8omp, j1omp1, j5omp, ifld, nm, vy,
+     .        vyup_use, visy, floy, cony)
+         if (isupgon(1) == 1 .and. zi(ifld) == 0.)
+     .      call bc_up_cony_wall(i4omp, i8omp, j1omp1, j5omp, ifld, cony)
+      end if
+      end do
 
-*  -- evaluate flox and conx --
+      END SUBROUTINE calc_plasma_momentum_coeffs
 
-         do iy = j4omp, j8omp
+
+      SUBROUTINE up_cf_tra_x(ixs, ixe, iys, iye, ifld, uu, up, v2, vytan,
+     .     nm, visx, flox, conx)
+c     The x-face conductances of the up equation of species ifld at the
+c     velocity-cell faces (the density-cell centres): the convective flox
+c     from the mean of uu (for ifld = 1 with isimpon >= 5 from up, v2,
+c     vytan: up(,,1) is the total mass velocity) and the viscous conx
+c     (isgxvon = 0: dx = 1/gx, 1: the mean of the two gxf distances);
+c     flox and conx are zero at ix = 0 of each row
+c REACH flox <- uu x -1:0 y 0:0 ; up x -1:0 y 0:0 ; v2 x -1:0 y 0:0 ; vytan x -1:0 y 0:0 ; nm x 0:0 y 0:0
+c REACH conx <- visx x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nusp
+      use Selec, only: ixm1
+      use Comgeo, only: vol, gx, gxf, rrv
+      use Bfield, only: rbfbt
+      use Coefeq, only: cmfx
+      use UEpar, only: isgxvon
+      use Imprad, only: isimpon
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: uu(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: v2(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vytan(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: nm(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: visx(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: flox(0:nx+1,0:ny+1,1:nusp)
+      real, intent(inout) :: conx(0:nx+1,0:ny+1,1:nusp)
+      integer iy, ix, ix1
+      real uuv
+         do iy = iys, iye
             flox(0,iy,ifld) = 0.0e0
             conx(0,iy,ifld) = 0.0e0
-            do ix = i2omp, i6pomp
+            do ix = ixs, ixe
                ix1 = ixm1(ix,iy)
                if (isimpon.ge.5 .and. ifld.eq.1) then
                    #up(,,1) is total mass vel, whereas uu(,,i) for each ion
@@ -76,16 +89,43 @@ ccc Distance between veloc. cell centers:
                endif
             end do
          end do
+      return
+      END SUBROUTINE up_cf_tra_x
 
-*  -- evaluate floy and cony without averaging over two ix cells --
-c ... The cell above the face's right half is ix2's upper neighbour, the cell
-c     above ix2 = ixp1(ix,iy) (T304): at a cut ixp1(ix,iy+1) is a cell that does
-c     not touch ix2. Elsewhere the two are the same cell. The special case at
-c     iysepu/ixpt1u/ixpt2u (floy from cell ix only) is gone: it sat on faces
-c     that are not cuts with two X-points and missed real cuts.
 
-         do  iy = j1omp1, j5omp
-            do ix = i4omp, i8omp
+      SUBROUTINE up_cf_tra_y(ixs, ixe, iys, iye, ifld, nm, vy, vyup_use,
+     .     visy, floy, cony)
+c     The y-face conductances of the up equation of species ifld, without
+c     averaging over two ix cells: the convective floy (isugfm1side = 1
+c     for atoms: vy of the left cell only; ifld = 1 adds the user
+c     convection vyup_use) and the viscous cony (inertial atoms: the
+c     corner visy once, T303; ishavisy = 1 harmonic means). The cell above
+c     the face's right half is ix2's upper neighbour, the cell above
+c     ix2 = ixp1(ix,iy) (T304): at a cut ixp1(ix,iy+1) is a cell that does
+c     not touch ix2. Elsewhere the two are the same cell.
+c REACH floy <- nm x 0:+1 y 0:+1 ; vy x 0:+1 y 0:0 ; vyup_use x 0:+1 y 0:0
+c REACH cony <- visy x 0:+1 y 0:+1
+      implicit none
+      use Dim, only: nx, ny, nisp, nusp
+      use Selec, only: ixp1
+      use Comgeo, only: syv, gy
+      use Compla, only: zi
+      use Coefeq, only: cmfy
+      use UEpar, only: isugfm1side, isupgon, ishavisy, cfaccony
+      use Share, only: cutlo
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: nm(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vyup_use(0:nx+1,0:ny+1)
+      real, intent(in) :: visy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: floy(0:nx+1,0:ny+1,1:nusp)
+      real, intent(inout) :: cony(0:nx+1,0:ny+1,1:nusp)
+      integer iy, ix, ix2, ix4
+      real t0, t1
+      real ave
+      ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
+         do  iy = iys, iye
+            do ix = ixs, ixe
                ix2 = ixp1(ix,iy)
                ix4 = ix2
                if(isugfm1side == 1 .and. zi(ifld) == 0.) then
@@ -106,7 +146,7 @@ c     that are not cuts with two X-points and missed real cuts.
                  endif
                endif
 c ... The inertial atoms' visy(ix,iy) is already the value at the corner
-c     (ix+1/2,iy+1/2) of the face (four-cell tg and ni, calc_plasma_viscosities):
+c     (ix+1/2,iy+1/2) of the face (four-cell tg and ni, co_vis_atom):
 c     cony reads it once, with each branch's own mean of gy (T303)
 	     if (isupgon(1) == 1 .and. zi(ifld) == 0.) then
                if (ishavisy == 1) then
@@ -118,17 +158,6 @@ c     cony reads it once, with each branch's own mean of gy (T303)
      .                  visy(ix,iy,ifld) * ( gy(ix,iy) + gy(ix,iy+1) +
      .                                       gy(ix2,iy) + gy(ix4,iy+1) )
                endif
-c ... A zero-gradient up BC on a wall (isupwi/isupwo = 2) means no viscous
-c     flux through that face. With isnonog = 1 fd2tra's face values mix in
-c     the poloidal neighbours, so up(,0) = up(,1) alone does not zero it, and
-c     the unlimited corner visy there (qsh = 0) made a wall momentum source
-c     (the T303 fold of input_example). The inertial atoms only, on purpose:
-c     the ions' cony on such faces has the same leak (follow-up T303-1).
-c     Also where isuponxy = 0 (no BC row there; cony is then unused).
-               if ((iy == 0 .and. isixcore(ix) == 0 .and.
-     .              isupwiix(ix,ifld) == 2) .or.
-     .             (iy == ny .and. isupwoix(ix,ifld) == 2))
-     .            cony(ix,iy,ifld) = 0.
 	     elseif(ishavisy == 1) then
                cony(ix,iy,ifld) = .5 * syv(ix,iy) *
      .                       (ave(visy(ix,iy,ifld)*gy(ix,iy),
@@ -145,16 +174,41 @@ c     Also where isuponxy = 0 (no BC row there; cony is then unused).
 
             end do
         end do
-        end if
-        end do
+      return
+      END SUBROUTINE up_cf_tra_y
 
 
-      END SUBROUTINE calc_plasma_momentum_coeffs
+      SUBROUTINE bc_up_cony_wall(ixs, ixe, iys, iye, ifld, cony)
+c ... The inertial atoms' cony = 0 on a wall face whose up BC is zero
+c     gradient (isupwiix/isupwoix = 2: no viscous flux through that face).
+c     With isnonog = 1 fd2tra's face values mix in the poloidal
+c     neighbours, so up(,0) = up(,1) alone does not zero it, and the
+c     unlimited corner visy there (qsh = 0) made a wall momentum source
+c     (the T303 fold of input_example). The inertial atoms only, on
+c     purpose: the ions' cony on such faces has the same leak (follow-up
+c     T303-1). Also where isuponxy = 0 (no BC row there; cony is then
+c     unused). The faces iy = 0 (not core) and iy = ny of the range.
+      implicit none
+      use Dim, only: nx, ny, nusp
+      use Comgeo, only: isixcore
+      use Bcond, only: isupwiix, isupwoix
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(inout) :: cony(0:nx+1,0:ny+1,1:nusp)
+      integer iy, ix
+         do  iy = iys, iye
+            do ix = ixs, ixe
+               if ((iy == 0 .and. isixcore(ix) == 0 .and.
+     .              isupwiix(ix,ifld) == 2) .or.
+     .             (iy == ny .and. isupwoix(ix,ifld) == 2))
+     .            cony(ix,iy,ifld) = 0.
+            end do
+         end do
+      return
+      END SUBROUTINE bc_up_cony_wall
 
 
       SUBROUTINE calc_plasma_momentum(xc, yc)
       IMPLICIT NONE
-      real flxlimplv   # T439
       Use(UEpar)
       Use(Compla)
       Use(Dim)
@@ -175,15 +229,11 @@ c     Also where isuponxy = 0 (no BC row there; cony is then unused).
       Use(Comtra)
       Use(Rhsides)
       integer xc, yc
-      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, iysepu, k, k1, 
+      integer ifld, iy, ix, ix1, ix2, ix4, iysepu, k, k1, 
      .k2, ixpt1u, ixpt2u
-      real uuv, grdnv, vtn, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
-     .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col, 
-     .  t0, t1
+      real uuv, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
+     .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col
       real ghxk, gvxk, sxyk   # this X-point's ghxpt, gvxpt, sxyxpt (locals: no shared write, T65)
-      real visfxy   # fmixy's viscosity: visy, or min(visx,visy) for atoms with isfmixyvis = 1 (T423)
-      real ave
-      ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
 
 *****************************************************************
 *  Here starts the old MOMBAL_B2
@@ -205,66 +255,9 @@ c     Also where isuponxy = 0 (no BC row there; cony is then unused).
      .                up(0:nx+1,0:ny+1,ifld),fmix(0:nx+1,0:ny+1,ifld),
      .                fmiy(0:nx+1,0:ny+1,ifld),1, methu)
 
-      if (isnonog .eq. 1) then
-
-c     Compute y-component fmixy of nonorthogonal diffusive momentum flux.
-c     The convective component is already already added through uu(ix,iy).
-c     Average fym, etc in ix to get staggered velocity-grid values fymv, etc.
-c     The density-stencil dxnog has to be averaged as well.
-         do iy = j2omp, j5omp
-            iy1 = max(iy-1,0)
-            do ix = i2omp, i5omp+1    # ixp1(i5,iy)
-               ix1 = ixm1(ix,iy)
-               ix3 = ixm1(ix,iy1)
-               ix5 = ixm1(ix,iy+1)
-               grdnv = ( 
-     .                  fymv (ix,iy,1)*up(ix ,iy1 ,ifld)+
-     .                  fy0v (ix,iy,1)*up(ix ,iy  ,ifld)+
-     .                  fypv (ix,iy,1)*up(ix ,iy+1,ifld)+
-     .                  fymxv(ix,iy,1)*up(ix3,iy1 ,ifld)+
-     .                  fypxv(ix,iy,1)*up(ix5,iy+1,ifld)-
-     .                  fymv (ix,iy,0)*up(ix3,iy1 ,ifld)-
-     .                  fy0v (ix,iy,0)*up(ix1,iy  ,ifld)-
-     .                  fypv (ix,iy,0)*up(ix5,iy+1,ifld)-
-     .                  fymxv(ix,iy,0)*up(ix ,iy1 ,ifld)-
-     .                  fypxv(ix,iy,0)*up(ix ,iy+1,ifld) )*2/
-     .                              (dxnog(ix,iy)+dxnog(ix1,iy))
-c ...          fmix carries visx, fmixy subtracts the orthogonal part with
-c ...          its own coefficient: the sum leaves (visx - visfxy)*du*gx*sx.
-c ...          With isfmixyvis = 1 the atoms take min(visx,visy), which
-c ...          removes that where visx < visy (the poloidal flux limit;
-c ...          up to fmix's vol*gx vs fmixy's mean sx), and scales the
-c ...          oblique term grdnv/cos by visx/visy there too (form A, T423)
-               visfxy = visy(ix,iy,ifld)
-               if (isfmixyvis .eq. 1 .and. zi(ifld) .eq. 0.)
-     .            visfxy = min(visx(ix,iy,ifld), visy(ix,iy,ifld))
-               if (isgxvon .eq. 0) then
-                  fmixy(ix,iy,ifld) = cfvisxy(ifld)*visfxy *
-     .              ( grdnv/cos(0.5*(angfx(ix1,iy)+angfx(ix,iy))) - 
-     .               (up(ix,iy,ifld) - up(ix1,iy,ifld))*gx(ix,iy) ) *
-     .              0.5*(sx(ix1,iy)+sx(ix,iy))
-               elseif (isgxvon .eq. 1) then
-                  fmixy(ix,iy,ifld) = cfvisxy(ifld)*visfxy *
-     .              ( grdnv/cos(0.5*(angfx(ix1,iy)+angfx(ix,iy))) - 
-     .               (up(ix,iy,ifld) - up(ix1,iy,ifld))*
-     .                     ( 2*gxf(ix,iy)*gxf(ix1,iy) /
-     .                        (gxf(ix,iy)+gxf(ix1,iy)) ) ) *
-     .                     0.5*(sx(ix1,iy)+sx(ix,iy))
-               endif
-c...  Now flux limit with flalfvgxy if ifld=2
-               if (ifld==2) then
-                 t0 = max(tg(ix,iy,1),tgmin*ev)
-                 vtn = sqrt(t0/mg(1))
-                 qfl = flxlimplv(ix,iy,flalfvgxya(ix),flalfvgxy)*0.5*
-     .                     (sx(ix,iy)+sx(ix1,iy))*vtn**2*
-     .                                        nm(ix,iy,ifld) + cutlo
-                 fmixy(ix,iy,ifld) = fmixy(ix,iy,ifld) /
-     .                             sqrt(1+(fmixy(ix,iy,ifld)/qfl)**2)
-               endif
-
-            end do
-        end do
-      endif
+      if (isnonog .eq. 1)
+     .   call up_fx_nonog(i2omp, i5omp+1, j2omp, j5omp, ifld, up, visx,
+     .        visy, tg, nm, fmixy)
 
 c...  Compute viscous drag from nonuniform B-field, then add to smoc
       if (isupdrag .eq. 1 .and. ifld .eq. 1) then
@@ -382,6 +375,94 @@ cccMER erroneous multiplicative factor -1/2 (from original code) ???
 
 
       END SUBROUTINE calc_plasma_momentum
+
+
+      SUBROUTINE up_fx_nonog(ixs, ixe, iys, iye, ifld, up, visx, visy,
+     .     tg, nm, fmixy)
+c     Compute y-component fmixy of nonorthogonal diffusive momentum flux
+c     (isnonog = 1). The convective component is already added through
+c     uu(ix,iy). Average fym, etc in ix to get staggered velocity-grid
+c     values fymv, etc. The density-stencil dxnog has to be averaged as
+c     well. ifld = 2 (the inertial atoms) is flux limited with flalfvgxy
+c     (qfl a local, was the UEpar scratch)
+c REACH fmixy <- up x -1:0 y -1:+1 ; visx x 0:0 y 0:0 ; visy x 0:0 y 0:0 ; tg x 0:0 y 0:0 ; nm x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp, nusp
+      use Selec, only: ixm1
+      use Noggeo, only: fymv, fy0v, fypv, fymxv, fypxv, angfx
+      use Comgeo, only: dxnog, gx, gxf, sx
+      use Coefeq, only: cfvisxy, isfmixyvis
+      use Compla, only: zi, mg
+      use UEpar, only: isgxvon, tgmin
+      use Phyvar, only: ev
+      use Comtra, only: flalfvgxya, flalfvgxy
+      use Share, only: cutlo
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: visx(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: visy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: tg(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: nm(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fmixy(0:nx+1,0:ny+1,1:nusp)
+      integer iy, ix, ix1, ix3, ix5, iy1
+      real grdnv, t0, vtn, qfl
+      real visfxy   # fmixy's viscosity: visy, or min(visx,visy) for atoms with isfmixyvis = 1 (T423)
+      real flxlimplv   # T439
+         do iy = iys, iye
+            iy1 = max(iy-1,0)
+            do ix = ixs, ixe    # ixp1(i5,iy)
+               ix1 = ixm1(ix,iy)
+               ix3 = ixm1(ix,iy1)
+               ix5 = ixm1(ix,iy+1)
+               grdnv = (
+     .                  fymv (ix,iy,1)*up(ix ,iy1 ,ifld)+
+     .                  fy0v (ix,iy,1)*up(ix ,iy  ,ifld)+
+     .                  fypv (ix,iy,1)*up(ix ,iy+1,ifld)+
+     .                  fymxv(ix,iy,1)*up(ix3,iy1 ,ifld)+
+     .                  fypxv(ix,iy,1)*up(ix5,iy+1,ifld)-
+     .                  fymv (ix,iy,0)*up(ix3,iy1 ,ifld)-
+     .                  fy0v (ix,iy,0)*up(ix1,iy  ,ifld)-
+     .                  fypv (ix,iy,0)*up(ix5,iy+1,ifld)-
+     .                  fymxv(ix,iy,0)*up(ix ,iy1 ,ifld)-
+     .                  fypxv(ix,iy,0)*up(ix ,iy+1,ifld) )*2/
+     .                              (dxnog(ix,iy)+dxnog(ix1,iy))
+c ...          fmix carries visx, fmixy subtracts the orthogonal part with
+c ...          its own coefficient: the sum leaves (visx - visfxy)*du*gx*sx.
+c ...          With isfmixyvis = 1 the atoms take min(visx,visy), which
+c ...          removes that where visx < visy (the poloidal flux limit;
+c ...          up to fmix's vol*gx vs fmixy's mean sx), and scales the
+c ...          oblique term grdnv/cos by visx/visy there too (form A, T423)
+               visfxy = visy(ix,iy,ifld)
+               if (isfmixyvis .eq. 1 .and. zi(ifld) .eq. 0.)
+     .            visfxy = min(visx(ix,iy,ifld), visy(ix,iy,ifld))
+               if (isgxvon .eq. 0) then
+                  fmixy(ix,iy,ifld) = cfvisxy(ifld)*visfxy *
+     .              ( grdnv/cos(0.5*(angfx(ix1,iy)+angfx(ix,iy))) -
+     .               (up(ix,iy,ifld) - up(ix1,iy,ifld))*gx(ix,iy) ) *
+     .              0.5*(sx(ix1,iy)+sx(ix,iy))
+               elseif (isgxvon .eq. 1) then
+                  fmixy(ix,iy,ifld) = cfvisxy(ifld)*visfxy *
+     .              ( grdnv/cos(0.5*(angfx(ix1,iy)+angfx(ix,iy))) -
+     .               (up(ix,iy,ifld) - up(ix1,iy,ifld))*
+     .                     ( 2*gxf(ix,iy)*gxf(ix1,iy) /
+     .                        (gxf(ix,iy)+gxf(ix1,iy)) ) ) *
+     .                     0.5*(sx(ix1,iy)+sx(ix,iy))
+               endif
+c...  Now flux limit with flalfvgxy if ifld=2
+               if (ifld==2) then
+                 t0 = max(tg(ix,iy,1),tgmin*ev)
+                 vtn = sqrt(t0/mg(1))
+                 qfl = flxlimplv(ix,iy,flalfvgxya(ix),flalfvgxy)*0.5*
+     .                     (sx(ix,iy)+sx(ix1,iy))*vtn**2*
+     .                                        nm(ix,iy,ifld) + cutlo
+                 fmixy(ix,iy,ifld) = fmixy(ix,iy,ifld) /
+     .                             sqrt(1+(fmixy(ix,iy,ifld)/qfl)**2)
+               endif
+
+            end do
+        end do
+      return
+      END SUBROUTINE up_fx_nonog
 
       SUBROUTINE calc_plasma_momentum_residuals
       IMPLICIT NONE
