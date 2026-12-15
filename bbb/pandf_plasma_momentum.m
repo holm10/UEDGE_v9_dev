@@ -80,37 +80,16 @@ ccc Distance between veloc. cell centers:
 *  -- evaluate floy and cony without averaging over two ix cells --
 
          do  iy = j1omp1, j5omp
-            if (nxpt == 1 .or. iy <= iysptrx1(1)) then
-              iysepu = iysptrx1(1)
-              if (ndomain > 1) iysepu = iysptrxg(mype+1)  # and ixpt1,2u??
-              ixpt1u = ixpt1(1)
-              ixpt2u = ixpt2(1)
-            else  # nxpt=2 and iy > iysptrx1(1), use second separatrix
-              iysepu = iysptrx1(2)
-              ixpt1u = ixpt1(2)
-              ixpt2u = ixpt2(2)
-            endif
             do ix = i4omp, i8omp
                ix2 = ixp1(ix,iy)
-               ix4 = ixp1(ix,iy+1)
+c ...          the cell above ix2 (at a cut, ixp1(ix,iy+1) is not; T304)
+               ix4 = ix2
                cony(ix,iy,ifld) = .5 * syv(ix,iy) *
      .                       (ave(visy(ix,iy,ifld)*gy(ix,iy),
      .                           visy(ix,iy+1,ifld)*gy(ix,iy+1)) +
      .                        ave(visy(ix2,iy,ifld)*gy(ix2,iy),
      .                            visy(ix4,iy+1,ifld) * gy(ix4,iy+1)))
-               if (iy==iysepu .and. (ix==ixpt1u .or. ix==ixpt2u)) then
-                 cony(ix,iy,ifld) = syv(ix,iy) *
-     .                       ( ave(visy(ix,iy,ifld)*gy(ix,iy),
-     .                             visy(ix,iy+1,ifld)*gy(ix,iy+1)) )
-                 floy(ix,iy,ifld) = (cmfy/2) * syv(ix,iy) *(
-     .                    ave(nm(ix,iy,ifld),nm(ix,iy+1,ifld)) )*
-     .                                         vy(ix,iy,ifld)
-                 if (ifld==1) then  # add user-specified convection
-                   floy(ix,iy,ifld) = floy(ix,iy,ifld)+(cmfy/2)*syv(ix,iy) *(
-     .                    ave(nm(ix,iy,ifld),nm(ix,iy+1,ifld)) )*
-     .                                                 vyup_use(ix,iy)
-                 endif
-               elseif(isugfm1side == 1 .and. zi(ifld) == 0.) then
+               if(isugfm1side == 1 .and. zi(ifld) == 0.) then
                  floy(ix,iy,ifld) = (cmfy/4) * syv(ix,iy) *(
      .                    ave(nm(ix,iy,ifld),nm(ix,iy+1,ifld)) +
      .                    ave(nm(ix2,iy,ifld),nm(ix4,iy+1,ifld))) *
