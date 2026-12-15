@@ -1623,7 +1623,7 @@ c     the adjacent cells.
      .                                                         n0(iimp)
                      endif
                   elseif (isnicore(iimp) .eq. 3) then # const ni; ion outflux
-                                      # = curcore/qe, no neutral term (T331)
+                       # = curcore/qe, own gas if isrecyccimp = 1 (T331, T398)
                      yldot(iv) = -nurlxn*( ni(ix,0,iimp) -
      .                                 ni(ixp1(ix,0),0,iimp) ) / n0(iimp)
                      if (ix.eq.ix_fl_bc) then
