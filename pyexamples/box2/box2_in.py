@@ -134,7 +134,6 @@ if (bbb.isupgon[0] == 1):
 bbb.isphion=0
 bbb.rsigpl=1.e-8            #anomalous cross-field conductivity
 bbb.cfjhf=0.                #turn-on heat flow from current (fqp)
-bbb.jhswitch=0              #Joule Heating switch
 
 
 # Atomic physics packages

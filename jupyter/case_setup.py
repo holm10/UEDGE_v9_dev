@@ -89,7 +89,6 @@ bbb.b0 = 1.			# =1 for normal direction of B-field
 bbb.rsigpl=1.e-8		#anomalous cross-field conductivity
 bbb.cfjhf=1.		#turn-on heat flow from current [bbb.fqp]
 bbb.cfjve = 1.		#makes bbb.vex = vix - bbb.cfjve*bbb.fqx
-bbb.jhswitch=1		#Joule Heating switch
 bbb.cfjpy = 0.		#diamag. cur. in flx.y-direction
 bbb.cfjp2 = 0.		#diamag. cur. in 2-direction
 

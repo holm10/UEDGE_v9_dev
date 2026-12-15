@@ -3130,7 +3130,6 @@ c ...       not on a closed core row: face ixrb is interior there (T440)
       endif   # test on ckinfl-1
 
       pvmomcx = 0.e0
-      ptjdote = 0.e0 
 
       do jx = 1, nxpt
         do ix=ixlb(jx)+1,ixrb(jx)
@@ -3171,8 +3170,6 @@ cc     .                  0.5 * fqx(ix ,iy)*(phi(ix2,iy  )+phi(ix ,iy)) +
 cc     .                  0.5 * fqx(ix1,iy)*(phi(ix ,iy  )+phi(ix1,iy)) -
 cc     .                  0.5 * fqy(ix ,iy)*(phi(ix ,iy+1)+phi(ix ,iy)) +
 cc     .                  0.5 * fqy(ix,iy-1)*(phi(ix,iy)+phi(ix,iy-1))
-cc            ptjdote = ptjdote + jdote(ix,iy)
-            ptjdote = ptjdote + wjdote(ix,iy)
 
             if (isupgon(1) .eq. 0) then
                pmomv(ix,iy)=cngmom(1)*up(ix,iy,1)*sx(ix,iy)*rrv(ix,iy)*

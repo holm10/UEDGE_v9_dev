@@ -725,7 +725,7 @@ class UeBalance():
         # Here particle power and radiation power are separate terms
         self.powbal = ( \
                 self.pbcoree + self.pbcorei + self.pbcorebd \
-                + self.p_i_vol + self.p_e_vol + sum(bbb.wjdote[1:-1,1:-1]) \
+                + self.p_i_vol + self.p_e_vol \
                 - self.ptotpart - sum(self.pwalli) -sum(self.pwalle) -sum(self.pwallm) \
                 - sum(self.pwallbd) - sum(self.ppfi) - sum(self.ppfe) - sum(self.ppfm) \
                 - sum(self.ppfbd) - sum(self.pradimp) + sum( \
@@ -734,9 +734,9 @@ class UeBalance():
                 ))/ self.pnormpb
         #for cases with no radial pwr input
         if (abs(self.pdivein+self.pdiviin) \
-            > 10.*abs(self.ptotin + sum(bbb.wjdote[1:-1,1:-1]))
+            > 10.*abs(self.ptotin)
         ):   
-            self.powbal *= abs(self.ptotin + sum(bbb.wjdote[1:-1,1:-1]))\
+            self.powbal *= abs(self.ptotin)\
                 /abs(self.pdivein+self.pdiviin)
 
 
@@ -937,9 +937,6 @@ class UeBalance():
         print("\nPower [W] lost in parallel momentum exhange via charge exchange:")
         print("   {:.2e}".format(sum(self.pmomv)))
         
-        print("\nPower [W] from J.E Joule heating - goes to electrons:")
-        print("   {:.2e}".format(sum(bbb.wjdote[1:-1,1:-1])))
-
         print("\nPower Flow [Watts] incident on Vessel Wall is:")
         print("   Outerwall_sum: {:.2e}".format(sum(self.pwalli + self.pwalle \
                         + self.pwallm + self.pwallbd + self.pradhwall \

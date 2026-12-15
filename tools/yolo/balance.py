@@ -89,8 +89,6 @@ TOGGLES = [
          stencil="as cvgp, atom velocities (uuxg*gpix, vyg*gpiy face products averaged; isupgon branch)"),
     dict(key="cvgpg", name="gas v.grad(pg) work (cvgpg)", toggles={"cvgpg": 0.0}, excl={"tg"}, kind3=True, p=2,
          stencil="as cvgp, gas velocities"),
-    dict(key="jhswitch", name="Joule heating J.E (jhswitch)", toggles={"jhswitch": 0}, excl={"te"}, kind3=True, p=2,
-         stencil="jhswitch=1: -div(phi J) with face averages; >1: E.J face averages: p = 2"),
     dict(key="visc", name="viscous heating (cfvisx, cfvisy)", toggles={"cfvisx": 0.0, "cfvisy": 0.0},
          excl={"ti", "tg"}, kind3=True, p=2,
          stencil="eta (dup/dx)^2 central (p = 2); dup/dy one-sided on the X-point rows (isxpty = 0/-1): p = 1 there"),
@@ -241,7 +239,7 @@ def analyse(np, bbb, com, spec):
                 fnrm_max=float(np.max(np.abs(v))), fnrm_l2=float(np.sqrt(np.sum(v * v))),
                 meth={k: int(getattr(bbb, k)) for k in ("methn", "methu", "methe", "methi", "methg")},
                 switches={k: _scalar(_get(bbb, com, k)) for k in
-                          ("isimpon", "jhswitch", "isphion", "cftiexclg", "iseesorave", "ineudif", "istgon", "cftiimpg", "isgpye",
+                          ("isimpon", "isphion", "cftiexclg", "iseesorave", "ineudif", "istgon", "cftiimpg", "isgpye",
                            "isngon", "cfvisx", "cfvisy", "cvgp", "cvgpg", "cngmom", "cmwall", "cfupcx",
                            "cnsor", "cngsor", "cpgx", "cftgeqp", "cfneut", "cmneut", "isofric", "isxpty")
                           if _has(bbb, com, k)})

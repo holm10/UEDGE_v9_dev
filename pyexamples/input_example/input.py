@@ -9,7 +9,6 @@ from uedge.hdf5 import hdf5_restore
 
 try:
     bbb.oldseec = 0
-    bbb.jhswitch = 0
 except:
     pass
 

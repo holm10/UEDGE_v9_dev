@@ -72,8 +72,7 @@ its `reason` in `tests/yldot/combinations.toml` (AIUE-257); the archived page ha
     change there belongs in it too), less `1.5·T` times the pair's particle rate from `resco` (`rscalf`'s rescaling,
     `isflxvar = 0` and `isrscalf = 1`; with `isrscalfodt = 1`, T421 on the YOLO line, the interior rows take the old
     step's `T` there and these rows still the new one), minus its own time term as `islbcn = 3`'s; the `ix_lim+1` rows are value 2's
-    copies. They read plasma quantities and `ylodt`, never the solution vector `yl`. `jhswitch = 1`'s Joule heating
-    through the tip face is kept. They need `islbcn = 3` (Values outside an option list, below). `islbcg = 3` (T419, YOLO line) is the
+    copies. They read plasma quantities and `ylodt`, never the solution vector `yl`. They need `islbcn = 3` (Values outside an option list, below). `islbcg = 3` (T419, YOLO line) is the
     same merged-pair balance for a diffusive gas (`resng`, time term, ix_lim+1 copy, the tip add-back weighted as `resng`
     weights `fngy` for each `ineudif`; needs `islbcn = 3`). On a diffusive-gas limiter_d variant it steps with
     `islbci = islbce = 3`; with `islbci = 2` the ti pair falls onto `convert`'s `temin` floor in the first Newton
@@ -198,7 +197,7 @@ algebraic row (`iseqalg = 1`: guard cells, internal BC rows such as cuts, limite
 there through `set_dt_algebraic` (`bbb/oderhs.m:2817`, the one copy of the rule). With `isbcwdt = 0` it also skips the
 `up` rows at `ix = nx` (`bbb/pandf.m:452`), except on a closed core row (`closed_face`, T413) or with no plate at ixrb
 (`ixmxbcl = 0`, T445), where up(nx) is a differential row. So `fdt*xy` acts on BC rows only with `isbcwdt = 1` (AIUE-254 D1, kept by
-T136 (b); `bbb/bbb.v:202`). `get_fnrm(dt)` (`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, by the
+T136 (b); `bbb/bbb.v:201`). `get_fnrm(dt)` (`bbb/ext_neutrals.m:1169`) applies the same `dtuse` rule since T136, by the
 same helper since T249, so it leaves `dtuse` as nksol's step has it; its return value is the same as with
 `dtuse = dt` on the algebraic rows, since no row reads `dtuse` where the rule sets 1e20. The exception (T249, T400): with
 `islimon ≠ 0` the merged limiter-pair rows at `ix_lim`, `iy = 1..min(ny, iy_lims-1)` (ni with `islbcn = 3`, te with
@@ -274,6 +273,6 @@ Each is filed under the epic AIUE-259 (2026-11-12); the key follows the number. 
     `bbb/pandf_boundary.m:4385`, and the limiter twins): the flux-balance test `sputtlb >= 0 .or. abs(sputflxlb) > 0` was always true with physical sputtering on (`isph_sput >= 1`), so a negative `sputtr` never reached the
     albedo (`bbb/pandf_boundary.m:3626`) or fixed-density (`bbb/pandf_boundary.m:3632`) branch and acted as a negative sputtering
     coefficient. Shown in d_c (AIUE-257 preview, 30c420d).
-27. AIUE-298: **fixed** (T134, T107-B1; now `tg(ix,0,1)`, `bbb/pandf_boundary.m:1939`, signs kept): PF-wall Ti option 4 read `tg(ix,0,iigsp)`: `iigsp` is an ion index (`bbb/bbb.v:183`),
+27. AIUE-298: **fixed** (T134, T107-B1; now `tg(ix,0,1)`, `bbb/pandf_boundary.m:1939`, signs kept): PF-wall Ti option 4 read `tg(ix,0,iigsp)`: `iigsp` is an ion index (`bbb/bbb.v:182`),
     `tg` is indexed by gas, and the outer wall uses gas 1 (`bbb/pandf_boundary.m:2742`). With one gas the read was out of bounds
     (`--checkbounds` stopped; d_only, ortho, slab_phi); with two it took gas 2's temperature (d_mols, d_c). AIUE-257 run 43355786083.

@@ -1109,7 +1109,7 @@ c     stencil, T476)
       integer xc, yc
       real visyc
       integer iy, ix, iy1, ix1, ix2, ix3, ix4, ix5, ix6, jx, jfld, jz, 
-     .  igsp, iy_min, iy_max, j2pwr, j5pwr, i2pwr, i5pwr, ifld, nsm1, zn,
+     .  igsp, j2pwr, j5pwr, i2pwr, i5pwr, ifld, nsm1, zn,
      .  znuc, zmax
       real grdnv, fcd, t0, t1, vttn, vttp, isfe, l0, feexflr, feixflr, 
      .  ne_sgvi, dene, rdum, radmc, radz(0:1), erl1, erl2, 
@@ -1232,53 +1232,6 @@ c******************************************************************
          if (istimingon .eq. 1) call timimpfj (tsimp, xc)
       endif  #loop for isimpon==2
   
-*  -- joule heating --
-
-      if (jhswitch > 0) then  # relies on div(J)=0, so omit iy=1 & ny
-         if (isnewpot .eq. 1) then
-            iy_min = 2
-            iy_max = ny-1
-         else
-            iy_min = 1
-            iy_max = ny
-         endif
-         if (jhswitch == 1) then   # div(J)=0 gives -grad(phi).J=-div(phi.J)
-           do iy = max(iy_min, j2omp), min(iy_max, j5omp)
-             do ix = i2, i5   
-               ix1 = ixm1(ix,iy)
-               ix2 = ixp1(ix,iy)
-               wjdote(ix,iy) = 
-     .                          - 0.5*(fqp(ix,iy)+fq2(ix,iy))*
-     .                                (phi(ix2,iy)+phi(ix,iy))
-     .                          + 0.5*(fqp(ix1,iy)+fq2(ix1,iy))*
-     .                                (phi(ix,iy)+phi(ix1,iy))
-     .                          - 0.5*fqygp(ix,iy)*
-     .                                (phi(ix,iy+1)+phi(ix,iy))
-     .                          + 0.5*fqygp(ix,iy-1)*
-     .                                (phi(ix,iy)+phi(ix,iy-1))
-c ...          limited where te < tebg, as the background source; wjdote
-c ...          holds what resee gets, as ptjdote and balance.py read (T436)
-               wjdote(ix,iy) = wjdote(ix,iy) / ( 1. +
-     .                        cfwjdotelim*(tebg*ev/te(ix,iy))**iteb )
-               resee(ix,iy) = resee(ix,iy) + wjdote(ix,iy)
-             enddo
-           enddo
-         else  # for jhswitch > 1
-           do iy = max(iy_min, j2omp), min(iy_max, j5omp)
-             do ix = i2, i5    # use ex*fqx since phi(0,) may be large 
-               ix1 = ixm1(ix,iy)
-               ix2 = ixp1(ix,iy)
-               wjdote(ix,iy) = 
-     .                       0.5*( ex(ix1,iy) *fqx(ix1,iy) +
-     .                             ex(ix, iy) *fqx(ix, iy) )/gx(ix,iy)
-     .                     + 0.5*( ey(ix, iy) *fqy(ix, iy) +
-     .                             ey(ix,iy-1)*fqy(ix,iy-1) )/gy(ix,iy) 
-               resee(ix,iy) = resee(ix,iy) + wjdote(ix,iy)
-             enddo
-           enddo
-         endif
-      endif
-
 *  -- Now we introduce the viscous heating; one-side derviatives are used
 *  -- on either side of the x-point where isxpty = 0
 c ... limiter_tip_work (bbb/pandf_boundary.m, T400) repeats the radial part

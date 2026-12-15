@@ -839,8 +839,6 @@ subroutine DebugHelper(FileName)
       call WriteArrayReal(w2,size(w2),iunit)
       write(iunit,*) "w3"
       call WriteArrayReal(w3,size(w3),iunit)
-      write(iunit,*) "wjdote"
-      call WriteArrayReal(wjdote,size(wjdote),iunit)
       write(iunit,*) "wvh"
       call WriteArrayReal(wvh,size(wvh),iunit)
       write(iunit,*) "xcnearlb"

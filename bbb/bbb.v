@@ -117,7 +117,6 @@ temin2    real [eV]      /0.03/   +input #soft floor with te=sqrt[te**2+(temin2*
 tgmin     real [eV]      /0.03/   +input # min value of tg allowed
 pwrbkg_c  real [W/m**3]  /1.e3/   +input #const background factor in pwrebkg express
 pwribkg_c real [W/m**3]  /1.e3/   +input #const background factor in pwribkg express
-cfwjdotelim real         /1./     +input #factor scaling reduction of wjdote if te<tebg
 nlimix(nispmx) real  /nispmx*0./  +input #factor to prevent ion density pump out in x
 nlimiy(nispmx) real  /nispmx*0./  +input #factor to prevent ion density pump out in y
 nlimgx	  real            /0./    +input #factor to prevent ion density pump out in x
@@ -392,7 +391,6 @@ cftiexclg real      /1./    +input #Coef =1.0 for including atom gas contrib. in
 cfvgpy(1:nispmx) real /nispmx*1./ +input #Coefs for y components of v.grad(p) in ti-eq
 cfbgt     real      /0./    +input #Coef for the B x Grad(T) terms.
 cfjhf     real      /1./    +input #Coef for convective cur (fqp) heat flow
-jhswitch  integer   /0/     +input #Coef for the Joule-heating terms
 oldseec   real      /0./    +input #Switch for Joule-heating bugfix
 cf2ef     real      /0./    +input #Coef for ExB drift in 2-direction
 cfyef     real      /0./    +input #Coef for ExB drift in y-direction
@@ -820,7 +818,7 @@ islbce    integer      /2/	+input
 				# =0,1 set te in 2 cells
 				# =2 set te in 1 cell, feex at interface
 				# =3 te in 1 cell (copy), merged-pair energy balance with time term, tip face closed, on closed field
-				# lines; needs islbcn=3, else ueinit stops. With jhswitch=1 the tip face's Joule heating is kept (T400)
+				# lines; needs islbcn=3, else ueinit stops (T400)
 islbci    integer      /2/	+input 
                 # b.c. for ti at limiter guard cells;
 				# =0,1 set ti in 2 cells
@@ -1866,7 +1864,6 @@ png2ni(0:nx+1,0:ny+1) _real [W]     #power exchange bwt. neutral and ion
 pmomv(0:nx+1,0:ny+1)  _real [W/m^3] #power exchange bwt. neutal & ion from flow
 jdote(0:nx+1,0:ny+1)  _real [W]     #power from J.E heating
 engerr(0:nx+1,0:ny+1) _real         #local error in power balance
-ptjdote                real [W]     #sum of J.E heating
 ptigas                 real [W/m^3] #sum of png2ni heating
 pvmomcx                real [W/m^3] #sum of pmomv heating
 iion(ngsp)            _real [A]     #net ionization current per gas isotope
@@ -2372,7 +2369,6 @@ pwrebkg(0:nx+1,0:ny+1)	      _real  [W/m**3] +threadprivate
                                # elec energy backgrd source; limits te~tebg
 pwribkg(0:nx+1,0:ny+1)	      _real  [W/m**3] +threadprivate
                                # ion energy backgrd source; limits ti~tibg
-wjdote(0:nx+1,0:ny+1)         _real  [J/s]      +threadprivate # Joule heating rate
 wvh(0:nx+1,0:ny+1,1:nusp)     _real  [kg/m-s**3]  +threadprivate #ion viscous heating
 smoc(0:nx+1,0:ny+1,1:nusp)    _real +threadprivate
 smov(0:nx+1,0:ny+1,1:nusp)    _real +threadprivate

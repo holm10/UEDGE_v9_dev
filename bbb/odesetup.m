@@ -7607,16 +7607,6 @@ c   Check model switches for UEDGE updates/bugs
             write(*,*) "Please set oldseec = 0 "
             write(*,*) ""
       endif
-      if (jhswitch .gt. 0) then
-            write(*,*) ""
-            write(*,*) ""
-            write(*,*) "           **** WARNING ****"
-            write(*,*) "Switch jhswitch > 0 is deprecated and should not"
-            write(*,*) "be used. The option jhswitch > 0 will be removed" 
-            write(*,*) "from future versions of UEDGE."
-            write(*,*) "Please set jhswitch = 0 "
-            write(*,*) ""
-      endif
       if ((cftiexclg .gt. 1e-10) .and. (istgon(1) .eq. 1)) then
             write(*,*) ""
             write(*,*) ""

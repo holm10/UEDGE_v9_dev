@@ -95,7 +95,7 @@ SWITCHES = ["temin", "temin2", "tgmin", "tebg", "tibg", "iteb", "ngbackg", "ingb
             "flalfi", "flalfv", "flalfgx", "flalfgy", "flalftgx", "flalfvgx", "isplflxl", "flalfepl", "flalfipl",
             "isflxlde", "isflxldi", "lmfplim", "isnfmiy", "itrap_negni", "itrap_negng", "ineudif", "isupgon",
             "isflxvar", "model_dt", "nufak", "isbcwdt", "nlimix", "nlimiy", "nlimgx", "nlimgy", "alfkxe", "alfkxi",
-            "cfwjdotelim", "isphion", "isnewpot", "jaccliplim"]
+            "isphion", "isnewpot", "jaccliplim"]
 
 
 # ---------------------------------------------------------------------------------------------------------------

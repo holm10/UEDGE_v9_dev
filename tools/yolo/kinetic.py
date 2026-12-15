@@ -17,8 +17,9 @@ evaluation pandf(-1,-1) at a saved state (isrscalf = 0) and from further evaluat
                                     grad-B vycb, vycf, vycr, vyavis) - cfjve fqy / (sy qe ne)
      ion drift (isgpye = 0)       vygp*gpiy + v2xgp*gpix: in seic (+) and in seec (-)
      ion parallel       up*gpix (cfvgpx);  inertial atoms  uuxg*gpix, vyg*gpiy (cfvgpx(2), cfvgpy(2), cftiexclg)
-     friction heating (seec), Joule heating wjdote (jhswitch), viscous heating wvh (poloidal, radial).
-   Proof: the sum of the parts equals the toggle (cvgp, the atom cfvgpx/cfvgpy, cfvisx+cfvisy, jhswitch) per region.
+     friction heating (seec), viscous heating wvh (poloidal, radial). (The Joule-heating option jhswitch, which
+     counted J.E a second time, is removed (T464-12); a build that still has it is refused at jhswitch > 0.)
+   Proof: the sum of the parts equals the toggle (cvgp, the atom cfvgpx/cfvgpy, cfvisx+cfvisy) per region.
 2. Kinetic side. For each momentum species s (ions, inertial atoms) the residual resmo (N, on the staggered momentum
    cell around the east face of cell ix) is split into named forces F_k (pressure: cpgx toggle, rebuilt as electron
    and ion pressure [+ E field, friction with one equation per ion]; convection: cmfx = cmfy = 0 toggle; viscous:
@@ -31,7 +32,7 @@ evaluation pandf(-1,-1) at a saved state (isrscalf = 0) and from further evaluat
    outer wall (cell-centred up at the boundary cell, fniy at the face).
 3. Electron identity. With Ohm's law 0 = -grad|| pe - e n E|| + R (R = frice), the electron parallel v.grad p,
    the friction heating -R.(ue - ui) and the ions' work against the electron pressure force combine to J.E.
-   Reported per region: the three terms, J||.E|| = sum fqp*ex/gxf (poloidal faces), the Joule term wjdote, and the
+   Reported per region: the three terms, J||.E|| = sum fqp*ex/gxf (poloidal faces), and the
    Ohm's-law residual work sum upe*(-gpex rrv - qe ne ex rrv + frice)*sx/gxf.
 
 Commands:
@@ -192,7 +193,7 @@ def analyse(np, bbb, com, spec, keep=None):
     v0 = base["yldot"] * sfscal
     meta["fnrm_max"] = float(np.max(np.abs(v0)))
     for k in ("isgpye", "cvgp", "oldseec", "cfjve", "cf2ef", "cf2bf", "cf2dd", "cfyef", "cfybf", "cfydd", "cfrd",
-              "cfvycf", "cfvycr", "cfvyavis", "isnewpot", "isybdrywd", "jhswitch", "isphion", "isimpon", "cftiexclg",
+              "cfvycf", "cfvycr", "cfvyavis", "isnewpot", "isybdrywd", "isphion", "isimpon", "cftiexclg",
               "cfvisx", "cfvisy", "cpgx", "cmfx", "cmfy", "cfupcx", "cfneut", "cfneutsor_mi", "methu", "cfupwsm",
               "fracvgpgp", "isupdrag", "isofric", "cfnetap", "cthe", "ckinfl", "bcei", "bcee", "cmneutdiv",
               "isfixlb", "isfixrb", "isudsym", "cfqydt", "fupe_cur"):
@@ -238,8 +239,9 @@ def analyse(np, bbb, com, spec, keep=None):
     if iig is not None:
         TG["atom"] = toggled({"cfvgpx[%d]" % iig: 1e-300, "cfvgpy[%d]" % iig: 0.0})
     TG["visc"] = toggled({"cfvisx": 0.0, "cfvisy": 0.0})
-    if int(bbb.jhswitch) > 0:
-        TG["jh"] = toggled({"jhswitch": 0})
+    if has("jhswitch") and int(bbb.jhswitch) > 0:   # an older build (removed in T464-12)
+        raise Exception("jhswitch > 0: the Joule-heating option is removed on the YOLO line (T464-12); "
+                        "kinetic.py no longer splits it")
     TG["cpgx"] = toggled({"cpgx": 0.0})
     TG["cmf"] = toggled({"cmfx": 0.0, "cmfy": 0.0})
     TG["cfupcx"] = toggled({"cfupcx": 0.0})
@@ -454,8 +456,6 @@ def analyse(np, bbb, com, spec, keep=None):
                 tv = 0.25 * (frice + frice[ixm1, IY]) * (upe + upe[ixm1, IY] - upi[:, :, i] - upi[ixm1, IY, i])
                 fric = fric - zi[i] ** 2 * ni[:, :, i] * tv * vol / A("nz2")
         parts["fric"] = ("te", fric)
-        if int(bbb.jhswitch) > 0:
-            parts["joule"] = ("te", A("wjdote"))
         if isupgon == 1:
             # 1/2 m (du)^2 per ionization, recombination and CX event (resei, calc_plasma_energy_residuals): the
             # thermal counterpart of the kinetic energy the ion-atom momentum exchange removes; not a kind-3 term
@@ -533,8 +533,6 @@ def analyse(np, bbb, com, spec, keep=None):
     if "atom" in TG and atom_parts:
         prove("atom v.grad p ti (cfvgpx(2), cfvgpy(2))", "ti", list(atom_parts), "atom", "resei")
     prove("viscous heating ti (cfvisx, cfvisy)", "ti", [k for k in parts if k.startswith("visc_")], "visc", "resei")
-    if "jh" in TG:
-        prove("Joule heating te (jhswitch)", "te", ["joule"], "jh", "resee")
 
     thermal = {k: dict(eq=eq, regions=rs(a, mk(eq))) for k, (eq, a) in parts.items()
                if np.any(np.where(mk(eq), a, 0) != 0)}
@@ -744,8 +742,6 @@ def analyse(np, bbb, com, spec, keep=None):
         parts.get("e_pol:par_ion", ("te", 0))[1] + parts.get("e_pol:par_current", ("te", 0))[1], M)
     eid["e_par_vgradp: par_current only (-(j/en).grad pe)"] = rs(parts.get("e_pol:par_current", ("te", 0))[1], M)
     eid["friction heating"] = rs(fric, M)
-    if "joule" in parts:
-        eid["Joule wjdote"] = rs(parts["joule"][1], M)
     eid["J||.E|| (fqp*ex/gxf, faces of momentum cells)"] = rs(np.nan_to_num(JE), Mface)
     eid["Ohm residual work, upe (faces)"] = rs(np.nan_to_num(ohm_w_e), Mface)
     eid["Ohm residual work, up ion (faces)"] = rs(np.nan_to_num(ohm_w_i), Mface)
@@ -1277,8 +1273,8 @@ def case_md(b):
     m = b["meta"]
     pc = m["p_core_W"]
     L.append("Core power input (feey + feiy through the core boundary) %.4g W; fnrm max %.2e; reproducible %s; "
-             "isgpye %s, jhswitch %s, isphion %s, isnewpot %s, cftiexclg %s, methu %s, cfupwsm %s"
-             % (pc, m["fnrm_max"], m["reproducible"], m.get("isgpye"), m.get("jhswitch"), m.get("isphion"),
+             "isgpye %s, isphion %s, isnewpot %s, cftiexclg %s, methu %s, cfupwsm %s"
+             % (pc, m["fnrm_max"], m["reproducible"], m.get("isgpye"), m.get("isphion"),
                 m.get("isnewpot"), m.get("cftiexclg"), m.get("methu"), m.get("cfupwsm")))
     L.append("")
     L.append("Velocity rebuilds (max |rebuild - array| / max |array| over the faces used): " +
@@ -1381,8 +1377,6 @@ def match(b):
     rows.append(("electron parallel upe.grad pe + friction heating", tsum(
         lambda n: n.startswith("e_pol:par") or n == "fric"), cp,
                  "ion work against grad pe, minus J||.E|| (EM exchange)"))
-    if any(n == "joule" for n in th):
-        rows.append(("Joule heating wjdote (jhswitch)", tsum(lambda n: n == "joule"), None, "none (J.E already above)"))
     rows.append(("electron poloidal drifts (ExB, grad-B, diamagnetic, vytan)",
                  tsum(lambda n: n.startswith("e_pol:") and not n.startswith("e_pol:par")), None, "none"))
     for comp, lab in (("anom_diffusive", "anomalous diffusive"), ("anom_convective", "anomalous convective"),

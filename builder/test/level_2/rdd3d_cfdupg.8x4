@@ -91,7 +91,6 @@ package flx;package grd;package bbb
 	rsigpl=1.e-8		#anomalous cross-field conductivity
 	cfjhf=1.		#turn-on heat flow from current (fqp)
 	cfjve = 1.		#makes vex = vix - cfjve*fqx
-	jhswitch=1		#Joule Heating switch
 	cfjpy = 0.		#diamag. cur. in y-direction
 	cfjp2 = 0.		#diamag. cur. in 2-direction
 
