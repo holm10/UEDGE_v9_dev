@@ -25,8 +25,8 @@ c!include "../sptodp.h"
       Use(Phyvar)
       Use(Comtra)
       Use(Rhsides)
-      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, iysepu, k, k1, 
-     .k2, ixpt1u, ixpt2u
+      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, k, k1,
+     .k2
       real uuv, grdnv, vtn, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
      .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col, 
      .  t0, t1
@@ -162,8 +162,8 @@ c ...        face (calc_plasma_viscosity): cony reads it once (T303)
       Use(Comtra)
       Use(Rhsides)
       integer xc, yc
-      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, iysepu, k, k1, 
-     .k2, ixpt1u, ixpt2u
+      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, k, k1,
+     .k2
       real uuv, grdnv, vtn, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
      .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col, 
      .  t0, t1
