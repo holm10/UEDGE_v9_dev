@@ -41,6 +41,9 @@ Commands:
                                                                a UETOOLS deck: DIR/N is a copy of src (input.yaml and
                                                                its files), the boot module F puts uetools on sys.path
   md      --out DIR                                            rebuild kinetic.md from the JSON files
+  engbal  --python P --out DIR [--cases a,b] [--states DIR]   UEDGE's engbal total-energy error per region, made like
+          [--name N --src DIR --state S --boot F]              for like (gas, EM, the code's own sinks), next to this
+          [--md-only]                                          tool's remainders at the same state (engbal.md)
   child   spec.json                                            internal
 """
 import argparse
@@ -97,17 +100,21 @@ def _child(spec_path):
         bbb.icntnunk = 0
         bbb.exmain()
         out["iterm_init"] = int(bbb.iterm)
-        out.update(analyse(np, bbb, com, spec))
+        if spec.get("task") == "engbal":
+            out.update(engbal_analyse(np, bbb, com, spec))
+        else:
+            out.update(analyse(np, bbb, com, spec))
     except BaseException as e:
         import traceback
         out["error"] = "".join(traceback.format_exception_only(type(e), e)).strip()
         out["traceback"] = traceback.format_exc()
     out["wall_s"] = time.time() - t0
-    with open(os.path.join(spec["rundir"], "kinetic.json"), "w") as f:
+    fname = "engbal.json" if spec.get("task") == "engbal" else "kinetic.json"
+    with open(os.path.join(spec["rundir"], fname), "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=balance._jdefault)
 
 
-def analyse(np, bbb, com, spec):
+def analyse(np, bbb, com, spec, keep=None):
     A = lambda n: np.array(balance._get(bbb, com, n), dtype=float)  # noqa: E731
     has = lambda n: balance._has(bbb, com, n)  # noqa: E731
     S = lambda n: float(np.asarray(balance._get(bbb, com, n)).ravel()[0])  # noqa: E731
@@ -198,6 +205,16 @@ def analyse(np, bbb, com, spec):
     regions = balance.region_sets(meta, labels)
     meta["regions"] = {k: sorted(v) for k, v in regions.items()}
     RM = {rn: np.isin(part, [labels.index(x) for x in labs]) for rn, labs in regions.items()}
+    if keep is not None:
+        # engbal_analyse: the same regions without the cells next to a plate, where the plate face's up is a BC
+        # (Bohm) row and the flux form and the u.F work count the plate face differently
+        nearplate = np.zeros_like(interior)
+        for jx in range(meta["nxpt"]):
+            nearplate[meta["ixlb"][jx] + 1, :] = True
+            nearplate[meta["ixrb"][jx], :] = True
+        for rn in ("whole", "sol"):
+            if rn in RM:
+                RM[rn + "_noplate"] = RM[rn] & ~nearplate
 
     def rs(a, M):
         """{region: sum of a over the cells of M in the region}"""
@@ -834,8 +851,380 @@ def analyse(np, bbb, com, spec):
         Fiy2[:, ny + 1] = 0.0
         pr["phi energy convection, -div (central e phi Gamma)"] = dict(te=rs(mdiv(Fex2, Fey2), Mte),
                                                                       ti=rs(mdiv(Fix2, Fiy2), Mti))
+    if keep is not None:   # per-cell arrays for engbal_analyse
+        keep.update(parts=parts, RM=RM, Mte=Mte, Mti=Mti, Mtg=Mtg, Mu=Mu, base=base, TG=TG, part=part,
+                    labels=labels, Tte=Tte, Tti=Tti)
     return dict(meta=meta, checks=checks, proofs=proofs, thermal=thermal, extra=extra, kinetic=kin,
                 electron_identity=eid, budgets=budgets, resid=resid, facesplit=facesplit, pr114=pr)
+
+
+# ==============================================================================================================
+# engbal: UEDGE's own total-energy diagnostic as an independent cross-check (T464-9 follow-up)
+# ==============================================================================================================
+
+ENGBAL_NOTE = """\
+engbal(pwrin) (bbb/oderhs.m) builds the total energy flux fetx/fety = feex + feix (feey + feiy) + sum over the nusp
+momentum species of 1/2 m upi^2 fnix (y: (mi/32)(4-point upi)^2 fniy) - the viscous flux of 1/2 upi^2 - upi fmixy,
+and per interior cell engerr = (net influx of fetx/fety - peirad - png2ni [- prad vol if isimpon != 0]) / |pwrin|.
+Called here with pwrin = 1 (W). Like for like, this tool adds what engbal leaves out, all from the code's arrays:
+  gas    the tg equations' flux fegx/fegy, weight 1 - cftiexclg for the atoms, 1 for other gas species, where istgon;
+  EM     -div(phi J) with fqx, fqy (engbal's commented-out jdote): the electric potential-energy flux, J.E where div J = 0;
+  sinks  the code's own non-kind-3 sources of te + ti (+ w tg) in place of engbal's peirad + png2ni + prad vol:
+         S = residual + flux divergence - kind-3 terms (kinetic.py's proven parts, the gas cvgpg and viscous toggles);
+  plates the BC's viscous flux ckinfl*kfeix (one-sided, up) for engbal's (interior average with the guard up, = 1/2
+         kfeix at ckinfl = 1); the plate face's -upi fmixy is dropped with it (the BC has none);
+  radial the momentum equation's viscous flux fmiy (cmfx = cmfy = 0; atoms x cfneutdiv*cfneutdiv_fmg, as its
+         residual) times the corner up, averaged over the faces ixm1, ix as fety, for engbal's d(visy upi^2)/dy;
+  fluxfacy on the y fluxes (as the residuals use it; engbal does not). The KE flux keeps engbal's upi, the plate and
+  radial replacements use up (they differ only in guard cells). The sinks' closure ("rest") is residual-based: where it
+  is not ~0, that part of engerr_like rests on kinetic.py's kind-3 parts; the identity check is algebra only.
+engerr_like = engerr + gas + EM + sinks + fluxfacy = (sum of residuals) - kind 3 + (KE and viscous influx) + EM, exact
+algebra (checked per case). kinetic.py's sum of remainders R (thermal kind-3 + kinetic counterpart) is computed at the
+same state in the same process; if the u.F work and engbal's flux form agree, engerr_like = -R."""
+
+
+def engbal_analyse(np, bbb, com, spec):
+    keep = {}
+    b = analyse(np, bbb, com, spec, keep)
+    A = lambda n: np.array(balance._get(bbb, com, n), dtype=float)  # noqa: E731
+    nx, ny = int(com.nx), int(com.ny)
+    nxpt = int(com.nxpt)
+    ixlb, ixrb = balance._l(com.ixlb), balance._l(com.ixrb)
+    nusp, ngsp = int(com.nusp), int(com.ngsp)
+    ixm1 = np.array(bbb.ixm1, dtype=int)
+    ixp1 = np.array(bbb.ixp1, dtype=int)
+    IX, IY = np.meshgrid(np.arange(nx + 2), np.arange(ny + 2), indexing="ij")
+    IYm = np.maximum(IY - 1, 0)
+    IYp = np.minimum(IY + 1, ny + 1)
+    vol = A("vol")
+    zero = np.zeros_like(vol)
+    fluxfacy = float(bbb.fluxfacy)
+    isimpon = int(bbb.isimpon)
+    cfx = float(bbb.cftiexclg)
+    RM, Mte, Mti, Mtg, base, TG, parts = (keep[k] for k in ("RM", "Mte", "Mti", "Mtg", "base", "TG", "parts"))
+    meta = dict(b["meta"])
+    for k in ("ishosor", "isphiofft", "ckinfl", "cnimp", "cmneut", "ishymol", "ismolcrm", "isupgon", "nhgsp",
+              "cngtgx", "cngtgy", "iseesorave", "fluxfacy", "isphion", "isnonog"):
+        if balance._has(bbb, com, k):
+            v = np.asarray(balance._get(bbb, com, k)).ravel()
+            meta[k] = [float(x) for x in v[:4]] if v.size > 1 else float(v[0])
+    istgon = [int(x) for x in np.atleast_1d(np.array(bbb.istgon))[:ngsp]]
+    meta["istgon"] = istgon
+    # analyse's last pandf evaluation (its reproducibility check) is the base state: engbal reads those arrays
+    bbb.engbal(1.0)                                  # pwrin = 1: engerr in W
+    engerr = A("engerr")
+    fetx, fety = A("fetx"), A("fety")
+    peirad, png2ni = A("peirad"), A("png2ni")
+    prad = A("prad") if isimpon != 0 else zero
+    E = np.zeros_like(vol, bool)                     # engbal's cells: ixlb+1..ixrb, iy 1..ny of each mesh region
+    for jx in range(nxpt):
+        E[ixlb[jx] + 1:ixrb[jx] + 1, 1:ny + 1] = True
+
+    def din(FX, FY, fy=1.0):
+        """net influx into each cell, engbal's form: F(ixm1) - F(ix) + fy (F(iy-1) - F(iy))"""
+        return FX[ixm1, IY] - FX + fy * (FY[IX, IYm] - FY)
+
+    loss = peirad + png2ni + (prad * vol if isimpon != 0 else zero)
+    checks = {}
+
+    def rel(a, ref, M):
+        return float(np.max(np.abs(np.where(M, a, 0))) / (np.max(np.abs(np.where(M, ref, 0))) + 1e-300))
+
+    checks["engerr_rebuild"] = rel(din(fetx, fety) - loss - engerr, engerr, E)
+    feex, feix, feey, feiy = A("feex"), A("feix"), A("feey"), A("feiy")
+    FthX, FthY = feex + feix, feey + feiy
+    # engbal's non-thermal flux, split: KE convection, -upi fmixy, the rest (viscous; ckinfl != 1 plate branch)
+    mi = A("mi")
+    upi, fnix, fniy, fmixy = A("upi"), A("fnix"), A("fniy"), base["fmixy"]
+    KEx, KEy, FMx = zero.copy(), zero.copy(), zero.copy()
+    for s in range(nusp):
+        u = upi[:, :, s]
+        KEx += 0.5 * mi[s] * u ** 2 * fnix[:, :, s]
+        # fety: upi(ix1,iy) + upi(ix,iy) + upi(ix1,iy+1) + upi(ix,iy+1), ix1 = ixm1(ix,iy) for both rows
+        KEy += mi[s] / 32 * (u[ixm1, IY] + u + u[ixm1, IYp] + u[IX, IYp]) ** 2 * fniy[:, :, s]
+        FMx -= u * fmixy[:, :, s]
+    KEVx, KEVy = fetx - FthX, fety - FthY
+    VX, VY = KEVx - KEx - FMx, KEVy - KEy
+    # gas energy equations (tg), weight in the total: 1 - cftiexclg for the atoms (T476), 1 for the others
+    w = [(((1 - cfx) if k == 0 else 1.0) if istgon[k] == 1 else 0.0) for k in range(ngsp)]
+    meta["gas_weights"] = w
+    fegx, fegy = (A("fegx"), A("fegy")) if any(w) else (None, None)
+    O_gas = sum((w[k] * din(fegx[:, :, k], fegy[:, :, k]) for k in range(ngsp) if w[k]), zero.copy())
+    # electric potential energy flux phi J (fqx, fqy: the currents of the potential equation's div J)
+    phi, fqx, fqy = A("phi"), A("fqx"), A("fqy")
+    O_em = din(0.5 * fqx * (phi[ixp1, IY] + phi), 0.5 * fqy * (phi[IX, IYp] + phi), fluxfacy)
+    divJ = din(fqx, fqy)
+    # kind-3 terms (kinetic.py's parts, proven against their toggles) and the gas ones (toggles)
+    K3 = np.nan_to_num(sum((a for eq, a in parts.values()), zero.copy()))
+    K3g = zero.copy()
+    for k in range(ngsp):
+        if w[k]:
+            for tg in ("cvgpg", "visc"):
+                if tg in TG:
+                    K3g += w[k] * (base["reseg"][:, :, k] - TG[tg]["reseg"][:, :, k])
+    T = base["resee"] + base["resei"] + sum((w[k] * base["reseg"][:, :, k] for k in range(ngsp) if w[k]), zero)
+    S_tot = T - din(FthX, FthY, fluxfacy) - O_gas    # the code's sources of the weighted total
+    S_A = S_tot - K3 - K3g
+    O_sinks = S_A + loss
+    O_ffy = din(fetx, fety, fluxfacy) - din(fetx, fety)
+    # plate faces: the ion energy BC holds feix + ckinfl*kfeix (pandf_boundary.m totfeixl/totfeixr) with kfeix the
+    # one-sided viscous flux of the plate's momentum cell; engbal uses that form only when ckinfl != 1, otherwise its
+    # interior average with the guard cell's up (= the plate face's up): half of it. Replaced here by the BC's form.
+    up, visx, gx, sx = A("up"), A("visx"), A("gx"), A("sx")
+    zi = A("zi")
+    cfvcsx = A("cfvcsx")
+    ckinfl = float(bbb.ckinfl)
+    nfsp = int(com.nfsp)
+    O_kfe = zero.copy()
+    PV = {}
+    for jx in range(nxpt):
+        for side, ixf in (("l", ixlb[jx]), ("r", ixrb[jx])):
+            for iy in range(1, ny + 1):
+                if side == "l":
+                    i0, i1, cell, sg = ixf, ixp1[ixf, iy], ixp1[ixf, iy], 1.0
+                else:
+                    i0, i1, cell, sg = ixm1[ixf, iy], ixf, ixf, -1.0
+                vix = ixp1[ixf, iy] if side == "l" else ixf        # visx, gx of the plate's momentum cell
+                kf = 0.0
+                for f in range(nfsp):
+                    c = cfx if zi[f] == 0 else 1.0
+                    kf -= c * cfvcsx[f] * 0.5 * sx[ixf, iy] * visx[vix, iy, f] * gx[vix, iy] * (
+                        up[i1, iy, f] ** 2 - up[i0, iy, f] ** 2)
+                kf *= ckinfl
+                d = kf - (VX[ixf, iy] + FMx[ixf, iy])
+                O_kfe[cell, iy] += sg * d
+                PV[side] = PV.get(side, 0.0) + kf
+    meta["plate_kfeix_W"] = PV
+    # radial viscous flux: engbal takes -0.5 sy gyf d(visy upi^2)/dy over the face (visy inside the difference, so a
+    # jump of visy, e.g. to a guard row, makes a flux with no velocity gradient); the momentum equation's flux is
+    # fmiy (viscous part: cmfx = cmfy = 0). Replaced by u x fmiy at the corners (ix, iy+1/2), averaged to the cell
+    # column as engbal's fety (the faces ixm1 and ix)
+    fmiyv = TG["cmf"]["fmiy"]
+    Ec = zero.copy()
+    for s_ in range(nusp):
+        c = 1.0 if zi[s_] > 1e-20 else float(bbb.cfneutdiv) * float(bbb.cfneutdiv_fmg)
+        Ec += c * fmiyv[:, :, s_] * 0.5 * (up[:, :, s_] + up[IX, IYp, s_])
+    VYm = 0.5 * (Ec[ixm1, IY] + Ec)
+    VYm[:, ny + 1] = 0.0
+    O_vy = din(zero, VYm - VY, fluxfacy)
+    # where engbal's flux parts leave the domain (W, outward): plates, core and PFR boundaries, outer wall
+    part, labels = keep["part"], keep["labels"]
+    cols = E[:, 1]
+    bnd = {}
+    for nm_, (FX_, FY_) in (("thermal feex+feix", (FthX, FthY)), ("KE 1/2 m u^2 Gamma", (KEx, KEy)),
+                            ("viscous + fmixy (engbal)", (VX + FMx, VY)), ("viscous radial u fmiy", (zero, VYm))):
+        d_ = {}
+        for jx in range(nxpt):
+            d_["plate_l%d" % jx] = float(-np.sum(FX_[ixlb[jx], 1:ny + 1]))
+            d_["plate_r%d" % jx] = float(np.sum(FX_[ixrb[jx], 1:ny + 1]))
+        for lab in ("core_bdry", "pfr_bdry"):
+            if lab in labels:
+                d_[lab] = float(-np.sum(np.where(cols & (part[:, 0] == labels.index(lab)), FY_[:, 0], 0.0)))
+        d_["wall"] = float(np.sum(np.where(cols, FY_[:, ny], 0.0)))
+        bnd[nm_] = d_
+    meta["engbal_boundary_outflux_W"] = bnd
+    like = engerr + O_gas + O_em + O_sinks + O_ffy + O_kfe + O_vy
+    ident = T - K3 - K3g + din(KEVx, KEVy, fluxfacy) + O_em + O_kfe + O_vy
+    # the residual rows of every equation in the total
+    Mc = E & Mte & Mti
+    for k in range(ngsp):
+        if w[k]:
+            Mc = Mc & Mtg[k]
+    checks["like_identity"] = rel(like - ident, like, Mc)
+    meta["cells_engbal"] = int(np.sum(E))
+    meta["cells_compared"] = int(np.sum(Mc))
+    # identifiable parts of O_sinks (the code's terms that engbal's sink list does not have, or has otherwise)
+    ne, te, ti = A("ne"), A("te"), A("ti")
+    ob = {}
+    bkg = A("pwribkg") * vol
+    if isimpon >= 2:
+        bkg = bkg + A("pwrebkg") * vol
+    ob["background sources pwribkg (+ pwrebkg, isimpon >= 2)"] = bkg
+    ob["external sources pwrsore + pwrsori"] = A("pwrsore") + A("pwrsori")
+    ob["volume loss nuvl (bcee, bcei)"] = -A("nuvl")[:, :, 0] * vol * ne * (float(bbb.bcee) * te
+                                                                             + float(bbb.bcei) * ti)
+    if isimpon >= 2:
+        ob["impurity: -cnimp pwrze vol (code) + prad vol (engbal)"] = (-float(bbb.cnimp) * A("pwrze") + prad) * vol
+    if float(bbb.cmneut) != 0:
+        ob["MC neutrals uesor"] = float(bbb.cmneut) * (float(bbb.cmneutsor_ee) * A("uesor_te")
+                                                       + float(bbb.cmneutsor_ei) * A("uesor_ti"))
+    ob["vsoree (code, te atomic) + peirad (engbal, e+i atomic)"] = A("vsoree") + peirad
+    isupgon = int(np.atleast_1d(bbb.isupgon)[0])
+    if isupgon == 1:
+        ob["seid: ions' Franck-Condon source (resei)"] = A("seid")
+        ob["seidh: ions' drift heating, cfnidh2 (resei)"] = A("seidh")
+        ob["seit: ion-atom internal energy, (1 - cftiexclg) (resei) - w (reseg)"] = (1 - cfx - w[0]) * A("seit") \
+            if ngsp else (1 - cfx) * A("seit")
+        if ngsp and w[0]:
+            ob["sead x w: atoms' Franck-Condon source (reseg)"] = w[0] * A("sead")
+            ob["seak + seadh x w: atoms' relative-flow and drift heating (reseg)"] = w[0] * (A("seak") + A("seadh"))
+    else:
+        upi1 = upi[:, :, 0]
+        cfn = float(bbb.cfneut) * float(bbb.cfneutsor_ei)
+        ob["isupgon 0 ion terms: ctsor 1/2 m u^2 psor (resei)"] = cfn * float(bbb.ctsor) * 0.125 * mi[0] * (
+            upi1 + upi1[ixm1, IY]) ** 2 * float(bbb.fac2sp) * A("psor")[:, :, 0]
+        ob["isupgon 0 ion terms: ceisor cmesori emolia, ccoldsor (resei)"] = cfn * (
+            float(bbb.ceisor) * float(bbb.cmesori) * (A("emolia")[:, :, 0] + A("emolia")[:, :, 1])
+            - float(bbb.ccoldsor) * A("ng")[:, :, 0] * A("nucx")[:, :, 0] * (
+                1.5 * ti - 0.125 * mi[0] * (upi1 + upi1[ixm1, IY]) ** 2 - float(bbb.eion) * float(bbb.ev)) * vol)
+    if ngsp > 1:
+        # ions' equipartition with gas species whose tg equation is off (calc_gas_energy seic) and the impurity ions'
+        # elastic loss to their gas (cftiimpg): energy that leaves te + ti + w tg
+        eqpg, tg_ = A("eqpg"), A("tg")
+        q = zero.copy()
+        for k in range(1, ngsp):
+            if not w[k]:
+                q -= vol * eqpg[:, :, k] * (ti - tg_[:, :, k])
+        if float(bbb.cftiimpg) != 0 and int(com.ngsp) > int(com.nhgsp):
+            nucxi, nueli, ni_ = A("nucxi"), A("nueli"), A("ni")
+            i0 = int(com.nhsp)
+            for jz, nz in enumerate(np.atleast_1d(com.nzsp)):
+                igz = int(com.nhgsp) + jz
+                if nz <= 0 or igz >= ngsp:
+                    break
+                for f in range(i0, min(i0 + int(nz), int(com.nisp))):
+                    if not w[igz]:
+                        q -= float(bbb.cftiimpg) * 1.5 * ni_[:, :, f] * (nucxi[:, :, f] + nueli[:, :, f]) * (
+                            ti - tg_[:, :, igz]) * vol
+                i0 += int(nz)
+        ob["ions to gas species without a tg equation (eqpg, cftiimpg)"] = q
+    ob["rest: ion, atom and gas atomic/exchange terms, + png2ni"] = O_sinks - sum(ob.values())
+
+    def rs(a, M):
+        return {rn: float(np.sum(np.where(M & R, a, 0.0))) for rn, R in RM.items() if np.any(M & R)}
+
+    tab = {}
+    tab["engerr (engbal as is), engbal cells"] = rs(engerr, E)
+    tab["engerr (engbal as is), compared cells"] = rs(engerr, Mc)
+    tab["+ gas tg fluxes (w fegx, fegy)"] = rs(O_gas, Mc)
+    tab["+ EM: -div(phi J)"] = rs(O_em, Mc)
+    tab["+ sinks: code's non-kind-3 sources + engbal's sink list"] = rs(O_sinks, Mc)
+    for k, a in ob.items():
+        tab["    sinks: " + k] = rs(a, Mc)
+    tab["+ fluxfacy on y fluxes"] = rs(O_ffy, Mc)
+    tab["+ plate viscous flux: the BC's ckinfl kfeix for engbal's"] = rs(O_kfe, Mc)
+    tab["+ radial viscous flux: u fmiy (momentum equation) for engbal's d(visy u^2)/dy"] = rs(O_vy, Mc)
+    tab["= engerr_like"] = rs(like, Mc)
+    tab["  check: residual sum - kind 3 + KE/viscous influx + EM"] = rs(ident, Mc)
+    tab["  parts: sum of residuals (te + ti + w tg)"] = rs(T, Mc)
+    tab["  parts: tolerance budget of te + ti rows"] = rs(keep["Tte"] + keep["Tti"], Mc)
+    tab["  parts: kind 3 te + ti (kinetic.py parts)"] = rs(K3, Mc)
+    tab["  parts: kind 3 gas (cvgpg, viscous) x w"] = rs(K3g, Mc)
+    tab["  parts: KE convective influx (engbal 1/2 m u^2 Gamma)"] = rs(din(KEx, KEy), Mc)
+    tab["  parts: viscous + fmixy influx (engbal)"] = rs(din(VX + FMx, VY), Mc)
+    tab["  parts: viscous + fmixy influx, plates as the BC (kfeix)"] = rs(din(VX + FMx, VY) + O_kfe, Mc)
+    tab["  parts: viscous + fmixy influx, plates as the BC, radial as u fmiy"] = rs(
+        din(VX + FMx, VY) + O_kfe + O_vy, Mc)
+    tab["  info: engbal's pmloss (in peirad)"] = rs(A("pmloss"), Mc)
+    tab["  info: edisse (electron dissociation loss, in vsoree)"] = rs(A("edisse"), Mc)
+    tab["  parts: EM influx -div(phi J)"] = rs(O_em, Mc)
+    tab["  info: -phi div J (the part of -div(phi J) that is not J.E; div J != 0 where phi has no div J row)"] = rs(
+        -phi * divJ, Mc)
+    # kinetic.py at the same state
+    rows = match(b)
+    Rsum, K3rows, CP = {}, {}, {}
+    for _, t, kk, _ in rows:
+        for r, v in t.items():
+            Rsum[r] = Rsum.get(r, 0.0) + v
+            K3rows[r] = K3rows.get(r, 0.0) + v
+        for r, v in (kk or {}).items():
+            Rsum[r] = Rsum.get(r, 0.0) + v
+            CP[r] = CP.get(r, 0.0) + v
+    kt = {}
+    kt["kinetic.py: sum of remainders R"] = Rsum
+    kt["kinetic.py: -R (expected engerr_like)"] = {r: -v for r, v in Rsum.items()}
+    kt["kinetic.py: kind-3 thermal in its rows"] = K3rows
+    kt["kinetic.py: kind-3 thermal, all parts"] = {r: sum(t["regions"].get(r, 0.0) for t in b["thermal"].values())
+                                                   for r in RM}
+    kt["kinetic.py: counterparts"] = CP
+    kt["kinetic.py: electron radial anomalous diffusive v.grad pe"] = \
+        b["thermal"].get("e_rad:anom_diffusive", {}).get("regions", {})
+    for lab, key in (("convection work", "convection (cmfx, cmfy)"),
+                     ("viscous work at region-boundary faces", "  viscous work: region-boundary faces"),
+                     ("'other' work (rest of resmo)", "other (rest of resmo)")):
+        acc = {}
+        for k in b["kinetic"].values():
+            for r, v in k["work"].get(key, {}).items():
+                acc[r] = acc.get(r, 0.0) + v
+        kt["kinetic.py: " + lab + " (all species)"] = acc
+    acc = {}
+    for k in b["kinetic"].values():
+        for r, v in k["work_resmo"].items():
+            acc[r] = acc.get(r, 0.0) + v
+    kt["kinetic.py: sum u resmo (all species)"] = acc
+    kt["kinetic.py: J||.E|| (faces)"] = b["electron_identity"].get("face: J||.E|| = e n (u_i - upe) E||", {})
+    # where engerr_like and -R differ: u.(-div m n u u) = -div(1/2 m u^2 Gamma) - 1/2 m u^2 div Gamma, so the
+    # convection work holds, besides the KE flux, the KE of the particle source (ionization, recombination, CX
+    # exchange between ions and inertial atoms), which kinetic.py's rows do not pair; the viscous flux form vs the
+    # work at region-boundary faces; the EM flux vs J||.E||
+    QS = zero.copy()
+    for s_ in range(nusp):
+        u = up[:, :, s_]
+        QS += 0.5 * mi[s_] * 0.5 * (u ** 2 + u[ixm1, IY] ** 2) * (-din(fnix[:, :, s_], fniy[:, :, s_], fluxfacy))
+    likeR = dict(tab["= engerr_like"])
+    g = lambda d, r: d.get(r, 0.0)  # noqa: E731
+    dl = {}
+    regs_all = set(likeR)
+    dl["delta = engerr_like + R"] = {r: g(likeR, r) + g(Rsum, r) for r in regs_all}
+    kin_ = dict(kt)
+    dl["  d_KE = engbal KE influx - convection work"] = {
+        r: g(tab["  parts: KE convective influx (engbal 1/2 m u^2 Gamma)"], r)
+        - g(kin_["kinetic.py: convection work (all species)"], r) for r in regs_all}
+    dl["    of which 1/2 m u^2 div Gamma (KE of the particle source), compared cells"] = rs(QS, Mc)
+    dl["  d_V = viscous influx (plates BC, radial u fmiy) - viscous work at region-boundary faces"] = {
+        r: g(tab["  parts: viscous + fmixy influx, plates as the BC, radial as u fmiy"], r)
+        - g(kin_["kinetic.py: viscous work at region-boundary faces (all species)"], r) for r in regs_all}
+    dl["  d_EM = -div(phi J) - J||.E||"] = {r: g(tab["  parts: EM influx -div(phi J)"], r)
+                                          - g(kin_["kinetic.py: J||.E|| (faces)"], r) for r in regs_all}
+    dl["  rest (masks, kind 3 outside kinetic's rows, other work, residuals)"] = {
+        r: dl["delta = engerr_like + R"][r] - dl["  d_KE = engbal KE influx - convection work"][r]
+        - dl["  d_V = viscous influx (plates BC, radial u fmiy) - viscous work at region-boundary faces"][r]
+        - dl["  d_EM = -div(phi J) - J||.E||"][r] for r in regs_all}
+    return dict(meta=meta, checks=checks, engbal=list(tab.items()), kinetic=list(kt.items()), delta=list(dl.items()),
+                rows=[(r[0], r[1], r[2], r[3]) for r in rows],
+                kinetic_checks=b["checks"], proofs={k: v["max_rel"] for k, v in b["proofs"].items()})
+
+
+def engbal_md(out):
+    L = ["# T464-9 follow-up: engbal (UEDGE's total-energy diagnostic) against kinetic.py", "", "```",
+         ENGBAL_NOTE, "```", ""]
+    for d in sorted(os.listdir(out)):
+        p = os.path.join(out, d, "engbal.json")
+        if not os.path.exists(p):
+            continue
+        with open(p) as f:
+            b = json.load(f)
+        L += ["## %s" % b["case"], ""]
+        if b.get("error"):
+            L += ["ERROR: " + b["error"], ""]
+            continue
+        m = b["meta"]
+        pc = m["p_core_W"]
+        L.append("P_core %.4g W; cells: engbal %d, compared (te, ti, weighted tg rows all residuals) %d; checks: %s; "
+                 "proof max rel %.1e" % (pc, m["cells_engbal"], m["cells_compared"],
+                                         ", ".join("%s %.1e" % kv for kv in sorted(b["checks"].items())),
+                                         max(b["proofs"].values()) if b["proofs"] else 0.0))
+        L.append("Switches: " + ", ".join("%s %s" % (k, m.get(k)) for k in (
+            "isupgon", "cftiexclg", "istgon", "gas_weights", "isphion", "isphiofft", "isimpon", "ishosor", "ckinfl",
+            "fluxfacy", "cnimp", "ishymol", "nxpt", "isnonog", "plate_kfeix_W")))
+        for nm_, d_ in m.get("engbal_boundary_outflux_W", {}).items():
+            L.append("engbal boundary outflux, %s: %s" % (nm_, ", ".join("%s %s" % (k, _f(v)) for k, v in d_.items())))
+        L.append("")
+        lk = dict(b["engbal"])["= engerr_like"]
+        regs = [r for r in ("whole", "core", "sol", "whole_noplate", "sol_noplate")
+                + tuple(sorted(r for r in lk if r.startswith(("pfr", "leg")))) if r in lk]
+        L += ["| term | " + " | ".join("%s W | %% P_core" % r for r in regs) + " |",
+              "|---|" + "---|---|" * len(regs)]
+        for sec in ("engbal", "kinetic", "delta"):
+            for n, d_ in b[sec]:
+                L.append("| %s | %s |" % (n.replace("|", "\\|"), " | ".join("%s | %s" % (
+                    _f(d_.get(r)), "" if d_.get(r) is None or not pc else "%.2f" % (100 * d_[r] / pc))
+                    for r in regs)))
+        L.append("")
+    s = "\n".join(L)
+    with open(os.path.join(out, "engbal.md"), "w") as f:
+        f.write(s)
+    return s
 
 
 # ==============================================================================================================
@@ -856,24 +1245,24 @@ def _spawn(python, rundir, spec):
                                 stdout=lf, stderr=subprocess.STDOUT)
 
 
-def run_case(python, case, state, out, label):
+def run_case(python, case, state, out, label, task="kinetic"):
     import reconverge
     rundir = os.path.join(out, case["name"])
     if os.path.exists(rundir):
         shutil.rmtree(rundir)
     reconverge._link_case(case, rundir)
     spec = dict(rundir=rundir, deck=os.path.join(rundir, case["deck"]), state=os.path.abspath(state),
-                case=case["name"], label=label, ftol=FTOL)
+                case=case["name"], label=label, ftol=FTOL, task=task)
     return _spawn(python, rundir, spec), rundir
 
 
-def run_uetools(python, out, name, src, state, boot, yaml, label):
+def run_uetools(python, out, name, src, state, boot, yaml, label, task="kinetic"):
     rundir = os.path.join(out, name)
     if os.path.exists(rundir):
         shutil.rmtree(rundir)
     shutil.copytree(src, rundir, symlinks=True)
     spec = dict(rundir=rundir, mode="uetools", boot=os.path.abspath(boot), yaml=yaml, state=os.path.abspath(state),
-                case=name, label=label, ftol=FTOL)
+                case=name, label=label, ftol=FTOL, task=task)
     return _spawn(python, rundir, spec), rundir
 
 
@@ -1098,6 +1487,40 @@ def build_md(out):
     return s
 
 
+def engbal_main(a, out):
+    if a.md_only:
+        print(engbal_md(out))
+        return 0
+    if not a.python:
+        print("engbal: --python is required")
+        return 2
+    py = os.path.abspath(a.python)
+    if a.src:
+        if not (a.name and a.state and a.boot):
+            print("engbal: --src needs --name, --state and --boot")
+            return 2
+        pr, rd = run_uetools(py, out, a.name, a.src, a.state, a.boot, a.yaml, a.label, task="engbal")
+        pr.wait()
+        print("done", a.name, "exit", pr.returncode)
+        engbal_md(out)
+        return 0
+    import cases as reg
+    names = a.cases.split(",") if a.cases else reg.BASELINE_CASES
+    todo = [(n, os.path.join(a.states, n, "prepare", "start_state.h5")) for n in names]
+    running = []
+    while todo or running:
+        while todo and len(running) < a.jobs:
+            n, st = todo.pop(0)
+            running.append((n,) + run_case(py, reg.get(n), st, out, a.label, task="engbal"))
+        time.sleep(1)
+        for r in list(running):
+            if r[1].poll() is not None:
+                running.remove(r)
+                print("done", r[0], "exit", r[1].returncode, flush=True)
+    engbal_md(out)
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1127,6 +1550,19 @@ def main():
     p.add_argument("--label", default="")
     p = sub.add_parser("md")
     p.add_argument("--out", required=True)
+    p = sub.add_parser("engbal")
+    p.add_argument("--python", default=None, help="venv python (not needed with --md-only)")
+    p.add_argument("--out", required=True)
+    p.add_argument("--cases", default=None, help="registry cases (default: the baseline cases)")
+    p.add_argument("--states", default=STATES_V20, help="<states>/<case>/prepare/start_state.h5")
+    p.add_argument("--jobs", type=int, default=2)
+    p.add_argument("--label", default="v2.0")
+    p.add_argument("--name", default=None, help="UETOOLS deck mode (with --src, --state, --boot): run only it")
+    p.add_argument("--src", default=None)
+    p.add_argument("--state", default=None)
+    p.add_argument("--boot", default=None)
+    p.add_argument("--yaml", default="input.yaml")
+    p.add_argument("--md-only", action="store_true", help="rebuild engbal.md from the JSON files")
     a = ap.parse_args()
     if a.cmd == "child":
         _child(a.spec)
@@ -1136,6 +1572,8 @@ def main():
         print(build_md(out))
         return 0
     os.makedirs(out, exist_ok=True)
+    if a.cmd == "engbal":
+        return engbal_main(a, out)
     if a.cmd == "uetools":
         pr, rd = run_uetools(os.path.abspath(a.python), out, a.name, a.src, a.state, a.boot, a.yaml, a.label)
         pr.wait()
