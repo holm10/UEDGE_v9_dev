@@ -1300,23 +1300,22 @@ c ...       No flxlimf for 1st option; it only enhances (1/taudeff)
 c****** end of subroutine mombalni ************
 
       SUBROUTINE calc_plasma_diffusivities
+c     Stage 5: the anomalous diffusivities (co_diff, T482 M1). fcdifu as
+c     pandf uses it, then per species the Bohm coefficients (isbohmcalc
+c     > 0 with a facb* on; isbohmcalc = 2 averages them with the
+c     constant ones), the (B0/B) profiles of isbohmcalc = 3, and the
+c     betap-dependent diffusion of isdifbetap = 1, in today's order
       IMPLICIT NONE
       Use(Dim)
       Use(Comtra)
       Use(Selec)
       Use(Conduc)
       Use(Compla)
-      Use(Phyvar)
-      Use(Bfield)
       Use(Coefeq)
-      Use(Aux)
       Use(Xpoint_indices)
       Use(RZ_grid_info)
-      Use(Share)
-      integer ifld, iy, iyp1, ix, ix1
-      real bpfac, bpolmin, bscalf, t0, t1
-      real ave
-      ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
+      integer ifld
+      real bpolmin
 c ... fcdif as pandf uses it (T481, I1): with isbohmcalc = 2 the reciprocal
 c ... average below already holds the constant diffusivities, so their
 c ... separate fcdif part is off. The input fcdif itself is never written
@@ -1327,9 +1326,75 @@ c ... here (it was set to 0 and stayed 0, also for later isbohmcalc /= 2).
 c ... Calculate the Bohm diffusion rates (units are m**2/s)
       do ifld = 1, nisp
        if (facbni+facbup+facbee+facbei>0 .and. isbohmcalc>0) then
-         do iy = j1omp1, j6omp
+         call co_diff_bohm(i1omp, i6omp, j1omp1, j6omp, ifld, te,
+     .        kybohm, kxbohm, dif_use, dif2_use, tray_use, kye_use,
+     .        kyi_use, dutm_use)
+c ...    isbohmcalc = 2: calc. recip. average with const D
+         if (isbohmcalc.eq.2)
+     .      call co_diff_bohmave(i1omp, i6omp, j1omp1, j6omp, ifld,
+     .           dif_use, dif2_use, tray_use, kye_use, kyi_use,
+     .           dutm_use)
+       endif
+c ... If isbohmcalc=3, then give (B0/B)**inbdif profile to diff
+       if (isbohmcalc==3) then  # use inbtdif, inbpdif for btot, bpol scaling
+         bpolmin = bpol(ixpt2(1)-ixbpmin,iysptrx,0)
+         call co_diff_bscal(i1omp, i6omp, j1omp1, j6omp, ifld, bpolmin,
+     .        dif_use, difp_use, dif2_use, tray_use, kye_use, kyi_use,
+     .        dutm_use, vy_use)
+       endif
+      enddo  # loop over species lfld
+
+c ,,, Add diffusion propto betap**iexpbp and (B0/B)**inbdif (as for isbohmcalc=3)
+      if (isdifbetap == 1) then
+       do ifld = 1, nisp
+         if(zi(ifld) > 0.) then
+           bpolmin = bpol(ixpt2(1)-ixbpmin,iysptrx,0)
+           call co_diff_betap(i1omp, i6omp, j1omp1, j6omp, ifld,
+     .          bpolmin, pr, betap, dif_use, difp_use, dif2_use,
+     .          tray_use, trax_use, kye_use, kyi_use, kxe_use, kxi_use,
+     .          dutm_use, vy_use)
+         endif
+       enddo
+      endif   # test on isdifbetap
+
+      END SUBROUTINE calc_plasma_diffusivities
+
+
+      SUBROUTINE co_diff_bohm(ixs, ixe, iys, iye, ifld, te, kybohm,
+     .     kxbohm, dif_use, dif2_use, tray_use, kye_use, kyi_use,
+     .     dutm_use)
+c     The Bohm diffusivities on the y-faces (kybohm) and x-faces (kxbohm)
+c     and the diffusivities of species ifld that the facb* factors give
+c     from them (isbohmcalc > 0). kye_use and kyi_use carry no species
+c     index: every species call writes the same values
+c REACH kybohm <- te x 0:0 y 0:+1
+c REACH kxbohm <- te x 0:+1 y 0:0
+c REACH dif_use <- te x 0:0 y 0:+1
+c REACH dif2_use <- te x 0:+1 y 0:0
+c REACH tray_use <- te x 0:0 y 0:+1
+c REACH kye_use <- te x 0:0 y 0:+1
+c REACH kyi_use <- te x 0:0 y 0:+1
+c REACH dutm_use <- te x 0:0 y 0:+1
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Bfield, only: btot
+      use Comtra, only: facbni, facbni2, facbup, facbee, facbei
+      use Phyvar, only: ev
+      use Selec, only: ixp1
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: te(0:nx+1,0:ny+1)
+      real, intent(inout) :: kybohm(0:nx+1,0:ny+1)
+      real, intent(inout) :: kxbohm(0:nx+1,0:ny+1)
+      real, intent(inout) :: dif_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: dif2_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: tray_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: kye_use(0:nx+1,0:ny+1)
+      real, intent(inout) :: kyi_use(0:nx+1,0:ny+1)
+      real, intent(inout) :: dutm_use(0:nx+1,0:ny+1,1:nisp)
+      integer iy, iyp1, ix, ix1
+         do iy = iys, iye
             iyp1 = min(ny+1, iy+1)
-            do ix = i1omp, i6omp
+            do ix = ixs, ixe
                ix1 = ixp1(ix,iy)
                kybohm(ix,iy) = (te(ix,iy)+te(ix,iyp1)) /
      .                        (16*ev*(btot(ix,iy)+btot(ix,iyp1)))
@@ -1343,9 +1408,31 @@ c ... Calculate the Bohm diffusion rates (units are m**2/s)
 	       dutm_use(ix,iy,ifld) = kybohm(ix,iy)
             enddo
          enddo
-         if (isbohmcalc.eq.2) then  # calc. recip. average with const D
-           do iy = j1omp1, j6omp
-             do ix = i1omp, i6omp
+      return
+      END SUBROUTINE co_diff_bohm
+
+
+      SUBROUTINE co_diff_bohmave(ixs, ixe, iys, iye, ifld, dif_use,
+     .     dif2_use, tray_use, kye_use, kyi_use, dutm_use)
+c     isbohmcalc = 2: the reciprocal average of the Bohm diffusivities
+c     (in place, cell-local) with the constant ones
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Comtra, only: difni, difni2, travis, kye, kyi, difutm
+      use Share, only: cutlo
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(inout) :: dif_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: dif2_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: tray_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: kye_use(0:nx+1,0:ny+1)
+      real, intent(inout) :: kyi_use(0:nx+1,0:ny+1)
+      real, intent(inout) :: dutm_use(0:nx+1,0:ny+1,1:nisp)
+      integer iy, ix
+      real t0, t1
+      real ave
+      ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
+           do iy = iys, iye
+             do ix = ixs, ixe
                dif_use(ix,iy,ifld)  = 0.5*ave(difni(ifld),  dif_use(ix,iy,ifld))
                dif2_use(ix,iy,ifld) = 0.5*ave(difni2(ifld), dif2_use(ix,iy,ifld))
                tray_use(ix,iy,ifld)  = 0.5*ave(travis(ifld), tray_use(ix,iy,ifld))
@@ -1354,21 +1441,46 @@ c ... Calculate the Bohm diffusion rates (units are m**2/s)
                dutm_use(ix,iy,ifld)  = 0.5*ave(difutm(1), dutm_use(ix,iy,ifld))
              enddo
            enddo
-         endif
-       endif
+      return
+      END SUBROUTINE co_diff_bohmave
 
-c ... If isbohmcalc=3, then give (B0/B)**inbdif profile to diff
-       if (isbohmcalc==3) then  # use inbtdif, inbpdif for btot, bpol scaling
-         bpolmin = bpol(ixpt2(1)-ixbpmin,iysptrx,0)
-         do iy = j1omp1, j6omp
-            do ix = i1omp, i6omp
+
+      SUBROUTINE co_diff_bscal(ixs, ixe, iys, iye, ifld, bpolmin,
+     .     dif_use, difp_use, dif2_use, tray_use, kye_use, kyi_use,
+     .     dutm_use, vy_use)
+c     isbohmcalc = 3: the radial profiles difniv, ... scaled by
+c     (B0/B)**inbtdif (Bp0/Bp)**inbpdif. Reads only static inputs (the
+c     field and the profiles), so it has no REACH line
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Aux, only: ixmp
+      use Bfield, only: btot
+      use Comtra, only: difniv, difprv, difniv2, travisv, kyev, kyiv
+      use Comtra, only: difutmv, vconyv, inbtdif, inbpdif
+      use RZ_grid_info, only: bpol
+      use Selec, only: ixp1
+      use Xpoint_indices, only: iysptrx
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: bpolmin
+      real, intent(inout) :: dif_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: difp_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: dif2_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: tray_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: kye_use(0:nx+1,0:ny+1)
+      real, intent(inout) :: kyi_use(0:nx+1,0:ny+1)
+      real, intent(inout) :: dutm_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: vy_use(0:nx+1,0:ny+1,1:nisp)
+      integer iy, ix, ix1
+      real bscalf
+         do iy = iys, iye
+            do ix = ixs, ixe
               ix1 = ixp1(ix,iy)
 	      bscalf=((.5*(btot(ixmp,iysptrx)/btot(ix,iy)) +
      .               .5*(btot(ixmp,iysptrx)/btot(ix1,iy)))**inbtdif)
      .       * ((bpol(ixmp,iysptrx,3)+bpol(ixmp,iysptrx,4))/
      .          (bpol(ix,iy,3)+bpol(ix,iy,4)+bpolmin))**inbpdif
 	      dif_use(ix,iy,ifld)  = difniv(iy,ifld)*bscalf
-	      difp_use(ix,iy,ifld) = difprv(iy,ifld)*bscalf          
+	      difp_use(ix,iy,ifld) = difprv(iy,ifld)*bscalf
               dif2_use(ix,iy,ifld) = difniv2(iy,ifld)*bscalf
               tray_use(ix,iy,ifld)  = travisv(iy,ifld)*bscalf
               kye_use(ix,iy)  = kyev(iy)*bscalf
@@ -1377,16 +1489,55 @@ c ... If isbohmcalc=3, then give (B0/B)**inbdif profile to diff
 	      vy_use(ix,iy,ifld) = vconyv(iy,ifld)*bscalf
             enddo
          enddo
-       endif
-      enddo  # loop over species lfld
+      return
+      END SUBROUTINE co_diff_bscal
 
-c ,,, Add diffusion propto betap**iexpbp and (B0/B)**inbdif (as for isbohmcalc=3)
-      if (isdifbetap == 1) then
-       do ifld = 1, nisp
-         if(zi(ifld) > 0.) then
-           bpolmin = bpol(ixpt2(1)-ixbpmin,iysptrx,0)
-           do iy = j1omp1, j6omp
-             do ix = i1omp, i6omp
+
+      SUBROUTINE co_diff_betap(ixs, ixe, iys, iye, ifld, bpolmin, pr,
+     .     betap, dif_use, difp_use, dif2_use, tray_use, trax_use,
+     .     kye_use, kyi_use, kxe_use, kxi_use, dutm_use, vy_use)
+c     isdifbetap = 1: the poloidal beta from the cell pressure, and the
+c     diffusivities of isbohmcalc = 3 plus the *facbp*betap**iexpbp
+c     parts
+c REACH betap <- pr x 0:0 y 0:0
+c REACH dif_use <- pr x 0:0 y 0:0
+c REACH dif2_use <- pr x 0:0 y 0:0
+c REACH tray_use <- pr x 0:0 y 0:0
+c REACH trax_use <- pr x 0:0 y 0:0
+c REACH kye_use <- pr x 0:0 y 0:0
+c REACH kyi_use <- pr x 0:0 y 0:0
+c REACH kxe_use <- pr x 0:0 y 0:0
+c REACH kxi_use <- pr x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Aux, only: ixmp
+      use Bfield, only: btot
+      use Comtra, only: difniv, difprv, difniv2, travisv, kyev, kyiv
+      use Comtra, only: difutmv, vconyv, inbtdif, inbpdif, iexpbp
+      use Comtra, only: dfacbp, trfacbp, kefacbp, kifacbp
+      use Phyvar, only: pi
+      use RZ_grid_info, only: bpol
+      use Selec, only: ixp1
+      use Xpoint_indices, only: iysptrx
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: bpolmin
+      real, intent(in) :: pr(0:nx+1,0:ny+1)
+      real, intent(inout) :: betap(0:nx+1,0:ny+1)
+      real, intent(inout) :: dif_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: difp_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: dif2_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: tray_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: trax_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: kye_use(0:nx+1,0:ny+1)
+      real, intent(inout) :: kyi_use(0:nx+1,0:ny+1)
+      real, intent(inout) :: kxe_use(0:nx+1,0:ny+1)
+      real, intent(inout) :: kxi_use(0:nx+1,0:ny+1)
+      real, intent(inout) :: dutm_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: vy_use(0:nx+1,0:ny+1,1:nisp)
+      integer iy, ix, ix1
+      real bpfac, bscalf
+           do iy = iys, iye
+             do ix = ixs, ixe
                ix1 = ixp1(ix,iy)
                betap(ix,iy) = 8.*pi*1.e-7*pr(ix,iy)/bpol(ix,iy,0)**2
                bpfac = betap(ix,iy)**iexpbp
@@ -1396,10 +1547,10 @@ c ,,, Add diffusion propto betap**iexpbp and (B0/B)**inbdif (as for isbohmcalc=3
      .                   (bpol(ix,iy,3)+bpol(ix,iy,4)+bpolmin))**inbpdif
 	       dif_use(ix,iy,ifld)  = difniv(iy,ifld)*bscalf +
      .                                                    dfacbp*bpfac
-	       difp_use(ix,iy,ifld) = difprv(iy,ifld)*bscalf          
-               dif2_use(ix,iy,ifld) = difniv2(iy,ifld)*bscalf + 
+	       difp_use(ix,iy,ifld) = difprv(iy,ifld)*bscalf
+               dif2_use(ix,iy,ifld) = difniv2(iy,ifld)*bscalf +
      .                                                    dfacbp*bpfac
-               tray_use(ix,iy,ifld)  = travisv(iy,ifld)*bscalf + 
+               tray_use(ix,iy,ifld)  = travisv(iy,ifld)*bscalf +
      .                                                   trfacbp*bpfac
                trax_use(ix,iy,ifld) = trfacbp*bpfac
                kye_use(ix,iy)  = kyev(iy)*bscalf +  kefacbp*bpfac
@@ -1410,12 +1561,8 @@ c ,,, Add diffusion propto betap**iexpbp and (B0/B)**inbdif (as for isbohmcalc=3
 	       vy_use(ix,iy,ifld) = vconyv(iy,ifld)*bscalf
              enddo
            enddo
-         endif
-       enddo
-      endif   # test on isdifbetap
-
-
-      END SUBROUTINE calc_plasma_diffusivities
+      return
+      END SUBROUTINE co_diff_betap
 
 
       SUBROUTINE calc_elec_velocities
@@ -1525,25 +1672,18 @@ c ... If isybdrywd = 1, make vey diffusive, just like vy
 
 
       SUBROUTINE calc_plasma_viscosities
+c     Stage 17: the viscosities (T482 M1), per species in today's order:
+c     the inertial atoms (co_vis_atom), then the charged species
+c     (co_vis_ion), on the non-OpenMP range i1..i6, j1..j6 as before
       IMPLICIT NONE
-      real flxlimplv   # T439
-      Use(Noggeo)      # fxm, fx0, fxp, fxmy, fxpy (isqshcons, T478)
       Use(Dim)
       Use(UEpar)
       Use(Compla)
       Use(Selec)
-      Use(Phyvar)
-      Use(Comtra)
       Use(Coefeq)
-      Use(Comgeo)
       Use(Conduc)
-      Use(Share)
       Use(Wkspace)
-      integer ifld, iy, iyp1, ix, ix1, ix2, ix3, jfld
-      real vtn, lmfpn, lmfppar, lmfpperp, rrfac, tgupyface, nmxface, 
-     .  ngupyface, n1upyface, ng2upyface, tv, lambda, tv2, 
-     .  epstmp, visxtmp, rt2nus, t0, a, gmean, py0, py1, ave
-      ave(t0,a) = 2*t0*a / (cutlo+t0+a)
+      integer ifld
 *****************************************************************
 *  Other physics coefficients. (old PHYVIS)
 *****************************************************************
@@ -1558,9 +1698,64 @@ c
 c  Logic here is specialized; only ifld=2 (igsp=1) has viscosity calc.
 c  If more neutral species have full parallel mom eqn, need to redo loops
          if(isupgon(1) .eq. 1 .and. zi(ifld) .eq. 0)then
-            do iy = j1,j6
+            call co_vis_atom(i1, i6, j1, j6, ifld, ni, nm, up, tg, ng,
+     .                       visx, visy)
+         endif
+c
+c
+       if(zi(ifld) > 1.e-20) then
+          call co_vis_ion(i1, i6, j1, j6, ifld, fcdifu, ni, nm, ti, upi,
+     .         loglambda, eta1, tray_use, trax_use, w, ctaui, visx,
+     .         visy, nuii, nuiistar, visxneo, ktneo, alfneo, k2neo)
+       endif      # test if zi(ifld) > 1.e-20
+        end do    # large loop for ifld = 1, nfsp
+
+
+      END SUBROUTINE calc_plasma_viscosities
+
+
+      SUBROUTINE co_vis_atom(ixs, ixe, iys, iye, ifld, ni, nm, up, tg,
+     .     ng, visx, visy)
+c     The inertial atoms' viscosities (isupgon(1) = 1, the zi = 0 slot
+c     ifld): visx flux-limited on the up difference to the left, visy at
+c     the corner (ix+1/2, iy+1/2) of the y-face from the four cells'
+c     tg, nm and densities; isqshcons = 1 limits the flux cony carries.
+c     qfl, csh, qsh are locals (were UEpar threadprivate scratch, T482
+c     M1); ueinit refuses isgxvon outside 0, 1, where qsh was unset
+c REACH visx <- tg x 0:0 y 0:0 ; nm x 0:0 y 0:0 ; ni x 0:0 y 0:0 ; ng x 0:0 y 0:0 ; up x -1:0 y 0:0
+c REACH visy <- tg x 0:+1 y 0:+1 ; nm x 0:+1 y 0:+1 ; ni x 0:+1 y 0:+1 ; ng x 0:+1 y 0:+1 ; up x 0:0 y 0:+1
+c REACH visy <- up x -1:+1 y 0:+1 if isqshcons == 1 and isnonog == 1
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp
+      use Coefeq, only: isvisxn_old, lgvmax, cfvisxn, cfvisyn
+      use Coefeq, only: cfanomvisxg, cfanomvisyg
+      use Comgeo, only: rr, gx, gxf, gy, gyf
+      use Compla, only: mi
+      use Comtra, only: sigcx, rnn2cx, kelhihg, kelhghg, kelhmhg
+      use Comtra, only: flgamvg, flalfvgxa, flalfvgx, flalfvgya, travis
+      use Noggeo, only: fxm, fx0, fxp, fxmy, fxpy
+      use Phyvar, only: ev
+      use Selec, only: ixm1, ixp1
+      use Share, only: cutlo, isnonog
+      use UEpar, only: tgmin, ishymol, isgxvon, isqshcons, ishavisy
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: nm(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: tg(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(inout) :: visx(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: visy(0:nx+1,0:ny+1,1:nisp)
+      real flxlimplv   # T439
+      integer iy, iyp1, ix, ix1, ix2, ix3
+      real vtn, lmfpn, lmfppar, lmfpperp, rrfac, tgupyface, nmxface,
+     .  ngupyface, n1upyface, ng2upyface, t0, a, gmean, py0, py1
+      real qfl, csh, qsh   # scratch (were UEpar threadprivate, T482 M1)
+      real ave
+      ave(t0,a) = 2*t0*a / (cutlo+t0+a)
+            do iy = iys, iye
                iyp1 = min(iy+1,ny+1)
-               do ix = i1,i6
+               do ix = ixs, ixe
 c
                   ix1 = ixm1(ix,iy)
                   vtn = sqrt(max(tg(ix,iy,1),tgmin*ev)/mi(ifld))
@@ -1685,27 +1880,76 @@ c     and without cfaccony (ishavisy = 0)
 c
             end do
         end do
-         endif
-c
-c
-       if(zi(ifld) > 1.e-20) then
-         do iy = j1, j6
-            do ix = i1, i6
+      return
+      END SUBROUTINE co_vis_atom
+
+
+      SUBROUTINE co_vis_ion(ixs, ixe, iys, iye, ifld, fcdifu, ni, nm,
+     .     ti, upi, loglambda, eta1, tray_use, trax_use, w, ctaui, visx,
+     .     visy, nuii, nuiistar, visxneo, ktneo, alfneo, k2neo)
+c     The viscosities of charged species ifld: Braginskii's parallel
+c     viscosity (with the trax_use part), flux-limited on the upi
+c     difference to the left, its neoclassical factors, and the
+c     radial viscosity. w is work: the charge-weighted density sum.
+c     csh, msh, mfl are locals (were UEpar threadprivate, T482 M1)
+c REACH w <- ni x 0:0 y 0:0
+c REACH ctaui <- loglambda x -1:0 y 0:0
+c REACH visx <- ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; nm x 0:0 y 0:0 ; loglambda x -1:0 y 0:0 ; upi x -1:0 y 0:0 ; trax_use x 0:0 y 0:0
+c REACH nuii <- ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; loglambda x -1:0 y 0:0
+c REACH nuiistar <- ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; loglambda x -1:0 y 0:0
+c REACH visxneo <- ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; loglambda x -1:0 y 0:0
+c REACH ktneo <- ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; loglambda x -1:0 y 0:0
+c REACH alfneo <- ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; loglambda x -1:0 y 0:0
+c REACH k2neo <- ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; loglambda x -1:0 y 0:0
+c REACH visy <- tray_use x 0:0 y 0:0 ; nm x 0:0 y 0:0 ; eta1 x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Comgeo, only: rr, vol, gx, gxf, epsneo, lconneo
+      use Compla, only: mi, zi
+      use Comtra, only: parvis, travis, flalfv, flgamv
+      use Phyvar, only: ev, mp
+      use Selec, only: ixm1
+      use UEpar, only: coef, convis, afix, temin, isgxvon
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: fcdifu
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: nm(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(in) :: upi(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: loglambda(0:nx+1,0:ny+1)
+      real, intent(in) :: eta1(0:nx+1,0:ny+1)
+      real, intent(in) :: tray_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: trax_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: w(0:nx+1,0:ny+1)
+      real, intent(inout) :: ctaui(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: visx(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: visy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: nuii(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: nuiistar(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: visxneo(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: ktneo(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: alfneo(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: k2neo(0:nx+1,0:ny+1,1:nisp)
+      integer iy, ix, ix1, jfld
+      real tv, tv2, a, epstmp, visxtmp, rt2nus, t0, vtn
+      real csh, msh, mfl   # scratch (were UEpar threadprivate, T482 M1)
+         do iy = iys, iye
+            do ix = ixs, ixe
                w(ix,iy) = 0.0e0
             end do
         end do
 
          do jfld = 1, nisp
             tv = zi(jfld)**2 / sqrt((mi(ifld)+mi(jfld))/(2*mp))
-            do iy = j1, j6
-               do ix = i1, i6
+            do iy = iys, iye
+               do ix = ixs, ixe
                   w(ix,iy) = w(ix,iy) + tv*ni(ix,iy,jfld)
             end do
           end do
         end do
 
-         do iy = j1, j6
-            do ix = i1, i6
+         do iy = iys, iye
+            do ix = ixs, ixe
 c ... ctaui is a cell value: loglambda (an x-face value) averaged over the
 c     cell's two x-faces, as eqp does (T302)
                ctaui(ix,iy,ifld) = 2.1e13/(0.5*(loglambda(ix,iy)
@@ -1761,10 +2005,7 @@ ccc
      .                              nm(ix,iy,ifld) +  4*eta1(ix,iy)
             end do
         end do
-       endif      # test if zi(ifld) > 1.e-20
-        end do    # large loop for ifld = 1, nfsp
-
-
-      END SUBROUTINE calc_plasma_viscosities
+      return
+      END SUBROUTINE co_vis_ion
 
 

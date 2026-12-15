@@ -28,7 +28,10 @@ What it does:
         the output array element it writes, and on to an output that reads an output written above it (fngx
         += fngx4ord); a read of an input that has no `REACH <that output> <- <input>`, or lies outside that
         pair's box (relative to the written element), is reported. Reported, not proven: a scalar keeps the reads
-        of its last assignment, or of all its assignments inside an if block;
+        of its last assignment, or of all its assignments inside an if block. The outputs are the REACH outputs
+        and every intent(inout)/out array dummy (T482 M1). A pair's boxes are merged whatever their `if`
+        conditions, so a narrowed unconditional line hidden by a wider conditional one is not found; a routine
+        with no REACH line is not linted;
      S  the STAGE lines (T481 C8): a STAGE line belongs to the routine that follows it; the stage's terms are the
         REACH routines that routine calls (transitively). S1 a term's output (its actual argument) missing from
         the stage's OUT; S2 a term's input that the stage does not produce missing from its IN; S3 an IN name no
@@ -416,7 +419,10 @@ def _split_if(t):
 
 def flow_body(r, decl_in, decl_pair, outs, unresolved=None):
     """L5: per-output reads. decl_in: the inputs with a REACH line; decl_pair: {(out, inp): [boxes]};
-    outs: the REACH outputs of the routine. Returns findings."""
+    outs: the REACH outputs of the routine and its intent(inout)/out array dummies. Returns findings.
+    Limitation: the boxes of one (out, inp) pair are merged whatever their `if` conditions, so a read is
+    accepted inside a conditional box even where it is unconditional (a narrowed unconditional line hidden by
+    a wider conditional one is not found; T482 M1 review I1-m3). A routine with no REACH line is not linted."""
     locals_x, locals_y = {}, {}
     deps = {}          # scalar or local array -> set of (inp, dx, dy) or (inp, None, None)
     out_deps = {}      # an output written above -> set of (inp, dx, dy) relative to its written element
@@ -712,7 +718,11 @@ def main():
         pairs = {}
         for e in es:
             pairs.setdefault((e["out"], e["inp"]), []).append((e["x"], e["y"]))
-        findings += flow_body(r, set(declared), pairs, set(e["out"] for e in es), l2u)
+        # outputs: the REACH outputs and every array dummy the routine may write (intent inout/out), so that an
+        # array written with no REACH line at all is checked too (T482 M1 negative control: a dropped
+        # `kxbohm <- te` line passed, kxbohm being no REACH output any more)
+        wr = set(d for d in r["args"] if r["intent"].get(d) in ("inout", "out") and d in r["arrays"])
+        findings += flow_body(r, set(declared), pairs, set(e["out"] for e in es) | wr, l2u)
     # L3, L4
     tp, allv = threadprivate(a.root)
     ncalls = 0

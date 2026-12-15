@@ -2573,6 +2573,13 @@ c ... plate faces and guard cells (T447)
      .         'is coded for one X-point (nxpt = 1); set it to 0 '//
      .         'with nxpt > 1')
       enddo
+
+c ... isgxvon (not a BC selector) picks the x-distance of the velocity
+c ... cells for conx, fmixy and the viscosity limits; any other value
+c ... sets none of them and left the momentum coefficients and the
+c ... viscosities' limiter scratch unset (T482; T481 C6-C8 review m1)
+      if (isgxvon .ne. 0 .and. isgxvon .ne. 1)
+     .   call bcselstop('isgxvon', isgxvon, '', 0, 0, 0, '0, 1')
       return
       end
 
