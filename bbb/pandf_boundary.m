@@ -1741,18 +1741,16 @@ c    if flux energy condition, precompute feeytotc & feiytotc for use
         feiytotc = 0.
         do ix = i4+1-ixmnbcl, i8-1+ixmxbcl
           if (iymnbcl==1 .and. isixcore(ix)==1) then  # domain part of core bdry
-            ii = ixc1
-            feeytotc = feey(ii,0)-feeycbo(ii)
-            feiytotc = feiy(ii,0)-feiycbo(ii)
-            do    # loop over ii as changed by ii=ixp1 statement
-              ii = ixp1(ii,0)
+            feeytotc = 0.
+            feiytotc = 0.
+            do ii = 0, nx+1    # the core cells (T409)
+              if (isixcore(ii) /= 1) cycle
               if (isudsym==1 .and.(ii==nxc .or. ii==nxc+iexclnxc1)) then
                  continue  # skip m.p. guard cells
               else
                  feeytotc = feeytotc+feey(ii,0)-feeycbo(ii)
                  feiytotc = feiytotc+feiy(ii,0)-feiycbo(ii)
               endif
-              if (ii==ix_fl_bc) break
             enddo
           endif
         enddo
@@ -1783,16 +1781,14 @@ c ... Set Te and Ti BCs
                  yldot(iv1) = -nurlxe*(te(ix,0)-te(ixp1(ix,0),0))*n0(1)/ennorm
                  if (ix.eq.ix_fl_bc) then # not all Jac elems included
                     # sum core power:
-                    ii = ixc1
-                    feeytotc = feey(ii,0)-feeycbo(ii)
-                    do    # loop over ii as changed by ii=ixp1 statement
-                       ii = ixp1(ii,0)
+                    feeytotc = 0.
+                    do ii = 0, nx+1    # the core cells (T409)
+                       if (isixcore(ii) /= 1) cycle
                        if (isudsym==1 .and. (ii==nxc .or. ii==nxc+iexclnxc1)) then
                           continue  # skip m.p. guard cells
                        else
                           feeytotc = feeytotc+feey(ii,0)-feeycbo(ii)
                        endif
-                       if (ii==ix_fl_bc) break
                     enddo
                     yldot(iv1)= -nurlxe*(feeytotc-pcoree)/(vpnorm*ennorm)
                  endif
@@ -1831,16 +1827,14 @@ c ... Set Te and Ti BCs
      .                                                     n0(1) /ennorm
                  if (ix.eq.ix_fl_bc) then # not all Jac elems included
                     # sum core power:
-                    ii = ixc1
-                    feiytotc = feiy(ii,0)-feiycbo(ii)
-                    do
-                       ii = ixp1(ii,0)
+                    feiytotc = 0.
+                    do ii = 0, nx+1    # the core cells (T409)
+                       if (isixcore(ii) /= 1) cycle
                        if (isudsym==1 .and. (ii==nxc .or. ii==nxc+iexclnxc1)) then
                           continue  # skip m.p. guard cells
                        else
                           feiytotc = feiytotc+feiy(ii,0)-feiycbo(ii)
                        endif
-                       if (ii==ix_fl_bc) break
                     enddo
                     yldot(iv2)= -nurlxi*(feiytotc-pcorei)/(vpnorm*ennorm)
                  endif
