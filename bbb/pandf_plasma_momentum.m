@@ -127,7 +127,18 @@ ccc Distance between veloc. cell centers:
      .                       ( vyup_use(ix,iy) + vyup_use(ix2,iy) )
                  endif
                endif
-	     if(ishavisy == 1) then
+c ...        the inertial atoms' visy is already the corner value of the
+c ...        face (calc_plasma_viscosity): cony reads it once (T303)
+	     if (isupgon(1).eq.1 .and. zi(ifld).eq.0. .and.
+     .                                        ishavisy == 1) then
+               cony(ix,iy,ifld) = .5 * syv(ix,iy) * visy(ix,iy,ifld) *
+     .                       (ave(gy(ix,iy),gy(ix,iy+1)) +
+     .                        ave(gy(ix2,iy),gy(ix4,iy+1)))
+             elseif (isupgon(1).eq.1 .and. zi(ifld).eq.0.) then
+               cony(ix,iy,ifld) = .25 * cfaccony*syv(ix,iy) *
+     .                       visy(ix,iy,ifld) * ( gy(ix,iy) +
+     .                       gy(ix,iy+1) + gy(ix2,iy) + gy(ix4,iy+1) )
+	     elseif(ishavisy == 1) then
                cony(ix,iy,ifld) = .5 * syv(ix,iy) *
      .                       (ave(visy(ix,iy,ifld)*gy(ix,iy),
      .                           visy(ix,iy+1,ifld)*gy(ix,iy+1)) +
@@ -1564,7 +1575,10 @@ c    Now do y-direction; use ni on up y-face
      .                         tg(ix,iyp1,1)+tg(ix2,iy,1)+
      .                         tg(ix3,iyp1,1) )
                   vtn = sqrt(max(tgupyface,tgmin*ev)/mi(ifld))
-                  nmxface = 0.5*(nm(ix,iy,ifld)+nm(ix2,iy,ifld))
+c ...             the anomalous term's density at the corner, as visy (T303)
+                  nmxface = 0.25*( nm(ix,iy,ifld)+
+     .                         nm(ix,iyp1,ifld)+nm(ix2,iy,ifld)+
+     .                         nm(ix3,iyp1,ifld) )
                   ngupyface = 0.25*( ni(ix,iy,ifld)+
      .                         ni(ix,iyp1,ifld)+ni(ix2,iy,ifld)+
      .                         ni(ix3,iyp1,ifld) )
