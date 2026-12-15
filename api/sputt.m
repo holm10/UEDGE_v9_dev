@@ -305,6 +305,7 @@ c      Change the flux from MKS to cgs units to use old cgs routines
 c      conversion done on 2/20/98
       FLUX_cgs  = 1e4*FLUX
  
+      if (ioptchem < 1 .or. ioptchem > 7) call xerrab('Error in subroutine sputchem: ioptchem (isch_sput) must be 1 to 7')
       IF      (IOPTCHEM.EQ.1) THEN
         YCHEM = YGARCIA(E0,TEMP,FLUX_cgs)
       ELSE IF (IOPTCHEM.EQ.2) THEN

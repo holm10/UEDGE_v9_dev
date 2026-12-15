@@ -2162,7 +2162,8 @@ c ... istgwcix is accepted: T118 (T107 batch B2) reads it per cell.
       Use(Comgeo)   # isixcore
       Use(UEpar)    # isnion,isupon,isteon,istion,isngon,istgon,isphion,
                     # isupgon,isteonxy,istionxy,istgonxy,isphionxy
-      Use(Bcond)    # the selectors
+      Use(Bcond)    # the selectors, isch_sput
+      Use(Rccoef)   # ipsputt_s, ipsputt_e
       integer ix, igsp, jx
 
 c ... PF (iy = 0, not core) and outer (iy = ny+1) wall, per cell
@@ -2223,7 +2224,17 @@ c ... core (diffusive gas), plates, plate gas temperature
      .      call bcselstop('istgrb(igsp)', istgrb(igsp),
      .                     ' at igsp = ', igsp, 0, 1,
      .           '0, 1, 3, 5, and 4 with isupgon(igsp) = 1')
+         if (isch_sput(igsp) < 0 .or. isch_sput(igsp) > 7)
+     .      call bcselstop('isch_sput(igsp)', isch_sput(igsp),
+     .                     ' at igsp = ', igsp, 0, 1, '0 to 7')
       enddo
+c ... ion range of physical sputtering (T108); ipsputt_e < ipsputt_s is
+c ... allowed (no ion sputtering)
+      if (ipsputt_s < 1)
+     .   call bcselstop('ipsputt_s', ipsputt_s, '', 0, 0, 0, '1 or more')
+      if (ipsputt_e > nisp)
+     .   call bcselstop('ipsputt_e', ipsputt_e, '', 0, 0, 0,
+     .                  'nisp or less')
       if (isteon==1 .and. (ibctepl < 0 .or. ibctepl > 2))
      .   call bcselstop('ibctepl', ibctepl, '', 0, 0, 0, '0, 1, 2')
       if (isteon==1 .and. (ibctepr < 0 .or. ibctepr > 2))

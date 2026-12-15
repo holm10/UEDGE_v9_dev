@@ -5,7 +5,8 @@ later with "Jacobian row = 0 for eqn iv = N", which names no input. Since T122, 
 refuses such a value with xerrab, naming the variable, the cell or species and the allowed values, wherever its
 equation is on; istglb/istgrb = 4 is refused for a gas without isupgon = 1 (no tg plate row then). One case per check,
 and one gated-off case per kind of gate (the equation off, an inertial gas, the limiter off, a core cell for a PF
-per-cell selector) that must run; and one sequence of three runs in a process (T400). A refusal's whole message is
+per-cell selector, ipsputt_e below ipsputt_s) that must run; and one sequence of three runs in a process (T400). T108
+adds the sputtering ranges (ipsputt_s, ipsputt_e, isch_sput). A refusal's whole message is
 compared, so a wrong variable, index, value or list of allowed values fails (T418). Each case runs in a fresh process
 under a hard timeout (a Fortran loop never returns to Python): the family's input.py, the case's PRE settings,
 allocate, its value (a per-cell *ix array set alone needs ispfbcvsix or iswobcvsix = 1, else exmain's allocate copies
@@ -71,6 +72,11 @@ CASES = [
     ("limiter_d", "islbci", None, -1, {"islbcn": 3}, "islbci = -1" + ENERGY),
     ("limiter_d", "islbcp", None, 3, {}, "islbcp = 3 is not a valid option; allowed: 0, 1, 2"),
     ("limiter_d", "islbcg", None, 3, {"isngon": 1}, "islbcg = 3 is not a valid option; allowed: 0, 1, 2"),
+    # T108: the sputtering ranges
+    ("d_only", "ipsputt_s", None, 0, {}, "ipsputt_s = 0 is not a valid option; allowed: 1 or more"),
+    ("d_only", "ipsputt_e", None, 3, {}, "ipsputt_e = 3 is not a valid option; allowed: nisp or less"),
+    ("d_only", "isch_sput", (0,), 8, {}, "isch_sput(igsp) = 8 at igsp = 1 is not a valid option; allowed: 0 to 7"),
+    ("d_only", "isch_sput", (0,), -1, {}, "isch_sput(igsp) = -1 at igsp = 1 is not a valid option; allowed: 0 to 7"),
     # gated off: the equation is off, the gas is inertial, no gas equation at the limiter, the limiter is off, a core
     # cell (d_only's isixcore = 1 at ix 3-6) for a PF per-cell selector (isnewpot = 0, so iphibcwiix too)
     ("d_only", "ibctepl", None, 3, {"isteon": 0}, None),
@@ -86,6 +92,8 @@ CASES = [
     ("limiter_d", "islbci", None, 3, {"islbcn": 3, "islbce": 3}, None),
     ("d_only", "istepfcix", (4,), 7, {}, None),
     ("d_only", "iphibcwiix", (4,), 2, {}, None),
+    # T108: ipsputt_e < ipsputt_s (no ion sputtering) is allowed
+    ("d_only", "ipsputt_e", None, 0, {}, None),
 ]
 
 SETUP = '''import json, os, sys
