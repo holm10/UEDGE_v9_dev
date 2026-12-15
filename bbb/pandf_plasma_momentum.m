@@ -1797,6 +1797,12 @@ c REACH kxi_use <- pr x 0:0 y 0:0
 
 
       SUBROUTINE calc_elec_velocities
+c     Stage 13 (T482 M3): the electron velocities (co_vel_e), in today's
+c     order: vex and vey zeroed, upe from the ion velocities and the
+c     current (not with isimpon = 5, where mombal gives upe), vex, vey
+c     from the ion radial velocities and the radial current, then vey at
+c     the walls (isnewpot = 1, isybdrywd = 1)
+c STAGE 13 OUT vex,vey,upe IN upe,ni,upi,ne,fqp,v2ce,ve2cb,ve2cd,vytan,vy,niy0,niy1,fqy,ney0,ney1,veycb,vydd,vyce
       IMPLICIT NONE
       Use(Selec)
       Use(Compla)
@@ -1804,85 +1810,193 @@ c REACH kxi_use <- pr x 0:0 y 0:0
       Use(Dim)
       Use(Comtra)
       Use(Comflo)
-      Use(Comgeo)
-      Use(Phyvar)
-      Use(Coefeq)
-      Use(Bfield)
       Use(UEpar)
-      Use(Bcond)
-      integer iy, ix, ifld, ix1
       real afqp
-************************************************************************
-*     Calculate the electron velocities, vex, upe, ve2, vey
-************************************************************************
-       do iy = j1omp1, j6omp
-         do ix = i1momp, i6omp
+
+      call co_vel_e_zero(i1momp, i6omp, j1omp1, j6omp, vex, vey)
+
+      if (isimpon.ne.5) then    # have upe from mombal
+         afqp = 1.
+         if (isimpon.eq.6 .or. isimpon.eq.7) afqp = fupe_cur  #allows gradual fix for old cases
+         call co_vel_e_upe(i1momp, i6omp, j1omp1, j6omp, afqp, ni, upi,
+     .        ne, fqp, upe)
+      end if
+
+      call co_vel_e_vex(i1momp, i6omp, j1omp1, j6omp, upe, v2ce, ve2cb,
+     .     ve2cd, vytan, vex)
+
+      call co_vel_e_vey(i1momp, i6omp, j1omp1, j5omp, vy, niy0, niy1,
+     .     fqy, ney0, ney1, vey)
+
+c ... if isnewpot=0, vey(,0) needs to be redone since fqy(,0)=0
+c ... If isybdrywd = 1, make vey diffusive, just like vy
+      if (isnewpot==1 .or. isybdrywd == 1)
+     .   call bc_vel_e_vey(i1momp, i6omp, veycb, vydd, vyce, vey)
+
+      END SUBROUTINE calc_elec_velocities
+
+
+      SUBROUTINE co_vel_e_zero(ixs, ixe, iys, iye, vex, vey)
+c     vex and vey zeroed on the range (the rows of vey above the y faces
+c     that co_vel_e_vey fills stay zero)
+      implicit none
+      use Dim, only: nx, ny
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(inout) :: vex(0:nx+1,0:ny+1)
+      real, intent(inout) :: vey(0:nx+1,0:ny+1)
+      integer iy, ix
+       do iy = iys, iye
+         do ix = ixs, ixe
             vex(ix,iy) = 0.
             vey(ix,iy) = 0.
           end do
         end do
+      return
+      END SUBROUTINE co_vel_e_zero
 
-      if (isimpon.ne.5) then    # have upe from mombal
 
-      do iy = j1omp1, j6omp    #iys1, iyf6
-         do ix = i1momp, i6omp
+      SUBROUTINE co_vel_e_upe(ixs, ixe, iys, iye, afqp, ni, upi, ne, fqp,
+     .     upe)
+c     The parallel electron velocity at the x faces from the ion
+c     velocities upi and the current fqp (scaled by afqp: fupe_cur with
+c     isimpon = 6, 7, else 1), the charge-weighted sum in species order
+c REACH upe <- ni x 0:+1 y 0:0 ; upi x 0:0 y 0:0 ; ne x 0:+1 y 0:0 ; fqp x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nfsp
+      use Selec, only: ixp1
+      use Compla, only: zi
+      use Comgeo, only: rrv, sx
+      use Phyvar, only: qe
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: afqp
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: upi(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ne(0:nx+1,0:ny+1)
+      real, intent(in) :: fqp(0:nx+1,0:ny+1)
+      real, intent(inout) :: upe(0:nx+1,0:ny+1)
+      integer iy, ix, ifld, ix1
+
+      do iy = iys, iye    #iys1, iyf6
+         do ix = ixs, ixe
             upe(ix,iy) = 0.
          enddo
       enddo
 
       do ifld = 1, nfsp
-         do iy = j1omp1, j6omp    #iys1, iyf6
-	    do ix = i1momp, i6omp
+         do iy = iys, iye    #iys1, iyf6
+	    do ix = ixs, ixe
                ix1 = ixp1(ix,iy)
 	       upe(ix,iy) = upe(ix,iy) + upi(ix,iy,ifld)*zi(ifld)*0.5*
      .                      ( ni(ix,iy,ifld)+ni(ix1,iy,ifld) )
             enddo
          enddo
         end do
-      afqp = 1.
-      if (isimpon.eq.6 .or. isimpon.eq.7) afqp = fupe_cur  #allows gradual fix for old cases
-      do iy = j1omp1, j6omp    #iys1, iyf6
-         do ix = i1momp, i6omp
+      do iy = iys, iye    #iys1, iyf6
+         do ix = ixs, ixe
             ix1 = ixp1(ix,iy)
 	    upe(ix,iy) = (upe(ix,iy) -afqp*fqp(ix,iy)/
      .                               (rrv(ix,iy)*sx(ix,iy)*qe))/
      .                             (0.5*( ne(ix,iy)+ne(ix1,iy) ))
          enddo
       enddo
+      return
+      END SUBROUTINE co_vel_e_upe
 
-      end if
 
-      do iy = j1omp1, j6omp   # ExB same all species;if cf2dd=1, no imp yet
-	    do ix = i1momp, i6omp
+      SUBROUTINE co_vel_e_vex(ixs, ixe, iys, iye, upe, v2ce, ve2cb,
+     .     ve2cd, vytan, vex)
+c     The poloidal electron velocity at the x faces: upe's projection plus
+c     the ExB, grad-B and diamagnetic drifts (cf2ef, cf2bf, cf2dd; ExB the
+c     same for all species, species 1's), minus vytan
+c REACH vex <- upe x 0:0 y 0:0 ; v2ce x 0:0 y 0:0 ; ve2cb x 0:0 y 0:0 ; ve2cd x 0:0 y 0:0 ; vytan x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Selec, only: ixp1
+      use Comgeo, only: rrv
+      use Coefeq, only: cf2ef, cf2bf, cf2dd
+      use Bfield, only: bfacxrozh, rbfbt
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: upe(0:nx+1,0:ny+1)
+      real, intent(in) :: v2ce(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ve2cb(0:nx+1,0:ny+1)
+      real, intent(in) :: ve2cd(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vytan(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: vex(0:nx+1,0:ny+1)
+      integer iy, ix, ix1
+      do iy = iys, iye   # ExB same all species;if cf2dd=1, no imp yet
+	    do ix = ixs, ixe
             ix1 = ixp1(ix,iy)
-            vex(ix,iy) = upe(ix,iy)*rrv(ix,iy) + 
-     .                   (cf2ef*v2ce(ix,iy,1) + cf2bf*ve2cb(ix,iy) + 
+            vex(ix,iy) = upe(ix,iy)*rrv(ix,iy) +
+     .                   (cf2ef*v2ce(ix,iy,1) + cf2bf*ve2cb(ix,iy) +
      .                         cf2dd*bfacxrozh(ix,iy)*ve2cd(ix,iy,1) ) *
      .                           0.5*(rbfbt(ix,iy) + rbfbt(ix1,iy)) -
-     .                                               vytan(ix,iy,1) 
-     
+     .                                               vytan(ix,iy,1)
+
         end do
        end do
+      return
+      END SUBROUTINE co_vel_e_vex
 
+
+      SUBROUTINE co_vel_e_vey(ixs, ixe, iys, iye, vy, niy0, niy1, fqy,
+     .     ney0, ney1, vey)
+c     The radial electron velocity at the y faces from the ions' radial
+c     velocities (charge-weighted, in species order) and the radial
+c     current fqy (cfjve); vey is zero on entry (co_vel_e_zero)
+c REACH vey <- vy x 0:0 y 0:0 ; niy0 x 0:0 y 0:0 ; niy1 x 0:0 y 0:0 ; fqy x 0:0 y 0:0 ; ney0 x 0:0 y 0:0 ; ney1 x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nfsp
+      use Compla, only: zi
+      use Comgeo, only: sy
+      use Phyvar, only: qe
+      use Coefeq, only: cfjve
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: niy0(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: niy1(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: fqy(0:nx+1,0:ny+1)
+      real, intent(in) :: ney0(0:nx+1,0:ny+1)
+      real, intent(in) :: ney1(0:nx+1,0:ny+1)
+      real, intent(inout) :: vey(0:nx+1,0:ny+1)
+      integer iy, ix, ifld
       do ifld = 1, nfsp
-	 do iy = j1omp1, j5omp
-	    do  ix = i1momp, i6omp   # grad_B will be ok as next fqy is subtr.
+	 do iy = iys, iye
+	    do  ix = ixs, ixe   # grad_B will be ok as next fqy is subtr.
 	       vey(ix,iy) = vey(ix,iy) + vy(ix,iy,ifld)*zi(ifld)*0.5*
      .                      ( niy0(ix,iy,ifld)+niy1(ix,iy,ifld) )
           end do
          end do
         end do
 
-        do iy = j1omp1, j5omp
-	     do ix = i1momp, i6omp
+        do iy = iys, iye
+	     do ix = ixs, ixe
 	      vey(ix,iy) = (vey(ix,iy)-cfjve*fqy(ix,iy)/(sy(ix,iy)*qe))/
      .                    (0.5*( ney0(ix,iy)+ney1(ix,iy) ))
          end do
         end do
-	 
+      return
+      END SUBROUTINE co_vel_e_vey
+
+
+      SUBROUTINE bc_vel_e_vey(ixs, ixe, veycb, vydd, vyce, vey)
+c     vey at the walls: with isnewpot = 1 the face iy = 0 from the drifts
+c     (fqy(,0) = 0 there); with isybdrywd = 1 the faces iy = 0 and ny of
+c     the material-wall columns (matwalli, matwallo) diffusive, like vy
+c REACH vey <- veycb x 0:0 y 0:0 ; vydd x 0:0 y 0:0 ; vyce x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use UEpar, only: isnewpot, isybdrywd
+      use Coefeq, only: cfybf, cfyef
+      use Bcond, only: matwalli, matwallo
+      integer, intent(in) :: ixs, ixe
+      real, intent(in) :: veycb(0:nx+1,0:ny+1)
+      real, intent(in) :: vydd(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vyce(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: vey(0:nx+1,0:ny+1)
+      integer ix
 c ... if isnewpot=0, vey(,0) needs to be redone since fqy(,0)=0
       if (isnewpot==1) then
-        do ix = i1momp, i6omp  # ExB vyce same all species
+        do ix = ixs, ixe  # ExB vyce same all species
           vey(ix,0) = cfybf*veycb(ix,0) + vydd(ix,0,1) +
      .                cfyef*vyce(ix,0,1)
         enddo
@@ -1890,15 +2004,13 @@ c ... if isnewpot=0, vey(,0) needs to be redone since fqy(,0)=0
 
 c ... If isybdrywd = 1, make vey diffusive, just like vy
       if (isybdrywd == 1) then  #make vy diffusive in wall cells
-        do ix = i1momp, i6omp
+        do ix = ixs, ixe
           if (matwalli(ix) > 0) vey(ix,0)  = vydd(ix,0,1)
           if (matwallo(ix) > 0) vey(ix,ny) = vydd(ix,ny,1)
         enddo
       endif
-      
-
-
-      END SUBROUTINE calc_elec_velocities
+      return
+      END SUBROUTINE bc_vel_e_vey
 
 
 

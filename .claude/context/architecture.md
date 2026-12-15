@@ -57,7 +57,8 @@ pg, log, old), `fd2tra` (`bbb/oderhs.m`), the non-orthogonal fluxes and limits, 
 velocities, and the gas residual of stage 32 (`ng_asm`, `ng_asm_mcflux`, `ng_src_gbox`); in
 `bbb/pandf_plasma_momentum.m` (T482): the diffusivities of stage 5 (`co_diff_bohm`, `co_diff_bohmave`, `co_diff_bscal`,
 `co_diff_betap`), the friction of stage 12 (`xp_fric_ei`, `co_ex`, `up_cf_mombal`/`up_cf_mombalni` and `up_cf_upi`
-on a face list, `bc_up_pl_fric`, `up_cf_uu`, `up_cf_impbohm`) and the viscosities of stage 17 (`co_vis_atom`,
+on a face list, `bc_up_pl_fric`, `up_cf_uu`, `up_cf_impbohm`), the electron velocities of stage 13 (`co_vel_e_*`,
+`bc_vel_e_vey`) and the viscosities of stage 17 (`co_vis_atom`,
 `co_vis_ion`). Shared helpers (`div_cell`,
 `div_ucell`, `yint_lin`/`yint_log`, `sp_lists`, `rng_runs`/`rng_rect` run lists) are in `bbb/pandf_ifc.m`; the
 exchange pairs (`xp_ioniz_h`, `xp_recomb_h`, `xp_imp_chain` with `imp_rate`, `xp_h2_dissoc`), which write both
