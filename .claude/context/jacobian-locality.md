@@ -69,12 +69,12 @@ perturbed cell.
      current `fqpsatlb`/`fqpsatrb` holds `v2ce`, which brings in `phi` at iy ±1, and the diamagnetic plate flux
      `fdiaxlb`/`fdiaxrb` (`gpey` at iy and iy − 1, `bbb/pandf_potencur.m:1151-1163`), which brings in `ni` and `te`
      at iy ±1;
-   - `mombalni` puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
-     (`bbb/pandf_plasma_momentum.m:1214-1215`), and the friction part of Q_e in `seec` of the plate cell averages
+   - `mombalni` (`up_cf_mombalni`) puts it into the plate-face friction, `frice = −0.71·flxlimf·den·gradt + cfnetap·qe·netap·fqp/sx`
+     (`bbb/pandf_plasma_momentum.m:1429-1430`), and the friction part of Q_e in `seec` of the plate cell averages
      `frice` over the cell's two faces (`bbb/pandf_plasma_continuity.m:918-922`);
-   - `fqp` is recomputed over the window, but in a local evaluation `calc_friction` calls `mombalni` only for the faces
-     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:690-758`; `ixs1 = ixf6 = xc`, `iys1 = iyf6 =
-     yc`, `bbb/pandf.m:178-194`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:126-215`). The
+   - `fqp` is recomputed over the window, but in a local evaluation `calc_friction`'s face list holds only the faces
+     `ixm1(xc,yc)` and `xc` on row `yc` (`bbb/pandf_plasma_momentum.m:643-657`, the force balance `up_cf_mombalni`
+     per face; `ixs1 = ixf6 = xc`, `iys1 = iyf6 = yc`, `bbb/pandf.m:178-194`), and `jacobian_reset` restores those two faces (`bbb/pandf_jacobian.m:126-215`). The
      plate-face `frice` keeps its unperturbed value.
 
    Active with `isimpon = 6` or `7` (not 5: `mombal` sets `fqp` itself and `calc_fqp2` is skipped) and
@@ -101,8 +101,8 @@ perturbed cell.
    **Fixed** (T291, batch T107-B1, owner decision #9 delegated: form (a)): `jacobian_store_momentum` stores `fqp`,
    `frice`, `upe`, `frici`, `upi` and `uup` at every plate face (`ixlb` with `ixmnbcl = 1`, `ixrb` with
    `ixmxbcl = 1`) inside `calc_fqp`'s window `xc − xlinc − 1 .. xc + xrinc`, on rows `yc − 1 .. yc + 1`, under `calc_fqp`'s
-   condition (`bbb/pandf_jacobian.m:76`); `calc_friction` recomputes them with `friction_plate_face`
-   (`bbb/pandf_plasma_momentum.m:857`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:171`), in new
+   condition (`bbb/pandf_jacobian.m:76`); `calc_friction` recomputes them with `bc_up_pl_fric` (was
+   `friction_plate_face`, `bbb/pandf_plasma_momentum.m:875`), and `jacobian_reset` restores them (`bbb/pandf_jacobian.m:171`), in new
    threadprivate `Jacobian_restore` arrays. Probe on the fixed build (every column within 3 cells of a plate face,
    `cfnetap` 1 against 0; T291's record): none of the mismatches that vanished with `cfnetap = 0` is left in
    large_dd2c, imp7 and T320's six families, except 2 same-cell round-off entries in sf75_imp6; sf105_imp6 keeps 8

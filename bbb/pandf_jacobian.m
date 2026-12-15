@@ -75,7 +75,7 @@ c ...       Slot 2 of psordis is written in pandf even when nfsp = 1 (T141)
 
 c ... The plate faces inside the calc_fqp window (xc-xlinc-1 .. xc+xrinc), on
 c ... rows yc-1 .. yc+1: calc_fqp recomputes fqp there in a local evaluation,
-c ... so calc_friction recomputes their friction (friction_plate_face; the
+c ... so calc_friction recomputes their friction (bc_up_pl_fric; the
 c ... plate-face frice reads fqp, and fqp at the plate reads v2ce and gpey
 c ... at iy+-1). Store the unperturbed values; jacobian_reset restores them.
 c ... Same plate-face conditions as calc_fqp (pandf_potencur.m). (T291)

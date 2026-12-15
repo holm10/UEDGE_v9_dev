@@ -585,6 +585,15 @@ c  -- it is included in frici from mombal or mombalni
 
 
       SUBROUTINE calc_friction(xc)
+c     Stage 12 (T482 M2): by the kernels below in today's order, the
+c     electron-ion friction of isimpon < 5 (xp_fric_ei), the parallel E
+c     field ex of isphion = 0 (co_ex), the reduced-ion force balance and
+c     the ion velocities upi, uup per x face (up_cf_mombal or
+c     up_cf_mombalni, then up_cf_upi) on the face list below, the plate
+c     faces of a local evaluation (bc_up_pl_fric), the ion face
+c     velocities uu, uz (up_cf_uu) and the impurity Bohm velocities
+c     (up_cf_impbohm). xc enters only through the face list (§ 2.3 H2).
+c STAGE 12 OUT frice,frici,ex,fqp,upe,upi,uup,upifmb,uu,uz IN ne,te,ti,ni,ng,up,pri,zeff,gtex,gtix,gpex,gpix,gpondpotx,phi,loglambda,netap,fqp,ex,v2,vytan,v2ce,v2cd
       IMPLICIT NONE
       Use(Imprad)
       Use(Selec)
@@ -607,26 +616,133 @@ c  -- it is included in frici from mombal or mombalni
       Use(Bcond)
       Use(Jacobian_restore)
       Use(Conduc)
-      integer xc, yc
-      integer iy, ix, ix2, ix1, jx, ifld, ixt0, ixt, ixt1, k, is
-      logical closed_face
-      real nbarx, ltmax, lmfpe, flxlimf, nexface, 
-     .cutlo3, tsimp, argx, ueb
+      integer xc
+      integer iy, ix, jx, ifld, k, is, nfc
+      integer ifc(3,(nx+3)*(ny+2))
+      real cutlo3, tsimp
       real tick
       cutlo3 = cutlo**0.3
-    
- 
-c ... Save values returned by Hirshman mombal for Jacobian calc. to
-c ... minimize calls - restore the "m" or ix-1 values at the end of pandf
-c ... The Jacobian ix loop can then be reduced to only include ix-1 and ix
-c ... Suffix "o" refers to "old" value at ix, and suffix "om" means "old" 
-c ... value at ix-1.
 
 c ... Calc friction forces from Braginskii; no individ chg-states;isimpon < 5.
+      if (isimpon < 5)
+     .   call xp_fric_ei(i1omp, i6omp, j1omp1, j6omp, ne, te, gtex,
+     .        fqp, netap, frice, frici)
 
-      if (isimpon < 5) then
-         do iy = j1omp1, j6omp    #iys1, iyf6
-            do ix = i1omp, i6omp
+c ... For use within subroutine mombal, the poloidal electric field is
+c     calculated from || Ohms law if isphion = 0.  This field is not
+c     intended for use in computing cross-field drifts, so a test of
+c     cfyef is included. Both isphiofft=0 or 1 cases included in one loop
+      if (isphion .eq. 0)
+     .   call co_ex(i1omp, i6omp, iys1, iyf6, ne, te, gtex, gpex,
+     .        gpondpotx, phi, ex)
+
+c ... The x faces (left cell, right cell, row) of the force balance and
+c ... the ion velocities upi, uup, in today's order: per row of the
+c ... window, in a local evaluation with xc > 0 first the face left of
+c ... xc, (ixm1(xc,iy), xc), then the faces ixs1 .. min(ixf6, nx+1-ixmxbcl)
+      nfc = 0
+      do iy = iys1, iyf6
+         if (xc .gt. 0) then
+            nfc = nfc + 1
+            ifc(1,nfc) = ixm1(xc,iy)
+            ifc(2,nfc) = xc
+            ifc(3,nfc) = iy
+         endif
+         do ix = ixs1, min(ixf6, nx+1-ixmxbcl)
+            nfc = nfc + 1
+            ifc(1,nfc) = ix
+            ifc(2,nfc) = ixp1(ix,iy)
+            ifc(3,nfc) = iy
+         enddo
+      enddo
+
+c ... Per face: mombal if it is providing parallel flow (isimpon = 5,
+c     Hirshman's reduced-ion approx.) or mombalni (6, 7: force balance
+c     without inertia), then the poloidal projection of the parallel flow
+      if (isimpon .eq. 5) then
+         do k = 1, nfc
+            if (istimingon .eq. 1) tsimp = tick()
+            call up_cf_mombal(ifc(1,k), ifc(2,k), ifc(3,k), ne, te, ti,
+     .           ni, ng, up, pri, gtex, gtix, gpex, gpix, ex, loglambda,
+     .           fqp, frice, frici, upe, upi, upifmb)
+            if (istimingon .eq. 1) call timimpfj (tsimp, xc)
+            call up_cf_upi(ifc(1,k), ifc(3,k), cutlo3, up, upi, uup)
+         enddo
+      elseif (isimpon .eq. 6 .or. isimpon .eq. 7) then
+         do k = 1, nfc
+            if (istimingon .eq. 1) tsimp = tick()
+            call up_cf_mombalni(ifc(1,k), ifc(2,k), ifc(3,k), ne, te,
+     .           ti, ni, up, pri, zeff, gtex, gtix, gpex, gpix, ex,
+     .           loglambda, netap, fqp, frice, frici, upe, upi)
+            if (istimingon .eq. 1) call timimpfj (tsimp, xc)
+            call up_cf_upi(ifc(1,k), ifc(3,k), cutlo3, up, upi, uup)
+         enddo
+      else
+         do k = 1, nfc
+            call up_cf_upi(ifc(1,k), ifc(3,k), cutlo3, up, upi, uup)
+         enddo
+      endif
+
+c ... In a local (Jacobian) evaluation, also the plate faces inside the
+c ... window, rows yc-1 .. yc+1, stored by jacobian_store_momentum: their
+c ... frice holds the fqp term, and fqp at a plate face is recomputed over
+c ... the window (T291). jacobian_reset restores them.
+      if (xc .ge. 0 .and. (isimpon .eq. 6 .or. isimpon .eq. 7)) then
+         do jx = 1, nxptmx
+            do is = 1, 2
+               do k = 1, 3
+                  if (isplfo(k,is,jx) .eq. 1) call bc_up_pl_fric(
+     .                 ixplfo(k,is,jx), iyplfo(k,is,jx), cutlo3, ne, te,
+     .                 ti, ni, up, pri, zeff, gtex, gtix, gpex, gpix, ex,
+     .                 loglambda, netap, fqp, frice, frici, upe, upi, uup)
+               enddo
+            enddo
+         enddo
+      endif
+
+c ... Add contributions to poloidal velocity from cross-field drifts
+c     to those from parallel flow (i1 > 0: also the face left of i1)
+      do ifld = 1, nfsp
+         call up_cf_uu(i1momp, i6pomp, j1omp1, j6omp, i1, ifld, uup, v2,
+     .        vytan, ni, v2ce, v2cd, uu, uz)
+      enddo
+
+c...  If upi not from full ||mom eq (e.g.,isimpon=6), set impurity
+c...  uu(ixrb,,) & upi(ixrb,,) via generalized Bohm cond.
+      if (isimpon > 0)
+     .   call up_cf_impbohm(j1omp1, j6omp, te, ti, v2ce, vytan, uu, upi)
+
+      END SUBROUTINE calc_friction
+
+
+      SUBROUTINE xp_fric_ei(ixs, ixe, iys, iye, ne, te, gtex, fqp,
+     .     netap, frice, frici)
+c     The Braginskii electron-ion friction at the x faces, no individual
+c     charge states (isimpon < 5): frice and its counterpart frici = -frice
+c     (both halves on species 1 and 2 with fac2sp > 1.1 and nusp = 2)
+c REACH frice <- ne x 0:+1 y 0:0 ; te x 0:0 y 0:0 ; gtex x 0:0 y 0:0 ; fqp x 0:0 y 0:0 ; netap x 0:0 y 0:0
+c REACH frici <- ne x 0:+1 y 0:0 ; te x 0:0 y 0:0 ; gtex x 0:0 y 0:0 ; fqp x 0:0 y 0:0 ; netap x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nusp
+      use Selec, only: ixp1
+      use Comgeo, only: rrv, lcone, sx
+      use Phyvar, only: ev, qe
+      use Share, only: cutlo
+      use Comtra, only: flalftf
+      use Poten, only: cthe
+      use Coefeq, only: fac2sp, cfnetap
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: ne(0:nx+1,0:ny+1)
+      real, intent(in) :: te(0:nx+1,0:ny+1)
+      real, intent(in) :: gtex(0:nx+1,0:ny+1)
+      real, intent(in) :: fqp(0:nx+1,0:ny+1)
+      real, intent(in) :: netap(0:nx+1,0:ny+1)
+      real, intent(inout) :: frice(0:nx+1,0:ny+1)
+      real, intent(inout) :: frici(0:nx+1,0:ny+1,1:nisp)
+      integer iy, ix, ix2
+      real nbarx, ltmax, lmfpe, flxlimf
+         do iy = iys, iye
+            do ix = ixs, ixe
                ix2 = ixp1(ix,iy)
                nbarx = 0.5*(ne(ix,iy)+ne(ix2,iy))
                ltmax = min( abs(te(ix,iy)/(rrv(ix,iy)*gtex(ix,iy) + cutlo)),
@@ -642,23 +758,51 @@ c ... Calc friction forces from Braginskii; no individ chg-states;isimpon < 5.
                endif
             enddo
          enddo
-      endif
+      return
+      END SUBROUTINE xp_fric_ei
 
-c ... For use within subroutine mombal, the poloidal electric field is
-c     calculated from || Ohms law if isphion = 0.  This field is not
-c     intended for use in computing cross-field drifts, so a test of
-c     cfyef is included. Both isphiofft=0 or 1 cases included in one loop
 
-      if (isphion .eq. 0) then   # ex calc here assumes no parallel current
-         do iy = iys1, iyf6
-            do ix = i1omp, i6omp
+      SUBROUTINE co_ex(ixs, ixe, iys, iye, ne, te, gtex, gpex,
+     .     gpondpotx, phi, ex)
+c     The poloidal electric field ex from parallel Ohm's law (isphion = 0,
+c     isphiofft = 0) or from phi (isphiofft = 1) at the x faces; at a
+c     plate face (ixlb, or ixrb not closed) the gradients and densities are
+c     those of the face next to it inside (ix1 = ixlb+1, ixrb-1)
+c     (the x boxes -1:+2 are the plate shift; elsewhere they are 0:+1)
+c REACH ex <- ne x -1:+2 y 0:0 ; te x 0:0 y 0:0 ; gtex x -1:+1 y 0:0 ; gpex x -1:+1 y 0:0 ; gpondpotx x 0:0 y 0:0
+c REACH ex <- phi x -1:+2 y 0:0 if isphiofft == 1
+      implicit none
+      use Dim, only: nx, ny, nxpt
+      use Selec, only: ixp1
+      use Comgeo, only: rrv, lcone, gxf
+      use Phyvar, only: ev, qe
+      use Share, only: cutlo
+      use Comtra, only: flalftf
+      use Poten, only: cthe
+      use UEpar, only: isphiofft
+      use Conduc, only: pondomfpare_use
+      use Xpoint_indices, only: ixlb, ixrb
+      use Indices_domain_dcl, only: ixmnbcl, ixmxbcl
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: ne(0:nx+1,0:ny+1)
+      real, intent(in) :: te(0:nx+1,0:ny+1)
+      real, intent(in) :: gtex(0:nx+1,0:ny+1)
+      real, intent(in) :: gpex(0:nx+1,0:ny+1)
+      real, intent(in) :: gpondpotx(0:nx+1,0:ny+1)
+      real, intent(in) :: phi(0:nx+1,0:ny+1)
+      real, intent(inout) :: ex(0:nx+1,0:ny+1)
+      integer iy, ix, ix1, ix2, jx
+      real ltmax, lmfpe, flxlimf, nexface
+      logical closed_face
+         do iy = iys, iye
+            do ix = ixs, ixe
                ix1 = ix
                do jx = 1, nxpt
                  if (ix==ixlb(jx) .and. ixmnbcl==1) then
                    ix1 = ixlb(jx) + 1
                  elseif (ix==ixrb(jx) .and. ixmxbcl==1 .and.
      .                   .not. closed_face(ix,iy)) then   # T413 S16
-                   ix1 = ixrb(jx) - 1 
+                   ix1 = ixrb(jx) - 1
                  endif
                enddo
                ix2 = ixp1(ix1,iy)
@@ -671,68 +815,38 @@ c     cfyef is included. Both isphiofft=0 or 1 cases included in one loop
      .                                     -( gpex(ix1,iy)/nexface +
      .                                cthe*flxlimf*gtex(ix1,iy) )/qe -
      .                                              gpondpotx(ix,iy) +
-     .                 pondomfpare_use(ix,iy)/(qe*rrv(ix,iy)*nexface) ) + 
+     .                 pondomfpare_use(ix,iy)/(qe*rrv(ix,iy)*nexface) ) +
      .                      isphiofft * (
      .                            (phi(ix1,iy)-phi(ix2,iy))*gxf(ix1,iy) )
             enddo
          enddo
-      endif
-
-c ... Loop over cells (restricted to poloidal slice of box if doing
-c     Jacobian), calling mombal if it is providing parallel flow, and
-c     taking poloidal projection of parallel flow to get poloidal flow.
-c     Unperturbed values of the parallel-flow contribution to uu are
-c     saved here so they can be restored below.
+      return
+      END SUBROUTINE co_ex
 
 
-
-c...  TODO: remove xc dependency from here
-      do iy = iys1, iyf6
-         if (xc .gt. 0) then
-            ix = xc
-            ix1 = ixm1(ix,iy)
-            if (isimpon .eq. 5) then   # Hirshmans reduced-ion approx.
-               if (istimingon .eq. 1) tsimp = tick()
-               call mombal (ix1,ix,iy)
-               if (istimingon .eq. 1) call timimpfj (tsimp, xc)
-            elseif(isimpon .eq. 6 .or. isimpon .eq. 7) then # Force balance without inertia
-               if (istimingon .eq. 1) tsimp = tick()
-               call mombalni (ix1,ix,iy)
-               if (istimingon .eq. 1) call timimpfj (tsimp, xc)
-            endif
-            do ifld = 1, nfsp
-               if (ifld .le. nusp) then
-                 upi(ix1,iy,ifld) = up(ix1,iy,ifld)
-               else
-                 do jx = 1, nxpt
-                    if ( (ix1==ixlb(jx).and.ixmnbcl==1) .or.
-     .                   (ix1==ixrb(jx).and.ixmxbcl==1 .and.
-     .                    .not. closed_face(ix1,iy)) ) then   # T413 S17
-                       # constrain boundary velocity
-                       if (zi(ifld) .gt. 1.e-10) then
-                          argx = abs((2-2*upi(ix1,iy,ifld)/
-     .                                     (upi(ix1,iy,1)+cutlo3))**3)
-                          argx = min(20., argx)
-                          upi(ix1,iy,ifld) = upi(ix1,iy,1) + 
-     .                       (upi(ix1,iy,ifld)-upi(ix1,iy,1))*exp(-argx)
-                       endif  # end if-test on zi
-                    endif  # end if-test on ix
-                 enddo  # end do-loop over nxpt mesh regions
-               endif
-               uup(ix1,iy,ifld) = rrv(ix1,iy)*upi(ix1,iy,ifld)
-            enddo
-         endif
-         do ix = ixs1, min(ixf6, nx+1-ixmxbcl)
-            ix2 = ixp1(ix,iy)
-            if (isimpon .eq. 5) then
-               if (istimingon .eq. 1) tsimp = tick()
-               call mombal (ix,ix2,iy)
-               if (istimingon .eq. 1) call timimpfj (tsimp, xc)
-            elseif(isimpon .eq. 6 .or. isimpon .eq. 7) then # Force balance without inertia
-               if (istimingon .eq. 1) tsimp = tick()
-               call mombalni (ix,ix2,iy)
-               if (istimingon .eq. 1) call timimpfj (tsimp, xc)
-            endif
+      SUBROUTINE up_cf_upi(ix, iy, cutlo3, up, upi, uup)
+c     The ion velocities at the x face (ix, iy) after the force balance:
+c     upi = up for the species with a momentum equation; for the others
+c     at a plate face (ixlb, or ixrb not closed) the impurity velocity
+c     relaxed to the hydrogen one; uup the poloidal projection rrv*upi
+c     (upi on entry: the force balance of the same face, or the last
+c     call's value without one)
+c REACH upi <- up x 0:0 y 0:0
+c REACH uup <- up x 0:0 y 0:0 ; upi x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nusp, nfsp, nxpt
+      use Compla, only: zi
+      use Comgeo, only: rrv
+      use Xpoint_indices, only: ixlb, ixrb
+      use Indices_domain_dcl, only: ixmnbcl, ixmxbcl
+      integer, intent(in) :: ix, iy
+      real, intent(in) :: cutlo3
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: upi(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: uup(0:nx+1,0:ny+1,1:nisp)
+      integer ifld, jx
+      real argx
+      logical closed_face
             do ifld = 1, nfsp
                if (ifld .le. nusp) then
                  upi(ix,iy,ifld) = up(ix,iy,ifld)
@@ -746,7 +860,7 @@ c...  TODO: remove xc dependency from here
                           argx = abs((2-2*upi(ix,iy,ifld)/
      .                                     (upi(ix,iy,1)+cutlo3))**3)
                           argx = min(20., argx)
-                          upi(ix,iy,ifld) = upi(ix,iy,1) + 
+                          upi(ix,iy,ifld) = upi(ix,iy,1) +
      .                         (upi(ix,iy,ifld)-upi(ix,iy,1))*exp(-argx)
                        endif  # end if-test on zi
                     endif  # end if-test on ix
@@ -754,46 +868,97 @@ c...  TODO: remove xc dependency from here
                endif
                uup(ix,iy,ifld) = rrv(ix,iy)*upi(ix,iy,ifld)
             enddo
-         enddo
-      enddo
+      return
+      END SUBROUTINE up_cf_upi
 
-c ... In a local (Jacobian) evaluation, also the plate faces inside the
-c ... window, rows yc-1 .. yc+1, stored by jacobian_store_momentum: their
-c ... frice holds the fqp term, and fqp at a plate face is recomputed over
-c ... the window (T291). jacobian_reset restores them.
-      if (xc .ge. 0 .and. (isimpon .eq. 6 .or. isimpon .eq. 7)) then
-         do jx = 1, nxptmx
-            do is = 1, 2
-               do k = 1, 3
-                  if (isplfo(k,is,jx) .eq. 1) call friction_plate_face(
-     .                         ixplfo(k,is,jx), iyplfo(k,is,jx), cutlo3)
-               enddo
-            enddo
-         enddo
-      endif
 
-c ... Add contributions to poloidal velocity from cross-field drifts
-c     to those from parallel flow.
+      SUBROUTINE bc_up_pl_fric(ix, iy, cutlo3, ne, te, ti, ni, up, pri,
+     .     zeff, gtex, gtix, gpex, gpix, ex, loglambda, netap, fqp,
+     .     frice, frici, upe, upi, uup)
+c ... The force-balance friction (mombalni) and the ion velocities upi, uup
+c ... at one plate face, as calc_friction's face loop computes them; used
+c ... only for the stored plate faces of a local evaluation (T291; was
+c ... friction_plate_face)
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Selec, only: ixp1
+      integer, intent(in) :: ix, iy
+      real, intent(in) :: cutlo3
+      real, intent(in) :: ne(0:nx+1,0:ny+1)
+      real, intent(in) :: te(0:nx+1,0:ny+1)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: pri(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: zeff(0:nx+1,0:ny+1)
+      real, intent(in) :: gtex(0:nx+1,0:ny+1)
+      real, intent(in) :: gtix(0:nx+1,0:ny+1)
+      real, intent(in) :: gpex(0:nx+1,0:ny+1)
+      real, intent(in) :: gpix(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ex(0:nx+1,0:ny+1)
+      real, intent(in) :: loglambda(0:nx+1,0:ny+1)
+      real, intent(in) :: netap(0:nx+1,0:ny+1)
+      real, intent(in) :: fqp(0:nx+1,0:ny+1)
+      real, intent(inout) :: frice(0:nx+1,0:ny+1)
+      real, intent(inout) :: frici(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: upe(0:nx+1,0:ny+1)
+      real, intent(inout) :: upi(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: uup(0:nx+1,0:ny+1,1:nisp)
+      integer ix2
 
-      do ifld = 1, nfsp
-         do iy = j1omp1, j6omp
-            if (i1 .gt. 0) then  # il is initial ix; here for uu(ixm1(i1-1,,)
-               ix = i1
-               ix1 = ixm1(ix,iy)
-               uu(ix1,iy,ifld) = uup(ix1,iy,ifld) +
-     .                           0.5 * (rbfbt(ix,iy) + rbfbt(ix1,iy)) *
-     .                           v2(ix1,iy,ifld) - vytan(ix1,iy,ifld) -
+      ix2 = ixp1(ix,iy)
+      call up_cf_mombalni(ix, ix2, iy, ne, te, ti, ni, up, pri, zeff,
+     .     gtex, gtix, gpex, gpix, ex, loglambda, netap, fqp, frice,
+     .     frici, upe, upi)
+      call up_cf_upi(ix, iy, cutlo3, up, upi, uup)
+      return
+      END SUBROUTINE bc_up_pl_fric
+
+
+      SUBROUTINE up_cf_uu(ixs, ixe, iys, iye, ixx, ifld, uup, v2, vytan,
+     .     ni, v2ce, v2cd, uu, uz)
+c     The ion face velocities of species ifld: uu, the parallel flow's
+c     poloidal projection uup plus the cross-field drifts and the
+c     poloidal density-gradient diffusion (difax), and the toroidal uz.
+c     ixx > 0: per row first the face left of ixx, (ixm1(ixx,iy), ixx),
+c     with b02d's sign at ixx (the initial ix of the window, i1); ixl
+c     is the face's left cell, ixx its right one
+c REACH uu <- uup x 0:0 y 0:0 ; v2 x 0:0 y 0:0 ; vytan x 0:0 y 0:0 ; ni x 0:+1 y 0:0
+c REACH uz <- uup x 0:0 y 0:0 ; v2ce x 0:0 y 0:0 ; v2cd x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Selec, only: ixm1, ixp1
+      use Comgeo, only: gxf, rrv
+      use Bfield, only: rbfbt, b02d
+      use Comtra, only: difax
+      use Coefeq, only: cftef, cftdd
+      integer, intent(in) :: ixs, ixe, iys, iye, ixx, ifld
+      real, intent(in) :: uup(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: v2(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vytan(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: v2ce(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: v2cd(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: uu(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: uz(0:nx+1,0:ny+1,1:nisp)
+      integer iy, ix, ix2, ixl
+         do iy = iys, iye
+            if (ixx .gt. 0) then  # il is initial ix; here for uu(ixm1(i1-1,,)
+               ixl = ixm1(ixx,iy)
+               uu(ixl,iy,ifld) = uup(ixl,iy,ifld) +
+     .                           0.5 * (rbfbt(ixx,iy) + rbfbt(ixl,iy)) *
+     .                           v2(ixl,iy,ifld) - vytan(ixl,iy,ifld) -
      .                         difax(ifld) * 0.5 * ( ( 0.5*(
-     .                         ni(ix1,iy,ifld)/ni(ix,iy,ifld) +
-     .                         ni(ix,iy,ifld)/ni(ix1,iy,ifld)) -1)**2 ) *
-     .                        (ni(ix,iy,ifld)-ni(ix1,iy,ifld))*gxf(ix1,iy)
-     .                       /(ni(ix,iy,ifld)+ni(ix1,iy,ifld))
-               uz(ix1,iy,ifld) = -uup(ix1,iy,ifld)/rrv(ix1,iy)*
-     .          0.5*(rbfbt(ix,iy) + rbfbt(ix1,iy)) + sign(1.,b02d(ix,iy))*
-     .               (cftef*v2ce(ix1,iy,ifld)+cftdd*v2cd(ix1,iy,ifld))*
-     .                                                       rrv(ix1,iy)
+     .                         ni(ixl,iy,ifld)/ni(ixx,iy,ifld) +
+     .                         ni(ixx,iy,ifld)/ni(ixl,iy,ifld)) -1)**2 ) *
+     .                        (ni(ixx,iy,ifld)-ni(ixl,iy,ifld))*gxf(ixl,iy)
+     .                       /(ni(ixx,iy,ifld)+ni(ixl,iy,ifld))
+               uz(ixl,iy,ifld) = -uup(ixl,iy,ifld)/rrv(ixl,iy)*
+     .          0.5*(rbfbt(ixx,iy) + rbfbt(ixl,iy)) + sign(1.,b02d(ixx,iy))*
+     .               (cftef*v2ce(ixl,iy,ifld)+cftdd*v2cd(ixl,iy,ifld))*
+     .                                                       rrv(ixl,iy)
             endif
-            do ix = i1momp, i6pomp    #now the remainder of the uu(ix,,)
+            do ix = ixs, ixe    #now the remainder of the uu(ix,,)
                ix2 = ixp1(ix,iy)
                uu(ix,iy,ifld) = uup(ix,iy,ifld) +
      .                          0.5 * (rbfbt(ix,iy) + rbfbt(ix2,iy)) *
@@ -809,18 +974,51 @@ c     to those from parallel flow.
      .                                                       rrv(ix,iy)
             enddo
          enddo
-      enddo
+      return
+      END SUBROUTINE up_cf_uu
 
-c...  If upi not from full ||mom eq (e.g.,isimpon=6), set impurity
-c...  uu(ixrb,,) & upi(ixrb,,) via generalized Bohm cond.
-      if(isimpon > 0) then
+
+      SUBROUTINE up_cf_impbohm(iys, iye, te, ti, v2ce, vytan, uu, upi)
+c     The species without a full momentum equation (ifld > nusp, nhsp+1 ..
+c     nfsp): uu and upi at the plates from the generalized Bohm condition
+c     (isimpon > 0), left plate with isfixlb = 0, right plate with isfixrb
+c     = 0 (face nx of a closed core row keeps its own; the guard face
+c     ixrb+1 copies face ixrb). cs and ueb are locals (were the UEpar
+c     scratch cs and a local of calc_friction). Not declared: the guard
+c     copies uu(ixrb+1) = uu(ixrb), upi(ixrb+1) = upi(ixrb), a read at
+c     x -1 of the value this kernel (or, on a closed core row, up_cf_uu
+c     and up_cf_upi) wrote at ixrb: a self-read reach.py cannot compose,
+c     into the guard face, which no interior residual reads (declared as
+c     uu <- te x -1:0 it made the window read SHORT in xrinc through
+c     resco <- te x -2, a guard row bouncon overwrites; T482 M2 review)
+c REACH uu <- te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; v2ce x 0:0 y 0:0 ; vytan x 0:0 y 0:0
+c REACH upi <- te x 0:0 y 0:0 ; ti x 0:0 y 0:0 ; v2ce x 0:0 y 0:0 ; vytan x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nxpt, nhsp, nusp, nfsp
+      use Xpoint_indices, only: ixlb, ixrb
+      use Bcond, only: isfixlb, isfixrb, cfueb
+      use UEpar, only: csfacrb, csfacti
+      use Coefeq, only: cf2ef
+      use Compla, only: mi
+      use Comgeo, only: rrv
+      use Bfield, only: rbfbt
+      integer, intent(in) :: iys, iye
+      real, intent(in) :: te(0:nx+1,0:ny+1)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(in) :: v2ce(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vytan(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: uu(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: upi(0:nx+1,0:ny+1,1:nisp)
+      integer iy, jx, ifld, ixt0, ixt, ixt1
+      real cs, ueb
+      logical closed_face
         do jx = 1, nxpt
 	  ixt0 = ixlb(jx)
-          ixt = ixrb(jx)+1 
+          ixt = ixrb(jx)+1
           ixt1 = ixrb(jx)
 	  do ifld = nhsp+1, nfsp
             if(ifld > nusp) then  #species without full mom eqn
-	      do iy = j1omp1, j6omp
+	      do iy = iys, iye
 c ..          first left plate(s)
                 if(isfixlb(jx) == 0) then # set upi for left plate
                   cs = csfacrb(ifld,jx)*sqrt( (te(ixt0,iy) +
@@ -848,54 +1046,8 @@ c ...             face nx of a closed core row keeps its own uu, upi; the guard 
             endif   #checks if ifld > nusp
           enddo
         enddo
-      endif         # checks if isimpon > 0
-
-
-      END SUBROUTINE calc_friction
-
-
-      SUBROUTINE friction_plate_face(ix, iy, cutlo3)
-c ... The force-balance friction (mombalni) and the ion velocities upi, uup
-c ... at one plate face, as calc_friction's loop computes them; used only for
-c ... the extra plate faces of a local evaluation (T291).
-      IMPLICIT NONE
-      Use(Selec)                # ixp1
-      Use(Compla)               # up, upi, uup, zi
-      Use(Comgeo)               # rrv
-      Use(Dim)                  # nxpt, nusp, nfsp
-      Use(Xpoint_indices)       # ixlb, ixrb
-      Use(Indices_domain_dcl)   # ixmnbcl, ixmxbcl
-      integer ix, iy
-      real cutlo3
-      integer ix2, ifld, jx
-      real argx
-      logical closed_face
-
-      ix2 = ixp1(ix,iy)
-      call mombalni (ix,ix2,iy)
-      do ifld = 1, nfsp
-         if (ifld .le. nusp) then
-           upi(ix,iy,ifld) = up(ix,iy,ifld)
-         else
-           do jx = 1, nxpt
-              if ( (ix==ixlb(jx).and.ixmnbcl==1) .or.
-     .             (ix==ixrb(jx).and.ixmxbcl==1 .and.
-     .              .not. closed_face(ix,iy)) ) then   # T413 S17
-                 # constrain boundary velocity
-                 if (zi(ifld) .gt. 1.e-10) then
-                    argx = abs((2-2*upi(ix,iy,ifld)/
-     .                               (upi(ix,iy,1)+cutlo3))**3)
-                    argx = min(20., argx)
-                    upi(ix,iy,ifld) = upi(ix,iy,1) +
-     .                   (upi(ix,iy,ifld)-upi(ix,iy,1))*exp(-argx)
-                 endif  # end if-test on zi
-              endif  # end if-test on ix
-           enddo  # end do-loop over nxpt mesh regions
-         endif
-         uup(ix,iy,ifld) = rrv(ix,iy)*upi(ix,iy,ifld)
-      enddo
-
-      END SUBROUTINE friction_plate_face
+      return
+      END SUBROUTINE up_cf_impbohm
 
 
 c-----------------------------------------------------------------------
@@ -954,11 +1106,20 @@ c ... Allocate memory for arrays used in subroutine mombal.
       end
 c****** end of subroutine mombal0 ************
 c-----------------------------------------------------------------------
-      subroutine mombal (ix,ix1,iy)
+      subroutine up_cf_mombal (ix, ix1, iy, ne, te, ti, ni, ng, up,
+     .     pri, gtex, gtix, gpex, gpix, ex, loglambda, fqp, frice,
+     .     frici, upe, upi, upifmb)
 c ... Prepare information needed to call Steve Hirshman reduced-ion
 c     momentum-balance routine, and distribute results from it.
 c     Note that results are computed at a poloidal density-cell face.
 c     The parallel flow velocities are returned in arrays up and upe.
+c     (T482 M2: the face kernel of mombal, the pandf arrays as arguments)
+c REACH frice <- ne x 0:+1 y 0:0 ; te x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; ni x 0:+1 y 0:0 ; ng x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; pri x 0:+1 y 0:0 ; gtex x 0:0 y 0:0 ; gtix x 0:0 y 0:0 ; gpex x 0:0 y 0:0 ; gpix x 0:0 y 0:0 ; ex x 0:0 y 0:0 ; loglambda x 0:0 y 0:0
+c REACH frici <- ne x 0:+1 y 0:0 ; te x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; ni x 0:+1 y 0:0 ; ng x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; pri x 0:+1 y 0:0 ; gtex x 0:0 y 0:0 ; gtix x 0:0 y 0:0 ; gpex x 0:0 y 0:0 ; gpix x 0:0 y 0:0 ; ex x 0:0 y 0:0 ; loglambda x 0:0 y 0:0
+c REACH upe <- ne x 0:+1 y 0:0 ; te x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; ni x 0:+1 y 0:0 ; ng x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; pri x 0:+1 y 0:0 ; gtex x 0:0 y 0:0 ; gtix x 0:0 y 0:0 ; gpex x 0:0 y 0:0 ; gpix x 0:0 y 0:0 ; ex x 0:0 y 0:0 ; loglambda x 0:0 y 0:0
+c REACH upi <- ne x 0:+1 y 0:0 ; te x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; ni x 0:+1 y 0:0 ; ng x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; pri x 0:+1 y 0:0 ; gtex x 0:0 y 0:0 ; gtix x 0:0 y 0:0 ; gpex x 0:0 y 0:0 ; gpix x 0:0 y 0:0 ; ex x 0:0 y 0:0 ; loglambda x 0:0 y 0:0
+c REACH upifmb <- ne x 0:+1 y 0:0 ; te x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; ni x 0:+1 y 0:0 ; ng x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; pri x 0:+1 y 0:0 ; gtex x 0:0 y 0:0 ; gtix x 0:0 y 0:0 ; gpex x 0:0 y 0:0 ; gpix x 0:0 y 0:0 ; ex x 0:0 y 0:0 ; loglambda x 0:0 y 0:0
+c REACH fqp <- ne x 0:+1 y 0:0 ; te x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; ni x 0:+1 y 0:0 ; ng x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; pri x 0:+1 y 0:0 ; gtex x 0:0 y 0:0 ; gtix x 0:0 y 0:0 ; gpex x 0:0 y 0:0 ; gpix x 0:0 y 0:0 ; ex x 0:0 y 0:0 ; loglambda x 0:0 y 0:0
 
       implicit none
 
@@ -967,24 +1128,39 @@ c ... Input arguments:
       integer ix1   # poloidal index of density cell to right of face
       integer iy    # radial index of density cell
 
-c ... Common blocks:
-      Use(Dim)          # nx,ny,nisp
-      Use(Selec)        # isupgoon
-      Use(Comgeo)       # sx,rrv
-      Use(UEpar)        # lnlam,isupgon
-      Use(Cfric)        # frice,frici
-      Use(Compla)       # ni,up,upe,upi,te,ti,ng,ne
-      Use(Gradients)    # gpix,gtix,ex,gtex,gpex
-      Use(Comflo)       # fqp
-      Use(UEint)        # minu,ziin
-      Use(Reduced_ion_interface) # misotope,nchstate,natomic,
-                                 # amu,tempa,qneut,uneut,den,gradp,
-                                 # gradt,friction,nuion,nurec,qcond,ucond
-                                 # friccomp
-      Use(Imprad)       # ismctab
-      Use(Phyvar)       # ev
-      Use(Comtra)       # fricflf,sigvi_floor
-      Use(Share)        # cutlo
+c ... Static inputs and the reduced-ion scratch (Reduced_ion_interface):
+      use Dim, only: nx, ny, nisp, nusp, ngsp
+      use Comgeo, only: sx, rrv
+      use Compla, only: zi, mi, znucl
+      use Comflo, only: cfparcur
+      use UEint, only: minu, ziin
+      use Reduced_ion_interface, only: misotope, nchstate, natomic
+      use Reduced_ion_interface, only: amu, tempa, qneut, uneut, den
+      use Reduced_ion_interface, only: gradp, gradt, friction, nuion
+      use Reduced_ion_interface, only: nurec, qcond, ucond, friccomp
+      use Imprad, only: ismctab, isupimpap
+      use Phyvar, only: ev
+      use Comtra, only: fricflf, sigvi_floor
+      use Share, only: cutlo
+      real, intent(in) :: ne(0:nx+1,0:ny+1)
+      real, intent(in) :: te(0:nx+1,0:ny+1)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: pri(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: gtex(0:nx+1,0:ny+1)
+      real, intent(in) :: gtix(0:nx+1,0:ny+1)
+      real, intent(in) :: gpex(0:nx+1,0:ny+1)
+      real, intent(in) :: gpix(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ex(0:nx+1,0:ny+1)
+      real, intent(in) :: loglambda(0:nx+1,0:ny+1)
+      real, intent(inout) :: fqp(0:nx+1,0:ny+1)
+      real, intent(inout) :: frice(0:nx+1,0:ny+1)
+      real, intent(inout) :: frici(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: upe(0:nx+1,0:ny+1)
+      real, intent(inout) :: upi(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: upifmb(0:nx+1,0:ny+1,1:nisp)
 
 c ... External functions:
       real rra, rsa
@@ -1135,10 +1311,27 @@ c     nothing with qcond.
       enddo
 
       return
+      end subroutine up_cf_mombal
+
+      subroutine mombal (ix,ix1,iy)
+c ... Python-callable (bbb.v): up_cf_mombal at the face (ix, ix1, iy)
+c     with the pandf arrays (T482 M2)
+      implicit none
+      integer ix, ix1, iy
+      Use(Compla)       # ne,te,ti,ni,ng,up,pri,loglambda,upe,upi,upifmb
+      Use(Gradients)    # gtex,gtix,gpex,gpix,ex
+      Use(Comflo)       # fqp
+      Use(Cfric)        # frice,frici
+      call up_cf_mombal(ix, ix1, iy, ne, te, ti, ni, ng, up, pri, gtex,
+     .     gtix, gpex, gpix, ex, loglambda, fqp, frice, frici, upe, upi,
+     .     upifmb)
+      return
       end
 c****** end of subroutine mombal ************
 c-----------------------------------------------------------------------
-      subroutine mombalni (ix,ix1,iy)
+      subroutine up_cf_mombalni (ix, ix1, iy, ne, te, ti, ni, up, pri,
+     .     zeff, gtex, gtix, gpex, gpix, ex, loglambda, netap, fqp,
+     .     frice, frici, upe, upi)
 c ... Use force balance for the impurity momentum equation, neglecting
 c     inertia, viscosity, and atomic-physics coupling ala Knoll, Campbell.
 c     We also use Keilhacker, et al., Nucl. Fusion., Vol. 31, 537 (1991)
@@ -1146,6 +1339,13 @@ c     which differs somewhat from Campbell: alfi gets divided by zeffv
 c     but we retain the extra term 0.6*... in betai from Campbell.
 c     Note that results are computed at a poloidal density-cell face.
 c     The parallel flow velocities are returned in arrays up and upe.
+c     (T482 M2: the face kernel of mombalni, the pandf arrays as
+c     arguments; betai, alfe and the reduced-ion scratch keep the values
+c     of the last face, as before)
+c REACH frice <- ne x 0:+1 y 0:0 ; te x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; ni x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; pri x 0:+1 y 0:0 ; zeff x 0:+1 y 0:0 ; gtex x 0:0 y 0:0 ; gtix x 0:0 y 0:0 ; gpex x 0:0 y 0:0 ; gpix x 0:0 y 0:0 ; ex x 0:0 y 0:0 ; loglambda x 0:0 y 0:0 ; netap x 0:0 y 0:0 ; fqp x 0:0 y 0:0
+c REACH frici <- ne x 0:+1 y 0:0 ; te x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; ni x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; pri x 0:+1 y 0:0 ; zeff x 0:+1 y 0:0 ; gtex x 0:0 y 0:0 ; gtix x 0:0 y 0:0 ; gpex x 0:0 y 0:0 ; gpix x 0:0 y 0:0 ; ex x 0:0 y 0:0 ; loglambda x 0:0 y 0:0 ; netap x 0:0 y 0:0 ; fqp x 0:0 y 0:0
+c REACH upe <- ne x 0:+1 y 0:0 ; te x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; ni x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; pri x 0:+1 y 0:0 ; zeff x 0:+1 y 0:0 ; gtex x 0:0 y 0:0 ; gtix x 0:0 y 0:0 ; gpex x 0:0 y 0:0 ; gpix x 0:0 y 0:0 ; ex x 0:0 y 0:0 ; loglambda x 0:0 y 0:0 ; netap x 0:0 y 0:0 ; fqp x 0:0 y 0:0
+c REACH upi <- ne x 0:+1 y 0:0 ; te x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; ni x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; pri x 0:+1 y 0:0 ; zeff x 0:+1 y 0:0 ; gtex x 0:0 y 0:0 ; gtix x 0:0 y 0:0 ; gpex x 0:0 y 0:0 ; gpix x 0:0 y 0:0 ; ex x 0:0 y 0:0 ; loglambda x 0:0 y 0:0 ; netap x 0:0 y 0:0 ; fqp x 0:0 y 0:0
 
       implicit none
 
@@ -1154,27 +1354,42 @@ c ... Input arguments:
       integer ix1   # poloidal index of density cell to right of face
       integer iy    # radial index of density cell
 
-c ... Common blocks:
-      Use(Dim)          # nx,ny,nisp,nhsp,nusp
-      Use(Selec)        # isupgon
-      Use(Comgeo)       # sx,rrv,vol
-      Use(UEpar)        # lnlam,isupgon,isofric,is_z0_imp_const,z0_imp_const
-      Use(Cfric)        # frice,frici,cfgte,cfgti,cftaud,alfe,betai
-      Use(Compla)       # ni,up,upe,upi,te,ti,ng,ne,zeff,netap
-      Use(Gradients)    # gpix,gtix,ex,gtex,gpex
-      Use(Comflo)       # fqp
-      Use(UEint)        # minu,ziin
-      Use(Reduced_ion_interface) # misotope,nchstate,natomic,dztot,
-                                 # amu,tempa,qneut,uneut,den,gradp,
-                                 # gradt,friction,nuion,nurec,qcond,ucond
-      Use(Imprad)       # ismctab
-      Use(Phyvar)       # ev,qe
-      Use(Comtra)       # fricflf,fupe_cur
-      Use(Share)        # cutlo
-      Use(Coefeq)       # cfnetap
-      Use(Volsrc)       # volmsor
-      Use(Npes_mpi)
-      Use(Conduc)       # pondomfpari_use
+c ... Static inputs, betai and alfe, and the reduced-ion scratch:
+      use Dim, only: nx, ny, nisp, nhsp, nusp
+      use Comgeo, only: sx, rrv, vol
+      use UEpar, only: isupgon, isofric, is_z0_imp_const
+      use UEpar, only: z0_imp_const
+      use Cfric, only: cfgte, cfgti, cftaud, alfe, betai
+      use Cfric, only: isbetaicalc, isalfecalc
+      use Compla, only: zi, mi
+      use UEint, only: ziin
+      use Reduced_ion_interface, only: misotope, natomic, dztot
+      use Reduced_ion_interface, only: tempa, den, gradp, gradt
+      use Phyvar, only: ev, qe
+      use Comtra, only: fricflf, fupe_cur
+      use Share, only: cutlo
+      use Coefeq, only: cfnetap
+      use Volsrc, only: volmsor
+      use Conduc, only: pondomfpari_use
+      real, intent(in) :: ne(0:nx+1,0:ny+1)
+      real, intent(in) :: te(0:nx+1,0:ny+1)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: pri(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: zeff(0:nx+1,0:ny+1)
+      real, intent(in) :: gtex(0:nx+1,0:ny+1)
+      real, intent(in) :: gtix(0:nx+1,0:ny+1)
+      real, intent(in) :: gpex(0:nx+1,0:ny+1)
+      real, intent(in) :: gpix(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ex(0:nx+1,0:ny+1)
+      real, intent(in) :: loglambda(0:nx+1,0:ny+1)
+      real, intent(in) :: netap(0:nx+1,0:ny+1)
+      real, intent(in) :: fqp(0:nx+1,0:ny+1)
+      real, intent(inout) :: frice(0:nx+1,0:ny+1)
+      real, intent(inout) :: frici(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: upe(0:nx+1,0:ny+1)
+      real, intent(inout) :: upi(0:nx+1,0:ny+1,1:nisp)
 
 
 c ... Local variables:
@@ -1296,6 +1511,21 @@ c ...       No flxlimf for 1st option; it only enhances (1/taudeff)
       enddo
 
       return
+      end subroutine up_cf_mombalni
+
+      subroutine mombalni (ix,ix1,iy)
+c ... Python-callable (bbb.v): up_cf_mombalni at the face (ix, ix1, iy)
+c     with the pandf arrays (T482 M2)
+      implicit none
+      integer ix, ix1, iy
+      Use(Compla)       # ne,te,ti,ni,up,pri,zeff,loglambda,netap,upe,upi
+      Use(Gradients)    # gtex,gtix,gpex,gpix,ex
+      Use(Comflo)       # fqp
+      Use(Cfric)        # frice,frici
+      call up_cf_mombalni(ix, ix1, iy, ne, te, ti, ni, up, pri, zeff,
+     .     gtex, gtix, gpex, gpix, ex, loglambda, netap, fqp, frice,
+     .     frici, upe, upi)
+      return
       end
 c****** end of subroutine mombalni ************
 
@@ -1305,6 +1535,7 @@ c     pandf uses it, then per species the Bohm coefficients (isbohmcalc
 c     > 0 with a facb* on; isbohmcalc = 2 averages them with the
 c     constant ones), the (B0/B) profiles of isbohmcalc = 3, and the
 c     betap-dependent diffusion of isdifbetap = 1, in today's order
+c STAGE 5 OUT kybohm,kxbohm,dif_use,difp_use,dif2_use,tray_use,trax_use,kye_use,kyi_use,kxe_use,kxi_use,dutm_use,vy_use,betap IN te,pr
       IMPLICIT NONE
       Use(Dim)
       Use(Comtra)
@@ -1675,6 +1906,7 @@ c ... If isybdrywd = 1, make vey diffusive, just like vy
 c     Stage 17: the viscosities (T482 M1), per species in today's order:
 c     the inertial atoms (co_vis_atom), then the charged species
 c     (co_vis_ion), on the non-OpenMP range i1..i6, j1..j6 as before
+c STAGE 17 OUT visx,visy,w,ctaui,nuii,nuiistar,visxneo,ktneo,alfneo,k2neo IN ni,nm,up,tg,ng,ti,upi,loglambda,eta1,tray_use,trax_use
       IMPLICIT NONE
       Use(Dim)
       Use(UEpar)
