@@ -1271,7 +1271,9 @@ c----------------------------------------------------------------------c
       integer ifld, ix, iv1, ii, jx, iv2, iimp, iv, ix1, nzsp_rt, igsp,
      .  jz, igsp2, iv3, ix3, ix4, iy, ixt, ixc1, ix_fl_bc, ix2
       integer jxregion
+      integer jzc, ifld_lcs, igz
       logical closed_face
+      real fngztotc
       real wsmo, vyn, fng_chem, flx_incid, nharmave, fng_alb, 
      .  albe, fniy_recy, nbound, tbound, fngyw, eng_sput, yld96, 
      .  yld_chm, cfalbe, vxn, flux_inc, ta0, vxa, feeytotc,
@@ -1628,15 +1630,39 @@ c     the adjacent cells.
                      yldot(iv) = -nurlxn*( ni(ix,0,iimp) -
      .                                 ni(ixp1(ix,0),0,iimp) ) / n0(iimp)
                      if (ix.eq.ix_fl_bc) then
+c ...                   With isrecyccimp = 1, the highest charge state of
+c ...                   impurity jzc adds recycc(igz) times the influx of
+c ...                   its own gas igz = nhgsp+jzc (T398; spec
+c ...                   docs/physics_specs/T398-impurity-core-own-gas-recycling.md)
+                        igz = 0
+                        if (isrecyccimp == 1 .and. isimpon >= 5) then
+                          ifld_lcs = nhsp
+                          do jzc = 1, size(nzsp)   # nzsp(1:ngspmx-1)
+                            if (nzsp(jzc) == 0) break
+                            ifld_lcs = ifld_lcs + nzsp(jzc)
+                            if (ifld_lcs == iimp .and. nhgsp+jzc <= ngsp) then
+                              if (isngon(nhgsp+jzc) == 1) igz = nhgsp + jzc
+                            endif
+                          enddo
+                        endif
                         ii=ixc1
                         fniytotc=fniy(ii,0,iimp)-fniycbo(ii,iimp)
+                        fngztotc = 0.
+                        if (igz > 0) fngztotc = fngy(ii,0,igz)
                         do
                           ii=ixp1(ii,0)
                           fniytotc=fniytotc+fniy(ii,0,iimp)-fniycbo(ii,iimp)
+                          if (igz > 0) fngztotc = fngztotc + fngy(ii,0,igz)
                           if (ii==ix_fl_bc) break
                         enddo
+                        if (igz > 0) then
+                          yldot(iv)= -nurlxn*(qe*fniytotc +
+     .                                 qe*recycc(igz)*fngztotc -
+     .                               curcore(iimp))/(qe*vpnorm*n0(iimp))
+                        else
                         yldot(iv)= -nurlxn*(qe*fniytotc-
      .                               curcore(iimp))/(qe*vpnorm*n0(iimp))
+                        endif
                      endif
                   elseif (isnicore(iimp) .eq. 4) then  # use bndry impur source
                      yldot(iv) = -nurlxn *
