@@ -243,7 +243,10 @@ in the declaration. The owner's forms:
 - an unexpected block in a run or part the declaration does not name: `Accepted: <family> [<variant id>|defaults]
   [yldot|flag difference] <eq[sp]> (<who, date, why>)`, at least one of the run and the part (T359). In that
   declared family's run and/or part the block may fire, also outside `Check`, `Configs` or the declared blocks, and
-  is listed apart as accepted; the declaration's blocks are not widened. It turns an unexpected block into an
+  is listed apart as accepted; the declaration's blocks are not widened. `parse` checks the block against the named
+  variant's stored blocks (an EQSET variant's layout rows, as for `Variant blocks`, such as `tg[1]` in a
+  `bbb.istgon` variant) and otherwise (`defaults`, no run, a variant that stores the default layout) against the
+  family's default blocks (T107-B5). It turns an unexpected block into an
   accepted one only: it never passes a missed primary or a `Cells` violation, nor a block in a negative control (a
   covered family included: `parse` refuses a bare or run/part `Accepted` line naming one; a moved manifest item
   there passes by the `<family>:<item>` form below, as in any negative control);
