@@ -1243,6 +1243,7 @@
    "bbb.vztg1": {"basis": "dynamic, no attribute, written by the code (rhs 2); group role", "group": "MCN_bkgd"},
    "bbb.vztg2": {"basis": "dynamic, no attribute, written by the code (rhs 2); group role", "group": "MCN_bkgd"},
    "bbb.vzzag": {"basis": "dynamic, no attribute, not written by the scanned code or the reference run, not set by decks; output (no mechanical member in the group, owner 2026-12-03)", "group": "Zag_output"},
+   "bbb.wjdote": {"basis": "only in old tags; removed with jhswitch (T464-12); dynamic, no attribute, written by the code (rhs 2); group role", "group": "Rhsides", "tags": ["8.0.0", "8.0.0rc1", "8.0.0rc3", "8.0.3", "8.0.4.0", "8.0.4.1", "8.0.5.0", "8.0.6-beta.0", "8.1.0-beta.0", "8.1.0.0", "8.1.2-beta.0", "8.1.2.0"]},
    "bbb.wrkint": {"basis": "dynamic, no attribute, not written by the scanned code or the reference run, not set by decks; output (group majority {'derived': 10, 'output': 16, 'state': 7}, owner 2026-12-03)", "group": "Interp"},
    "bbb.wrkint2": {"basis": "dynamic, no attribute, not written by the scanned code or the reference run, not set by decks; output (group majority {'derived': 10, 'output': 16, 'state': 7}, owner 2026-12-03)", "group": "Interp"},
    "bbb.wsor": {"basis": "dynamic, no attribute, not written by the scanned code or the reference run, not set by decks; output (group majority {'tracked': 29, 'output': 46}, owner 2026-12-03)", "group": "MCN_sources"},

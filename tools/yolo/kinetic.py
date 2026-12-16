@@ -456,7 +456,7 @@ def analyse(np, bbb, com, spec, keep=None):
                 parts["a_old:up2*gpix2 (cvgp)"] = ("ti", cfx * t1 * vol)
         for k, a in atom_parts.items():
             parts[k] = ("ti", a)
-        # friction heating (seec), Joule, viscous heating
+        # friction heating (seec), viscous heating
         frice = A("frice")
         fric = np.zeros_like(vol)
         for i in range(nusp):
@@ -1339,7 +1339,7 @@ def case_md(b):
         for eq in ("te", "ti"):
             if eq in t:
                 L.append("| %s | %s | %s |" % (n, eq, " | ".join(_f(t[eq].get(r)) for r in regs)))
-    for lab, d in (("old form net (all kind-3 parts)", old), ("PR form net (PR terms + viscous + Joule)", new)):
+    for lab, d in (("old form net (all kind-3 parts)", old), ("PR form net (PR terms + viscous)", new)):
         for eq in ("te", "ti", "e+i"):
             L.append("| **%s** | %s | %s |" % (lab, eq, " | ".join(_f(d[eq].get(r)) for r in regs)))
     L.append("")
@@ -1454,7 +1454,7 @@ def match_md(b, regs):
 
 def old_new(b):
     """net kind-3 work per equation and region: this code's terms vs the PR form (its own terms plus the viscous
-    and Joule heating, which the PR keeps)"""
+    heating, which the PR keeps)"""
     regs = set()
     for t in b["thermal"].values():
         regs |= set(t["regions"])
@@ -1466,7 +1466,7 @@ def old_new(b):
         for r, v in t["regions"].items():
             old[t["eq"]][r] += v
             old["e+i"][r] += v
-            if n.startswith("visc_") or n == "joule":
+            if n.startswith("visc_"):
                 new[t["eq"]][r] += v
                 new["e+i"][r] += v
     for n, t in b.get("pr114", {}).items():

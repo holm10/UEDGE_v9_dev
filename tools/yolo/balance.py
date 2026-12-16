@@ -32,7 +32,7 @@ Kind 2, exchange pairs. Each pair's two sides, per region, over the cells where 
 (side A + side B) against round-off and against the tolerance budget of both equations. A side is measured with a
 toggle (the residual change when one coefficient that multiplies that side is set to 0) or read from the arrays.
 
-Kind 3, named non-conservative terms (v.grad p work, Joule, viscous heating, pressure-gradient force): their sum per
+Kind 3, named non-conservative terms (v.grad p work, friction and viscous heating, pressure-gradient force): their sum per
 region, with the stencil's order p and the expected order of the case (min(p, 1) when any equation is upwinded,
 meth = 33). `order` compares a term between a case and its doubled grids (tools/yolo/refine.py): observed change,
 observed order and the Richardson error estimate of the fine value.
