@@ -876,8 +876,8 @@ c ...       floye convects as cfloye*Te*Gamma_e with no p div(v) work
             fan0 = 0.
             fanm1 = 0.
             if (isfoldan == 1) then
-               fan0 = veyanom(ix,iy)
-               fanm1 = veyanom(ix,iym1)
+               fan0 = cffoldane*veyanom(ix,iy)
+               fanm1 = cffoldane*veyanom(ix,iym1)
             endif
             t2new = .5*cvgp*( (vey(ix,iy)-fan0)*
      .          ave(gy(ix,iy),gy(ix,iyp1))*gpey(ix,iy)/gyf(ix,iy) +
@@ -953,8 +953,8 @@ c ...          which floyi convects as cfloyi*Ti*Gamma_i (seic and seec)
                fdd0 = 0.
                fddm1 = 0.
                if (isfoldan == 1) then
-                  fdd0 = vydd(ix,iy,ifld)
-                  fddm1 = vydd(ix,iy-1,ifld)
+                  fdd0 = cffoldani*vydd(ix,iy,ifld)
+                  fddm1 = cffoldani*vydd(ix,iy-1,ifld)
                endif
                t1 =.5*cvgp*( (vygp(ix,iy,ifld)-fdd0)*gpiy(ix,iy,ifld) +
      .                 (vygp(ix,iy-1,ifld)-fddm1)*gpiy(ix,iy-1,ifld) +

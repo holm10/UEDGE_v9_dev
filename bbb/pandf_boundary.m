@@ -5631,13 +5631,13 @@ c ... the tip face's share of calc_srcmod's t2new; its lower face, with
 c ... its own vey since T435, stays in resee
 c ... (isfoldan = 1, T464-17: without vey's anomalous part, as t2new)
         fan0 = 0.
-        if (isfoldan == 1) fan0 = veyanom(ix,iy)
+        if (isfoldan == 1) fan0 = cffoldane*veyanom(ix,iy)
         worke = worke + (1-oldseec)*.5*cvgp*vol(ix,iy)*
      .                                    (vey(ix,iy)-fan0)*gtip
         do ifld = 1, nusp
           t1 = 0.
           fdd0 = 0.
-          if (isfoldan == 1) fdd0 = vydd(ix,iy,ifld)
+          if (isfoldan == 1) fdd0 = cffoldani*vydd(ix,iy,ifld)
           if (isgpye .eq. 0) t1 = .5*cvgp*
      .                  (vygp(ix,iy,ifld)-fdd0)*gpiy(ix,iy,ifld)
           if (isgpye.eq.1 .or. isgpye.eq.2) t1 =
