@@ -179,17 +179,22 @@ svrpkg    character*8 /"nksol"/ +input #use solver pkg daspk,vodpk,nksol,newton
 petscoptfile  character*80 /""/     +input #specify options file for petsc code
 petscopts     character*2048 /""/   +input #specify options for petsc code
 isgpye    integer  /0/ +input #change -vy*dP/dy eng. terms; =1 for old B2; =2 for Knoll
-isfoldan  integer [ ] /1/ +input #=1 (default, YOLO T464-17): the radial anomalous (vydd) part of
-                           #v.grad(p) is folded into the convective energy flows floye, floyi: it
-                           #is dropped from the electron vey.grad(pe) in seec and from the ion
-                           #isgpye=0 vygp.grad(pi) term (seic +, seec -), so the radial anomalous
-                           #energy channel of each species is div(cfloye*Te*Gamma_e),
-                           #div(cfloyi*Ti*Gamma_i): conservative; needs isgpye=0 (ueinit stops
-                           #otherwise; a later change of isgpye is not checked). =0 restores the
-                           #pre-2026-12 form: its electron term has no counterpart (the energy is
-                           #lost: 11-23 percent of the core power in the T464-9 cases), its ion
-                           #term moves the anomalous vydd.grad(pi) between electrons and ions
-                           #(e+i zero), so the fold of the ion half changes the split only
+isfoldan  integer [ ] /1/ +input #=1 (default, YOLO T464-17, T464-23): the radial anomalous (vydd)
+                           #part of v.grad(p) is folded into the convective energy flows: it is
+                           #dropped from the electron vey.grad(pe) in seec and from the ion
+                           #isgpye=0 vygp.grad(pi) term (seic +, seec -); on non-orthogonal faces
+                           #its poloidal projection (vex's -vytan(,,1) part) is dropped from the
+                           #electron vex.grad(pe) in seec, and floxe convects it with the ions'
+                           #charge-weighted vytan, as veyanom weights vydd. The anomalous energy
+                           #channel of each species is then div(cfloye*Te*Gamma_e),
+                           #div(cfloyi*Ti*Gamma_i) on both faces: conservative; needs isgpye=0
+                           #(ueinit stops otherwise; a later change of isgpye is not checked).
+                           #=0 restores the pre-2026-12 form (with cfloye=2.5*cfcvte and
+                           #cfloyi=2.5*cfcvti, the defaults): its electron terms have no
+                           #counterpart (the energy is lost: 11-23 percent of the core power in
+                           #the T464-9 cases), its ion term moves the anomalous vydd.grad(pi)
+                           #between electrons and ions (e+i zero), so the fold of the ion half
+                           #changes the split only
 iigsp     integer      # Ion index for neutrals when isupgon=1 (zi(iigsp)=0)
 fnnuiz    real    /1./  +solver #fraction of new nuiz used for Jacobian
 itrap_negni integer /1/ +solver #flag to trap negative ni condition
@@ -446,16 +451,22 @@ fcdifu    real  [ ] /1./    +threadprivate #fcdif as pandf uses it: fcdif, or 0 
                             #reciprocal average holds the constant part); set by calc_plasma_diffusivities (T481 I1)
 cfmsor    real  [ ] /1./    +input #coef mult msor and msorxr in up eqn.
 cpiup(nispmx) real /nispmx*1./ +input #mult. press. grad term in up eqn
-cfloyi    real  [ ] /2.5/   +input #coef mult ion radial convective energy flow cfloyi*Ti*Gamma_i:
-                                   #2.5 = the enthalpy (total-energy) flux; 1.5 = the closure of
-                                   #incompressible ExB turbulence. With isfoldan=1 (no radial
-                                   #anomalous v.grad(p)) both conserve the energy of that channel
-cfloye    real  [ ] /2.5/   +input #coef mult elec radial convective energy flow cfloye*Te*Gamma_e:
-                                   #2.5 = the enthalpy (total-energy) flux; 1.5 = the closure of
-                                   #incompressible ExB turbulence. With isfoldan=1 (no radial
-                                   #anomalous v.grad(p)) both conserve the energy of that channel
-cfcvte	  real  [ ] /1.0/   +input #coef mult elec poloidal convect(~5/2) energy flow
-cfcvti	  real  [ ] /1.0/   +input #coef mult ion & neut pol convect(~5/2) energy flow
+cfloyi    real  [ ] /2.5/   +input #coef mult ion convective energy flow cfloyi*Ti*Gamma_i of the
+                                   #radial flux and of its poloidal projection on non-orthogonal faces
+                                   #(the ions' -vytan flux with the central face density, T464-23): 2.5 = the enthalpy (total-energy)
+                                   #flux; 1.5 = the closure of incompressible ExB turbulence. With
+                                   #isfoldan=1 (no anomalous v.grad(p)) both conserve the energy of
+                                   #that channel
+cfloye    real  [ ] /2.5/   +input #coef mult elec convective energy flow cfloye*Te*Gamma_e of the
+                                   #radial flux and of the poloidal projection of the radial anomalous
+                                   #flux on non-orthogonal faces (vex's -vytan part, T464-23): 2.5 =
+                                   #the enthalpy (total-energy) flux; 1.5 = the closure of
+                                   #incompressible ExB turbulence. With isfoldan=1 (no anomalous
+                                   #v.grad(p)) both conserve the energy of that channel
+cfcvte	  real  [ ] /1.0/   +input #coef mult elec poloidal convect(~5/2) energy flow; vex's -vytan part
+                                   #follows cfloye instead (T464-23)
+cfcvti	  real  [ ] /1.0/   +input #coef mult ion & neut pol convect(~5/2) energy flow; the ions' -vytan
+                                   #flux follows cfloyi instead (T464-23)
 cfcvtg	  real  [ ] /1.0/   +input #coef mult gas pol convect(~5/2) energy flow
 cfloxiplt real  [ ] /.0/    +input #coef mult neutral convect engy from plates
 cfloygwall real [ ] /.0/    +input #coef mult neutral convect engy from walls

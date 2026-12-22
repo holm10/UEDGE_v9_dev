@@ -49,9 +49,9 @@ c!include "../sptodp.h"
      .  dupdx, dupdy, upxavep1, upxave0, upxavem1, upf0, upfm1,
      .  denz(0:1), sv_crumpet, vt1, wallfac, lxtec, qr, lxtic,
      .  ltmax, lmfpe, flxlimf, fniy_recy, temp1, dtdym1, dtdy0,
-     .  d2tdy20, d2tdy2p1, d3tdy3, dtdyp1, vt0, flae, flai
-      logical closed_face, cface
-      external sv_crumpet, radmc
+     .  d2tdy20, d2tdy2p1, d3tdy3, dtdyp1, vt0, flae, flai, vtnw
+      logical closed_face, cface, isfxe, isfxi, bohmface
+      external sv_crumpet, radmc, bohmface
 
 *****************************************************************
 *****************************************************************
@@ -169,6 +169,14 @@ c.... Now do the ions (hcxi is flux-limited previously when it is built)
 *                        JLM      5/3/90
 *  ---------------------------------------------------------------------
 
+c ... vex's -vytan(,,1) part, the poloidal projection of the radial
+c ... anomalous flux, convects at cfloye per electron, as floye (T464-23):
+c ... the cfcvte*2.5 of the rest of vex is taken off it. isfoldan = 1:
+c ... the ions' charge-weighted vytan, as veyanom weights vydd (the
+c ... (ne+ne1) of Gamma_e cancels; not the species whose plate uu
+c ... up_cf_impbohm sets: bohmface). Skipped when it adds nothing (the
+c ... defaults with isfoldan = 0), so that form stays bitwise.
+      isfxe = isfoldan == 1 .or. cfloye .ne. cfcvte*2.5
       do iy = j4omp, j8omp
          do ix = i1momp, i5omp  
             ix1 = ixp1(ix,iy)
@@ -179,6 +187,20 @@ c.... Now do the ions (hcxi is flux-limited previously when it is built)
             floxe(ix,iy) = floxe(ix,iy) + cfcvte*1.25*
      .                  (ne(ix,iy)+ne(ix1,iy))*vex(ix,iy)*sx(ix,iy)
      .                   - cthe*flxlimf*cfjhf*fqp(ix,iy)/ev
+            if (isfxe) then
+               vtnw = (ne(ix,iy)+ne(ix1,iy))*vytan(ix,iy,1)
+               if (isfoldan == 1) then
+                  vtnw = 0.
+                  do jfld = 1, nfsp
+                     if (zi(jfld) > 0. .and. .not. bohmface(ix,iy,jfld))
+     .                  vtnw = vtnw + zi(jfld)*(ni(ix,iy,jfld)+
+     .                           ni(ix1,iy,jfld))*vytan(ix,iy,jfld)
+                  enddo
+               endif
+               floxe(ix,iy) = floxe(ix,iy) + sx(ix,iy)*( cfcvte*1.25*
+     .                  (ne(ix,iy)+ne(ix1,iy))*vytan(ix,iy,1) -
+     .                                              0.5*cfloye*vtnw )
+            endif
          end do
          floxe(nx+1,iy) = 0.0e0
         end do
@@ -211,10 +233,23 @@ c IJ 2016/10/10	add cfneutsor_ei multiplier to control fraction of neutral energ
                enddo
             end do
          else  #ions
+c ...       the -vytan part of the ion flux, -cnfx*sx*vytan times the
+c ...       central face density (as floxe's electron part; fnix's own face
+c ...       density follows the sign of uu and would jump where the flow
+c ...       reverses), convects at cfloyi per ion, as floyi (T464-23);
+c ...       skipped at the defaults and on the faces where up_cf_impbohm
+c ...       sets uu (no -vytan part)
+            isfxi = cfloyi .ne. cfcvti*2.5
             do iy = j4omp, j8omp
                do ix = i1momp, i5omp
                   floxi(ix,iy) = floxi(ix,iy) +
      .                           cfcvti*2.5*fnix(ix,iy,ifld)
+                  if (isfxi) then
+                     if (.not. bohmface(ix,iy,ifld))
+     .                  floxi(ix,iy) = floxi(ix,iy) - (cfloyi-cfcvti*2.5)*
+     .                  cnfx*sx(ix,iy)*0.5*(ni(ix,iy,ifld)+
+     .                  ni(ixp1(ix,iy),iy,ifld))*vytan(ix,iy,ifld)
+                  endif
                 end do 
                floxi(nx+1,iy) = 0.0e0
             end do
@@ -1671,3 +1706,33 @@ c...       reduce eqp when (te-ti)/(te+ti) << 1
       END SUBROUTINE calc_plasma_equipartition
 
 
+
+
+      logical function bohmface(ix, iy, ifld)
+c ... True on the plate faces where up_cf_impbohm (pandf_plasma_momentum.m)
+c ... sets uu of a species without a momentum equation (ifld > nusp,
+c ... isimpon > 0) from the generalized Bohm condition, and on the guard
+c ... face ixrb+1 that copies it: fnix has no -vytan part there, so the
+c ... poloidal projection of the anomalous flux (calc_plasma_energy's floxe
+c ... and floxi, T464-23) leaves that species out. Reads only inputs and
+c ... indices; writes nothing.
+      IMPLICIT NONE
+      Use(Dim)
+      Use(Xpoint_indices)
+      Use(Bcond)
+      Use(Imprad)
+      integer ix, iy, ifld, jx
+      logical closed_face
+      external closed_face
+      bohmface = .false.
+      if (isimpon <= 0 .or. ifld <= nusp .or. ifld <= nhsp) return
+      do jx = 1, nxpt
+         if (isfixlb(jx) == 0 .and. ix == ixlb(jx)) bohmface = .true.
+         if (isfixrb(jx) == 0) then
+            if (ix == ixrb(jx)+1) bohmface = .true.
+            if (ix == ixrb(jx) .and. .not. closed_face(ix,iy))
+     .         bohmface = .true.
+         endif
+      enddo
+      return
+      end

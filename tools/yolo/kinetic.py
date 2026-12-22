@@ -373,7 +373,9 @@ def analyse(np, bbb, com, spec, keep=None):
         parts = {}   # name -> (equation, per-cell W array)
         # electron poloidal and radial (oldseec = 0 branch)
         for k, v in vexc.items():
-            parts["e_pol:" + k] = ("te", (1 - oldseec) * cvgp * xcell(v, gpex))
+            # isfoldan = 1 (T464-23): vex's -vytan part is dropped from t1new too (floxe convects it at cfloye)
+            ff = 0.0 if (fold == 1 and k == "vytan") else 1.0
+            parts["e_pol:" + k] = ("te", ff * (1 - oldseec) * cvgp * xcell(v, gpex))
         for k, v in comps_y.items():
             ff = 0.0 if (fold == 1 and k.startswith("anom_")) else 1.0
             parts["e_rad:" + k] = ("te", ff * (1 - oldseec) * cvgp * ycell(v, gpey))
