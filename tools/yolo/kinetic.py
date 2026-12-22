@@ -399,7 +399,7 @@ def analyse(np, bbb, com, spec, keep=None):
                                + up[ixm1, IY, i] * rrv[ixm1, IY] * ave(gx, gx[ixm1, IY]) * gpix[ixm1, IY, i]
                                / gxf[ixm1, IY])
             parts["i_par:sp%d" % i] = ("ti", cfvgpx[i] * t1 * vol)
-            if isgpye == 0:
+            if isgpye == 0:   # the only form left: isgpye = 1, 2 are retired (ueinit stops, T464-23)
                 rbx = 0.5 * (A("rbfbt") + A("rbfbt")[ixp1, IY])
                 cy = dict(diamagnetic=(float(bbb.cfydd) + float(bbb.cfybf)) * A("bfacyrozh") * A("vycp")[:, :, i],
                           resistive=float(bbb.cfrd) * A("vyrd")[:, :, i],
@@ -430,11 +430,6 @@ def analyse(np, bbb, com, spec, keep=None):
                     parts["e_iondrift:%s:sp%d" % (k, i)] = ("te", -fluxfacy * t * vol)
                 if frac != 1.0:
                     meta["warn_fracvgpgp"] = "fracvgpgp != 1: vyiy0 etc. are computed but unused by the code"
-            else:
-                t1 = -0.5 * (vy[:, :, i] * gpey + vy[IX, IYm, i] * gpey[IX, IYm])
-                t2 = t1 if isgpye == 1 else np.zeros_like(vol)
-                parts["e_isgpye%d:sp%d (not cvgp)" % (isgpye, i)] = ("te", -fluxfacy * t1 * vol)
-                parts["i_isgpye%d:sp%d (not cvgp)" % (isgpye, i)] = ("ti", fluxfacy * cfvgpy[i] * t2 * vol)
         checks["vygp_rebuild"] = vygp_chk
         checks["v2xgp_rebuild"] = v2xgp_chk
         # inertial atoms

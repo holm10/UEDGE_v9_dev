@@ -5638,13 +5638,9 @@ c ... (isfoldan = 1, T464-17: without vey's anomalous part, as t2new)
           t1 = 0.
           fdd0 = 0.
           if (isfoldan == 1) fdd0 = vydd(ix,iy,ifld)
-          if (isgpye .eq. 0) t1 = .5*cvgp*
-     .                  (vygp(ix,iy,ifld)-fdd0)*gpiy(ix,iy,ifld)
-          if (isgpye.eq.1 .or. isgpye.eq.2) t1 =
-     .                           -0.5*vy(ix,iy,ifld)*gpey(ix,iy)
+          t1 = .5*cvgp*(vygp(ix,iy,ifld)-fdd0)*gpiy(ix,iy,ifld)
           if (zi(ifld) .le. 1.e-20) t1 = 0.
           t2 = t1
-          if (isgpye .eq. 2) t2 = 0.
           wgt = 1.
           if (zi(ifld).eq.0. .and. ifld.eq.iigsp) wgt = cftiexclg
           dupdx = gx(ix,iy)*(upi(ix,iy,ifld)-upi(ix1,iy,ifld))

@@ -178,7 +178,10 @@ svrpkg    character*8 /"nksol"/ +input #use solver pkg daspk,vodpk,nksol,newton
                                 #reset to newton if inewton=1
 petscoptfile  character*80 /""/     +input #specify options file for petsc code
 petscopts     character*2048 /""/   +input #specify options for petsc code
-isgpye    integer  /0/ +input #change -vy*dP/dy eng. terms; =1 for old B2; =2 for Knoll
+isgpye    integer  [ ] /0/ +input #form of the radial -vy*dP/dy energy terms: only =0 (the ion drift
+                              #vygp.grad(pi) term in seic and seec) is allowed; =1 (old B2) and
+                              #=2 (Knoll) were retired on the YOLO line (T464-23): ueinit stops
+                              #on any other value; the code no longer reads it after ueinit
 isfoldan  integer [ ] /1/ +input #=1 (default, YOLO T464-17, T464-23): the radial anomalous (vydd)
                            #part of v.grad(p) is folded into the convective energy flows: it is
                            #dropped from the electron vey.grad(pe) in seec and from the ion
@@ -187,8 +190,7 @@ isfoldan  integer [ ] /1/ +input #=1 (default, YOLO T464-17, T464-23): the radia
                            #electron vex.grad(pe) in seec, and floxe convects it with the ions'
                            #charge-weighted vytan, as veyanom weights vydd. The anomalous energy
                            #channel of each species is then div(cfloye*Te*Gamma_e),
-                           #div(cfloyi*Ti*Gamma_i) on both faces: conservative; needs isgpye=0
-                           #(ueinit stops otherwise; a later change of isgpye is not checked).
+                           #div(cfloyi*Ti*Gamma_i) on both faces: conservative.
                            #=0 restores the pre-2026-12 form (with cfloye=2.5*cfcvte and
                            #cfloyi=2.5*cfcvti, the defaults): its electron terms have no
                            #counterpart (the energy is lost: 11-23 percent of the core power in
