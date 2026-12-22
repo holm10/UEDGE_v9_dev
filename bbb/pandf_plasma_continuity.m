@@ -806,7 +806,7 @@ c     (added after their zeroing in calc_srcmod)
      .  vyiy0, vyiym1, v2ix0, v2ixm1, t2, nexface, nizm_floor, tv
       real rsa, rra, rcx, tick, svdiss, sv_crumpet, tock, ave
       external rsa, rra, rcx, svdiss, sv_crumpet
-      real veyanom, fan0, fanm1, fdd0, fddm1
+      real veyanom, fan0, fanm1, fdd0, fddm1, fax0, faxm1
       external veyanom
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
 ************************************************************************
@@ -866,9 +866,18 @@ c ... v.grad(p) terms of seec and seic below: a change here belongs there
      .          (ex(ix,iy)+ex(ix1,iy))/gx(ix,iy)
             iyp1 = min(iy+1,ny+1)
             iym1 = max(iy-1,0)
-            t1new = .5*cvgp*( vex(ix,iy)*
+c ...       PROBE isfoldanx = 1 (T464-22): without vex's -vytan part, the
+c ...       poloidal projection of the radial anomalous flux, which floxe
+c ...       convects as cfcvte*2.5*Te*Gamma_e with no p div(v) work
+            fax0 = 0.
+            faxm1 = 0.
+            if (isfoldanx == 1) then
+               fax0 = vytan(ix,iy,1)
+               faxm1 = vytan(ix1,iy,1)
+            endif
+            t1new = .5*cvgp*( (vex(ix,iy)+fax0)*
      .          ave(gx(ix,iy),gx(ix2,iy))*gpex(ix,iy)/gxf(ix,iy) +
-     .          vex(ix1,iy)*
+     .          (vex(ix1,iy)+faxm1)*
      .          ave(gx(ix,iy),gx(ix1,iy))*gpex(ix1,iy)/gxf(ix1,iy) )
 c ...       each radial face's own vey, as t1new and the ions (T435);
 c ...       isfoldan = 1 (T464-17): without vey's anomalous part, which

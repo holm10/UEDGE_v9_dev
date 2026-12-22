@@ -190,6 +190,9 @@ isfoldan  integer [ ] /1/ +input #=1 (default, YOLO T464-17): the radial anomalo
                            #lost: 11-23 percent of the core power in the T464-9 cases), its ion
                            #term moves the anomalous vydd.grad(pi) between electrons and ions
                            #(e+i zero), so the fold of the ion half changes the split only
+isfoldanx integer [ ] /0/ +input #PROBE (T464-22): =1 also drops the poloidal projection of the
+                           #radial anomalous flux (-vytan(,,1) in vex) from the electron
+                           #vex.grad(pe) in seec; floxe convects it as cfcvte*2.5*Te*Gamma_e
 iigsp     integer      # Ion index for neutrals when isupgon=1 (zi(iigsp)=0)
 fnnuiz    real    /1./  +solver #fraction of new nuiz used for Jacobian
 itrap_negni integer /1/ +solver #flag to trap negative ni condition
