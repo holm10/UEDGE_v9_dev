@@ -937,6 +937,14 @@ c...  Add friction part of Q_e here
 *     -- coupling in the x & y-directions --
            do iy = j2omp, j5omp
             do ix = i2, i5
+c ...        isfoldan = 1 (T464-17; isgpye = 1, 2: probe T464-22b): without
+c ...        the anomalous vydd, which floyi/floye convect
+             fdd0 = 0.
+             fddm1 = 0.
+             if (isfoldan == 1) then
+                fdd0 = vydd(ix,iy,ifld)
+                fddm1 = vydd(ix,iy-1,ifld)
+             endif
              if (isgpye == 0) then
                ix1 = ixm1(ix,iy)
                ix2 = ixp1(ix,iy)
@@ -948,14 +956,6 @@ c...  Add friction part of Q_e here
      .                    +(1.-fracvgpgp)*v2cb(ix,iy,ifld)
                v2ixm1 = fracvgpgp*v2xgp(ix1,iy,ifld) 
      .                    +(1.-fracvgpgp)*v2cb(ix1,iy,ifld)
-c ...          isfoldan = 1 (T464-17): without vygp's anomalous vydd,
-c ...          which floyi convects as cfloyi*Ti*Gamma_i (seic and seec)
-               fdd0 = 0.
-               fddm1 = 0.
-               if (isfoldan == 1) then
-                  fdd0 = vydd(ix,iy,ifld)
-                  fddm1 = vydd(ix,iy-1,ifld)
-               endif
                t1 =.5*cvgp*( (vygp(ix,iy,ifld)-fdd0)*gpiy(ix,iy,ifld) +
      .                 (vygp(ix,iy-1,ifld)-fddm1)*gpiy(ix,iy-1,ifld) +
      .                    v2xgp(ix ,iy,ifld)*ave(gx(ix,iy),gx(ix2,iy))*
@@ -964,12 +964,12 @@ c ...          which floyi convects as cfloyi*Ti*Gamma_i (seic and seec)
      .                               gpix(ix1,iy,ifld)/gxf(ix1,iy) )     
                t2 = t1
              elseif (isgpye == 1) then    # Old B2 model with Jperp=0
-               t1 = -0.5*( vy(ix,iy  ,ifld)*gpey(ix,iy  ) +
-     .                     vy(ix,iy-1,ifld)*gpey(ix,iy-1) )
+               t1 = -0.5*( (vy(ix,iy  ,ifld)-fdd0)*gpey(ix,iy  ) +
+     .                     (vy(ix,iy-1,ifld)-fddm1)*gpey(ix,iy-1) )
                t2 = t1
              elseif (isgpye == 2) then    # Knoll expression
-               t1 = -0.5*( vy(ix,iy  ,ifld)*gpey(ix,iy  ) +
-     .                     vy(ix,iy-1,ifld)*gpey(ix,iy-1) )
+               t1 = -0.5*( (vy(ix,iy  ,ifld)-fdd0)*gpey(ix,iy  ) +
+     .                     (vy(ix,iy-1,ifld)-fddm1)*gpey(ix,iy-1) )
 c ...          no ion part (t2 was left unset; limiter_tip_work: 0) (T437)
                t2 = 0.
              endif

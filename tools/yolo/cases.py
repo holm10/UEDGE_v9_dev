@@ -197,6 +197,16 @@ for _v, _p, _what in [
                      origin="variant of " + _p + ": " + _what + " (T476)", rates=_pc["rates"], ramp=[],
                      td=_pc.get("td") or ["bbb.isbcwdt = 1"], status="ready")
 
+# T464-22b probe: <parent>_g<isgpye>_f<isfoldan>, decks in data/T455/T464-22b/cases (made by its tools/mk_cases.py)
+for _p in ("box2", "d3dHsm"):
+    for _g in (0, 1, 2):
+        for _fo in (0, 1):
+            _v = "%s_g%d_f%d" % (_p, _g, _fo)
+            _pc = CASES[_p]
+            CASES[_v] = dict(dir=os.path.join(DATA_ROOT, "T464-22b", "cases", _v), deck="input.py", state=_pc["state"],
+                             seed=_pc["seed"], origin="variant of %s: isgpye = %d, isfoldan = %d (T464-22b)"
+                             % (_p, _g, _fo), rates=_pc["rates"], ramp=[], td=_pc.get("td") or [], status="ready")
+
 BASELINE_CASES =["standin_dnull_imp2", "d3dHsm", "box2", "input_example"]
 
 

@@ -2587,10 +2587,7 @@ c ... ion term only; isgpye = 1, 2 move -vy.grad(pe) between the species
 c ... (isgpye = 2: electrons only), with no derivation of the fold there
       if (isfoldan .ne. 0 .and. isfoldan .ne. 1)
      .   call bcselstop('isfoldan', isfoldan, '', 0, 0, 0, '0, 1')
-      if (isfoldan == 1 .and. isgpye /= 0)
-     .   call xerrab('Error in subroutine ueinit: isfoldan = 1 (the '//
-     .      'fold of the radial anomalous v.grad(p), T464-17) needs '//
-     .      'isgpye = 0; set bbb.isfoldan = 0 with isgpye = 1 or 2')
+c ... probe T464-22b: the refusal with isgpye = 1, 2 is lifted
       return
       end
 

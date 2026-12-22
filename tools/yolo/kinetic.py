@@ -429,10 +429,14 @@ def analyse(np, bbb, com, spec, keep=None):
                 if frac != 1.0:
                     meta["warn_fracvgpgp"] = "fracvgpgp != 1: vyiy0 etc. are computed but unused by the code"
             else:
-                t1 = -0.5 * (vy[:, :, i] * gpey + vy[IX, IYm, i] * gpey[IX, IYm])
-                t2 = t1 if isgpye == 1 else np.zeros_like(vol)
-                parts["e_isgpye%d:sp%d (not cvgp)" % (isgpye, i)] = ("te", -fluxfacy * t1 * vol)
-                parts["i_isgpye%d:sp%d (not cvgp)" % (isgpye, i)] = ("ti", fluxfacy * cfvgpy[i] * t2 * vol)
+                # isgpye = 1, 2: -vy.grad pe, split into the anomalous vydd (0 when folded, probe T464-22b) and the
+                # rest (drifts, vyavis)
+                vydd_i = A("vydd")[:, :, i]
+                for k, vv in (("anom", np.zeros_like(vol) if fold == 1 else vydd_i), ("rest", vy[:, :, i] - vydd_i)):
+                    t1 = -0.5 * (vv * gpey + vv[IX, IYm] * gpey[IX, IYm])
+                    t2 = t1 if isgpye == 1 else np.zeros_like(vol)
+                    parts["e_isgpye%d:%s:sp%d (not cvgp)" % (isgpye, k, i)] = ("te", -fluxfacy * t1 * vol)
+                    parts["i_isgpye%d:%s:sp%d (not cvgp)" % (isgpye, k, i)] = ("ti", fluxfacy * cfvgpy[i] * t2 * vol)
         checks["vygp_rebuild"] = vygp_chk
         checks["v2xgp_rebuild"] = v2xgp_chk
         # inertial atoms
@@ -1398,6 +1402,10 @@ def match(b):
                       ("anom_diffusive", "anom_convective", "current")), None, "none"))
     rows.append(("ion drift v.grad pi (isgpye 0): seic + and seec - together",
                  tsum(lambda n: n.startswith(("i_drift:", "e_iondrift:"))), None, "exchange e<->i"))
+    for k, lab in (("anom", "anomalous vydd"), ("rest", "drifts and rest")):
+        rows.append(("isgpye 1/2 -vy.grad pe pair (e -, i + at 1; e only at 2): " + lab,
+                     tsum(lambda n, k=k: n.startswith(("e_isgpye", "i_isgpye")) and (":%s:" % k) in n), None,
+                     "exchange e<->i at isgpye 1; none at 2"))
     rows.append(("atom poloidal, parallel flow (up rrv).grad pa", tsum(lambda n: n == "a_pol:par"),
                  ksum(atom, lambda kk: kk == "atom pressure", True, cfx), "cftiexclg x atom pressure-force work"))
     rows.append(("atom poloidal, perpendicular (uuxg - up rrv).grad pa", tsum(lambda n: n == "a_pol:perp"), None,
