@@ -797,6 +797,7 @@ c     (added after their zeroing in calc_srcmod)
       Use(Cfric)
       Use(Comflo)
       Use(Jacobian_restore)
+      Use(Bfield)
       integer iy, ix, ifld, igsp, j2pwr, j5pwr, i2pwr, i5pwr, 
      .  ix1, ix2, jg, ifld_lcs, jz, ifld_fcs, izch,  z1fac, 
      .  iyp1, iym1, iy1
@@ -806,7 +807,7 @@ c     (added after their zeroing in calc_srcmod)
      .  vyiy0, vyiym1, v2ix0, v2ixm1, t2, nexface, nizm_floor, tv
       real rsa, rra, rcx, tick, svdiss, sv_crumpet, tock, ave
       external rsa, rra, rcx, svdiss, sv_crumpet
-      real veyanom, fan0, fanm1, fdd0, fddm1
+      real veyanom, fan0, fanm1, fdd0, fddm1, f2x0, f2xm1
       external veyanom
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
 ************************************************************************
@@ -956,11 +957,21 @@ c ...          which floyi convects as cfloyi*Ti*Gamma_i (seic and seec)
                   fdd0 = vydd(ix,iy,ifld)
                   fddm1 = vydd(ix,iy-1,ifld)
                endif
+c ...          isfoldv2 = 1 (probe T464-24): without v2xgp's anomalous
+c ...          binormal v2dd part (its poloidal projection rbfbt*v2dd)
+               f2x0 = 0.
+               f2xm1 = 0.
+               if (isfoldv2 == 1) then
+                  f2x0 = 0.5*(rbfbt(ix,iy)+rbfbt(ixp1(ix,iy),iy))*
+     .                                              v2dd(ix,iy,ifld)
+                  f2xm1 = 0.5*(rbfbt(ix1,iy)+rbfbt(ixp1(ix1,iy),iy))*
+     .                                              v2dd(ix1,iy,ifld)
+               endif
                t1 =.5*cvgp*( (vygp(ix,iy,ifld)-fdd0)*gpiy(ix,iy,ifld) +
      .                 (vygp(ix,iy-1,ifld)-fddm1)*gpiy(ix,iy-1,ifld) +
-     .                    v2xgp(ix ,iy,ifld)*ave(gx(ix,iy),gx(ix2,iy))*
+     .                    (v2xgp(ix ,iy,ifld)-f2x0)*ave(gx(ix,iy),gx(ix2,iy))*
      .                               gpix(ix ,iy,ifld)/gxf(ix ,iy) +    
-     .                    v2xgp(ix1,iy,ifld)*ave(gx(ix,iy),gx(ix1,iy))*
+     .                    (v2xgp(ix1,iy,ifld)-f2xm1)*ave(gx(ix,iy),gx(ix1,iy))*
      .                               gpix(ix1,iy,ifld)/gxf(ix1,iy) )     
                t2 = t1
              elseif (isgpye == 1) then    # Old B2 model with Jperp=0
