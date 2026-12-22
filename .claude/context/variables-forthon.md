@@ -27,10 +27,10 @@ name   type  [units]  /default/  +attrs  # doc string (shown in Python help)
 | Coefficient | `cfneut real /1./ +input #Coef for fluid neutrals contrib's to resid's` | `bbb/bbb.v:327` |
 | Dynamic array (note `_`) | `ni(0:nx+1,0:ny+1,1:nisp) _real [m^-3] +threadprivate #ion density...` | `bbb/bbb.v:1733` |
 | Dynamic, computed | `isnionxy(0:nx+1,0:ny+1,nisp) _integer #calc:=1 for ni eqn on` | `bbb/bbb.v:277` |
-| Subroutine | `convsr_vo(i,j,yl:real) subroutine` (+ `# in i` arg doc lines) | `bbb/bbb.v:3489` |
-| Function | `ebindz(za:integer, zn:integer) real function` | `bbb/bbb.v:3691` |
+| Subroutine | `convsr_vo(i,j,yl:real) subroutine` (+ `# in i` arg doc lines) | `bbb/bbb.v:3490` |
+| Function | `ebindz(za:integer, zn:integer) real function` | `bbb/bbb.v:3692` |
 
-Routines live in `***** Subs:` (`bbb/bbb.v:3480`). Untyped args default to integer; annotate reals `x:real`.
+Routines live in `***** Subs:` (`bbb/bbb.v:3481`). Untyped args default to integer; annotate reals `x:real`.
 
 ## Attributes in use (lines of `bbb.v` that carry them)
 
@@ -43,7 +43,7 @@ continuation line, which Forthon attaches to the variable above (`bbb/bbb.v:1534
 carry `+input` or `+maybeinput` (`getvarattr`, YOLO T464-17; 978 in T239, 968 by Forthon's parser and `getvarattr` in AIUE-93), where a
 line grep for either tag (`git ls-files '*.v' | xargs grep -hE '\+(input|maybeinput)\b' | wc -l`) finds 990.
 Extra words in a group header become an attribute on every variable in that group (Forthon `interfaceparser.py`; only `hidden` is special-cased).
-Seven `bbb` groups carry `restart`: `Model_choice`, `Coefeq`, `Bcond`, `Err_msg_out`, `Comtra`, `Variable_perturbation`, `Jacobian_clipping` (`bbb/bbb.v:316,320,479,1222,1429,3427,3434`).
+Seven `bbb` groups carry `restart`: `Model_choice`, `Coefeq`, `Bcond`, `Err_msg_out`, `Comtra`, `Variable_perturbation`, `Jacobian_clipping` (`bbb/bbb.v:316,320,479,1222,1429,3428,3435`).
 Nothing in UEDGE's Python or in Forthon reads this attribute (Forthon's `pydump` selects on `dump`), so it is inert in the Python build. Put new input variables in these groups as usual; the tag has no effect.
 
 ## Adding a variable — checklist

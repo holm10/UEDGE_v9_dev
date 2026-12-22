@@ -1881,6 +1881,7 @@ png2ni(0:nx+1,0:ny+1) _real [W]     #power exchange bwt. neutral and ion
 pmomv(0:nx+1,0:ny+1)  _real [W/m^3] #power exchange bwt. neutal & ion from flow
 jdote(0:nx+1,0:ny+1)  _real [W]     #power from J.E heating
 engerr(0:nx+1,0:ny+1) _real         #local error in power balance
+ptjdote                real [W]     #always 0; the Joule-heating option jhswitch was removed (T464-12); kept only so post-processing tools that list it (UETOOLS) still load; will be removed later
 ptigas                 real [W/m^3] #sum of png2ni heating
 pvmomcx                real [W/m^3] #sum of pmomv heating
 iion(ngsp)            _real [A]     #net ionization current per gas isotope
