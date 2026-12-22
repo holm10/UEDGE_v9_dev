@@ -346,6 +346,8 @@ c-----------------------------------------------------------------------
       real uuxgcc, vygcc, v2gcc, upgcc, vycc, v2cc, dupdx, dupdy, thetacc,
      .      upf0, upfm1, upxave0, upxavem1, upxavep1
       real visyc
+      real co_up_centre
+      external co_up_centre
 *  ---------------------------------------------------------------------
 *  compute the energy residuals.
 *  ---------------------------------------------------------------------
@@ -431,7 +433,7 @@ c               A second, never reachable form (one square of the
 c               component differences, without cfnidh) was removed (T190).
 *               ----------------------------------------------------
 
-                    upgcc = 0.5*(up(ix,iy,iigsp)+up(ix1,iy,iigsp))
+                    upgcc = co_up_centre(up, ix, iy, iigsp)    # ix1 = ixm1(ix,iy)
                     vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
                     v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
 
@@ -491,7 +493,7 @@ c             -------------------------------------------------------------
                 if (ishymol .eq. 0) then
                     ix1 = ixm1(ix,iy)
 c                   Set up helper arrays for velocities
-                    upgcc = 0.5*(up(ix,iy,iigsp)+up(ix1,iy,iigsp))
+                    upgcc = co_up_centre(up, ix, iy, iigsp)    # ix1 = ixm1(ix,iy)
                     vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
                     v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
 c                   Atom kinetic energy source from mol. drift heating
@@ -584,6 +586,8 @@ c     cell's value is the mean of its four corners (T449). Ions: a cell value.
       IMPLICIT NONE
       integer igsp, iy, iy1, ix, ix1
       real uuxgcc, vygcc, v2gcc, upgcc, vycc, v2cc
+      real co_up_centre
+      external co_up_centre
 *  ---------------------------------------------------------------------
 *  compute the energy residuals.
 *  ---------------------------------------------------------------------
@@ -653,7 +657,7 @@ c               A second, never reachable form (one square of the
 c               component differences, without cfnidh) was removed (T190).
 *               ----------------------------------------------------
 
-                    upgcc = 0.5*(up(ix,iy,iigsp)+up(ix1,iy,iigsp))
+                    upgcc = co_up_centre(up, ix, iy, iigsp)    # ix1 = ixm1(ix,iy)
                     vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
                     v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
                     seic(ix,iy) = seic(ix,iy)

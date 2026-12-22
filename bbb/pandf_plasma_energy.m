@@ -47,11 +47,11 @@ c!include "../sptodp.h"
      .  up1cc, upgcc, vycc, v2cc, tsimp, tick, emissbs, radneq,  
      .  argth, fac_rad, radimpmc, wj, cfwj, telim, thetacc, 
      .  dupdx, dupdy, upxavep1, upxave0, upxavem1, upf0, upfm1,
-     .  denz(0:1), sv_crumpet, vt1, wallfac, lxtec, qr, lxtic,
+     .  denz(0:1), sv_crumpet, co_up_centre, vt1, wallfac, lxtec, qr, lxtic,
      .  ltmax, lmfpe, flxlimf, fniy_recy, temp1, dtdym1, dtdy0,
      .  d2tdy20, d2tdy2p1, d3tdy3, dtdyp1, vt0, flae, flai, vtnw
       logical closed_face, cface, isfxe, isfxi, bohmface
-      external sv_crumpet, radmc, bohmface
+      external sv_crumpet, radmc, bohmface, co_up_centre
 
 *****************************************************************
 *****************************************************************
@@ -783,8 +783,8 @@ c ... Energy density change due to molecular dissociation ("Franck-Condon")
 
             if (isupgon(1).eq.1) then
 c             Set up helper arrays for velocities
-              up1cc = 0.5*(up(ix,iy,1)+up(ix1,iy,1))
-              upgcc = 0.5*(up(ix,iy,iigsp)+up(ix1,iy,iigsp))
+              up1cc = co_up_centre(up, ix, iy, 1)    # ix1 = ixm1(ix,iy)
+              upgcc = co_up_centre(up, ix, iy, iigsp)
               vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
               v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
 
@@ -1151,8 +1151,8 @@ c     stencil, T476)
      .  up1cc, upgcc, vycc, v2cc, tsimp, tick, emissbs, radneq,  
      .  argth, fac_rad, radimpmc, wj, cfwj, telim, thetacc, 
      .  dupdx, dupdy, upxavep1, upxave0, upxavem1, upf0, upfm1,
-     .  denz(0:1), sv_crumpet
-      external sv_crumpet, radmc
+     .  denz(0:1), sv_crumpet, co_up_centre
+      external sv_crumpet, radmc, co_up_centre
 *  ---------------------------------------------------------------------
 *  compute the energy residuals.
 *  ---------------------------------------------------------------------
@@ -1203,8 +1203,8 @@ c     .                             cmneutdiv*cmneutdiv_feg*seg_ue(ix,iy,jfld)
             resee(ix,iy) = resee(ix,iy) - w0(ix,iy) + vsoree(ix,iy)
             if (isupgon(1).eq.1) then
 c             Set up helper arrays for velocities
-              up1cc = 0.5*(up(ix,iy,1)+up(ix1,iy,1))
-              upgcc = 0.5*(up(ix,iy,iigsp)+up(ix1,iy,iigsp))
+              up1cc = co_up_centre(up, ix, iy, 1)    # ix1 = ixm1(ix,iy)
+              upgcc = co_up_centre(up, ix, iy, iigsp)
               vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
               v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
 

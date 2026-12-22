@@ -65,7 +65,8 @@ stage 16 (`up_src_gradp`, called from `calc_srcmod`) and the neoclassical viscos
 `upvisneo`), and in stage 33 the up residual's sources `up_asm_src`, the ion-atom momentum exchange `xp_mom_ia`
 (both sides, after every species' sources), the flux divergence `up_asm_div` (`div_ucell` for the ions) and the old
 B2 ion-ion friction `xp_fric_ii` (`isofric = 1`). Shared helpers (`div_cell`,
-`div_ucell`, `yint_lin`/`yint_log`, `sp_lists`, `rng_runs`/`rng_rect` run lists) are in `bbb/pandf_ifc.m`; the
+`div_ucell`, `yint_lin`/`yint_log`, `sp_lists`, `rng_runs`/`rng_rect` run lists, and `co_up_centre`, the cell-centre
+`up` that the energy residuals' drift heating reads) are in `bbb/pandf_ifc.m`; the
 exchange pairs (`xp_ioniz_h`, `xp_recomb_h`, `xp_imp_chain` with `imp_rate`, `xp_h2_dissoc`), which write both
 partners' sources, are in `bbb/pandf_pairs.m`. `tools/yolo/reach.py` lints the REACH and STAGE lines (per-output
 data flow, each stage's inputs and outputs), joins the terms through their call sites' actual arguments, and composes

@@ -254,6 +254,21 @@ c REACH yint_log <- a x -1:+1 y 0:+1
       return
       end function yint_log
 
+      real function co_up_centre(up, ix, iy, k)
+c     The cell-centre parallel velocity of species k in cell (ix,iy): the
+c     plain average of its two x-faces, 0.5*(up(ix)+up(ixm1)) in today's
+c     operand order (T482 M8; design section 9.3 (a): T486's single
+c     switch point for a co-located velocity)
+c REACH co_up_centre <- up x -1:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp
+      use Selec, only: ixm1
+      integer, intent(in) :: ix, iy, k
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      co_up_centre = 0.5*(up(ix,iy,k)+up(ixm1(ix,iy),iy,k))
+      return
+      end function co_up_centre
+
       subroutine sp_lists(nsp, zi, nion, iion, nneu, ineu)
 c     Species lists for the dispatch (§ 3.4): charged species (zi > 0)
 c     and inertial atoms (zi = 0), each in ascending species order
