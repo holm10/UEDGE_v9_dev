@@ -3,7 +3,8 @@
 Each family's reference_state.h5 is evaluated once in the intake configuration (issfon = 1, nksol's scaling), and
 max(s), s_i = |sfscal*yldot|_i, is compared with the fmax that family.toml's [reference_state] records, by
 tools/intake_check.py's fmax_problem: within FMAX_RTOL (1e-3) relative when the recorded fmax is above ftol, and at
-most ftol when it is not (d_only, ortho: converged, at the residual floor). Owner, 2026-11-28 (T25 plan-feature): the
+most ftol when it is not (a converged state, at the residual floor; d_only's and ortho's were until batch T107-B5
+moved their residual, owner, 2026-12-22). Owner, 2026-11-28 (T25 plan-feature): the
 small families run in the PR tier (seconds each), the owner families in the nightly tier (40-90 s each on CI, the
 cost T12 removed from the PR tier). Their nightly legs select this file through their "rest" -k expressions
 (.github/workflows/nightly-tests.yml).

@@ -1059,8 +1059,8 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   `tests/yldot/test_states.py` both states of every family are round-trip fixed points, `tests/yldot/test_intake.py`
   the intake `fmax` check (one intake evaluation per family, `max |sfscal*yldot|` against `family.toml`'s `fmax`:
   within 1e-3 relative when the recorded `fmax` is above `ftol`, at most `ftol` when it is not, as d_only's and
-  ortho's; the small families in the PR tier, about 3 s together, the owner families `nightly`, 21-42 s each on macOS
-  arm64 and an estimated 40-90 s on CI from T12's intake timings, in their `rest` legs; owner, 2026-11-28, T25,
+  ortho's were until batch T107-B5 moved their residual (now unconverged, recorded; owner, 2026-12-22); the small
+  families in the PR tier, about 3 s together, the owner families `nightly`, 21-42 s each on macOS arm64 and an estimated 40-90 s on CI from T12's intake timings, in their `rest` legs; owner, 2026-11-28, T25,
   AIUE-9 close-out O6), `tests/yldot/test_history.py`
   `measure_history.py check` per family (about 3 s each) and the `[evaluation]` keys (measured, or the W = P = 2
   placeholders), `tests/yldot/test_store_unit.py` the store, manifest, `fetch_data.py` and `release_data.py` (sketch
