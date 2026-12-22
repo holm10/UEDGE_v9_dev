@@ -5635,9 +5635,9 @@ c ... (isfoldan = 1, T464-17: without vey's anomalous part, as t2new)
         worke = worke + (1-oldseec)*.5*cvgp*vol(ix,iy)*
      .                                    (vey(ix,iy)-fan0)*gtip
         do ifld = 1, nusp
-          t1 = 0.
           fdd0 = 0.
-          if (isfoldan == 1) fdd0 = vydd(ix,iy,ifld)
+          if (isfoldan == 1 .and. isfoldani == 1)
+     .       fdd0 = vydd(ix,iy,ifld)
           t1 = .5*cvgp*(vygp(ix,iy,ifld)-fdd0)*gpiy(ix,iy,ifld)
           if (zi(ifld) .le. 1.e-20) t1 = 0.
           t2 = t1

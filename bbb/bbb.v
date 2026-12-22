@@ -197,6 +197,12 @@ isfoldan  integer [ ] /1/ +input #=1 (default, YOLO T464-17, T464-23): the radia
                            #the T464-9 cases), its ion term moves the anomalous vydd.grad(pi)
                            #between electrons and ions (e+i zero), so the fold of the ion half
                            #changes the split only
+isfoldani integer [ ] /1/ +input #the ion half of the isfoldan=1 fold (YOLO T464-23, read only with
+                           #isfoldan=1): =1 (default) drops the anomalous vydd from the ion
+                           #isgpye=0 vygp.grad(pi) term (seic +, seec -; mirrored in limiter_tip_work);
+                           #=0 keeps that term (the e-i transfer of the pre-2026-12 form), while the
+                           #electron half (vey, vex) stays folded. The ion term sums to zero over
+                           #e+i, so both values conserve the total energy. ueinit stops on other values
 iigsp     integer      # Ion index for neutrals when isupgon=1 (zi(iigsp)=0)
 fnnuiz    real    /1./  +solver #fraction of new nuiz used for Jacobian
 itrap_negni integer /1/ +solver #flag to trap negative ni condition

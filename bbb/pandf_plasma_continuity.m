@@ -959,10 +959,11 @@ c ...          isgpye = 1, 2 are retired (ueinit stops, T464-23)
                v2ixm1 = fracvgpgp*v2xgp(ix1,iy,ifld) 
      .                    +(1.-fracvgpgp)*v2cb(ix1,iy,ifld)
 c ...          isfoldan = 1 (T464-17): without vygp's anomalous vydd,
-c ...          which floyi convects as cfloyi*Ti*Gamma_i (seic and seec)
+c ...          which floyi convects as cfloyi*Ti*Gamma_i (seic and seec);
+c ...          isfoldani = 0 keeps it (electron half only, T464-23)
                fdd0 = 0.
                fddm1 = 0.
-               if (isfoldan == 1) then
+               if (isfoldan == 1 .and. isfoldani == 1) then
                   fdd0 = vydd(ix,iy,ifld)
                   fddm1 = vydd(ix,iy-1,ifld)
                endif

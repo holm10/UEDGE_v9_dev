@@ -239,7 +239,7 @@ def analyse(np, bbb, com, spec):
                 fnrm_max=float(np.max(np.abs(v))), fnrm_l2=float(np.sqrt(np.sum(v * v))),
                 meth={k: int(getattr(bbb, k)) for k in ("methn", "methu", "methe", "methi", "methg")},
                 switches={k: _scalar(_get(bbb, com, k)) for k in
-                          ("isimpon", "isphion", "cftiexclg", "iseesorave", "ineudif", "istgon", "cftiimpg", "isgpye", "isfoldan",
+                          ("isimpon", "isphion", "cftiexclg", "iseesorave", "ineudif", "istgon", "cftiimpg", "isgpye", "isfoldan", "isfoldani",
                            "isngon", "cfvisx", "cfvisy", "cvgp", "cvgpg", "cngmom", "cmwall", "cfupcx",
                            "cnsor", "cngsor", "cpgx", "cftgeqp", "cfneut", "cmneut", "isofric", "isxpty")
                           if _has(bbb, com, k)})

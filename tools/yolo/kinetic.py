@@ -195,7 +195,7 @@ def analyse(np, bbb, com, spec, keep=None):
     v0 = base["yldot"] * sfscal
     meta["fnrm_max"] = float(np.max(np.abs(v0)))
     for k in ("isgpye", "cvgp", "oldseec", "cfjve", "cf2ef", "cf2bf", "cf2dd", "cfyef", "cfybf", "cfydd", "cfrd",
-              "cfvycf", "cfvycr", "cfvyavis", "isnewpot", "isybdrywd", "isfoldan", "isphion", "isimpon", "cftiexclg",
+              "cfvycf", "cfvycr", "cfvyavis", "isnewpot", "isybdrywd", "isfoldan", "isfoldani", "isphion", "isimpon", "cftiexclg",
               "cfvisx", "cfvisy", "cpgx", "cmfx", "cmfy", "cfupcx", "cfneut", "cfneutsor_mi", "methu", "cfupwsm",
               "fracvgpgp", "isupdrag", "isofric", "cfnetap", "cthe", "ckinfl", "bcei", "bcee", "cmneutdiv",
               "isfixlb", "isfixrb", "isudsym", "cfqydt", "fupe_cur"):
@@ -267,6 +267,8 @@ def analyse(np, bbb, com, spec, keep=None):
     # isfoldan = 1 (T464-17): the code drops the radial anomalous (vydd) part of vey.grad pe and of the ions'
     # isgpye = 0 vygp.grad pi: those parts are 0 here (floye/floyi convect that energy)
     fold = int(bbb.isfoldan) if has("isfoldan") else 0
+    # isfoldani = 0 (T464-23): the ion half (the ions' isgpye = 0 vydd term) is not folded
+    foldi = fold if not has("isfoldani") else fold * int(bbb.isfoldani)
     gpex, gpey = A("gpex"), A("gpey")
     gpix, gpiy = A("gpix"), A("gpiy")
     ne, ni, up, upi, upe = A("ne"), A("ni"), A("up"), A("upi"), A("upe")
@@ -389,6 +391,9 @@ def analyse(np, bbb, com, spec, keep=None):
             parts["e_oldnocvgp:t2old"] = ("te", -t2old * oldseec)   # not multiplied by cvgp: not in its proof
         # ions
         isgpye = int(bbb.isgpye)
+        if isgpye != 0:
+            raise ValueError("isgpye = %d: only 0 is left (1, 2 retired, T464-23); the code ignores it after ueinit"
+                             % isgpye)
         frac = float(bbb.fracvgpgp)
         cfvgpx, cfvgpy = A("cfvgpx"), A("cfvgpy")
         v2xgp_chk, vygp_chk = 0.0, 0.0
@@ -419,8 +424,8 @@ def analyse(np, bbb, com, spec, keep=None):
                 cx["unidentified"] = v2xgp - sum(cx.values())
                 for k in set(cy) | set(cx):
                     a_y = cy.get(k, np.zeros_like(vol))
-                    if fold == 1 and k.startswith("anom_"):
-                        a_y = np.zeros_like(vol)   # folded (isfoldan = 1); the poloidal part stays
+                    if foldi == 1 and k.startswith("anom_"):
+                        a_y = np.zeros_like(vol)   # folded (isfoldan = isfoldani = 1); the poloidal part stays
                     a_x = cx.get(k, np.zeros_like(vol))
                     # vygp(ix,iy-1) with iy-1 (not clipped): rows iy >= 1 only are cells
                     t = 0.5 * cvgp * (a_y * gpiy[:, :, i] + a_y[IX, IYm] * gpiy[IX, IYm, i]

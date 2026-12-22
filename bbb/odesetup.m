@@ -2585,11 +2585,16 @@ c ... isfoldan (not a BC selector, T464-17): the fold of the anomalous
 c ... v.grad(p) into convection
       if (isfoldan .ne. 0 .and. isfoldan .ne. 1)
      .   call bcselstop('isfoldan', isfoldan, '', 0, 0, 0, '0, 1')
+c ... isfoldani (T464-23): the ion half of that fold, 1 on, 0 off
+      if (isfoldani .ne. 0 .and. isfoldani .ne. 1)
+     .   call bcselstop('isfoldani', isfoldani, '', 0, 0, 0, '0, 1')
 c ... isgpye: only the drift form 0 is left; the old-B2 (1) and Knoll (2)
 c ... -vy.grad(pe) forms are retired (owner, T464-23)
-      if (isgpye /= 0)
+      if (isgpye == 1 .or. isgpye == 2)
      .   call xerrab('Error in subroutine ueinit: isgpye = 1 and 2 '//
      .      'were retired on the YOLO line (T464-23); use isgpye = 0')
+      if (isgpye /= 0)
+     .   call bcselstop('isgpye', isgpye, '', 0, 0, 0, '0')
       return
       end
 
