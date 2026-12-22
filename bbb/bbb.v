@@ -190,6 +190,8 @@ isfoldan  integer [ ] /1/ +input #=1 (default, YOLO T464-17): the radial anomalo
                            #lost: 11-23 percent of the core power in the T464-9 cases), its ion
                            #term moves the anomalous vydd.grad(pi) between electrons and ions
                            #(e+i zero), so the fold of the ion half changes the split only
+cferan    real  [ ]  /0./ +input #probe (T464-19): multiplier on e*Gamma_an.grad(phi) in seec and
+                           #its opposite in seic (anomalous radial flux, veyanom); 0 = off
 iigsp     integer      # Ion index for neutrals when isupgon=1 (zi(iigsp)=0)
 fnnuiz    real    /1./  +solver #fraction of new nuiz used for Jacobian
 itrap_negni integer /1/ +solver #flag to trap negative ni condition

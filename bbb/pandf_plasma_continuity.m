@@ -806,7 +806,7 @@ c     (added after their zeroing in calc_srcmod)
      .  vyiy0, vyiym1, v2ix0, v2ixm1, t2, nexface, nizm_floor, tv
       real rsa, rra, rcx, tick, svdiss, sv_crumpet, tock, ave
       external rsa, rra, rcx, svdiss, sv_crumpet
-      real veyanom, fan0, fanm1, fdd0, fddm1
+      real veyanom, fan0, fanm1, fdd0, fddm1, erx0, erxm1
       external veyanom
       ave(t0,t1) = 2*t0*t1 / (cutlo+t0+t1)
 ************************************************************************
@@ -887,6 +887,20 @@ c ...       floye convects as cfloye*Te*Gamma_e with no p div(v) work
             seec(ix,iy) = seec(ix,iy)
      .          + (t1old*vol(ix,iy) - t2old)*oldseec
      .          + ((t1new+t2new)*vol(ix,iy))*(1-oldseec)
+c ...       cferan (probe T464-19, default 0): the work of the mean radial
+c ...       E on the electrons' anomalous radial flux, e*Gamma_an.grad(phi),
+c ...       half of each adjacent y face; the ions get the opposite
+            if (cferan .ne. 0.) then
+               erx0 = veyanom(ix,iy)*0.5*(ney0(ix,iy)+ney1(ix,iy))*
+     .              sy(ix,iy)*(phiy1(ix,iy)-phiy0(ix,iy))
+               erxm1 = veyanom(ix,iym1)*0.5*(ney0(ix,iym1)+
+     .              ney1(ix,iym1))*sy(ix,iym1)*
+     .              (phiy1(ix,iym1)-phiy0(ix,iym1))
+               seec(ix,iy) = seec(ix,iy) +
+     .              cferan*fluxfacy*qe*0.5*(erx0+erxm1)
+               seic(ix,iy) = seic(ix,iy) -
+     .              cferan*fluxfacy*qe*0.5*(erx0+erxm1)
+            endif
             if (nusp-isupgon(1).eq.1) smoc(ix,iy,1)=(( -cpgx*gpex(ix,iy)-
      .                   qe*nexface*gpondpotx(ix,iy) )*rrv(ix,iy)  +
      .                     pondomfpare_use(ix,iy) )*sx(ix,iy)/gxf(ix,iy)
