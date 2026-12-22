@@ -168,8 +168,9 @@ c-----------------------------------------------------------------------
 
 c-----------------------------------------------------------------------
 c     Helpers of the interface layer (T481 C2; interface-layer.md § 3.3,
-c     § 3.5). Not called yet: each later step uses one only where the
-c     result stays bitwise (a shared divergence everywhere is step B8).
+c     § 3.5). Each step uses one only where the result stays bitwise
+c     (div_ucell: up_asm_div since T482 M7; a shared divergence everywhere
+c     is step B8).
 c-----------------------------------------------------------------------
       subroutine div_cell(ixs, ixe, iys, iye, fluxfacy, fx, fy, res)
 c     res -= (fx(ix)-fx(ixm1)) + fluxfacy*(fy(iy)-fy(iy-1)) on the cells

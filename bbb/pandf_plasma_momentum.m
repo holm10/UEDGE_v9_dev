@@ -298,7 +298,7 @@ c     (isupdrag = 1), added to smoc(,,1): the short mean-free-path drag
 c     from the one-sided dB/ds, and the trapped-particle drag (sloppy),
 c     mixed by the collisionality fraction frac_col. ACCUM smoc (stage
 c     26, after up_src_gradp)
-c REACH smoc <- visx x -1:+1 y 0:0 ; up x -1:+1 y 0:0 ; ni x 0:0 y 0:0 ; ti x 0:0 y 0:0
+c REACH smoc <- visx x -1:+1 y 0:0 ; up x -1:+1 y 0:0 ; ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 if isupdrag == 1
       implicit none
       use Dim, only: nx, ny, nisp, nusp
       use Selec, only: ixm1, ixp1
@@ -365,14 +365,14 @@ c     ixpt2(k-1)+1 at iysptrx1/2 and the row above: not a box in
 c     neighbour hops, so the reach is the X-point's rows, x non-local.
 c     The caller tests the evaluation window (xc, yc, i1, j1). ACCUM smoc
 c     (stage 26, after up_src_drag)
-c REACH smoc <- ni x row y -1:+1 ; visy x row y -1:+1 ; up x row y -1:+1 ; vy x row y -1:0
-c REACH nixpt <- ni x row y -1:+1
-c REACH visyxpt <- visy x row y -1:+1
-c REACH upxpt <- up x row y -1:+1
-c REACH vyvxpt <- vy x row y -1:0
-c REACH vyhxpt <- vy x row y -1:0
-c REACH fmihxpt <- ni x row y -1:+1 ; visy x row y -1:+1 ; up x row y -1:+1 ; vy x row y -1:0
-c REACH fmivxpt <- ni x row y -1:+1 ; visy x row y -1:+1 ; up x row y -1:+1 ; vy x row y -1:0
+c REACH smoc <- ni x row y -1:+1 ; visy x row y -1:+1 ; up x row y -1:+1 ; vy x row y -1:0 if isnfmiy == 1
+c REACH nixpt <- ni x row y -1:+1 if isnfmiy == 1
+c REACH visyxpt <- visy x row y -1:+1 if isnfmiy == 1
+c REACH upxpt <- up x row y -1:+1 if isnfmiy == 1
+c REACH vyvxpt <- vy x row y -1:0 if isnfmiy == 1
+c REACH vyhxpt <- vy x row y -1:0 if isnfmiy == 1
+c REACH fmihxpt <- ni x row y -1:+1 ; visy x row y -1:+1 ; up x row y -1:+1 ; vy x row y -1:0 if isnfmiy == 1
+c REACH fmivxpt <- ni x row y -1:+1 ; visy x row y -1:+1 ; up x row y -1:+1 ; vy x row y -1:0 if isnfmiy == 1
       implicit none
       use Dim, only: nx, ny, nisp, nusp, nxpt
       use Xpoint_indices, only: ixpt1, ixpt2, iysptrx1, iysptrx2
@@ -716,32 +716,107 @@ c...  Now flux limit with flalfvgxy if ifld=2
       END SUBROUTINE up_fx_nonog
 
       SUBROUTINE calc_plasma_momentum_residuals
+c     Stage 33 (T482 M6-M7): the up residual resmo of every species with a
+c     momentum equation, assembled on the staggered velocity cells in
+c     today's order: the sources (up_asm_src; the inertial atoms' row is
+c     an overwrite), the ion-atom momentum exchange of both slots
+c     (xp_mom_ia), then per species the flux divergence (up_asm_div) and
+c     the old B2 ion-ion friction (xp_fric_ii, isofric = 1)
+c STAGE 33 OUT resmo,fricnrl,w0,w2 IN smoc,smov,up,ng,tg,nucx,uesor_up,msor,msorxr,volmsor,visvol_v,visvol_q,ni,nucxi,nueli,ti,nuiz,nurc,nm,fmixy,fmix,fmiy,fmgx_ue,fmgy_ue,loglambda
       IMPLICIT NONE
       Use(Selec)
       Use(Compla)
       Use(UEpar)
-      Use(Coefeq)
       Use(Rhsides)
       Use(MCN_sources)
-      Use(Comgeo)
       Use(Conduc)
       Use(Volsrc)
       Use(Dim)
-      Use(Share)
       Use(Comflo)
-      Use(Comtra)
       Use(Cfric)
       Use(Wkspace)
-      integer iy, ix, ix2, ifld, jfld
+      integer ifld
       logical doion, doatom   # xp_mom_ia's two sides: the ion (1) and atom (iigsp) equations are on
 
+      do ifld = 1, nusp
+         if(isupon(ifld) .ne. 0)
+     .      call up_asm_src(i2omp, i5omp, j2omp, j5omp, ifld, smoc, smov,
+     .           up, ng, tg, nucx, uesor_up, msor, msorxr, volmsor,
+     .           visvol_v, visvol_q, ni, nucxi, nueli, ti, resmo)
+      end do
+
+c  -- The ion-atom momentum exchange by CX, ionization and recombination
+c     (isupgon(1) = 1): the ion side into resmo(,,1), the atom side into
+c     resmo(,,iigsp), each where its equation is on
+      if (isupgon(1) .eq. 1) then
+         doion = isupon(1) .ne. 0
+         doatom = isupon(iigsp) .ne. 0 .and. iigsp .ne. 1 .and.
+     .            iigsp .le. nusp
+         call xp_mom_ia(i2omp, i5omp, j2omp, j5omp, doion, doatom, nucx,
+     .        nuiz, nurc, nm, up, resmo)
+      endif
 
       do ifld = 1, nusp
       if(isupon(ifld) .ne. 0) then
-*  -- source term and pressure gradient --
+         call up_asm_div(i2omp, i5omp, j2omp, j5omp, ifld, fmixy, fmix,
+     .        fmiy, fmgx_ue, fmgy_ue, ni, ti, resmo)
+c  -- Include frictional drag in parallel flow here if isofric=1; otherwise
+c  -- it is included in frici from mombal or mombalni
+        if (isofric.eq.1 .and. nusp .gt.1)
+     .     call xp_fric_ii(i1omp, i5omp, i6omp, j1, j6, ifld, ni, up, ti,
+     .          loglambda, w0, w2, resmo, fricnrl)
+      end if
+      end do
 
-         do iy = j2omp, j5omp
-            do ix = i2omp, i5omp
+      END SUBROUTINE calc_plasma_momentum_residuals
+
+
+      SUBROUTINE up_asm_src(ixs, ixe, iys, iye, ifld, smoc, smov, up, ng,
+     .     tg, nucx, uesor_up, msor, msorxr, volmsor, visvol_v, visvol_q,
+     .     ni, nucxi, nueli, ti, resmo)
+c     The sources of the up residual of species ifld at the velocity cells
+c     (the first write of resmo in a call): charged ions get smoc, smov*up,
+c     the diffusive-neutral CX losses (cngmom, cmwall), the MC and user
+c     sources, the charge-state chain's msor, msorxr, the neoclassical
+c     viscosity and, for impurities (ifld > nhsp), the drag on the cold
+c     impurity neutrals (cfupimpg); the inertial atoms' row (iigsp) is
+c     overwritten with their MC source and pressure gradient, and
+c     xp_mom_ia adds their exchange with the ions next (dp1 a local, was
+c     the UEpar scratch)
+c REACH resmo <- smoc x 0:0 y 0:0 ; smov x 0:0 y 0:0 ; up x 0:0 y 0:0 ; ng x 0:+1 y 0:0 ; tg x 0:+1 y 0:0 ; nucx x 0:+1 y 0:0 ; uesor_up x 0:0 y 0:0
+c REACH resmo <- msor x 0:0 y 0:0 ; msorxr x 0:0 y 0:0 ; volmsor x 0:0 y 0:0 ; visvol_v x 0:0 y 0:0 ; visvol_q x 0:0 y 0:0
+c REACH resmo <- ni x 0:+1 y 0:0 ; nucxi x 0:+1 y 0:0 ; nueli x 0:+1 y 0:0 ; ti x 0:+1 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp, nusp, nhsp
+      use Selec, only: ixp1
+      use Comgeo, only: sx, rrv, volv
+      use Compla, only: zi, mi
+      use UEpar, only: isupgon, iigsp
+      use Coefeq, only: cngmom, fac2sp, cfneut, cmwall, cmneut, cfmsor
+      use Coefeq, only: cfvisxneov, cfvisxneoq, cfupimpg, cpgx, cftiexclg
+      use MCN_sources, only: cfneutsor_mi, cmneutsor_mi
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: smoc(0:nx+1,0:ny+1,1:nusp)
+      real, intent(in) :: smov(0:nx+1,0:ny+1,1:nusp)
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ng(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: tg(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: nucx(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: uesor_up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: msor(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: msorxr(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: volmsor(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: visvol_v(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: visvol_q(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: nucxi(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: nueli(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(inout) :: resmo(0:nx+1,0:ny+1,1:nusp)
+      integer iy, ix, ix2
+      real dp1
+         do iy = iys, iye
+            do ix = ixs, ixe
                ix2 = ixp1(ix,iy)
 c ... Reset for every species of the loop, before the charge test: a zi = 0
 c     slot with isupgon(1) = 0 was never reset and its later additions
@@ -793,54 +868,69 @@ c     sides) follows in xp_mom_ia, after every species' sources (T482 M6)
                endif
             end do
         end do
-        end if
-        end do
+      return
+      END SUBROUTINE up_asm_src
 
-c  -- The ion-atom momentum exchange by CX, ionization and recombination
-c     (isupgon(1) = 1): the ion side into resmo(,,1), the atom side into
-c     resmo(,,iigsp), each where its equation is on
-      if (isupgon(1) .eq. 1) then
-         doion = isupon(1) .ne. 0
-         doatom = isupon(iigsp) .ne. 0 .and. iigsp .ne. 1 .and.
-     .            iigsp .le. nusp
-         call xp_mom_ia(i2omp, i5omp, j2omp, j5omp, doion, doatom, nucx,
-     .        nuiz, nurc, nm, up, resmo)
-      endif
 
-      do ifld = 1, nusp
-      if(isupon(ifld) .ne. 0) then
-
-*  -- divergence of momentum flow --
-
+      SUBROUTINE up_asm_div(ixs, ixe, iys, iye, ifld, fmixy, fmix, fmiy,
+     .     fmgx_ue, fmgy_ue, ni, ti, resmo)
+c     The momentum-flux divergence of the up residual of species ifld on
+c     the staggered velocity cells: the non-orthogonal fmixy (isnonog = 1),
+c     then fmix and fmiy. Charged ions take div_ucell; the inertial atoms
+c     carry cfneutdiv*cfneutdiv_fmg and, with cmneutdiv_fmg /= 0, the MC
+c     neutral fluxes fmgx_ue, fmgy_ue (times cmneutdiv*cmneutdiv_fmg)
+c REACH resmo <- fmix x 0:+1 y 0:0 ; fmiy x 0:0 y -1:0
+c REACH resmo <- fmixy x 0:+1 y 0:0 if isnonog == 1
+c REACH resmo <- fmgx_ue x 0:+1 y 0:0 ; fmgy_ue x 0:0 y -1:0 ; ni x 0:0 y 0:0 ; ti x 0:0 y 0:0 if cmneutdiv_fmg != 0
+      implicit none
+      use Dim, only: nx, ny, nisp, nusp
+      use MCN_dim, only: nfl
+      use Selec, only: ixp1
+      use Share, only: isnonog
+      use Compla, only: zi
+      use Comtra, only: fluxfacy
+      use MCN_sources, only: cfneutdiv, cfneutdiv_fmg, cmneutdiv
+      use MCN_sources, only: cmneutdiv_fmg
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: fmixy(0:nx+1,0:ny+1,1:nusp)
+      real, intent(in) :: fmix(0:nx+1,0:ny+1,1:nusp)
+      real, intent(in) :: fmiy(0:nx+1,0:ny+1,1:nusp)
+      real, intent(in) :: fmgx_ue(0:nx+1,0:ny+1,1:nfl)
+      real, intent(in) :: fmgy_ue(0:nx+1,0:ny+1,1:nfl)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(inout) :: resmo(0:nx+1,0:ny+1,1:nusp)
+      integer iy, ix, ix2, jfld
+c ... IJ 2016: the divergence depends on whether ifld is an ion or a neutral
+      if (zi(ifld) > 1.e-20) then
          if (isnonog.eq.1) then
-            do iy = j2omp, j5omp
-               do ix = i2omp, i5omp
+            do iy = iys, iye
+               do ix = ixs, ixe
                   ix2 = ixp1(ix,iy)
-c ... IJ 2016/10/10 use cfneutdiv_fmg multiplier for neutrals 
-c                 if (ifld .ne. iigsp) then
-	          if(zi(ifld) > 1.e-20) then # IJ 2016; depends if ion or neut
                     resmo(ix,iy,ifld) = resmo(ix,iy,ifld)
      .                 + (fmixy(ix2,iy,ifld) - fmixy(ix,iy,ifld))
-                  else
-                    resmo(ix,iy,ifld) = resmo(ix,iy,ifld)
-     .                 + cfneutdiv*cfneutdiv_fmg*(fmixy(ix2,iy,ifld) - fmixy(ix,iy,ifld))
-c***	IJ 2017/09/21: Need to add similar fmgxy calculation for MC neutrals on nonorthogonal mesh *** 
-                  endif
                 end do
             end do
          endif
-
-         do iy = j2omp, j5omp
-            do ix = i2omp, i5omp
+         call div_ucell(ixs, ixe, iys, iye, fluxfacy,
+     .        fmix(0:nx+1,0:ny+1,ifld), fmiy(0:nx+1,0:ny+1,ifld),
+     .        resmo(0:nx+1,0:ny+1,ifld))
+      else
+c ... IJ 2016/10/10 use cfneutdiv_fmg multiplier for neutrals to control
+c     the fraction of momentum to add
+         if (isnonog.eq.1) then
+            do iy = iys, iye
+               do ix = ixs, ixe
+                  ix2 = ixp1(ix,iy)
+                    resmo(ix,iy,ifld) = resmo(ix,iy,ifld)
+     .                 + cfneutdiv*cfneutdiv_fmg*(fmixy(ix2,iy,ifld) - fmixy(ix,iy,ifld))
+c***	IJ 2017/09/21: Need to add similar fmgxy calculation for MC neutrals on nonorthogonal mesh *** 
+                end do
+            end do
+         endif
+         do iy = iys, iye
+            do ix = ixs, ixe
                ix2 = ixp1(ix,iy)
-c IJ 2016/10/10 add cfneutdiv_fmg multiplier for neutrals to control fraction of momentum to add 
-c               if (ifld .ne. iigsp) then
-c ... IJ 2016 resmo contrib changes if ion or neut
-	       if(zi(ifld) > 1.e-20) then
-                 resmo(ix,iy,ifld) = resmo(ix,iy,ifld)
-     .                                 - (fmix(ix2,iy,ifld) - fmix(ix,iy  ,ifld)
-     .                        + fluxfacy*(fmiy(ix ,iy,ifld) - fmiy(ix,iy-1,ifld)) )
-               else
                  resmo(ix,iy,ifld) = resmo(ix,iy,ifld)
      .                      - cfneutdiv*cfneutdiv_fmg*(fmix(ix2,iy,ifld) - fmix(ix,iy  ,ifld)
      .                        + fluxfacy*(fmiy(ix ,iy,ifld) - fmiy(ix,iy-1,ifld)) )
@@ -851,21 +941,11 @@ c ... IJ 2016 resmo contrib changes if ion or neut
      .                        + fluxfacy*(fmgy_ue(ix ,iy,jfld) - fmgy_ue(ix,iy-1,jfld)) )
      .                        * (ni(ix,iy,ifld)*ti(ix,iy))/(ni(ix,iy,ifld)*ti(ix,iy))
                  endif
-              endif
             end do
-        end do
-
-c  -- Include frictional drag in parallel flow here if isofric=1; otherwise
-c  -- it is included in frici from mombal or mombalni
-        if (isofric.eq.1 .and. nusp .gt.1)
-     .     call xp_fric_ii(i1omp, i5omp, i6omp, j1, j6, ifld, ni, up, ti,
-     .          loglambda, w0, w2, resmo, fricnrl)
-        end if
-        end do
-
-
-
-      END SUBROUTINE calc_plasma_momentum_residuals
+         end do
+      endif
+      return
+      END SUBROUTINE up_asm_div
 
 
       SUBROUTINE xp_mom_ia(ixs, ixe, iys, iye, doion, doatom, nucx, nuiz,
