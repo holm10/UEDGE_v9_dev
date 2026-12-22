@@ -62,7 +62,8 @@ on a face list, `bc_up_pl_fric`, `up_cf_uu`, `up_cf_impbohm`), the electron velo
 (`up_cf_tra_x`, `up_cf_tra_y`, `bc_up_cony_wall`), in stage 26 `fd2tra` (`pos = 1`), `up_fx_nonog`, the B-field drag
 `up_src_drag` and the X-point flux fix `up_xp_xpt` (its window test stays at the call site), the parallel forces of
 stage 16 (`up_src_gradp`, called from `calc_srcmod`) and the neoclassical viscosity of stage 27 (`up_src_neovis`, from
-`upvisneo`). Shared helpers (`div_cell`,
+`upvisneo`), and in stage 33 the ion-atom momentum exchange `xp_mom_ia` (both sides, after every species' sources) and
+the old B2 ion-ion friction `xp_fric_ii` (`isofric = 1`). Shared helpers (`div_cell`,
 `div_ucell`, `yint_lin`/`yint_log`, `sp_lists`, `rng_runs`/`rng_rect` run lists) are in `bbb/pandf_ifc.m`; the
 exchange pairs (`xp_ioniz_h`, `xp_recomb_h`, `xp_imp_chain` with `imp_rate`, `xp_h2_dissoc`), which write both
 partners' sources, are in `bbb/pandf_pairs.m`. `tools/yolo/reach.py` lints the REACH and STAGE lines (per-output

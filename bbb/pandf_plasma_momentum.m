@@ -732,9 +732,8 @@ c...  Now flux limit with flalfvgxy if ifld=2
       Use(Comtra)
       Use(Cfric)
       Use(Wkspace)
-      Use(Phyvar)
-      integer iy, ix, ix2, ifld, jfld 
-      real awoll, t0, t1, awll, tv
+      integer iy, ix, ix2, ifld, jfld
+      logical doion, doatom   # xp_mom_ia's two sides: the ion (1) and atom (iigsp) equations are on
 
 
       do ifld = 1, nusp
@@ -774,53 +773,42 @@ c  Add drag with cold, stationary impurity neutrals
                   endif
                endif
 
-               if (isupgon(1) .eq. 1) then
-
 c     If we are solving the parallel neutral mom eq. we need different/addtnl
 c     source terms. Beware that cngmom and cmwall should be zero so that the
 c     main ions do not get coupled twice to the neutrals!
-c     The CX, ionization, recomb. friction for the parallel momentum eqs
-c     for the neutrals and main ions are included here.
-c     Assumes the neutrals have index iigsp and corresponding ions index 1
-
-                  if (ifld .eq. 1) then
-c     The main ions, momentum coupling:
-                     resmo(ix,iy,ifld) = resmo(ix,iy,ifld)
-     .                   + cfneut * cfneutsor_mi * cfupcx*0.25*volv(ix,iy)*
-     .                       (nucx(ix,iy,1)+nucx(ix2,iy,1))*
-     .                       (nm(ix,iy,iigsp)+nm(ix2,iy,iigsp))*
-     .                       (up(ix,iy,iigsp)-up(ix,iy,1))
-     .                   + cfneut * cfneutsor_mi * 0.25*volv(ix,iy)*
-     .                       (  (nuiz(ix,iy,1)+nuiz(ix2,iy,1))*
-     .                          (nm(ix,iy,iigsp)+nm(ix2,iy,iigsp))*
-     .                          up(ix,iy,iigsp)
-     .                        - (nurc(ix,iy,1)+nurc(ix2,iy,1))*
-     .                          (nm(ix,iy,1)+nm(ix2,iy,1))*up(ix,iy,1)
-     .                       )
-                  elseif ((isupgon(1) .eq. 1) .and. ifld .eq. iigsp) then
-c     The neutral species, momentum coupling AND other source terms:
+c     Assumes the neutrals have index iigsp and corresponding ions index 1.
+c     The neutral species' own sources overwrite its row here; the CX,
+c     ionization and recombination exchange with the main ions (both
+c     sides) follows in xp_mom_ia, after every species' sources (T482 M6)
+               if (isupgon(1) .eq. 1 .and. ifld .eq. iigsp .and.
+     .             ifld .ne. 1) then
                       resmo(ix,iy,iigsp) =   # TR resmo(ix,iy,ifld) #IJ 2016
-     .                    - cmneut * cmneutsor_mi * uesor_up(ix,iy,1) 
+     .                    - cmneut * cmneutsor_mi * uesor_up(ix,iy,1)
      .                    -sx(ix,iy) * rrv(ix,iy) * 
      .                       cpgx*( cftiexclg*(ni(ix2,iy,iigsp)*ti(ix2,iy)-
      .                                ni(ix,iy,iigsp)*ti(ix,iy))+
      .                              (1.0-cftiexclg)*
      .                               (ni(ix2,iy,iigsp)*tg(ix2,iy,1)-
-     .                                ni(ix,iy,iigsp)*tg(ix,iy,1)) ) 
-     .                    -cfupcx*0.25*volv(ix,iy)*
-     .                       (nucx(ix,iy,1)+nucx(ix2,iy,1))*
-     .                       (nm(ix,iy,iigsp)+nm(ix2,iy,iigsp))*
-     .                       (up(ix,iy,iigsp)-up(ix,iy,1))
-     .                    -0.25*volv(ix,iy)*(
-     .                       (nuiz(ix,iy,1)+nuiz(ix2,iy,1))*
-     .                       (nm(ix,iy,iigsp)+nm(ix2,iy,iigsp))*
-     .                                            up(ix,iy,iigsp)
-     .                       -(nurc(ix,iy,1)+nurc(ix2,iy,1))*
-     .                       (nm(ix,iy,1)+nm(ix2,iy,1))*up(ix,iy,1) )
-                  endif
+     .                                ni(ix,iy,iigsp)*tg(ix,iy,1)) )
                endif
             end do
         end do
+        end if
+        end do
+
+c  -- The ion-atom momentum exchange by CX, ionization and recombination
+c     (isupgon(1) = 1): the ion side into resmo(,,1), the atom side into
+c     resmo(,,iigsp), each where its equation is on
+      if (isupgon(1) .eq. 1) then
+         doion = isupon(1) .ne. 0
+         doatom = isupon(iigsp) .ne. 0 .and. iigsp .ne. 1 .and.
+     .            iigsp .le. nusp
+         call xp_mom_ia(i2omp, i5omp, j2omp, j5omp, doion, doatom, nucx,
+     .        nuiz, nurc, nm, up, resmo)
+      endif
+
+      do ifld = 1, nusp
+      if(isupon(ifld) .ne. 0) then
 
 *  -- divergence of momentum flow --
 
@@ -869,12 +857,119 @@ c ... IJ 2016 resmo contrib changes if ion or neut
 
 c  -- Include frictional drag in parallel flow here if isofric=1; otherwise
 c  -- it is included in frici from mombal or mombalni
+        if (isofric.eq.1 .and. nusp .gt.1)
+     .     call xp_fric_ii(i1omp, i5omp, i6omp, j1, j6, ifld, ni, up, ti,
+     .          loglambda, w0, w2, resmo, fricnrl)
+        end if
+        end do
 
-        if (isofric.eq.1 .and. nusp .gt.1) then
+
+
+      END SUBROUTINE calc_plasma_momentum_residuals
+
+
+      SUBROUTINE xp_mom_ia(ixs, ixe, iys, iye, doion, doatom, nucx, nuiz,
+     .     nurc, nm, up, resmo)
+c     The momentum exchange of the main ions (1) and the inertial atoms
+c     (iigsp) by charge exchange (cfupcx), ionization and recombination,
+c     at the velocity cells: a pair, both sides here, each with today's
+c     own expression. The ion side carries cfneut*cfneutsor_mi, the atom
+c     side neither (interface-layer.md § 11). The atom side completes the
+c     overwrite of resmo(,,iigsp) that calc_plasma_momentum_residuals
+c     starts. doion, doatom: the ion and atom up equations are on
+c REACH resmo <- nucx x 0:+1 y 0:0 ; nuiz x 0:+1 y 0:0 ; nurc x 0:+1 y 0:0 ; nm x 0:+1 y 0:0 ; up x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp, nusp
+      use Selec, only: ixp1
+      use Comgeo, only: volv
+      use Coefeq, only: cfneut, cfupcx
+      use MCN_sources, only: cfneutsor_mi
+      use UEpar, only: iigsp
+      integer, intent(in) :: ixs, ixe, iys, iye
+      logical, intent(in) :: doion, doatom
+      real, intent(in) :: nucx(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: nuiz(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: nurc(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: nm(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: resmo(0:nx+1,0:ny+1,1:nusp)
+      integer iy, ix, ix2
+      if (doion) then
+         do iy = iys, iye
+            do ix = ixs, ixe
+               ix2 = ixp1(ix,iy)
+c     The main ions, momentum coupling:
+                     resmo(ix,iy,1) = resmo(ix,iy,1)
+     .                   + cfneut * cfneutsor_mi * cfupcx*0.25*volv(ix,iy)*
+     .                       (nucx(ix,iy,1)+nucx(ix2,iy,1))*
+     .                       (nm(ix,iy,iigsp)+nm(ix2,iy,iigsp))*
+     .                       (up(ix,iy,iigsp)-up(ix,iy,1))
+     .                   + cfneut * cfneutsor_mi * 0.25*volv(ix,iy)*
+     .                       (  (nuiz(ix,iy,1)+nuiz(ix2,iy,1))*
+     .                          (nm(ix,iy,iigsp)+nm(ix2,iy,iigsp))*
+     .                          up(ix,iy,iigsp)
+     .                        - (nurc(ix,iy,1)+nurc(ix2,iy,1))*
+     .                          (nm(ix,iy,1)+nm(ix2,iy,1))*up(ix,iy,1)
+     .                       )
+            end do
+         end do
+      endif
+      if (doatom) then
+         do iy = iys, iye
+            do ix = ixs, ixe
+               ix2 = ixp1(ix,iy)
+c     The neutral species, momentum coupling:
+                      resmo(ix,iy,iigsp) = resmo(ix,iy,iigsp)
+     .                    -cfupcx*0.25*volv(ix,iy)*
+     .                       (nucx(ix,iy,1)+nucx(ix2,iy,1))*
+     .                       (nm(ix,iy,iigsp)+nm(ix2,iy,iigsp))*
+     .                       (up(ix,iy,iigsp)-up(ix,iy,1))
+     .                    -0.25*volv(ix,iy)*(
+     .                       (nuiz(ix,iy,1)+nuiz(ix2,iy,1))*
+     .                       (nm(ix,iy,iigsp)+nm(ix2,iy,iigsp))*
+     .                                            up(ix,iy,iigsp)
+     .                       -(nurc(ix,iy,1)+nurc(ix2,iy,1))*
+     .                       (nm(ix,iy,1)+nm(ix2,iy,1))*up(ix,iy,1) )
+            end do
+         end do
+      endif
+      return
+      END SUBROUTINE xp_mom_ia
+
+
+      SUBROUTINE xp_fric_ii(ixs, ixe, ixw, iys, iye, ifld, ni, up, ti,
+     .     loglambda, w0, w2, resmo, fricnrl)
+c     The old B2 ion-ion friction (isofric = 1) on species ifld from every
+c     other momentum species jfld, in jfld order (today's per-species
+c     evaluation: each pair is computed once from each side), into resmo
+c     and the diagnostic fricnrl ~ ni*mi*nu*(up_j-up_i); w0 accumulates
+c     the friction coefficient, w2 = vol*ti**(-1.5) (work arrays, set on
+c     ixs..ixw). The coupling runs on ixs..ixe, iys..iye
+c REACH resmo <- ni x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; loglambda x 0:0 y 0:0 ; up x 0:0 y 0:0
+c REACH fricnrl <- ni x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; loglambda x 0:0 y 0:0 ; up x 0:0 y 0:0
+c REACH w0 <- ni x 0:+1 y 0:0 ; ti x 0:+1 y 0:0 ; loglambda x 0:0 y 0:0
+c REACH w2 <- ti x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nusp
+      use Selec, only: ixp1
+      use Comgeo, only: vol
+      use Compla, only: zi, mi
+      use Phyvar, only: qe, pi, eps0
+      integer, intent(in) :: ixs, ixe, ixw, iys, iye, ifld
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(in) :: loglambda(0:nx+1,0:ny+1)
+      real, intent(inout) :: w0(0:nx+1,0:ny+1)
+      real, intent(inout) :: w2(0:nx+1,0:ny+1)
+      real, intent(inout) :: resmo(0:nx+1,0:ny+1,1:nusp)
+      real, intent(inout) :: fricnrl(0:nx+1,0:ny+1,1:nusp)
+      integer iy, ix, ix2, jfld
+      real awoll, t0, t1, awll, tv
 *  -- w0 now accumulates friction coefficient --
 *     -- set w2 = vol*ti**(-1.5) --
-         do iy = j1, j6
-           do ix = i1omp, i6omp
+         do iy = iys, iye
+           do ix = ixs, ixw
              fricnrl(ix,iy,ifld) = 0.  #diagnostic ~ ni*mi*nu*(up1-up2)
              w0(ix,iy) = 0.0e0
              w2(ix,iy) = vol(ix,iy) / (ti(ix,iy)*sqrt(ti(ix,iy)))
@@ -891,8 +986,8 @@ c  -- it is included in frici from mombal or mombalni
      .            sqrt (2*pi*mi(ifld)*mi(jfld)/(mi(ifld)+mi(jfld)))
 
 *     -- frictional coupling --
-             do iy = j1, j6
-               do ix = i1omp, i5omp
+             do iy = iys, iye
+               do ix = ixs, ixe
                  ix2 = ixp1(ix,iy)
                  t0 = ni(ix,iy,ifld) * ni(ix,iy,jfld) * w2(ix,iy)
                  t1 = ni(ix2,iy,ifld)*ni(ix2,iy,jfld)*w2(ix2,iy)
@@ -907,13 +1002,8 @@ c  -- it is included in frici from mombal or mombalni
              enddo
            endif
          enddo
-        endif   # if test on isofric.eq.1
-        end if
-        end do
-
-
-
-      END SUBROUTINE calc_plasma_momentum_residuals
+      return
+      END SUBROUTINE xp_fric_ii
 
 
       SUBROUTINE calc_friction(xc)
