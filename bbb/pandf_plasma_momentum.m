@@ -208,6 +208,11 @@ c     unused). The faces iy = 0 (not core) and iy = ny of the range.
 
 
       SUBROUTINE calc_plasma_momentum(xc, yc)
+c     Stage 26 (T482 M5): per species with a momentum equation the
+c     momentum fluxes fmix, fmiy (fd2tra) and the non-orthogonal fmixy
+c     (up_fx_nonog), then the B-field drag into smoc (up_src_drag,
+c     isupdrag = 1) and the X-point flux fix (up_xp_xpt, isnfmiy = 1)
+c STAGE 26 OUT fmix,fmiy,fmixy,smoc,nixpt,visyxpt,upxpt,vyvxpt,vyhxpt,fmihxpt,fmivxpt IN flox,floy,conx,cony,up,visx,visy,tg,nm,ni,ti,vy
       IMPLICIT NONE
       Use(UEpar)
       Use(Compla)
@@ -229,11 +234,8 @@ c     unused). The faces iy = 0 (not core) and iy = ny of the range.
       Use(Comtra)
       Use(Rhsides)
       integer xc, yc
-      integer ifld, iy, ix, ix1, ix2, ix4, iysepu, k, k1, 
-     .k2, ixpt1u, ixpt2u
-      real uuv, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
-     .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col
-      real ghxk, gvxk, sxyk   # this X-point's ghxpt, gvxpt, sxyxpt (locals: no shared write, T65)
+      integer ifld, k, k1, k2
+      logical xptwin   # the window touches X-point k
 
 *****************************************************************
 *  Here starts the old MOMBAL_B2
@@ -259,10 +261,63 @@ c     unused). The faces iy = 0 (not core) and iy = ny of the range.
      .   call up_fx_nonog(i2omp, i5omp+1, j2omp, j5omp, ifld, up, visx,
      .        visy, tg, nm, fmixy)
 
-c...  Compute viscous drag from nonuniform B-field, then add to smoc
-      if (isupdrag .eq. 1 .and. ifld .eq. 1) then
-        do iy = j2omp, j5omp
-          do ix = i2omp, i5omp
+c...  Viscous drag from the nonuniform B-field, added to smoc(,,1)
+      if (isupdrag .eq. 1 .and. ifld .eq. 1)
+     .   call up_src_drag(i2omp, i5omp, j2omp, j5omp, visx, up, ni, ti,
+     .        smoc)
+
+c...  Now fix the fluxes touching the x-point(s), where the evaluation
+c...  window touches X-point k: today's tests of xc, yc, i1 and j1, made
+c...  here and not in the term (T482 M5)
+         do k = 1, nxpt   # loop over all x-points
+           k1 = k      # region argument of ixpt1 that touches this x-point
+           k2 = k-1    # region argument of ixpt2 that touches this x-point
+           if (k==1) k2 = nxpt
+           xptwin = .false.
+	   if( ((2*(yc-iysptrx1(k1))-1)/4 .le. 1) .or. j1 == 0 ) then
+           if( ((2*(xc-ixpt1(k1))-1)/4)*((2*(xc-ixpt2(k2))-1)/4).eq.0 .or. 
+     .                                                        i1.eq.0 ) then
+              xptwin = .true.
+           endif
+           endif
+           if (xptwin .and. isnfmiy .eq. 1)
+     .        call up_xp_xpt(k, ifld, ni, visy, up, vy, fmiy, nixpt,
+     .             visyxpt, upxpt, vyvxpt, vyhxpt, fmihxpt, fmivxpt,
+     .             smoc)
+         enddo # end do-loop over nxpt x-points
+        end if
+        end do
+
+
+      END SUBROUTINE calc_plasma_momentum
+
+
+      SUBROUTINE up_src_drag(ixs, ixe, iys, iye, visx, up, ni, ti, smoc)
+c     The parallel viscous drag of the main ions from a nonuniform B
+c     (isupdrag = 1), added to smoc(,,1): the short mean-free-path drag
+c     from the one-sided dB/ds, and the trapped-particle drag (sloppy),
+c     mixed by the collisionality fraction frac_col. ACCUM smoc (stage
+c     26, after up_src_gradp)
+c REACH smoc <- visx x -1:+1 y 0:0 ; up x -1:+1 y 0:0 ; ni x 0:0 y 0:0 ; ti x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nusp
+      use Selec, only: ixm1, ixp1
+      use Comgeo, only: gxf, rrv, volv
+      use Bfield, only: btot
+      use Compla, only: mi
+      use Phyvar, only: mp, ev
+      use Comtra, only: frac_pt, con_leng
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: visx(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ti(0:nx+1,0:ny+1)
+      real, intent(inout) :: smoc(0:nx+1,0:ny+1,1:nusp)
+      integer iy, ix, ix1, ix2
+      real b_ctr, dbds_m, dbds_p, eta_h0, eta_hm, eta_hp, drag_1,
+     .  drag_2, nu_ii, drag_3, mf_path, frac_col
+        do iy = iys, iye
+          do ix = ixs, ixe
             ix1 = ixm1(ix,iy)
             ix2 = ixp1(ix,iy)
 c ...   First, the short mfp drag 
@@ -293,12 +348,55 @@ c ...   now for the trapped particle drag (sloppy)
      .                      (1 - frac_col)*drag_3) * volv(ix,iy)
           enddo
         enddo
-      endif
-      
-c...  Now fix the fluxes touching the x-point(s):
+      return
+      END SUBROUTINE up_src_drag
 
 
-         do k = 1, nxpt   # loop over all x-points
+      SUBROUTINE up_xp_xpt(k, ifld, ni, visy, up, vy, fmiy, nixpt,
+     .     visyxpt, upxpt, vyvxpt, vyhxpt, fmihxpt, fmivxpt, smoc)
+c     The momentum fluxes through the faces that touch X-point k
+c     (isnfmiy = 1), for species ifld: fmiy is zeroed on the two radial
+c     faces at the X-point, and the horizontal and vertical fluxes
+c     fmihxpt, fmivxpt, built from the means of ni, visy, up and vy over
+c     the X-point's cells, move momentum between the cells on the two
+c     sides of the cut through smoc (a pair: what one side loses the
+c     other gains). The cells are ixpt1(k), ixpt1(k)+1, ixpt2(k-1),
+c     ixpt2(k-1)+1 at iysptrx1/2 and the row above: not a box in
+c     neighbour hops, so the reach is the X-point's rows, x non-local.
+c     The caller tests the evaluation window (xc, yc, i1, j1). ACCUM smoc
+c     (stage 26, after up_src_drag)
+c REACH smoc <- ni x row y -1:+1 ; visy x row y -1:+1 ; up x row y -1:+1 ; vy x row y -1:0
+c REACH nixpt <- ni x row y -1:+1
+c REACH visyxpt <- visy x row y -1:+1
+c REACH upxpt <- up x row y -1:+1
+c REACH vyvxpt <- vy x row y -1:0
+c REACH vyhxpt <- vy x row y -1:0
+c REACH fmihxpt <- ni x row y -1:+1 ; visy x row y -1:+1 ; up x row y -1:+1 ; vy x row y -1:0
+c REACH fmivxpt <- ni x row y -1:+1 ; visy x row y -1:+1 ; up x row y -1:+1 ; vy x row y -1:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nusp, nxpt
+      use Xpoint_indices, only: ixpt1, ixpt2, iysptrx1, iysptrx2
+      use Comgeo, only: ghxpt, gvxpt, sxyxpt
+      use Comgeo, only: ghxpt_lower, gvxpt_lower, sxyxpt_lower
+      use Comgeo, only: ghxpt_upper, gvxpt_upper, sxyxpt_upper
+      use Compla, only: mi
+      use Coefeq, only: cfnfmiy, cmfy
+      integer, intent(in) :: k, ifld
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: visy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: fmiy(0:nx+1,0:ny+1,1:nusp)
+      real, intent(inout) :: nixpt(1:nusp,1:nxpt)
+      real, intent(inout) :: visyxpt(1:nusp,1:nxpt)
+      real, intent(inout) :: upxpt(1:nusp,1:nxpt)
+      real, intent(inout) :: vyvxpt(1:nusp,1:nxpt)
+      real, intent(inout) :: vyhxpt(1:nusp,1:nxpt)
+      real, intent(inout) :: fmihxpt(1:nusp,1:nxpt)
+      real, intent(inout) :: fmivxpt(1:nusp,1:nxpt)
+      real, intent(inout) :: smoc(0:nx+1,0:ny+1,1:nusp)
+      integer k1, k2
+      real ghxk, gvxk, sxyk   # this X-point's ghxpt, gvxpt, sxyxpt (locals: no shared write, T65)
            k1 = k      # region argument of ixpt1 that touches this x-point
            k2 = k-1    # region argument of ixpt2 that touches this x-point
            if (k==1) k2 = nxpt
@@ -319,11 +417,6 @@ c ... here raced between OpenMP threads for nxpt = 2 (T65)
                  sxyk = sxyxpt_upper
               endif
            endif
-
-	   if( ((2*(yc-iysptrx1(k1))-1)/4 .le. 1) .or. j1 == 0 ) then
-           if( ((2*(xc-ixpt1(k1))-1)/4)*((2*(xc-ixpt2(k2))-1)/4).eq.0 .or. 
-     .                                                        i1.eq.0 ) then
-           if(isnfmiy .eq. 1) then
 
            fmiy(ixpt1(k1),iysptrx1(k1),ifld) = 0.
            fmiy(ixpt2(k2),iysptrx2(k2),ifld) = 0.
@@ -364,17 +457,175 @@ cccMER erroneous multiplicative factor -1/2 (from original code) ???
      .                                - fmivxpt(ifld,k1)
            smoc(ixpt2(k2),iysptrx2(k2)  ,ifld) = smoc(ixpt2(k2),iysptrx2(k2)  ,ifld) 
      .                                + fmivxpt(ifld,k1)
-         
-           endif # end if-test on isnfmiy
-           endif # end if-test on xc
-           endif # end if-test on yc
-
-         enddo # end do-loop over nxpt x-points
-        end if
-        end do
+      return
+      END SUBROUTINE up_xp_xpt
 
 
-      END SUBROUTINE calc_plasma_momentum
+      SUBROUTINE up_src_gradp(ixs, ixe, iys, iye, ne, gpex, gpondpotx,
+     .     pondomfpare_use, ni, gpix, pondomfpari_use, ex, frici, smoc)
+c     The parallel forces of the up equations at the velocity cells, into
+c     smoc (zeroed by calc_srcmod): with one ion momentum equation
+c     (nusp-isupgon(1) = 1) the electron pressure gradient and
+c     ponderomotive forces set smoc(,,1), and every ion species adds its
+c     own pressure gradient (cpiup) and ponderomotive force to it; with
+c     several, each species gets its pressure gradient, ponderomotive,
+c     electric (qe*zi*ni*ex) and friction (frici) forces. Ions only (zi
+c     > 1e-20), in species order. Called from calc_srcmod (T482 M5).
+c     ACCUM smoc: the first write after calc_srcmod zeroes it, since its
+c     electron part overwrites smoc(,,1) when nusp-isupgon(1) = 1
+c REACH smoc <- ne x 0:+1 y 0:0 ; gpex x 0:0 y 0:0 ; gpondpotx x 0:0 y 0:0 ; pondomfpare_use x 0:0 y 0:0
+c REACH smoc <- gpix x 0:0 y 0:0 ; pondomfpari_use x 0:0 y 0:0 ; ni x 0:+1 y 0:0 ; ex x 0:0 y 0:0 ; frici x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nusp
+      use Selec, only: ixp1
+      use Comgeo, only: rrv, sx, gxf
+      use Compla, only: zi
+      use Coefeq, only: cpgx, cpiup
+      use UEpar, only: isupgon
+      use Phyvar, only: qe
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: ne(0:nx+1,0:ny+1)
+      real, intent(in) :: gpex(0:nx+1,0:ny+1)
+      real, intent(in) :: gpondpotx(0:nx+1,0:ny+1)
+      real, intent(in) :: pondomfpare_use(0:nx+1,0:ny+1)
+      real, intent(in) :: ni(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: gpix(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: pondomfpari_use(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: ex(0:nx+1,0:ny+1)
+      real, intent(in) :: frici(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: smoc(0:nx+1,0:ny+1,1:nusp)
+      integer iy, ix, ix2, ifld
+      real nexface, t0
+
+*  -- the electron parallel contribution to smoc
+      do iy = iys, iye
+         do ix = ixs, ixe
+            ix2 = ixp1(ix,iy)
+            nexface = 0.5*(ne(ix2,iy)+ne(ix,iy))
+            if (nusp-isupgon(1).eq.1) smoc(ix,iy,1)=(( -cpgx*gpex(ix,iy)-
+     .                   qe*nexface*gpondpotx(ix,iy) )*rrv(ix,iy)  +
+     .                     pondomfpare_use(ix,iy) )*sx(ix,iy)/gxf(ix,iy)
+         enddo 
+      enddo
+
+*  -- every ion species (note sign change in pondomfpari_use term
+*     starting 031722)
+      do ifld = 1, nusp  #not nfsp; up only for ifld<=nusp
+        if(zi(ifld) > 1.e-20) then  #only ions here
+           do iy = iys, iye
+             do ix = ixs, ixe
+               ix2 = ixp1(ix,iy)
+               t0 = - cpiup(ifld)*( gpix(ix,iy,ifld)*rrv(ix,iy) -
+     .                                  pondomfpari_use(ix,iy,ifld) )*
+     .                                            sx(ix,iy)/gxf(ix,iy)
+               if (nusp-isupgon(1) .eq. 1) then  # single ion mom. eq.
+                  smoc(ix,iy,1) = smoc(ix,iy,1) + cpgx*t0
+               else                # multiple mom. eq., so nusp=nisp
+                  t0 = t0 +( qe*zi(ifld)*0.5*( ni(ix2,iy,ifld)+
+     .                       ni(ix,iy,ifld) )*ex(ix,iy)*rrv(ix,iy) +
+     .                       frici(ix,iy,ifld) )* sx(ix,iy)/gxf(ix,iy)
+                  if (ifld <= nusp) smoc(ix,iy,ifld) = 
+     .                                      smoc(ix,iy,ifld) + cpgx*t0 
+               endif
+             end do
+           end do
+        endif
+      end do
+      return
+      END SUBROUTINE up_src_gradp
+
+
+      SUBROUTINE up_src_neovis(ixs, ixe, iys, iye, ifld, up, v2cd, v2ce,
+     .     visxneo, qipar, q2cd, alfneo, nuii, visvol_v, visvol_q)
+c     The neoclassical parallel viscosity of ion species ifld at the
+c     velocity cells: visvol_v driven by the particle flux (up and the
+c     diamagnetic and ExB parts of v2) and visvol_q driven by the heat
+c     flux (qipar, q2cd). At a leg's last cell ixrb(jx) the gradient to
+c     the guard cell is a half cell (T447). resmo adds them with
+c     cfvisxneov, cfvisxneoq (serial only: exmain refuses them with the
+c     parallel RHS). From upvisneo (T482 M5)
+c REACH visvol_v <- up x -1:+1 y 0:0 ; v2cd x -1:+1 y 0:0 ; v2ce x -1:+1 y 0:0 ; visxneo x 0:+1 y 0:0
+c REACH visvol_q <- qipar x -1:+1 y 0:0 ; q2cd x -1:+1 y 0:0 ; alfneo x 0:+1 y 0:0 ; nuii x 0:+1 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, nxpt
+      use Selec, only: ixm1, ixp1
+      use Xpoint_indices, only: ixrb
+      use Comgeo, only: gx, gxf, rr, rrv, volv
+      use RZ_grid_info, only: b12, b32, bsqr
+      use Bfield, only: rbfbt
+      integer, intent(in) :: ixs, ixe, iys, iye, ifld
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: v2cd(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: v2ce(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: visxneo(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: qipar(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: q2cd(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: alfneo(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: nuii(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: visvol_v(0:nx+1,0:ny+1,1:nisp)
+      real, intent(inout) :: visvol_q(0:nx+1,0:ny+1,1:nisp)
+      integer iy, ix, ix1, ix2, jx
+      real tempp, tempm, diffp, diffm
+      real tqp, tqm, dqp, dqm   # the heat-flux part's own tempp, tempm, diffp, diffm
+      logical isplate   # ix is a leg's last cell ixrb(jx), T447
+        do iy = iys, iye
+          do ix = ixs, ixe
+            ix1 = ixp1(ix,iy)
+            ix2 = ixm1(ix,iy)
+c     At a leg's last cell ixrb(jx) (nx in a single null, also the inner
+c     leg of a double null) ix1 is the guard cell: half-cell gradient
+c     (T447; before, the test was ix < nx). Not covered: a periodic core
+c     (ixpt1 = 0, ixpt2 = nx), where ixrb(1) = nx is an interior cell
+            isplate = .false.
+            do jx = 1, nxpt
+               if (ix == ixrb(jx)) isplate = .true.
+            enddo
+c     First do the viscosity driven by particle flux            
+            tempp = b12(ix1,iy)*( up(ix1,iy,ifld) + 
+     .                (v2cd(ix1,iy,ifld)+v2ce(ix1,iy,ifld))*
+     .                                       rbfbt(ix1,iy)/rrv(ix1,iy) )
+            tempm = b12(ix,iy)*( up(ix,iy,ifld) + 
+     .                (v2cd(ix,iy,ifld)+v2ce(ix,iy,ifld))*
+     .                                       rbfbt(ix,iy)/rrv(ix,iy) )
+            if (.not. isplate) then
+              diffp = (visxneo(ix1,iy,ifld)/rr(ix1,iy))*(tempp-tempm)*
+     .                                          gx(ix1,iy)/bsqr(ix1,iy)
+            else
+              diffp = (visxneo(ix1,iy,ifld)/rr(ix1,iy))*(tempp-tempm)*
+     .                                       2.*gx(ix,iy)/bsqr(ix1,iy)
+            endif
+            tempp = tempm
+            tempm = b12(ix2,iy)*( up(ix2,iy,ifld) + 
+     .               (v2cd(ix2,iy,ifld)+v2ce(ix2,iy,ifld))*
+     .                                       rbfbt(ix2,iy)/rrv(ix2,iy) )
+            diffm = (visxneo(ix,iy,ifld)/rr(ix,iy))*(tempp-tempm)*
+     .                                             gx(ix,iy)/bsqr(ix,iy)
+            visvol_v(ix,iy,ifld)=(4./3.)*rrv(ix,iy)*
+     .                                 b32(ix,iy)*(diffp-diffm)*
+     .                                   gxf(ix,iy)*volv(ix,iy)
+c     Now do the viscosity driven by heat flux            
+            tqp = b12(ix1,iy)*( qipar(ix1,iy,ifld) + 
+     .                   q2cd(ix1,iy,ifld)*rbfbt(ix1,iy)/rrv(ix1,iy) )
+            tqm = b12(ix,iy)*( qipar(ix,iy,ifld) + 
+     .                   q2cd(ix,iy,ifld)*rbfbt(ix,iy)/rrv(ix,iy) )
+            if (.not. isplate) then
+              dqp = alfneo(ix1,iy,ifld)*rr(ix1,iy)*(tqp-tqm)*
+     .                  gx(ix1,iy) / (nuii(ix1,iy,ifld)*bsqr(ix1,iy))
+            else
+              dqp = alfneo(ix1,iy,ifld)*rr(ix1,iy)*(tqp-tqm)*
+     .                 2.*gx(ix,iy) / (nuii(ix1,iy,ifld)*bsqr(ix1,iy))
+            endif
+            tqp = tqm
+            tqm = b12(ix2,iy)*( qipar(ix2,iy,ifld) + 
+     .                   q2cd(ix2,iy,ifld)*rbfbt(ix2,iy)/rrv(ix2,iy) )
+            dqm = alfneo(ix,iy,ifld)*rr(ix,iy)*(tqp-tqm)*
+     .                   gx(ix,iy) / (nuii(ix,iy,ifld)*bsqr(ix,iy))
+            visvol_q(ix,iy,ifld) = rrv(ix,iy)*b32(ix,iy)*
+     .                              (dqp-dqm)*gxf(ix,iy)*volv(ix,iy)
+          enddo
+        enddo
+      return
+      END SUBROUTINE up_src_neovis
 
 
       SUBROUTINE up_fx_nonog(ixs, ixe, iys, iye, ifld, up, visx, visy,

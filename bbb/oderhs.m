@@ -4781,89 +4781,24 @@ c
       subroutine upvisneo
 
 c ... This subroutine calculates the total up ion viscosity term with 
-c ... neoclassical effects
+c ... neoclassical effects: stage 27, serial only; the kernel is
+c ... up_src_neovis (bbb/pandf_plasma_momentum.m, T482 M5)
+c STAGE 27 OUT visvol_v,visvol_q IN up,v2cd,v2ce,visxneo,qipar,q2cd,alfneo,nuii
 
       implicit none
 
 *  -- local variables
       integer ifld
-      real tempp,tempm,diffp,diffm
-      #Former Aux module variables
-      integer ix,iy,igsp,iv,iv1,iv2,iv3,ix1,ix2,ix3,ix4,ix5,ix6
-      real t,t0,t1,t2,a
-      integer jx
-      logical isplate   # ix is a leg's last cell ixrb(jx), T447
       Use(Dim)      # nx,ny,nhsp,nisp,ngsp,nusp
-      Use(Xpoint_indices)      # ixlb,ixpt1,ixpt2,ixrb,iysptrx1,iysptrx2
-                               # iysptrx
-      Use(Comgeo)   # vol, gx, gy, sx ,xy
-      Use(RZ_grid_info)  # bpol,b12,b32,bsqr
-      Use(Bfield)   #rbfbt
-      Use(Share)    # nxpt,geometry,nxc,cutlo
-      Use(Selec)    # i1,i2,i3,i4,i5,i6,i7,i8,xlinc,xrinc,ixs1,
-                    # j1,j1p,j2,j2p,j3,j4,j5,j6,j5p,j6p,j7,j8,
+      Use(Selec)    # i2,i5,j2,j5
       Use(Compla)   # ni,up,te,ti,ng,phi,v2cd,
       Use(Comflo)   # qipar
       Use(Conduc)   # visxneo,nuii,alfneo,visvol_v,visvol_q
 
       do ifld = 1, nfsp
        if(zi(ifld) > 0.) then
-        do iy = j2, j5
-          do ix = i2, i5
-            ix1 = ixp1(ix,iy)
-            ix2 = ixm1(ix,iy)
-c     At a leg's last cell ixrb(jx) (nx in a single null, also the inner
-c     leg of a double null) ix1 is the guard cell: half-cell gradient
-c     (T447; before, the test was ix < nx). Not covered: a periodic core
-c     (ixpt1 = 0, ixpt2 = nx), where ixrb(1) = nx is an interior cell
-            isplate = .false.
-            do jx = 1, nxpt
-               if (ix == ixrb(jx)) isplate = .true.
-            enddo
-c     First do the viscosity driven by particle flux            
-            tempp = b12(ix1,iy)*( up(ix1,iy,ifld) + 
-     .                (v2cd(ix1,iy,ifld)+v2ce(ix1,iy,ifld))*
-     .                                       rbfbt(ix1,iy)/rrv(ix1,iy) )
-            tempm = b12(ix,iy)*( up(ix,iy,ifld) + 
-     .                (v2cd(ix,iy,ifld)+v2ce(ix,iy,ifld))*
-     .                                       rbfbt(ix,iy)/rrv(ix,iy) )
-            if (.not. isplate) then
-              diffp = (visxneo(ix1,iy,ifld)/rr(ix1,iy))*(tempp-tempm)*
-     .                                          gx(ix1,iy)/bsqr(ix1,iy)
-            else
-              diffp = (visxneo(ix1,iy,ifld)/rr(ix1,iy))*(tempp-tempm)*
-     .                                       2.*gx(ix,iy)/bsqr(ix1,iy)
-            endif
-            tempp = tempm
-            tempm = b12(ix2,iy)*( up(ix2,iy,ifld) + 
-     .               (v2cd(ix2,iy,ifld)+v2ce(ix2,iy,ifld))*
-     .                                       rbfbt(ix2,iy)/rrv(ix2,iy) )
-            diffm = (visxneo(ix,iy,ifld)/rr(ix,iy))*(tempp-tempm)*
-     .                                             gx(ix,iy)/bsqr(ix,iy)
-            visvol_v(ix,iy,ifld)=(4./3.)*rrv(ix,iy)*
-     .                                 b32(ix,iy)*(diffp-diffm)*
-     .                                   gxf(ix,iy)*volv(ix,iy)
-c     Now do the viscosity driven by heat flux            
-            tempp = b12(ix1,iy)*( qipar(ix1,iy,ifld) + 
-     .                   q2cd(ix1,iy,ifld)*rbfbt(ix1,iy)/rrv(ix1,iy) )
-            tempm = b12(ix,iy)*( qipar(ix,iy,ifld) + 
-     .                   q2cd(ix,iy,ifld)*rbfbt(ix,iy)/rrv(ix,iy) )
-            if (.not. isplate) then
-              diffp = alfneo(ix1,iy,ifld)*rr(ix1,iy)*(tempp-tempm)*
-     .                  gx(ix1,iy) / (nuii(ix1,iy,ifld)*bsqr(ix1,iy))
-            else
-              diffp = alfneo(ix1,iy,ifld)*rr(ix1,iy)*(tempp-tempm)*
-     .                 2.*gx(ix,iy) / (nuii(ix1,iy,ifld)*bsqr(ix1,iy))
-            endif
-            tempp = tempm
-            tempm = b12(ix2,iy)*( qipar(ix2,iy,ifld) + 
-     .                   q2cd(ix2,iy,ifld)*rbfbt(ix2,iy)/rrv(ix2,iy) )
-            diffm = alfneo(ix,iy,ifld)*rr(ix,iy)*(tempp-tempm)*
-     .                   gx(ix,iy) / (nuii(ix,iy,ifld)*bsqr(ix,iy))
-            visvol_q(ix,iy,ifld) = rrv(ix,iy)*b32(ix,iy)*
-     .                              (diffp-diffm)*gxf(ix,iy)*volv(ix,iy)
-          enddo
-        enddo
+          call up_src_neovis(i2, i5, j2, j5, ifld, up, v2cd, v2ce,
+     .         visxneo, qipar, q2cd, alfneo, nuii, visvol_v, visvol_q)
        endif  # if-test on zi(ifld)
       enddo
       return

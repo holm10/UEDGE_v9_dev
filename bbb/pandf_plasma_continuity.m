@@ -774,6 +774,10 @@ c     (added after their zeroing in calc_srcmod)
 
 
       SUBROUTINE calc_srcmod
+c     Stage 16: the fixed source (ni_src_fixed), the v.grad p and
+c     friction parts of seec and seic (inline, T483), and the parallel
+c     forces of the up equations in smoc (up_src_gradp, T482 M5)
+c STAGE 16 OUT snic,seic,seec,smoc IN ne,gpex,gpondpotx,pondomfpare_use,ni,gpix,pondomfpari_use,ex,frici
       IMPLICIT NONE
       Use(Selec)
       Use(Dim)
@@ -803,7 +807,7 @@ c     (added after their zeroing in calc_srcmod)
       real rdumx, dr1, dr2, rdumy, ne_sgvi, t0, t1, tsimp, nevol, ngvol, 
      .  krecz, kcxrz, kionz0, kionz, kcxrzig, niz_floor, pscx0, massfac, 
      .  kionm, krecm, kcxrm, pxri, tsnpg, t1old, t2old, t1new, t2new, 
-     .  vyiy0, vyiym1, v2ix0, v2ixm1, t2, nexface, nizm_floor, tv
+     .  vyiy0, vyiym1, v2ix0, v2ixm1, t2, nizm_floor, tv
       real rsa, rra, rcx, tick, svdiss, sv_crumpet, tock, ave
       external rsa, rra, rcx, svdiss, sv_crumpet
       real veyanom, fan0, fanm1, fdd0, fddm1, fax0, faxm1
@@ -850,14 +854,13 @@ c     (added after their zeroing in calc_srcmod)
 
 
 
-*  -- Set up electron parallel contribution to seec & smoc
+*  -- Set up electron parallel contribution to seec
 c ... limiter_tip_work (bbb/pandf_boundary.m, T400) repeats the radial
 c ... v.grad(p) terms of seec and seic below: a change here belongs there
       do iy = j2omp, j5omp
          do ix = i2omp, i5omp
             ix1 = ixm1(ix,iy)
             ix2 = ixp1(ix,iy)
-            nexface = 0.5*(ne(ix2,iy)+ne(ix,iy))
             t1old =.5*cvgp*(upe(ix,iy)*rrv(ix,iy)*
      .          ave(gx(ix,iy),gx(ix2,iy))*gpex(ix,iy)/gxf(ix,iy) +
      .          upe(ix1,iy)*rrv(ix1,iy)*
@@ -896,20 +899,20 @@ c ...       floye convects as cfloye*Te*Gamma_e with no p div(v) work
             seec(ix,iy) = seec(ix,iy)
      .          + (t1old*vol(ix,iy) - t2old)*oldseec
      .          + ((t1new+t2new)*vol(ix,iy))*(1-oldseec)
-            if (nusp-isupgon(1).eq.1) smoc(ix,iy,1)=(( -cpgx*gpex(ix,iy)-
-     .                   qe*nexface*gpondpotx(ix,iy) )*rrv(ix,iy)  +
-     .                     pondomfpare_use(ix,iy) )*sx(ix,iy)/gxf(ix,iy)
          enddo 
       enddo
 
-*  -- Now loop over all ion species for seec, seic, and smoc --
+*  -- The parallel pressure-gradient, electric and friction forces in smoc
+      call up_src_gradp(i2omp, i5omp, j2omp, j5omp, ne, gpex, gpondpotx,
+     .     pondomfpare_use, ni, gpix, pondomfpari_use, ex, frici, smoc)
+
+*  -- Now loop over all ion species for seec and seic --
 
       do ifld = 1, nusp  #not nfsp; up only for ifld<=nusp
 * ------ *
         if(zi(ifld) > 1.e-20) then  #only ions here; atoms follow
 * ------ *
 *     -- coupling in the x-direction --
-*     -- (note sign change in pondomfpari_use term starting 031722)
            do iy = j2omp, j5omp
              do ix = i2omp, i5omp
                ix1 = ixm1(ix,iy)
@@ -921,18 +924,6 @@ c ...       floye convects as cfloye*Te*Gamma_e with no p div(v) work
      .                      + up(ix1,iy,ifld)*rrv(ix1,iy)*
      .                                 ave(gx(ix,iy),gx(ix1,iy))*t1 )
                seic(ix,iy) = seic(ix,iy) + cfvgpx(ifld)*t1*vol(ix,iy)
-               t0 = - cpiup(ifld)*( gpix(ix,iy,ifld)*rrv(ix,iy) -
-     .                                  pondomfpari_use(ix,iy,ifld) )*
-     .                                            sx(ix,iy)/gxf(ix,iy)
-               if (nusp-isupgon(1) .eq. 1) then  # single ion mom. eq.
-                  smoc(ix,iy,1) = smoc(ix,iy,1) + cpgx*t0
-               else                # multiple mom. eq., so nusp=nisp
-                  t0 = t0 +( qe*zi(ifld)*0.5*( ni(ix2,iy,ifld)+
-     .                       ni(ix,iy,ifld) )*ex(ix,iy)*rrv(ix,iy) +
-     .                       frici(ix,iy,ifld) )* sx(ix,iy)/gxf(ix,iy)
-                  if (ifld <= nusp) smoc(ix,iy,ifld) = 
-     .                                      smoc(ix,iy,ifld) + cpgx*t0 
-               endif
 c...  Add friction part of Q_e here
                tv = 0.25*(frice(ix,iy)+frice(ix1,iy))*
      .              ( upe(ix,iy)     + upe(ix1,iy) -

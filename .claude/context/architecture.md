@@ -59,7 +59,10 @@ velocities, and the gas residual of stage 32 (`ng_asm`, `ng_asm_mcflux`, `ng_src
 `co_diff_betap`), the friction of stage 12 (`xp_fric_ei`, `co_ex`, `up_cf_mombal`/`up_cf_mombalni` and `up_cf_upi`
 on a face list, `bc_up_pl_fric`, `up_cf_uu`, `up_cf_impbohm`), the electron velocities of stage 13 (`co_vel_e_*`,
 `bc_vel_e_vey`), the viscosities of stage 17 (`co_vis_atom`, `co_vis_ion`), the momentum conductances of stage 25
-(`up_cf_tra_x`, `up_cf_tra_y`, `bc_up_cony_wall`) and in stage 26 `fd2tra` (`pos = 1`) and `up_fx_nonog`. Shared helpers (`div_cell`,
+(`up_cf_tra_x`, `up_cf_tra_y`, `bc_up_cony_wall`), in stage 26 `fd2tra` (`pos = 1`), `up_fx_nonog`, the B-field drag
+`up_src_drag` and the X-point flux fix `up_xp_xpt` (its window test stays at the call site), the parallel forces of
+stage 16 (`up_src_gradp`, called from `calc_srcmod`) and the neoclassical viscosity of stage 27 (`up_src_neovis`, from
+`upvisneo`). Shared helpers (`div_cell`,
 `div_ucell`, `yint_lin`/`yint_log`, `sp_lists`, `rng_runs`/`rng_rect` run lists) are in `bbb/pandf_ifc.m`; the
 exchange pairs (`xp_ioniz_h`, `xp_recomb_h`, `xp_imp_chain` with `imp_rate`, `xp_h2_dissoc`), which write both
 partners' sources, are in `bbb/pandf_pairs.m`. `tools/yolo/reach.py` lints the REACH and STAGE lines (per-output
