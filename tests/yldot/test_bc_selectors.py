@@ -35,7 +35,8 @@ PER_CELL = {"istepfcix": "ispfbcvsix", "istipfcix": "ispfbcvsix", "iphibcwiix": 
 # islbce, islbci = 3 (T400): the limiter pair's merged energy rows need its merged density row
 ENERGY = " is not a valid option; allowed: 0, 1, 2, and 3 with islbcn = 3"
 
-# (family, variable, index or None (numpy, 0-based), value, PRE settings {name: value}, the whole message after
+# (family, variable, index or None (numpy, 0-based), value, PRE settings {name: value} (bbb, or com with a "com."
+# prefix), the whole message after
 # "Error in subroutine ueinit: " or None for a case that must run)
 CASES = [
     ("d_only", "istepfc", None, 7, {}, "istepfcix(ix) = 7 at ix = 0 is not a valid option; allowed: 0 to 4"),
@@ -121,6 +122,11 @@ CASES = [
     ("d_c", "isch_sput", (1,), 0, {"isph_sput": 1, "isi_sputpf": 1, "isi_sputw": 1}, None),
     ("d_c", "isch_sput", (1,), 0, {"isngon": 0}, None),
     ("limiter_d", "isch_sput", (0,), 0, {"islim_sput": 2}, None),
+    # T108 (I2-m1): the limiter gate, refused: d_c's impurity gas with a limiter at limiter_d's indices (ix_lim 8, a
+    # core cell between d_c's X-points 4 and 12; iy_lims 5, d_c's first SOL surface, iysptrx = 4; owner, 2026-12-22)
+    ("d_c", "isch_sput", (1,), 0, {"com.islimon": 1, "com.ix_lim": 8, "com.iy_lims": 5, "isph_sput": 1,
+                                   "islim_sput": 2},
+     "isch_sput(igsp) = 0 at igsp = 2 is not a valid option; allowed: 1 to 7 with islim_sput(igsp) >= 2"),
 ]
 
 SETUP = '''import json, os, sys
@@ -130,8 +136,9 @@ exec(compile(open("input.py").read(), "input.py", "exec"), {"__name__": "__famil
 from uedge import bbb, com, aph, api
 com.iprint = 0
 aph.aphdir = api.apidir = job["data"]
-for k, v in job["pre"].items():
-    setattr(bbb, k, v)
+for k, v in job["pre"].items():  # "com.<name>" sets com, a bare name bbb
+    pkg, _, name = k.rpartition(".")
+    setattr({"": bbb, "com": com}[pkg], name, v)
 bbb.restart = 0
 bbb.ftol = 1e30
 bbb.allocate()
