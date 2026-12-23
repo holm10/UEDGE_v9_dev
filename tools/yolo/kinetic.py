@@ -991,22 +991,34 @@ def engbal_analyse(np, bbb, com, spec):
     zi = A("zi")
     cfvcsx = A("cfvcsx")
     ckinfl = float(bbb.ckinfl)
-    nfsp = int(com.nfsp)
     O_kfe = zero.copy()
     PV = {}
+    # The BC's loop is over the momentum species (ifld = 1..nusp; was nfsp here), only on a plate (isfixlb/isfixrb
+    # = 0) with ibctipl/ibctipr = 1; a symmetry plane (isfix = 2, up = 0 on the face) carries no viscous flow; other
+    # faces keep engbal's (as UeBalance.engbal_corrected, T464-18 step 8)
+    closed = uebalance().UeBalance._closed_face
     for jx in range(nxpt):
         for side, ixf in (("l", ixlb[jx]), ("r", ixrb[jx])):
+            isfix = int(np.atleast_1d(bbb.isfixlb if side == "l" else bbb.isfixrb)[jx])
+            ibcti = int(bbb.ibctipl if side == "l" else bbb.ibctipr)
             for iy in range(1, ny + 1):
                 if side == "l":
                     i0, i1, cell, sg = ixf, ixp1[ixf, iy], ixp1[ixf, iy], 1.0
                 else:
                     i0, i1, cell, sg = ixm1[ixf, iy], ixf, ixf, -1.0
+                if bool(closed(ixrb[jx], np.array([iy]))[0]):
+                    continue
                 vix = ixp1[ixf, iy] if side == "l" else ixf        # visx, gx of the plate's momentum cell
                 kf = 0.0
-                for f in range(nfsp):
-                    c = cfx if zi[f] == 0 else 1.0
-                    kf -= c * cfvcsx[f] * 0.5 * sx[ixf, iy] * visx[vix, iy, f] * gx[vix, iy] * (
-                        up[i1, iy, f] ** 2 - up[i0, iy, f] ** 2)
+                if isfix == 2:
+                    pass
+                elif isfix != 0 or ibcti != 1:
+                    continue
+                else:
+                    for f in range(nusp):
+                        c = cfx if zi[f] == 0 else 1.0
+                        kf -= c * cfvcsx[f] * 0.5 * sx[ixf, iy] * visx[vix, iy, f] * gx[vix, iy] * (
+                            up[i1, iy, f] ** 2 - up[i0, iy, f] ** 2)
                 kf *= ckinfl
                 d = kf - (VX[ixf, iy] + FMx[ixf, iy])
                 O_kfe[cell, iy] += sg * d
@@ -1197,8 +1209,32 @@ def engbal_analyse(np, bbb, com, spec):
         r: dl["delta = engerr_like + R"][r] - dl["  d_KE = engbal KE influx - convection work"][r]
         - dl["  d_V = viscous influx (plates BC, radial u fmiy) - viscous work at region-boundary faces"][r]
         - dl["  d_EM = -div(phi J) - J||.E||"][r] for r in regs_all}
+    # UeBalance.engbal_corrected (the corrected balance, T464-18 step 8) against engerr_like and -R
+    cor = {}
+    if spec.get("engbal") != "fortran":
+        bal.engbal_corrected(1.0)
+        ec = np.array(bal.engerr_c, dtype=float)
+        corr = {k: np.array(v, dtype=float) for k, v in bal.engcorr.items()}
+        checks["corrected_identity"] = rel(engerr + sum(corr.values()) - ec, ec, E)
+        checks["corrected_vs_like"] = rel(ec - like, like, Mc)
+        checks["corrected_vs_like_whole_sum_rel"] = abs(float(np.sum(np.where(Mc, ec - like, 0.)))) / (
+            abs(float(np.sum(np.where(Mc, like, 0.)))) + 1e-300)
+        for nm_, ref in (("radial viscous flow", O_vy), ("plate viscous flow", O_kfe), ("phi J flow", O_em),
+                         ("gas energy flows", O_gas), ("fluxfacy on y flows", O_ffy)):
+            checks["corrected_term_vs_like: " + nm_] = rel(corr[nm_] - ref, ref, Mc) if np.any(
+                np.where(Mc, ref, 0.)) else float(np.max(np.abs(np.where(Mc, corr[nm_], 0.))))
+        srcsum = sum((v for k, v in corr.items() if k.startswith("source: ") or k.startswith("sinks:")), zero.copy())
+        checks["corrected_sources_vs_O_sinks"] = rel(srcsum - O_sinks, O_sinks, Mc)
+        cor["engerr (engbal, no ishosor averaging), engbal cells"] = rs(engerr, E)
+        for k, v in corr.items():
+            cor["+ " + k] = rs(v, E)
+        cor["= engerr_c (UeBalance.engbal_corrected), engbal cells"] = rs(ec, E)
+        cor["  engerr_c, compared cells"] = rs(ec, Mc)
+        cor["  engerr_c - engerr_like, compared cells"] = rs(ec - like, Mc)
+        cor["  engerr_c + R (the gap to kinetic.py's -R)"] = {r: v + g(Rsum, r) for r, v in rs(ec, Mc).items()}
+        meta["engbal_corrected"] = "UeBalance.engbal_corrected, " + uebalance().__file__
     return dict(meta=meta, checks=checks, engbal=list(tab.items()), kinetic=list(kt.items()), delta=list(dl.items()),
-                rows=[(r[0], r[1], r[2], r[3]) for r in rows],
+                corrected=list(cor.items()), rows=[(r[0], r[1], r[2], r[3]) for r in rows],
                 kinetic_checks=b["checks"], proofs={k: v["max_rel"] for k, v in b["proofs"].items()})
 
 
@@ -1232,8 +1268,8 @@ def engbal_md(out):
                 + tuple(sorted(r for r in lk if r.startswith(("pfr", "leg")))) if r in lk]
         L += ["| term | " + " | ".join("%s W | %% P_core" % r for r in regs) + " |",
               "|---|" + "---|---|" * len(regs)]
-        for sec in ("engbal", "kinetic", "delta"):
-            for n, d_ in b[sec]:
+        for sec in ("engbal", "kinetic", "delta", "corrected"):
+            for n, d_ in b.get(sec, []):
                 L.append("| %s | %s |" % (n.replace("|", "\\|"), " | ".join("%s | %s" % (
                     _f(d_.get(r)), "" if d_.get(r) is None or not pc else "%.2f" % (100 * d_[r] / pc))
                     for r in regs)))
