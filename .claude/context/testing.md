@@ -1577,7 +1577,9 @@ worktree with the PR description in a file, as step 3 runs the reference guard; 
   shows the validated local tip before the dispatch (T16). Auto mode refuses a publishing dispatch for an agent; the
   agent hands the owner the exact command (`execute` 2e; T306). `gate` refuses a publish unless the dispatched commit is the head of an open PR into
   `v9-develop` or in it, tip or earlier (`release_data.py --gate`; PRD §7.3's "v9-develop itself" read as its
-  history), and `from_commit` is empty or that commit. A dispatch runs the dispatched branch's own copy of the
+  history), and `from_commit` is empty or that commit. It also refuses, publish or not, a `families`, `only` or
+  `rename` input that holds a line break: `generate` reads each with `read -ra`, which stops at the first line, and a
+  wrapped families list once generated 7 of 15 families with a green run (T494). A dispatch runs the dispatched branch's own copy of the
   workflow and of `release_data.py`, so the gate catches mistakes, not a branch that edits it: the owner's approval in
   `yldot-data` is the control, and the approver reads the run's diff of `.github/` and `tests/yldot/tools/` first. `generate` (350 min) runs
   `make_references.py generate` in `yldot-linux:24.04`, pulled from `ghcr.io/holm10/yldot-linux` by its digest
@@ -1593,10 +1595,10 @@ worktree with the PR description in a file, as step 3 runs the reference guard; 
   workflow never pushes; a `GITHUB_TOKEN` push runs no CI). The only `contents: write` in `.github/workflows/`.
   While a publishing run's `publish` waits for the owner, run the ticket's data checks on its `yldot-generated`
   artifact: copy `tests/yldot/references/*.manifest.json` to a scratch directory and lay the artifact's manifests over
-  them (it holds only the families the run regenerated, `.github/workflows/regenerate-references.yml:214-227`), then
+  them (it holds only the families the run regenerated, `.github/workflows/regenerate-references.yml:223-236`), then
   check that set, so the owner approves knowing the result; a wrong release is immutable and uses its N (AIUE-239,
   T38). The `--checkbounds` audit (modes sweep, only and rename) leaves its result in the run's artifact
-  `yldot-generate-logs` (`.github/workflows/regenerate-references.yml:232`: `build-audit.log` and
+  `yldot-generate-logs` (`.github/workflows/regenerate-references.yml:241`: `build-audit.log` and
   `audit/<family>.audit.json`): its `findings` (owner problems, such as a default that fails under the audit) must be
   empty or explained, and its `failed` (every variant whose audit run failed: INVALID `bounds-check:` on a runtime
   error, a finding when the serial build classifies it other than INVALID) is checked against the plan's expected set

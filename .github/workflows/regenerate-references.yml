@@ -3,7 +3,8 @@
 #
 #   gh workflow run regenerate-references.yml --repo holm10/UEDGE_v9_dev --ref <branch> -f publish=true [-f ...]
 #
-# gate      with publish: refuses unless the dispatched commit is the head of an open PR into v9-develop or in
+# gate      refuses a families, only or rename input holding a line break (generate reads only its first line, T494).
+#           With publish: refuses unless the dispatched commit is the head of an open PR into v9-develop or in
 #           v9-develop (release_data.py --gate), and unless from_commit is empty or that commit.
 # generate  make_references.py generate in the pinned image yldot-linux:24.04, pulled from GHCR by digest (owner,
 #           2026-10-25, AIUE-98 D1: never rebuilt here, a rebuild drifts). With publish: --release <provisional tag>
@@ -94,10 +95,18 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
           FROM_COMMIT: ${{ inputs.from_commit }}
           MODE: ${{ inputs.mode }}
+          FAMILIES: ${{ inputs.families }}
           ONLY: ${{ inputs.only }}
           RENAME: ${{ inputs.rename }}
           EXPECT_REF: ${{ inputs.expect_ref }}
         run: |
+          # generate reads these lists with read -ra, which stops at the first line break: a pasted list wrapped onto
+          # two lines would lose the rest silently (run 51094756813 generated 7 of 15 families, T494)
+          for name in FAMILIES ONLY RENAME; do
+            if [[ "${!name}" == *$'\n'* || "${!name}" == *$'\r'* ]]; then
+              echo "refused: '$(tr A-Z a-z <<< "$name")' holds a line break; give it on one line"; exit 1
+            fi
+          done
           if [ "$MODE" = only ] && [ -z "$ONLY" ]; then echo "refused: mode only needs 'only'"; exit 1; fi
           if [ "$MODE" != only ] && [ -n "$ONLY" ]; then echo "refused: 'only' needs mode only"; exit 1; fi
           if [ "$MODE" = rename ] && [ -z "$RENAME" ]; then echo "refused: mode rename needs 'rename'"; exit 1; fi
