@@ -488,40 +488,41 @@ class UeBalance():
         self.sdrout = self.pwr_plth[:,1]+self.pwr_pltz[:,1]
 
 
-        #two ifs to be able to used old executables
+        # Plate faces: ixdivin (inner) and ixo (outer); next to the limiter in a limiter case. ixo is a local: this
+        # used to write com.nx = ix_lim-1, which changed the run's grid size
         ixdivin=0
+        ixo=com.nx
         iybegin=1
         if(com.islimon == 1) and (com.nyomitmx != 0):
-           com.nx = com.ix_lim-1
+           ixo = com.ix_lim-1
            ixdivin = com.ix_lim+1
            iybegin = com.iy_lims
         ixi=ixdivin
-        ixo=com.nx
         ixineut=1
         divsl = slice(iybegin, com.ny+1)
         
-        sxo = (com.sx/cos(com.angfx))[com.nx, divsl]
+        sxo = (com.sx/cos(com.angfx))[ixo, divsl]
         sxi = (com.sx/cos(com.angfx))[ixdivin, divsl]
-        vxno = 0.25*sqrt(8*bbb.tg[com.nx,divsl,0]/(pi*bbb.mg[0]))
+        vxno = 0.25*sqrt(8*bbb.tg[ixo,divsl,0]/(pi*bbb.mg[0]))
         vxni = 0.25*sqrt(8*bbb.tg[1,divsl,0]/(pi*bbb.mg[0]))
         # KINETIC POWER
         for id in range(com.nfsp):
             if bbb.zi[id] > 0:
                 self.sdiout[divsl,id] += 0.5*bbb.mi[id]\
-                    *bbb.upi[com.nx,divsl,id]**2*bbb.fnix[com.nx,divsl,id]/sxo
+                    *bbb.upi[ixo,divsl,id]**2*bbb.fnix[ixo,divsl,id]/sxo
                 self.sdiin[divsl,id] -= 0.5*bbb.mi[id]\
                     *bbb.upi[ixdivin,divsl,id]**2*bbb.fnix[ixdivin,divsl,id]/sxi
             else:
                 if bbb.ishymol:
                     self.sdiout[divsl,id] = 0.5*bbb.mi[id]*abs(\
-                        bbb.up[com.nx,divsl,id]**3*bbb.ni[com.nx,divsl,id])/\
-                        com.rrv[com.nx,divsl]
+                        bbb.up[ixo,divsl,id]**3*bbb.ni[ixo,divsl,id])/\
+                        com.rrv[ixo,divsl]
                     self.sdiin[divsl,id] = 0.5*bbb.mi[id]*abs(\
                         bbb.up[ixdivin,divsl,id]**3*bbb.ni[ixdivin,divsl,id])/\
                         com.rrv[ixdivin,divsl]
                 else:
                     self.sdiout[divsl,id] -= 0*(0.5*bbb.mi[id] \
-                        *bbb.up[com.nx,divsl,id]**2*bbb.fnix[com.nx, divsl,id] \
+                        *bbb.up[ixo,divsl,id]**2*bbb.fnix[ixo, divsl,id] \
                         )/sxo
                     self.sdiin[divsl,id] -= 0*(0.5*bbb.mi[id] \
                         *bbb.up[ixdivin,divsl,id]**2*bbb.fnix[ixdivin, divsl,id] \
@@ -531,8 +532,8 @@ class UeBalance():
         for id in range(com.nusp):
             self.sdiout[divsl,id] -= bbb.ckinfl*0.5*(
                     com.sx*bbb.visx[:,:,id]*com.gx
-                )[com.nx, divsl] * (
-                    bbb.up[com.nx,divsl,id]**2 - bbb.up[com.nx-1, divsl,id]**2
+                )[ixo, divsl] * (
+                    bbb.up[ixo,divsl,id]**2 - bbb.up[ixo-1, divsl,id]**2
                 ) / sxo
             self.sdiin[divsl,id] += bbb.ckinfl*0.5 \
                     * com.sx[ixdivin,divsl]*bbb.visx[ixdivin+1,divsl,id]\
@@ -540,15 +541,15 @@ class UeBalance():
                     bbb.up[ixdivin+1,divsl,id]**2 - bbb.up[ixdivin, divsl,id]**2
                 ) / sxi
         # CONVECTIVE-CONDUCTIVE POWER
-        self.sdiout[divsl,0] += bbb.feix[com.nx,divsl]/sxo
+        self.sdiout[divsl,0] += bbb.feix[ixo,divsl]/sxo
         self.sdiin[divsl,0]  -= bbb.feix[ixdivin,divsl]/sxi 
         # BINDING POWER
-        self.sbindout[divsl] += bbb.fnix[com.nx,divsl,0]*bbb.ebind*bbb.ev / sxo
+        self.sbindout[divsl] += bbb.fnix[ixo,divsl,0]*bbb.ebind*bbb.ev / sxo
         self.sbindin[divsl] -= bbb.fnix[ixdivin,divsl,1] * bbb.ebind*bbb.ev / sxi
         # NOTE: Should probably be index 0
         # MOLECULAR POWER
         if ishymoleng==1:  #mol heat flux; drift eng small,<0
-             self.sdmout[divsl] += bbb.fegx[com.nx,divsl,1]/sxo
+             self.sdmout[divsl] += bbb.fegx[ixo,divsl,1]/sxo
              self.sdmin[divsl] -= bbb.fegx[ixdivin,divsl,1]/sxi
         # IMPURITY BINDING ENERGY
         for id in range(com.nzdf):
@@ -561,20 +562,20 @@ class UeBalance():
             for id2 in range(id2min, id2max+1):
                 for id3 in range(bbb.znucl[id]):
                     ebindz = bbb.ebindz(id3, bbb.znucl[id2])
-                    self.sbindzout[divsl] += bbb.fnix[com.nx,divsl,id2] * \
+                    self.sbindzout[divsl] += bbb.fnix[ixo,divsl,id2] * \
                         ebindz*bbb.ev/sxo
                     self.sbindzin[divsl] -= bbb.fnix[ixdivin,divsl,id2] * \
                         ebindz*bbb.ev/sxi
         # NEUTRAL CONVECTION
         # TODO: replcae this with convective-conductive contribution?
         self.sneutout[divsl] = cenggpl*2.*vxno\
-                *bbb.ng[com.nx,divsl,0]*bbb.tg[com.nx,divsl,0]
+                *bbb.ng[ixo,divsl,0]*bbb.tg[ixo,divsl,0]
         self.sneutin[divsl] = cenggpl*2.*vxni\
                 *bbb.ng[ixineut,divsl,0]*bbb.tg[ixineut,divsl,0]
         # ELECTRON POWER
         self.sdeout[divsl] += ( 
-                bbb.feex[com.nx,divsl] \
-                +bbb.fqx[com.nx,divsl]*(bbb.phi[com.nx,divsl]-bbb.phi0r[divsl,0]) \
+                bbb.feex[ixo,divsl] \
+                +bbb.fqx[ixo,divsl]*(bbb.phi[ixo,divsl]-bbb.phi0r[divsl,0]) \
             ) / sxo 
         self.sdein[divsl]  -= ( 
                 bbb.feex[ixdivin,divsl] \
@@ -610,10 +611,10 @@ class UeBalance():
         # NOTE: add convective-conductive flows here?
         if bbb.isupgon[0] == 1: # Approx. neutral energy flux
             self.sdnout[divsl] += self.sdiout[divsl,1] + ( \
-                    com.sx[com.nx,divsl]*bbb.hcxn[com.nx,divsl]\
-                    * com.gxf[com.nx,divsl]*(\
-                        bbb.ti[com.nx,divsl]-bbb.ti[com.nx+1,divsl]\
-                    ) + 2.5*bbb.fnix[com.nx,divsl,1]*bbb.ti[com.nx+1,divsl] \
+                    com.sx[ixo,divsl]*bbb.hcxn[ixo,divsl]\
+                    * com.gxf[ixo,divsl]*(\
+                        bbb.ti[ixo,divsl]-bbb.ti[ixo+1,divsl]\
+                    ) + 2.5*bbb.fnix[ixo,divsl,1]*bbb.ti[ixo+1,divsl] \
             ) / sxo
             self.sdnin[divsl] += self.sdiin[divsl,1] + ( \
                     com.sx[ixdivin,divsl]*bbb.hcxn[ixdivin,divsl]\
