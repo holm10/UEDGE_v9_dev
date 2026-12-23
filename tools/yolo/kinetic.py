@@ -44,7 +44,9 @@ Commands:
   md      --out DIR                                            rebuild kinetic.md from the JSON files
   engbal  --python P --out DIR [--cases a,b] [--states DIR]   UEDGE's engbal total-energy error per region, made like
           [--name N --src DIR --state S --boot F]              for like (gas, EM, the code's own sinks), next to this
-          [--md-only]                                          tool's remainders at the same state (engbal.md)
+          [--md-only] [--engbal-fortran]                       tool's remainders at the same state (engbal.md);
+                                                               engbal is UeBalance.engbal (this worktree's
+                                                               src/uedge/balance.py), the Fortran with --engbal-fortran
   child   spec.json                                            internal
 """
 import argparse
@@ -916,11 +918,20 @@ def engbal_analyse(np, bbb, com, spec):
             meta[k] = [float(x) for x in v[:4]] if v.size > 1 else float(v[0])
     istgon = [int(x) for x in np.atleast_1d(np.array(bbb.istgon))[:ngsp]]
     meta["istgon"] = istgon
-    # analyse's last pandf evaluation (its reproducibility check) is the base state: engbal reads those arrays
-    bbb.engbal(1.0)                                  # pwrin = 1: engerr in W
-    engerr = A("engerr")
-    fetx, fety = A("fetx"), A("fety")
-    peirad, png2ni = A("peirad"), A("png2ni")
+    # analyse's last pandf evaluation (its reproducibility check) is the base state: engbal reads those arrays.
+    # UeBalance.engbal (src/uedge/balance.py, the Python port, T464-18) by default; --engbal-fortran: bbb.engbal
+    if spec.get("engbal") == "fortran":
+        bbb.engbal(1.0)                              # pwrin = 1: engerr in W
+        eb = {n: A(n) for n in ("engerr", "fetx", "fety", "peirad", "pmloss")}
+        meta["engbal"] = "bbb.engbal (Fortran)"
+    else:
+        bal = uebalance().UeBalance()
+        bal.engbal(1.0)
+        eb = {n: np.array(getattr(bal, n), dtype=float) for n in ("engerr", "fetx", "fety", "peirad", "pmloss")}
+        meta["engbal"] = "UeBalance.engbal, " + uebalance().__file__
+    engerr = eb["engerr"]
+    fetx, fety = eb["fetx"], eb["fety"]
+    peirad, png2ni = eb["peirad"], A("png2ni")
     prad = A("prad") if isimpon != 0 else zero
     E = np.zeros_like(vol, bool)                     # engbal's cells: ixlb+1..ixrb, iy 1..ny of each mesh region
     for jx in range(nxpt):
@@ -1121,7 +1132,7 @@ def engbal_analyse(np, bbb, com, spec):
     tab["  parts: viscous + fmixy influx, plates as the BC (kfeix)"] = rs(din(VX + FMx, VY) + O_kfe, Mc)
     tab["  parts: viscous + fmixy influx, plates as the BC, radial as u fmiy"] = rs(
         din(VX + FMx, VY) + O_kfe + O_vy, Mc)
-    tab["  info: engbal's pmloss (in peirad)"] = rs(A("pmloss"), Mc)
+    tab["  info: engbal's pmloss (in peirad)"] = rs(eb["pmloss"], Mc)
     tab["  info: edisse (electron dissociation loss, in vsoree)"] = rs(A("edisse"), Mc)
     tab["  parts: EM influx -div(phi J)"] = rs(O_em, Mc)
     tab["  info: -phi div J (the part of -div(phi J) that is not J.E; div J != 0 where phi has no div J row)"] = rs(
@@ -1258,11 +1269,28 @@ def run_case(python, case, state, out, label, task="kinetic"):
         shutil.rmtree(rundir)
     reconverge._link_case(case, rundir)
     spec = dict(rundir=rundir, deck=os.path.join(rundir, case["deck"]), state=os.path.abspath(state),
-                case=case["name"], label=label, ftol=FTOL, task=task, sets=list(SETS))
+                case=case["name"], label=label, ftol=FTOL, task=task, sets=list(SETS), engbal=" ".join(ENGBAL))
     return _spawn(python, rundir, spec), rundir
 
 
 SETS = []   # python statements run in the child after the restore (--set)
+ENGBAL = []  # "fortran" (--engbal-fortran): the engbal command calls bbb.engbal instead of UeBalance.engbal
+
+
+def uebalance():
+    """ the UeBalance module of this worktree's src/uedge/balance.py (loaded from the file, so the build's own copy
+    is not used), else the installed uedge.balance """
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.dirname(HERE)), "src", "uedge", "balance.py")
+    if not os.path.exists(path):
+        import uedge.balance
+        return uedge.balance
+    if "_uebalance_worktree" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("_uebalance_worktree", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        sys.modules["_uebalance_worktree"] = mod
+    return sys.modules["_uebalance_worktree"]
 
 
 def run_uetools(python, out, name, src, state, boot, yaml, label, task="kinetic"):
@@ -1271,7 +1299,7 @@ def run_uetools(python, out, name, src, state, boot, yaml, label, task="kinetic"
         shutil.rmtree(rundir)
     shutil.copytree(src, rundir, symlinks=True)
     spec = dict(rundir=rundir, mode="uetools", boot=os.path.abspath(boot), yaml=yaml, state=os.path.abspath(state),
-                case=name, label=label, ftol=FTOL, task=task, sets=list(SETS))
+                case=name, label=label, ftol=FTOL, task=task, sets=list(SETS), engbal=" ".join(ENGBAL))
     return _spawn(python, rundir, spec), rundir
 
 
@@ -1570,11 +1598,15 @@ def main():
     p.add_argument("--boot", default=None)
     p.add_argument("--yaml", default="input.yaml")
     p.add_argument("--md-only", action="store_true", help="rebuild engbal.md from the JSON files")
+    p.add_argument("--engbal-fortran", action="store_true",
+                   help="call the Fortran bbb.engbal instead of UeBalance.engbal (the comparison)")
     for sp in sub.choices.values():
         if "--python" in sp._option_string_actions:
             sp.add_argument("--set", action="append", default=[], help="python statement after the restore")
     a = ap.parse_args()
     SETS.extend(getattr(a, "set", []) or [])
+    if getattr(a, "engbal_fortran", False):
+        ENGBAL.append("fortran")
     if a.cmd == "child":
         _child(a.spec)
         return 0

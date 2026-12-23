@@ -503,6 +503,110 @@ class UeBalance():
             self.__dict__[var][nx+1] = self.__dict__[var][nx]
 
 
+    def outwallflux(self):
+        """ Port of outwallflux (bbb/pandf_boundary.m), which bbb.exmain() calls after a converged step when
+        bbb.isoutwall = 1 to export the fluxes to a wall code (WallPSI): particle flux, heat flux, mean energy
+        (heat flux / particle flux; inf or nan where the particle flux is 0, as in the Fortran) and potential
+        energy of the hydrogen ions (h2p1, species 0), the electrons (e) and the atoms of gas 0 (h2, the thermal
+        flux n vth/4), on the plates, the outer wall and the private-flux walls. Named and shaped as the
+        Fortran's Outpwall arrays:
+
+        ue_<quantity>lb, ue_<quantity>rb (ny+2, nxptmx)   left (face ixlb) and right (face ixrb, guard ixrb+1)
+                                                          plate of each mesh region, iy = 1..ny
+        ue_<quantity>yo (nx+2,)                           outer wall (face iy = ny, guard ny+1), ix = 1..nx
+        ue_<quantity>yi (nx+2,)                           private-flux walls (face iy = 0), ix = ixlb+1..ixpt1
+                                                          and ixpt2+1..ixrb of each mesh region
+        quantity: part_flux [1/m^2 s], heat_flux [W/m^2], mean_eng [J], pot_eng [J]; species h2p1, e, h2
+        (pot_eng for h2p1 only)
+        """
+        from uedge import bbb, com
+        from numpy import zeros, sqrt, arange, errstate
+
+        nx, ny = com.nx, com.ny
+        nxptmx = bbb.csfaclb.shape[1]       # the bbb.v parameter nxptmx (csfaclb is (nispmx, nxptmx))
+        pi, qe, ebind = bbb.pi, bbb.qe, bbb.ebind
+        fnix, fniy, fqx, fqy = bbb.fnix, bbb.fniy, bbb.fqx, bbb.fqy
+        ng, tg, te = bbb.ng, bbb.tg, bbb.te
+        species = ['h2p1', 'e', 'h2']
+        for side in ['lb', 'rb']:
+            for var in ['part_flux', 'heat_flux', 'mean_eng']:
+                for sp in species:
+                    self.__dict__['ue_' + var + sp + side] = zeros((ny+2, nxptmx))
+            self.__dict__['ue_pot_engh2p1' + side] = zeros((ny+2, nxptmx))
+        for side in ['yi', 'yo']:
+            for var in ['part_flux', 'heat_flux', 'mean_eng']:
+                for sp in species:
+                    self.__dict__['ue_' + var + sp + side] = zeros(nx+2)
+            self.__dict__['ue_pot_engh2p1' + side] = zeros(nx+2)
+
+        def thermal(ix, iy):
+            """ the one-way thermal particle flux n vth/4 of gas 0 """
+            return 0.25*sqrt(8*tg[ix, iy, 0]/(pi*bbb.mg[0]))*ng[ix, iy, 0]
+
+        def mean_energies(side, at):
+            """ heat flux / particle flux of each species """
+            with errstate(divide='ignore', invalid='ignore'):
+                for sp in species:
+                    self.__dict__['ue_mean_eng' + sp + side][at] = \
+                        self.__dict__['ue_heat_flux' + sp + side][at]/self.__dict__['ue_part_flux' + sp + side][at]
+
+        iy = arange(1, ny+1)
+        for jx in range(com.nxpt):
+            # Left plate (inner divertor): the outward direction is -x
+            ix = com.ixlb[jx]
+            sxcos = com.sx[ix, iy]*com.cosangfx[ix, iy]
+            at = (iy, jx)
+            self.ue_part_fluxh2p1lb[at] = -fnix[ix, iy, 0]/sxcos
+            # fqx is the current in +x; the outward electron flux is -fnix/A + fqx/(qe A) (T452)
+            self.ue_part_fluxelb[at] = -fnix[ix, iy, 0]/sxcos + fqx[ix, iy]/qe/sxcos
+            self.ue_part_fluxh2lb[at] = thermal(ix, iy)
+            self.ue_heat_fluxh2p1lb[at] = -(bbb.feix[ix, iy] + 0.5*bbb.mi[0]*bbb.up[ix, iy, 0]**2*fnix[ix, iy, 0]) \
+                / sxcos + self.ue_part_fluxelb[at]*bbb.kappal[iy, jx]*te[ix, iy]
+            self.ue_heat_fluxelb[at] = -bbb.feex[ix, iy]/sxcos - self.ue_part_fluxelb[at]*bbb.kappal[iy, jx]*te[ix, iy]
+            self.ue_heat_fluxh2lb[at] = tg[ix, iy, 0]*self.ue_part_fluxh2lb[at]
+            mean_energies('lb', at)
+            self.ue_pot_engh2p1lb[at] = ebind*self.ue_part_fluxh2p1lb[at]
+
+            # Right plate (outer divertor): face ixrb, guard cell ixrb+1
+            ix, ixg = com.ixrb[jx], com.ixrb[jx] + 1
+            sxcos = com.sx[ix, iy]*com.cosangfx[ix, iy]
+            self.ue_part_fluxh2p1rb[at] = fnix[ix, iy, 0]/sxcos
+            self.ue_part_fluxerb[at] = fnix[ix, iy, 0]/sxcos - fqx[ix, iy]/qe/sxcos
+            self.ue_part_fluxh2rb[at] = thermal(ixg, iy)
+            self.ue_heat_fluxh2p1rb[at] = (bbb.feix[ix, iy] + 0.5*bbb.mi[0]*bbb.up[ix, iy, 0]**2*fnix[ix, iy, 0]) \
+                / sxcos + self.ue_part_fluxerb[at]*bbb.kappar[iy, jx]*te[ixg, iy]
+            self.ue_heat_fluxerb[at] = bbb.feex[ix, iy]/sxcos - self.ue_part_fluxerb[at]*bbb.kappar[iy, jx]*te[ixg, iy]
+            self.ue_heat_fluxh2rb[at] = tg[ixg, iy, 0]*self.ue_part_fluxh2rb[at]
+            mean_energies('rb', at)
+            self.ue_pot_engh2p1rb[at] = ebind*self.ue_part_fluxh2p1rb[at]
+
+        # Outer wall: face iy = ny, guard row ny+1
+        ix = arange(1, nx+1)
+        syu = com.sy[ix, ny]
+        self.ue_part_fluxh2p1yo[ix] = fniy[ix, ny, 0]/syu
+        self.ue_part_fluxeyo[ix] = fniy[ix, ny, 0]/syu - (fqy[ix, ny]/qe)/syu
+        self.ue_part_fluxh2yo[ix] = thermal(ix, ny+1)
+        self.ue_heat_fluxh2p1yo[ix] = bbb.feiy[ix, ny]/syu + self.ue_part_fluxeyo[ix]*3.0*te[ix, ny+1]
+        self.ue_heat_fluxeyo[ix] = bbb.feey[ix, ny]/syu - self.ue_part_fluxeyo[ix]*3.0*te[ix, ny+1]
+        self.ue_heat_fluxh2yo[ix] = tg[ix, ny+1, 0]*self.ue_part_fluxh2yo[ix]
+        mean_energies('yo', ix)
+        self.ue_pot_engh2p1yo[ix] = ebind*self.ue_part_fluxh2p1yo[ix]
+
+        # Private-flux walls: face iy = 0 of the leg faces of each mesh region; the outward direction is -y
+        for jx in range(com.nxpt):
+            for ixs, ixe in [(com.ixlb[jx]+1, com.ixpt1[jx]), (com.ixpt2[jx]+1, com.ixrb[jx])]:
+                ix = arange(ixs, ixe+1)
+                syu = com.sy[ix, 0]
+                self.ue_part_fluxh2p1yi[ix] = -fniy[ix, 0, 0]/syu
+                self.ue_part_fluxeyi[ix] = -fniy[ix, 0, 0]/syu + (fqy[ix, 0]/qe)/syu
+                self.ue_part_fluxh2yi[ix] = thermal(ix, 0)
+                self.ue_heat_fluxh2p1yi[ix] = -bbb.feiy[ix, 0]/syu + self.ue_part_fluxeyi[ix]*3.0*te[ix, 0]
+                self.ue_heat_fluxeyi[ix] = -bbb.feey[ix, 0]/syu - self.ue_part_fluxeyi[ix]*3.0*te[ix, 0]
+                self.ue_heat_fluxh2yi[ix] = tg[ix, 0, 0]*self.ue_part_fluxh2yi[ix]
+                mean_energies('yi', ix)
+                self.ue_pot_engh2p1yi[ix] = -ebind*self.ue_part_fluxh2p1yi[ix]
+
+
     def platedist(self):
         from numpy import sum, cos, zeros, cumsum, concatenate
         from uedge import com
