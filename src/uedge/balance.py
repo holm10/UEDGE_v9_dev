@@ -30,7 +30,8 @@ class UeBalance():
         pradimp (nzspmx+1, ngsp-1), pradimpt (ngsp,) [W]
 
         With bbb.ishosor = 1 it first overwrites bbb.prad and bbb.pradz with their volume averages, as the
-        Fortran does. Known defects of the Fortran are kept (a like-for-like port).
+        Fortran does; every call averages them again, so a caller runs engbal once per state. Known defects
+        of the Fortran are kept (a like-for-like port).
         """
         from uedge import bbb, com, aph
         from numpy import zeros, cos, arange, where
@@ -1316,8 +1317,9 @@ class UeBalance():
     def print_peak_values(self, redo = True):
         from uedge import bbb, com
         if redo:
+            # One engbal per state: with ishosor = 1 each engbal averages prad and pradz again
             self.balance_power()
-            self.balance_particles()
+            self.balance_particles(redo=False)
         print("\nPeak electron temperatures [eV] on divertor plates")
         print("    Outer: {:.2e}".format(max(bbb.te[com.nx,1:com.ny+1])/bbb.ev))
         print("    Inner: {:.2e}".format(max(bbb.te[1,1:com.ny+1])/bbb.ev))
@@ -1376,13 +1378,16 @@ class UeBalance():
         engbal with bbb.ishosor = 1 overwrites bbb.prad and bbb.pradz with volume averages: they are put back
         before the port runs (which overwrites them again), and both results are compared as 'prad', 'pradz'.
         outwallflux is not callable from Python: its reference is the ue_* arrays as the last bbb.exmain() with
-        bbb.isoutwall = 1 left them, so compare it before anything evaluates pandf again.
+        bbb.isoutwall = 1 left them, so compare it before anything evaluates pandf again. The default routines
+        (routines=None) leave outwallflux out unless bbb.isoutwall = 1.
         """
         from uedge import bbb
         from numpy import array
 
         if routines is None:
-            routines = list(self.FORTRAN_OUTPUTS)
+            # Without isoutwall = 1 the ue_* arrays are no reference for outwallflux
+            routines = [name for name in self.FORTRAN_OUTPUTS
+                        if (name != 'outwallflux') or (bbb.isoutwall == 1)]
         result = {}
         for name in routines:
             outputs = list(self.FORTRAN_OUTPUTS[name])
@@ -1503,7 +1508,9 @@ class UeBalance():
 
 def checkbal(routines=None, pwrin=1.0):
     """ Compares the Fortran diagnostics (bbb.engbal, ...) with their UeBalance ports at the current state and
-    prints the largest difference of every output array (UeBalance.compare_fortran). Returns the comparison. """
+    prints the largest difference of every output array (UeBalance.compare_fortran). Returns the comparison.
+    By default outwallflux is compared only with bbb.isoutwall = 1: its Fortran reference is the ue_* arrays
+    that the last exmain with isoutwall = 1 left, so an exmain must have run since the state was set. """
     bal = UeBalance()
     result = bal.compare_fortran(routines=routines, pwrin=pwrin)
     bal.print_comparison(result)

@@ -11,6 +11,8 @@ Each child: the case's deck, hdf5_restore of the state, the check's settings, th
 the state (ftol 1e20, itermx 1) with bbb.isoutwall = 1, which fills the outwallflux reference; outwallflux is compared
 first, then a full pandf evaluation, then the other routines.
 
+Acceptance is TOL relative, except engbal's fetx and engerr at plate faces (FMA_NOTE, written into balcheck.md).
+
 The UeBalance compared is the one in this worktree's src/uedge/balance.py (loaded from its file, so the installed
 build's own copy is not used); --balance names another file. The JSON records the file loaded.
 
@@ -34,6 +36,12 @@ DATA_ROOT = os.environ.get("YOLO_DATA_ROOT") or os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "data", "T455")
 BASELINE = os.path.join(DATA_ROOT, "baseline-v0.0-base")
 TOL = 1e-12    # acceptance: largest difference relative to the largest Fortran value of the array
+FMA_NOTE = (
+    "Known exception: engbal's fetx and engerr in cases with plate residue cells (ckinfl = 1, guard-cell up equal "
+    "to the plate's). The Fortran build contracts u2**2 - u1**2 into a fused multiply-add, which leaves a rounding "
+    "residue (times the guard viscosity) where Python gives the exact 0; seen up to fetx 1.3e-11 and engerr 7.7e-11 "
+    "relative, all at or next to the plate faces (T464-18 step 2). In the double null the residue cells exceed the "
+    "residue bound (ratio 632) but fetx stays within 3.6e-13 relative; that case is not explained further.")
 
 
 def _start(case):
@@ -158,7 +166,7 @@ def run_check(python, name, out, balance, routines):
 def build_md(out):
     lines = ["# UeBalance vs Fortran diagnostics (tools/yolo/balcheck.py)", "",
              "rel = max|Python - Fortran| / max|Fortran| per array; acceptance %g. Arrays at or below it are "
-             "counted, the others listed." % TOL, ""]
+             "counted, the others listed." % TOL, "", FMA_NOTE, ""]
     for name in sorted(os.listdir(out)):
         f = os.path.join(out, name, "balcheck.json")
         if not os.path.exists(f):
