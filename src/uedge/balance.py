@@ -449,6 +449,60 @@ class UeBalance():
             self.__dict__[var][ny+1] = self.__dict__[var][ny]
 
 
+    def wallflux(self):
+        """ Port of bbb.wallflux (bbb/oderhs.m): particle and power fluxes to the outer wall (the radial face
+        iy = ny), set for ix = 1..nx and then the Fortran's corner copies, and the radiation flux on the
+        private-flux walls. Calls pradpltwl.
+
+        gwalli (nx+2, nisp) [1/m^2 s]      ion particle flux, species 0..nfsp-1
+        engwalli (nx+2, nisp) [V]          mean ion energy 2 ti/ev + zi phi at iy = ny+1
+        swalli (nx+2,) [W/m^2]             ion power flux: radial kinetic + feiy
+        swalle (nx+2,) [W/m^2]             electron power flux: feey + fqy phi
+        swbind (nx+2,) [W/m^2]             binding energy flux of the hydrogen ions
+        swallr (nx+2,) [W/m^2]             radiation power flux, pwr_wallh + pwr_wallz
+        swallt (nx+2,) [W/m^2]             swalle + swalli + swbind + swallr
+        spfwallr (nx+2, nxpt) [W/m^2]      private-flux wall radiation, pwr_pfwallz + pwr_pfwallh
+        Also kept: swallid (nx+2, nfsp), the per-species kinetic part of swalli (a Fortran local).
+        """
+        from uedge import bbb, com
+        from numpy import zeros
+
+        nx, ny, nfsp = com.nx, com.ny, com.nfsp
+        ev = bbb.ev
+        ix = slice(1, nx+1)
+        sy = com.sy[ix, ny]
+
+        # Particle flux and mean ion energy
+        self.gwalli = zeros((nx+2, com.nisp))
+        self.engwalli = zeros((nx+2, com.nisp))
+        for id in range(nfsp):
+            self.gwalli[ix, id] = bbb.fniy[ix, ny, id]/sy
+            self.engwalli[ix, id] = 2.*bbb.ti[ix, ny+1]/ev + bbb.zi[id]*bbb.phi[ix, ny+1]
+
+        # Radiation, ion, electron and binding power fluxes
+        self.pradpltwl()
+        self.swallr = self.pwr_wallh + self.pwr_wallz
+        self.spfwallr = self.pwr_pfwallz + self.pwr_pfwallh
+        self.swallid = zeros((nx+2, nfsp))
+        self.swalli = zeros(nx+2)
+        for id in range(nfsp):
+            u = bbb.upi if bbb.zi[id] > 0 else bbb.up     # upi = 0 for neutral species; up instead
+            self.swallid[ix, id] = (0.5*bbb.mi[id]*u[ix, ny, id]**2*bbb.fniy[ix, ny, id])/sy
+            self.swalli[ix] = self.swalli[ix] + self.swallid[ix, id]
+        self.swalli[ix] = self.swalli[ix] + bbb.feiy[ix, ny]/sy
+        self.swbind = zeros(nx+2)
+        self.swbind[ix] = bbb.fniy[ix, ny, 0]*bbb.ebind*ev/sy
+        self.swalle = zeros(nx+2)
+        self.swalle[ix] = (bbb.feey[ix, ny] + bbb.fqy[ix, ny]*bbb.phi[ix, ny+1])/sy
+        self.swallt = zeros(nx+2)
+        self.swallt[ix] = self.swalle[ix] + self.swalli[ix] + self.swbind[ix] + self.swallr[ix]
+
+        # Corner values
+        for var in ['gwalli', 'engwalli', 'swallr', 'swalli', 'swalle', 'swbind', 'swallt']:
+            self.__dict__[var][0] = self.__dict__[var][1]
+            self.__dict__[var][nx+1] = self.__dict__[var][nx]
+
+
     def platedist(self):
         from numpy import sum, cos, zeros, cumsum, concatenate
         from uedge import com
@@ -1341,293 +1395,6 @@ class UeBalance():
         self.print_balance_power(redo=False)
         self.print_balance_particles(redo=False)
         self.print_peak_values(redo=False)
-
-        
-        '''
-
-c-------------------------------------------------------------------------c
-
-      subroutine plateflux
-
-      Implicit none
-
-c ... Calc particle & heat fluxes to divertor plates
-c ... Use as diagnostic called from BASIS/Python parser (alt. to balancee)
-
-      Use(Dim)            # nx,ny
-      Use(Comgeo)         # sx,vol,gx,gxf
-      Use(Noggeo)         # angfx
-      Use(Phyvar)         # pi, ev
-      Use(Postproc)       # pwr_plth,Pwr_pltz,sdel,rb;sdil,rb; sdbindl,rb,
-                          # sdtl,rb;gdil,rd
-      Use(Xpoint_indices) # ixlb, ixrb
-      Use(Compla)         # mi,ni,up,te,ti
-      Use(Comflo)         # fnix,feex,feix
-      Use(Conduc)         # visx,hcxn
-      Use(UEpar)          # ebind
-      Use(Bcond)          # ckinfl
-      Use(Parallv)        # nxg,nyg
-      Use(Poten)          # phi0l,phi0r
-
-c  Local variables
-      integer iu,jx,id,ixi,ixo 
-      #Former Aux module variables
-      integer ix,iy
-      real tempvo,tempvi
-      real pdivilb(1:nxpt),pdivirb(1:nxpt),pdivelb(1:nxpt),
-     .     pdiverb(1:nxpt)
-      real pbindlb(1:nxpt),pbindrb(1:nxpt),pdivnlb(1:nxpt),
-     .     pdivnrb(1:nxpt)
-      real sdilbd(0:ny+1,1:nfsp,1:nxpt),sdirbd(0:ny+1,1:nfsp,1:nxpt)
-      real sdnlb(0:ny+1,1:nxpt),sdnrb(0:ny+1,1:nxpt)
-      real sxi(0:ny+1,1:nxpt),sxo(0:ny+1,1:nxpt)
-
-########################################
-# First do the particle flux
-##############################################################
-      do jx=1,nxpt
-        ixi=ixlb(jx)	# ixi=0
-        ixo=ixrb(jx)	# ixo=nx
-        do iy=1,ny+1
-          sxo(iy,jx) = sx(ixo,iy)/(cos(angfx(ixo,iy)))
-          sxi(iy,jx) = sx(ixi,iy)/(cos(angfx(ixi,iy)))
-          do id = 1, nfsp
-	    gdilb(iy,id,jx) = -fnix(ixi,iy,id)/sxi(iy,jx)
-	    gdirb(iy,id,jx) =  fnix(ixo,iy,id)/sxo(iy,jx)
-            engilb(iy,id,jx) = (2.*ti(ixi,iy)/ev + zi(id)*
-     .                          (phi(ixi,iy)-phi0l(iy,jx)) )
-            engirb(iy,id,jx) = 2.*ti(ixo+1,iy)/ev + zi(id)*
-     .                          (phi(ixo+1,iy)-phi0r(iy,jx))
-          enddo
-        enddo
-      enddo
-
-# Fix corner boundary values
-      do jx = 1, nxpt
-        do id = 1, nfsp
-          gdilb(0,id,jx) =     gdilb(1,id,jx)
-          gdilb(ny+1,id,jx) =  gdilb(ny,id,jx)
-          gdirb(0,id,jx) =     gdirb(1,id,jx)
-          gdirb(ny+1,id,jx) =  gdirb(ny,id,jx)
-          engilb(0,id,jx) =    engilb(1,id,jx)
-          engilb(ny+1,id,jx) = engilb(ny,id,jx)
-          engirb(0,id,jx) =    engirb(1,id,jx)
-          engirb(ny+1,id,jx) = engirb(ny,id,jx)
-        enddo
-      enddo
-
-#######################################
-# Now do the heat flux
-##############################################################
-#
-
-# Get radiation power in pwr_plth and pwr_plt
-      call pradpltwl
-
-# Fill radiation heat flux arrays and initialize tot powers
-      do jx = 1, nxpt
-        pdivirb(jx) = 0.
-        pdiverb(jx) = 0. 
-        pdivilb(jx) = 0. 
-        pdivelb(jx) = 0. 
-        pbindrb(jx) = 0. 
-        pbindlb(jx) = 0. 
-        do iy = 0, ny+1
-          iu = 2*(jx/2)+1  # iu/iu+1 gives "odd/even" plates (in/out)
-          sdrlb(iy,jx) = pwr_plth(iy,iu)+pwr_pltz(iy,iu)
-          sdrrb(iy,jx) = pwr_plth(iy,iu+1)+pwr_pltz(iy,iu+1)
-        enddo
-      enddo
-
-# here the sds are ion and electron poloidal power fluxes in W/m**2
-      do jx=1,nxpt
-        ixi=ixlb(jx)	# ixi=0
-        ixo=ixrb(jx)	# ixo=nx
-        do iy=1,ny+1
-          sdirb(iy,jx) = 0.
-          sdilb(iy,jx) = 0.
-          do id = 1, nfsp
-           if (zi(id) .gt. 0) then
-	    sdirbd(iy,id,jx) = ( 0.5*mi(id)*upi(ixo,iy,id)**2*
-     .                           fnix(ixo,iy,id) )/sxo(iy,jx)
-	    sdilbd(iy,id,jx) = (-0.5*mi(id)*upi(ixi,iy,id)**2*
-     .                           fnix(ixi,iy,id) )/sxi(iy,jx)
-           else    # note: upi=0 for neutral species; use up instead
-	    sdirbd(iy,id,jx) = ( 0.5*mi(id)*up(ixo,iy,id)**2*
-     .                           fnix(ixo,iy,id) )/sxo(iy,jx)
-	    sdilbd(iy,id,jx) = (-0.5*mi(id)*up(ixi,iy,id)**2*
-     .                           fnix(ixi,iy,id) )/sxi(iy,jx)
-           endif
-           sdirb(iy,jx) = sdirb(iy,jx) + sdirbd(iy,id,jx)
-           sdilb(iy,jx) = sdilb(iy,jx) + sdilbd(iy,id,jx)
-         enddo
-         do id = 1, nusp      # note: up neutral species in nonzero
-           tempvo =  - ckinfl*0.5*sx(ixo,iy)*visx(ixo,iy,id)*gx(ixo,iy)*
-     .               ( up(ixo,iy,id)**2 - up(ixo-1,iy,id)**2 ) /sxo(iy,jx)
-	   tempvi =  + ckinfl*0.5*sx(ixi,iy)*visx(ixi+1,iy,id)*gx(ixi+1,iy)*
-     .                ( up(ixi+1,iy,id)**2 - up(ixi,iy,id)**2 ) / sxi(iy,jx)
-	   sdirbd(iy,id,jx) = sdirbd(iy,id,jx) + tempvo
-	   sdirb(iy,jx) = sdirb(iy,jx) + tempvo
-	   sdilbd(iy,id,jx) = sdilbd(iy,id,jx) + tempvi
-	   sdilb(iy,jx) = sdilb(iy,jx) + tempvi
-         enddo
-         sdirb(iy,jx) = sdirb(iy,jx) + feix(ixo,iy)/sxo(iy,jx)
-         sbindrb(iy,jx) =  fnix(ixo,iy,1) * ebind*ev / sxo(iy,jx)
-         sderb(iy,jx) =  ( feex(ixo,iy)+fqx(ixo,iy)*
-     .                     (phi(ixo+1,iy)-phi0r(iy,jx)) )/sxo(iy,jx)
-         sdtrb(iy,jx) = sderb(iy,jx) + sdirb(iy,jx) + sbindrb(iy,jx)
-         sdilb(iy,jx) = sdilb(iy,jx) - feix(ixi,iy)/sxi(iy,jx) 
-         sbindlb(iy,jx) = -fnix(ixi,iy,1) * ebind*ev / sxi(iy,jx)
-         sdelb(iy,jx) = -( feex(ixi,iy)+fqx(ixi,iy)*
-     .                     (phi(ixi  ,iy)-phi0l(iy,jx)) )/sxi(iy,jx)
-         sdtlb(iy,jx) = sdelb(iy,jx) + sdilb(iy,jx) + sbindlb(iy,jx)
-         pdivirb(jx) = pdivirb(jx) + sdirb(iy,jx)*sxo(iy,jx)
-         pdiverb(jx) = pdiverb(jx) + sderb(iy,jx)*sxo(iy,jx)
-         pdivilb(jx) = pdivilb(jx) + sdilb(iy,jx)*sxi(iy,jx)
-         pdivelb(jx) = pdivelb(jx) + sdelb(iy,jx)*sxi(iy,jx)
-         pbindrb(jx) = pbindrb(jx) + sbindrb(iy,jx)*sxo(iy,jx)
-         pbindlb(jx) = pbindlb(jx) + sbindlb(iy,jx)*sxi(iy,jx)
-         if (isupgon(1).eq.1) then    # Approx. neutral energy flux
-	   sdnrb(iy,jx)=sdirbd(iy,jx,2) + ( sx(ixo,iy)*hcxn(ixo,iy)*
-     .                    gxf(ixo,iy)*(ti(ixo,iy)-ti(ixo+1,iy)) + 
-     .   		  2.5*fnix(ixo,iy,2)*ti(ixo+1,iy) ) / sxo(iy,jx)
-	   sdnlb(iy,jx)=sdilbd(iy,jx,2) - ( sx(ixi,iy)*hcxn(ixi,iy)*
-     .                    gxf(ixi,iy)*(ti(ixi,iy)-ti(ixi+1,iy)) + 
-     .                    2.5*fnix(ixi,iy,2)*ti(ixi  ,iy) ) / sxi(iy,jx)
-	   pdivnrb(jx) = pdivnrb(jx) + sdnrb(iy,jx)*sxo(iy,jx)
-	   pdivnlb(jx) = pdivnlb(jx) + sdnlb(iy,jx)*sxi(iy,jx)
-        endif
-        enddo  # end do-loop for iy=1,ny+1
-      enddo  # end do-loop for jx=1,nxpt
-
-# Fix corner boundary values
-      do jx = 1, nxpt
-         sdtlb(0,jx) = sdtlb(1,jx)
-         sdtlb(ny+1,jx) = sdtlb(ny,jx)
-         sdelb(0,jx) = sdelb(1,jx)
-         sdelb(ny+1,jx) = sdelb(ny,jx)
-         sdilb(0,jx) = sdilb(1,jx)
-         sdilb(ny+1,jx) = sdilb(ny,jx)
-         sdrlb(ny+1,jx) = sdrlb(ny,jx)
-         sdtrb(0,jx) = sdtrb(1,jx)
-         sdtrb(ny+1,jx) = sdtrb(ny,jx)
-         sderb(0,jx) = sderb(1,jx)
-         sderb(ny+1,jx) = sderb(ny,jx)
-         sdirb(0,jx) = sdirb(1,jx)
-         sdirb(ny+1,jx) = sdirb(ny,jx)
-         sdrrb(ny+1,jx) = sdrrb(ny,jx)
-      enddo
-
-      return
-      end
-******* end of subroutine plateflux *******
-c-------------------------------------------------------------------------c
-
-      subroutine wallflux
-
-      Implicit none
-
-c ... Calc particle & heat fluxes to outer wall surfaces; only PF rad flux?
-c ... Use as diagnostic called from BASIS/Python parser (alt. to balancee)
-
-
-      Use(Dim)            # nx,ny,nxpt
-      Use(Comgeo)         # sy
-      Use(Phyvar)         # pi, ev
-      Use(Postproc)       # pwr_wallh, Pwr_wallz
-                          # swallr, swalli, swalle, swbind, swallt
-                          # spfwallr
-      Use(Compla)         # mi,ni,up,te,ti
-      Use(Comflo)         # fniy,feey,feiy
-      Use(UEpar)          # ebind
-
-c  Local variables
-      integer jx,id,ixi,ixo,ip
-      #Former Aux module variables
-      integer ix,iy
-      real pwallr,pwalli,pwalle,pwbind
-      real swallid(0:nx+1,nfsp)
-
-########################################
-# First do the wall particle flux
-##############################################################
-      do ix = 1, nx
-        do id = 1, nfsp
-	  gwalli(ix,id) = fniy(ix,ny,id)/sy(ix,ny)
-          engwalli(ix,id) = 2.*ti(ix,ny+1)/ev + zi(id)*phi(ix,ny+1)
-        enddo
-      enddo
-
-# Fix corner boundary values
-      do id = 1, nfsp
-        gwalli(0,id) = gwalli(1,id)
-        gwalli(nx+1,id) = gwalli(nx,id)
-        engwalli(0,id) = engwalli(1,id)
-        engwalli(nx+1,id) = engwalli(nx,id)
-      enddo
-
-#######################################
-# Now do the wall heat flux
-##############################################################
-#
-# Initialize total powers (local use only)
-      pwallr = 0.
-      pwalli = 0.
-      pwalle = 0.
-      pwbind = 0.
-
-# Get radiation power in pwr_plth and pwr_plt
-      call pradpltwl
-
-# Fill radiation heat flux arrays
-      do ix = 0, nx+1
-	swallr(ix) = pwr_wallh(ix) + pwr_wallz(ix)
-        do ip = 1, nxpt
-          spfwallr(ix,ip) = pwr_pfwallz(ix,ip)+pwr_pfwallh(ix,ip)
-        enddo
-      enddo
-
-# swalls are ion and electron radial power fluxes in W/m**2
-      do ix = 1, nx
-        swalli(ix) = 0.
-        do id = 1, nfsp
-          if (zi(id) .gt. 0) then
-            swallid(ix,id) = ( 0.5*mi(id)*upi(ix,ny,id)**2*
-     .                        fniy(ix,ny,id) )/sy(ix,ny)
-          else    # note: upi=0 for neutral species; use up instead
-	    swallid(ix,id) = ( 0.5*mi(id)*up(ix,ny,id)**2*
-     .                         fniy(ix,ny,id) )/sy(ix,ny)
-          endif
-          swalli(ix) = swalli(ix) + swallid(ix,id)
-        enddo
-        swalli(ix) = swalli(ix) + feiy(ix,ny)/sy(ix,ny)
-        swbind(ix) = fniy(ix,ny,1) * ebind*ev / sy(ix,ny)
-        swalle(ix) = (feey(ix,ny)+fqy(ix,ny)*phi(ix,ny+1) )/sy(ix,ny)
-        swallt(ix) = swalle(ix) + swalli(ix) + swbind(ix) + swallr(ix)
-        pwallr = pwallr + swallr(ix)*sy(ix,ny)
-        pwalle = pwalle + swalle(ix)*sy(ix,ny)
-        pwalli = pwalli + swalli(ix)*sy(ix,ny)
-        pwbind = pwbind + swbind(ix)*sy(ix,ny)
-      enddo  # end do-loop for ix=1,nx
-
-# Fix corner boundary values
-      swallr(0) = swallr(1)
-      swalli(0) = swalli(1)
-      swalle(0) = swalle(1)
-      swbind(0) = swbind(1)
-      swallt(0) = swallt(1)
-      swallr(nx+1) = swallr(nx)
-      swalli(nx+1) = swalli(nx)
-      swalle(nx+1) = swalle(nx)
-      swbind(nx+1) = swbind(nx)
-      swallt(nx+1) = swallt(nx)
-
-      return
-      end
-******* end of subroutine wallflux *******
-c-------------------------------------------------------------------------c
-
-    '''
 
 
 def checkbal(routines=None, pwrin=1.0):
