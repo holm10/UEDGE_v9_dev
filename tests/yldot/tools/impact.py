@@ -161,7 +161,9 @@ continues the previous key, one entry per line for the list keys):
                    coupled, or a dropped primary; never a primary); <family> [<variant id> | defaults] [yldot | flag
                    difference] <eq[sp]> (<who, date, why>), at least one of run and part (T359): the block may fire
                    in that run and/or part, also outside Check, Configs or the declared blocks, listed apart (never
-                   a miss or a Cells violation); <family>:<manifest item> (<who, date, why>): a
+                   a miss or a Cells violation); its block is one the named variant stores (an EQSET's layout rows,
+                   as for Variant blocks), else (defaults, no run, a variant without its own layout) one of the
+                   family's default blocks (T107-B5); <family>:<manifest item> (<who, date, why>): a
                    moved manifest item regen-check lets pass (an item as check_reference_change names it:
                    steady/default, a variant id, ...); unobservable (<who, date, ticket>): the guard has no primary
                    block in any family (a coverage gap, checked by the guards-off proof only)
@@ -605,8 +607,12 @@ def variant_entry_problems(d, where, family, vid, fx, base):
     elif d.switch and d.guard_key in v.keys:
         out.append("{}: the guard {} is one of {}'s keys {} (the order of the two would decide)".format(
             where, d.guard_key, vid, list(v.keys)))
-    valid = sorted(e["layout"]["rows"]) if e["class"] == "EQSET" and e.get("layout") else None
-    return out, valid
+    return out, stored_labels(e)
+
+
+def stored_labels(e):
+    """The blocks a stored variant entry stores (an EQSET's layout rows), or None: the family's default blocks."""
+    return sorted(e["layout"]["rows"]) if e and e.get("class") == "EQSET" and e.get("layout") else None
 
 
 def none_problems(d, fx):
@@ -730,9 +736,12 @@ def block_problems(d, fx):
         if f not in d.families:
             out.append("{}: {} is not in Families".format(where, f))
         m = fx.manifests.get(f)
-        if run not in (None, "defaults") and m is not None and run not in (m.get("variables") or {}):
+        e = (m.get("variables") or {}).get(run) if m is not None and run not in (None, "defaults") else None
+        if run not in (None, "defaults") and m is not None and e is None:
             out.append("{}: {} stores no variant {}".format(where, f, run))
-        out += label_problems(where.rstrip(), [block], fx.stores.get(f, {}).get("blocks"))
+        valid = stored_labels(e)  # a stored variant's own blocks, as a Variant blocks entry's; else the defaults'
+        out += label_problems(where.rstrip(), [block],
+                              valid if valid is not None else fx.stores.get(f, {}).get("blocks"))
     return out
 
 

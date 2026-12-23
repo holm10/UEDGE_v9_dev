@@ -610,7 +610,11 @@ def test_accepted_part_parse(entry, want):
     ("fb bbb.ts yldot ti[1] (owner, 2026-12-03, w)", "fb is not in Families"),
     ("fa bbb.nostored yldot ti[1] (owner, 2026-12-03, w)", "stores no variant bbb.nostored"),
     ("fa bbb.ts yldot tz[1] (owner, 2026-12-03, w)", "not eq[species]"),
-    ("fa bbb.ts yldot tg[1] (owner, 2026-12-03, w)", "not a block of the stored reference"),
+    ("fa bbb.ts yldot tg[1] (owner, 2026-12-03, w)", "not a block of the stored reference"),  # no layout: defaults
+    ("fa bbb.eq yldot ng[2] (owner, 2026-12-15, w)", None),  # a block the named EQSET variant stores (T107-B5)
+    ("fa bbb.eq yldot tg[1] (owner, 2026-12-15, w)", "not a block of the stored reference"),  # in neither
+    ("fa defaults yldot ng[2] (owner, 2026-12-15, w)", "not a block of the stored reference"),  # defaults: theirs
+    ("fa yldot ng[2] (owner, 2026-12-15, w)", "not a block of the stored reference"),  # no run: the defaults'
     ("fa flag difference te[1] (owner, 2026-12-03, w)", None),  # a primary may be named with a part
     ("fa defaults yldot ni[1] (owner, 2026-12-03, w)", None),
 ])

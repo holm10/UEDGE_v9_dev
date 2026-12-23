@@ -25,8 +25,8 @@ c!include "../sptodp.h"
       Use(Phyvar)
       Use(Comtra)
       Use(Rhsides)
-      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, iysepu, k, k1, 
-     .k2, ixpt1u, ixpt2u
+      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, k, k1,
+     .k2
       real uuv, grdnv, vtn, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
      .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col, 
      .  t0, t1
@@ -80,37 +80,16 @@ ccc Distance between veloc. cell centers:
 *  -- evaluate floy and cony without averaging over two ix cells --
 
          do  iy = j1omp1, j5omp
-            if (nxpt == 1 .or. iy <= iysptrx1(1)) then
-              iysepu = iysptrx1(1)
-              if (ndomain > 1) iysepu = iysptrxg(mype+1)  # and ixpt1,2u??
-              ixpt1u = ixpt1(1)
-              ixpt2u = ixpt2(1)
-            else  # nxpt=2 and iy > iysptrx1(1), use second separatrix
-              iysepu = iysptrx1(2)
-              ixpt1u = ixpt1(2)
-              ixpt2u = ixpt2(2)
-            endif
             do ix = i4omp, i8omp
                ix2 = ixp1(ix,iy)
-               ix4 = ixp1(ix,iy+1)
+c ...          the cell above ix2 (at a cut, ixp1(ix,iy+1) is not; T304)
+               ix4 = ix2
                cony(ix,iy,ifld) = .5 * syv(ix,iy) *
      .                       (ave(visy(ix,iy,ifld)*gy(ix,iy),
      .                           visy(ix,iy+1,ifld)*gy(ix,iy+1)) +
      .                        ave(visy(ix2,iy,ifld)*gy(ix2,iy),
      .                            visy(ix4,iy+1,ifld) * gy(ix4,iy+1)))
-               if (iy==iysepu .and. (ix==ixpt1u .or. ix==ixpt2u)) then
-                 cony(ix,iy,ifld) = syv(ix,iy) *
-     .                       ( ave(visy(ix,iy,ifld)*gy(ix,iy),
-     .                             visy(ix,iy+1,ifld)*gy(ix,iy+1)) )
-                 floy(ix,iy,ifld) = (cmfy/2) * syv(ix,iy) *(
-     .                    ave(nm(ix,iy,ifld),nm(ix,iy+1,ifld)) )*
-     .                                         vy(ix,iy,ifld)
-                 if (ifld==1) then  # add user-specified convection
-                   floy(ix,iy,ifld) = floy(ix,iy,ifld)+(cmfy/2)*syv(ix,iy) *(
-     .                    ave(nm(ix,iy,ifld),nm(ix,iy+1,ifld)) )*
-     .                                                 vyup_use(ix,iy)
-                 endif
-               elseif(isugfm1side == 1 .and. zi(ifld) == 0.) then
+               if(isugfm1side == 1 .and. zi(ifld) == 0.) then
                  floy(ix,iy,ifld) = (cmfy/4) * syv(ix,iy) *(
      .                    ave(nm(ix,iy,ifld),nm(ix,iy+1,ifld)) +
      .                    ave(nm(ix2,iy,ifld),nm(ix4,iy+1,ifld))) *
@@ -127,7 +106,18 @@ ccc Distance between veloc. cell centers:
      .                       ( vyup_use(ix,iy) + vyup_use(ix2,iy) )
                  endif
                endif
-	     if(ishavisy == 1) then
+c ...        the inertial atoms' visy is already the corner value of the
+c ...        face (calc_plasma_viscosity): cony reads it once (T303)
+	     if (isupgon(1).eq.1 .and. zi(ifld).eq.0. .and.
+     .                                        ishavisy == 1) then
+               cony(ix,iy,ifld) = .5 * syv(ix,iy) * visy(ix,iy,ifld) *
+     .                       (ave(gy(ix,iy),gy(ix,iy+1)) +
+     .                        ave(gy(ix2,iy),gy(ix4,iy+1)))
+             elseif (isupgon(1).eq.1 .and. zi(ifld).eq.0.) then
+               cony(ix,iy,ifld) = .25 * cfaccony*syv(ix,iy) *
+     .                       visy(ix,iy,ifld) * ( gy(ix,iy) +
+     .                       gy(ix,iy+1) + gy(ix2,iy) + gy(ix4,iy+1) )
+	     elseif(ishavisy == 1) then
                cony(ix,iy,ifld) = .5 * syv(ix,iy) *
      .                       (ave(visy(ix,iy,ifld)*gy(ix,iy),
      .                           visy(ix,iy+1,ifld)*gy(ix,iy+1)) +
@@ -172,8 +162,8 @@ ccc Distance between veloc. cell centers:
       Use(Comtra)
       Use(Rhsides)
       integer xc, yc
-      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, iysepu, k, k1, 
-     .k2, ixpt1u, ixpt2u
+      integer ifld, iy, ix, ix1, ix2, ix4, iy1, ix3, ix5, k, k1,
+     .k2
       real uuv, grdnv, vtn, b_ctr, dbds_m, dbds_p, eta_h0, eta_hm,
      .  eta_hp, drag_1, drag_2, nu_ii, drag_3, mf_path, frac_col, 
      .  t0, t1
@@ -1559,12 +1549,17 @@ c
 
 c    Now do y-direction; use ni on up y-face
                   ix2 = ixp1(ix,iy)
-                  ix3 = ixp1(ix,iyp1)
+c ...             the fourth corner cell is the one above ix2 (at a cut,
+c ...             ixp1(ix,iyp1) is not; T304, Q5)
+                  ix3 = ix2
                   tgupyface = 0.25*( tg(ix,iy,1)+
      .                         tg(ix,iyp1,1)+tg(ix2,iy,1)+
      .                         tg(ix3,iyp1,1) )
                   vtn = sqrt(max(tgupyface,tgmin*ev)/mi(ifld))
-                  nmxface = 0.5*(nm(ix,iy,ifld)+nm(ix2,iy,ifld))
+c ...             the anomalous term's density at the corner, as visy (T303)
+                  nmxface = 0.25*( nm(ix,iy,ifld)+
+     .                         nm(ix,iyp1,ifld)+nm(ix2,iy,ifld)+
+     .                         nm(ix3,iyp1,ifld) )
                   ngupyface = 0.25*( ni(ix,iy,ifld)+
      .                         ni(ix,iyp1,ifld)+ni(ix2,iy,ifld)+
      .                         ni(ix3,iyp1,ifld) )
@@ -1622,7 +1617,10 @@ c
 
          do iy = j1, j6
             do ix = i1, i6
-	       ctaui(ix,iy,ifld) = 2.1e13/(loglambda(ix,iy)*zi(ifld)**2) # mass fac?
+c ...          loglambda is an x-face value: the cell takes the mean of
+c ...          its two faces, as eqp does (T302)
+	       ctaui(ix,iy,ifld) = 2.1e13/(0.5*(loglambda(ix,iy) +
+     .                  loglambda(ixm1(ix,iy),iy))*zi(ifld)**2) # mass fac?
                tv2 = ctaui(ix,iy,ifld)/(ev*sqrt(ev))
                if (convis .eq. 0) then
                   a = max (ti(ix,iy), temin*ev)

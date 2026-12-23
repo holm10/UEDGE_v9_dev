@@ -2151,19 +2151,26 @@ c ... Not checked: selectors with a catch-all branch (isupwi, isupwo,
 c ... istgcore, iflcore, isupss, isbohmms, isphilbc, isphirbc,
 c ... inertial isngcore), selectors that stop by themselves (isnicore:
 c ... the ion core chain runs every ifld up to nisp; isupcore, iphibcc,
-c ... istglb/istgrb 2 and > 5, isngcore = 2 in allocate), and
-c ... isnwconi/isnwcono (not yet: checking them moves stored entries of
-c ... the owner families; T107). Option 5 of the per-cell istgpfcix and
+c ... istglb/istgrb 2 and > 5, isngcore = 2 in allocate). The per-cell
+c ... isnwconiix/isnwconoix are checked where the PF or outer wall row
+c ... reads them, for every species but the inertial atoms (T410).
+c ... Option 5 of the per-cell istgpfcix and
 c ... istgwcix is accepted: T118 (T107 batch B2) reads it per cell.
 
       implicit none
-      Use(Dim)      # nx,ny,nisp,nusp,ngsp,nxpt
-      Use(Share)    # islimon
+      Use(Dim)      # nx,ny,nisp,nusp,ngsp,nxpt,nhgsp,nzspt
+      Use(Share)    # islimon,ix_lim,iy_lims
       Use(Comgeo)   # isixcore
       Use(UEpar)    # isnion,isupon,isteon,istion,isngon,istgon,isphion,
-                    # isupgon,isteonxy,istionxy,istgonxy,isphionxy
-      Use(Bcond)    # the selectors
-      integer ix, igsp, jx
+                    # isupgon,isteonxy,istionxy,istgonxy,isphionxy,
+                    # isngonxy
+      Use(Bcond)    # the selectors, isch_sput
+      Use(Rccoef)   # ipsputt_s, ipsputt_e
+      Use(Compla)   # zi
+      Use(Imprad)   # isimpon
+      Use(Xpoint_indices)   # ixlb,ixrb
+      integer ix, iy, igsp, jx, ifld
+      logical pfw, ow, plt, lim
 
 c ... PF (iy = 0, not core) and outer (iy = ny+1) wall, per cell
       do ix = 0, nx+1
@@ -2205,6 +2212,17 @@ c ... PF (iy = 0, not core) and outer (iy = ny+1) wall, per cell
      .         call bcselstop('istgwcix(ix,igsp)', istgwcix(ix,igsp),
      .                        ' at ix, igsp = ', ix, igsp, 2, '0 to 5')
          enddo
+         do ifld = 1, nisp
+            if (isupgon(1)==1 .and. zi(ifld)==0.) cycle  # inertial atoms
+            if (isixcore(ix)==0 .and. isnionxy(ix,0,ifld)==1 .and.
+     .          (isnwconiix(ix,ifld) < 0 .or. isnwconiix(ix,ifld) > 3))
+     .         call bcselstop('isnwconiix(ix,ifld)', isnwconiix(ix,ifld),
+     .                        ' at ix, ifld = ', ix, ifld, 2, '0 to 3')
+            if (isnionxy(ix,ny+1,ifld)==1 .and.
+     .          (isnwconoix(ix,ifld) < 0 .or. isnwconoix(ix,ifld) > 3))
+     .         call bcselstop('isnwconoix(ix,ifld)', isnwconoix(ix,ifld),
+     .                        ' at ix, ifld = ', ix, ifld, 2, '0 to 3')
+         enddo
       enddo
 
 c ... core (diffusive gas), plates, plate gas temperature
@@ -2223,7 +2241,61 @@ c ... core (diffusive gas), plates, plate gas temperature
      .      call bcselstop('istgrb(igsp)', istgrb(igsp),
      .                     ' at igsp = ', igsp, 0, 1,
      .           '0, 1, 3, 5, and 4 with isupgon(igsp) = 1')
+         if (isch_sput(igsp) < 0 .or. isch_sput(igsp) > 7)
+     .      call bcselstop('isch_sput(igsp)', isch_sput(igsp),
+     .                     ' at igsp = ', igsp, 0, 1, '0 to 7')
       enddo
+c ... isch_sput(igsp) = 0 where a chemical-sputtering call of sputchem
+c ... reads it without testing isch_sput /= 0 (T108; sputchem stops on
+c ... option 0), wherever that gas row is on: the ion terms of the PF
+c ... and outer wall rows (isi_sputpf, isi_sputw >= 2, igsp >= 2), and
+c ... the impurity gas rows (isimpon 4 to 7, nzspt >= 1, igsp > nhgsp)
+c ... of the plates (isph_sput >= 2) and of the limiter (islim_sput >= 2)
+      do igsp = 1, ngsp
+         if (isch_sput(igsp) /= 0) cycle
+         pfw = .false.
+         ow = .false.
+         plt = .false.
+         lim = .false.
+         do ix = 0, nx+1
+            if (isixcore(ix)==0 .and. isngonxy(ix,0,igsp)==1)
+     .         pfw = .true.
+            if (isngonxy(ix,ny+1,igsp)==1) ow = .true.
+         enddo
+         do jx = 1, nxpt
+            do iy = 1, ny
+               if (isngonxy(ixlb(jx),iy,igsp)==1 .or.
+     .             isngonxy(ixrb(jx)+1,iy,igsp)==1) plt = .true.
+            enddo
+         enddo
+         if (islimon /= 0) then
+            do iy = max(1, iy_lims), ny-1
+               if (isngonxy(ix_lim,iy,igsp)==1 .or.
+     .             isngonxy(ix_lim+1,iy,igsp)==1) lim = .true.
+            enddo
+         endif
+         if (igsp > 1 .and. isi_sputpf(igsp) >= 2 .and. pfw)
+     .      call bcselstop('isch_sput(igsp)', 0, ' at igsp = ', igsp,
+     .                     0, 1, '1 to 7 with isi_sputpf(igsp) >= 2')
+         if (igsp > 1 .and. isi_sputw(igsp) >= 2 .and. ow)
+     .      call bcselstop('isch_sput(igsp)', 0, ' at igsp = ', igsp,
+     .                     0, 1, '1 to 7 with isi_sputw(igsp) >= 2')
+         if (isimpon >= 4 .and. isimpon <= 7 .and. nzspt >= 1 .and.
+     .       igsp > nhgsp .and. isph_sput(igsp) >= 2 .and. plt)
+     .      call bcselstop('isch_sput(igsp)', 0, ' at igsp = ', igsp,
+     .                     0, 1, '1 to 7 with isph_sput(igsp) >= 2')
+         if (isimpon >= 4 .and. isimpon <= 7 .and. nzspt >= 1 .and.
+     .       igsp > nhgsp .and. islim_sput(igsp) >= 2 .and. lim)
+     .      call bcselstop('isch_sput(igsp)', 0, ' at igsp = ', igsp,
+     .                     0, 1, '1 to 7 with islim_sput(igsp) >= 2')
+      enddo
+c ... ion range of physical sputtering (T108); ipsputt_e < ipsputt_s is
+c ... allowed (no ion sputtering)
+      if (ipsputt_s < 1)
+     .   call bcselstop('ipsputt_s', ipsputt_s, '', 0, 0, 0, '1 or more')
+      if (ipsputt_e > nisp)
+     .   call bcselstop('ipsputt_e', ipsputt_e, '', 0, 0, 0,
+     .                  'nisp or less')
       if (isteon==1 .and. (ibctepl < 0 .or. ibctepl > 2))
      .   call bcselstop('ibctepl', ibctepl, '', 0, 0, 0, '0, 1, 2')
       if (isteon==1 .and. (ibctepr < 0 .or. ibctepr > 2))

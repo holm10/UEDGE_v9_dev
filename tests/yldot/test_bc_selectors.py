@@ -5,11 +5,13 @@ later with "Jacobian row = 0 for eqn iv = N", which names no input. Since T122, 
 refuses such a value with xerrab, naming the variable, the cell or species and the allowed values, wherever its
 equation is on; istglb/istgrb = 4 is refused for a gas without isupgon = 1 (no tg plate row then). One case per check,
 and one gated-off case per kind of gate (the equation off, an inertial gas, the limiter off, a core cell for a PF
-per-cell selector) that must run; and one sequence of three runs in a process (T400). A refusal's whole message is
-compared, so a wrong variable, index, value or list of allowed values fails (T418). Each case runs in a fresh process
-under a hard timeout (a Fortran loop never returns to Python): the family's input.py, the case's PRE settings,
-allocate, its value (a per-cell *ix array set alone needs ispfbcvsix or iswobcvsix = 1, else exmain's allocate copies
-the scalar over it, as in the yldot sets), then exmain from restart = 0 with ftol = 1e30.
+per-cell selector, ipsputt_e below ipsputt_s) that must run; and one sequence of three runs in a process (T400). T108
+adds the sputtering ranges (ipsputt_s, ipsputt_e, isch_sput) and isch_sput = 0 where a sputchem call reads it, T410
+the PF and outer wall density selectors isnwconiix and isnwconoix (the inertial atoms never read them). A refusal's
+whole message is compared, so a wrong variable, index, value or list of allowed values fails (T418). Each case runs in
+a fresh process under a hard timeout (a Fortran loop never returns to Python): the family's input.py, the case's PRE
+settings, allocate, its value (a per-cell *ix array set alone needs ispfbcvsix or iswobcvsix = 1, else exmain's
+allocate copies the scalar over it, as in the yldot sets), then exmain from restart = 0 with ftol = 1e30.
 HOME in tmp_path (no .uedgerc.py), the synthetic rate files of tests/yldot/data.
 """
 import json
@@ -27,12 +29,14 @@ TIMEOUT_S = 120  # a case takes about 1-2 s (macOS arm64, T122)
 
 PER_CELL = {"istepfcix": "ispfbcvsix", "istipfcix": "ispfbcvsix", "iphibcwiix": "ispfbcvsix",
             "istgpfcix": "ispfbcvsix", "istewcix": "iswobcvsix", "istiwcix": "iswobcvsix",
-            "iphibcwoix": "iswobcvsix", "istgwcix": "iswobcvsix"}
+            "iphibcwoix": "iswobcvsix", "istgwcix": "iswobcvsix", "isnwconiix": "ispfbcvsix",
+            "isnwconoix": "iswobcvsix"}
 
 # islbce, islbci = 3 (T400): the limiter pair's merged energy rows need its merged density row
 ENERGY = " is not a valid option; allowed: 0, 1, 2, and 3 with islbcn = 3"
 
-# (family, variable, index or None (numpy, 0-based), value, PRE settings {name: value}, the whole message after
+# (family, variable, index or None (numpy, 0-based), value, PRE settings {name: value} (bbb, or com with a "com."
+# prefix), the whole message after
 # "Error in subroutine ueinit: " or None for a case that must run)
 CASES = [
     ("d_only", "istepfc", None, 7, {}, "istepfcix(ix) = 7 at ix = 0 is not a valid option; allowed: 0 to 4"),
@@ -71,6 +75,28 @@ CASES = [
     ("limiter_d", "islbci", None, -1, {"islbcn": 3}, "islbci = -1" + ENERGY),
     ("limiter_d", "islbcp", None, 3, {}, "islbcp = 3 is not a valid option; allowed: 0, 1, 2"),
     ("limiter_d", "islbcg", None, 3, {"isngon": 1}, "islbcg = 3 is not a valid option; allowed: 0, 1, 2"),
+    # T108: the sputtering ranges
+    ("d_only", "ipsputt_s", None, 0, {}, "ipsputt_s = 0 is not a valid option; allowed: 1 or more"),
+    ("d_only", "ipsputt_e", None, 3, {}, "ipsputt_e = 3 is not a valid option; allowed: nisp or less"),
+    ("d_only", "isch_sput", (0,), 8, {}, "isch_sput(igsp) = 8 at igsp = 1 is not a valid option; allowed: 0 to 7"),
+    ("d_only", "isch_sput", (0,), -1, {}, "isch_sput(igsp) = -1 at igsp = 1 is not a valid option; allowed: 0 to 7"),
+    # T108 (I1-B1): isch_sput = 0 where a sputchem call reads it without testing isch_sput /= 0; d_c's carbon gas
+    # (igsp = 2) has isph_sput = 3 (the plates), and with isph_sput = 1 the PF or the outer wall's ion term
+    ("d_c", "isch_sput", (1,), 0, {}, "isch_sput(igsp) = 0 at igsp = 2 is not a valid option; "
+                                      "allowed: 1 to 7 with isph_sput(igsp) >= 2"),
+    ("d_c", "isch_sput", (1,), 0, {"isph_sput": 1, "isi_sputpf": 2},
+     "isch_sput(igsp) = 0 at igsp = 2 is not a valid option; allowed: 1 to 7 with isi_sputpf(igsp) >= 2"),
+    ("d_c", "isch_sput", (1,), 0, {"isph_sput": 1, "isi_sputw": 2},
+     "isch_sput(igsp) = 0 at igsp = 2 is not a valid option; allowed: 1 to 7 with isi_sputw(igsp) >= 2"),
+    # T410: the PF and outer wall density selectors, per cell and species
+    ("d_only", "isnwconi", None, 4, {}, "isnwconiix(ix,ifld) = 4 at ix, ifld = 0, 1 is not a valid option; "
+                                        "allowed: 0 to 3"),
+    ("d_only", "isnwconiix", (1, 0), -1, {}, "isnwconiix(ix,ifld) = -1 at ix, ifld = 1, 1 is not a valid option; "
+                                             "allowed: 0 to 3"),
+    ("d_only", "isnwcono", None, 4, {}, "isnwconoix(ix,ifld) = 4 at ix, ifld = 0, 1 is not a valid option; "
+                                        "allowed: 0 to 3"),
+    ("d_only", "isnwconoix", (1, 0), 5, {}, "isnwconoix(ix,ifld) = 5 at ix, ifld = 1, 1 is not a valid option; "
+                                            "allowed: 0 to 3"),
     # gated off: the equation is off, the gas is inertial, no gas equation at the limiter, the limiter is off, a core
     # cell (d_only's isixcore = 1 at ix 3-6) for a PF per-cell selector (isnewpot = 0, so iphibcwiix too)
     ("d_only", "ibctepl", None, 3, {"isteon": 0}, None),
@@ -86,6 +112,21 @@ CASES = [
     ("limiter_d", "islbci", None, 3, {"islbcn": 3, "islbce": 3}, None),
     ("d_only", "istepfcix", (4,), 7, {}, None),
     ("d_only", "iphibcwiix", (4,), 2, {}, None),
+    # T108: ipsputt_e < ipsputt_s (no ion sputtering) is allowed; T410: a core cell (PF wall), the inertial atoms
+    ("d_only", "ipsputt_e", None, 0, {}, None),
+    ("d_only", "isnwconiix", (4, 0), 4, {}, None),
+    ("d_only", "isnwconiix", (1, 1), 4, {}, None),
+    ("d_only", "isnwconoix", (1, 1), 4, {}, None),
+    # T108 (I1-B1): isch_sput = 0 where no sputchem call reads it: physical sputtering only (isph_sput = 1, the
+    # walls' ion terms at 1), the gas row off (isngon = 0), no impurity gas at the limiter (limiter_d: isimpon = 2)
+    ("d_c", "isch_sput", (1,), 0, {"isph_sput": 1, "isi_sputpf": 1, "isi_sputw": 1}, None),
+    ("d_c", "isch_sput", (1,), 0, {"isngon": 0}, None),
+    ("limiter_d", "isch_sput", (0,), 0, {"islim_sput": 2}, None),
+    # T108 (I2-m1): the limiter gate, refused: d_c's impurity gas with a limiter at limiter_d's indices (ix_lim 8, a
+    # core cell between d_c's X-points 4 and 12; iy_lims 5, d_c's first SOL surface, iysptrx = 4; owner, 2026-12-22)
+    ("d_c", "isch_sput", (1,), 0, {"com.islimon": 1, "com.ix_lim": 8, "com.iy_lims": 5, "isph_sput": 1,
+                                   "islim_sput": 2},
+     "isch_sput(igsp) = 0 at igsp = 2 is not a valid option; allowed: 1 to 7 with islim_sput(igsp) >= 2"),
 ]
 
 SETUP = '''import json, os, sys
@@ -95,8 +136,9 @@ exec(compile(open("input.py").read(), "input.py", "exec"), {"__name__": "__famil
 from uedge import bbb, com, aph, api
 com.iprint = 0
 aph.aphdir = api.apidir = job["data"]
-for k, v in job["pre"].items():
-    setattr(bbb, k, v)
+for k, v in job["pre"].items():  # "com.<name>" sets com, a bare name bbb
+    pkg, _, name = k.rpartition(".")
+    setattr({"": bbb, "com": com}[pkg], name, v)
 bbb.restart = 0
 bbb.ftol = 1e30
 bbb.allocate()
@@ -133,10 +175,12 @@ def case_id(c):
 
 
 def run_deck(tmp_path, family, deck, job):
-    """The deck in a fresh process, with the family's input.py and gridue in tmp_path/fam."""
+    """The deck in a fresh process, with the family's input.py and grid file (gridue, d_c's gridue_16x8) in
+    tmp_path/fam."""
     (tmp_path / "fam").mkdir()
-    for f in ("input.py", "gridue"):
-        shutil.copy(SUITE / "families" / family / f, tmp_path / "fam" / f)
+    src = SUITE / "families" / family
+    for f in ["input.py"] + sorted(p.name for p in src.glob("gridue*")):
+        shutil.copy(src / f, tmp_path / "fam" / f)
     try:
         return subprocess.run([sys.executable, "-I", "-c", deck, json.dumps(job)], cwd=tmp_path, capture_output=True,
                               text=True, errors="replace", timeout=TIMEOUT_S,

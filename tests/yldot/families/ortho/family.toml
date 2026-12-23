@@ -23,9 +23,9 @@ file = "reference_state.h5"
 origin = "pytests template state, no reconvergence (owner, 2026-10-19); re-saved after one exmain, a round-trip fixed point (owner, 2026-10-21, AIUE-140)"
 norm = "nksol max |sfscal*yldot| <= ftol"
 ftol = 1e-08
-fmax = 1.0781e-12
-fnrm_l2 = 1.4321e-12
-converged = true  # information only, gates nothing
+fmax = 3.3053e-02  # with batch T107-B5's fixes, which move up and ti at this saved state (intake_check.py, serial macOS build of e1eb0ccc), not re-converged or re-saved (owner, 2026-12-22, option B); 1.0781e-12 before them, converged
+fnrm_l2 = 3.9979e-02  # 1.4321e-12 before batch T107-B5
+converged = false  # information only, gates nothing; converged before batch T107-B5 (owner, 2026-12-22)
 build_commit = "c82a515b416db8f5a710f47133a5361107df84cd"
 build = "serial"
 uedge_ver = "8.1.2-beta.0"

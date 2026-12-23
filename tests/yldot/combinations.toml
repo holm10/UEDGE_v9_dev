@@ -36,7 +36,7 @@
 #     section (families d_mols_tg, d_only_tg; tracker T22, formerly AIUE-293);
 #   - dnull_patch, limiter_patch, isfixrb: family stories AIUE-171, AIUE-172, AIUE-173 (isfixrb: tracker T236);
 #     isfixlb = 2's combinations are the half-slab section below (tracker T16);
-#   - outwallflux (isoutwall, export only; AIUE-195).
+#   - outwallflux (isoutwall, export only): its default-rule variant (value 1) since T108 fixed AIUE-195's crash.
 
 # ================================================================ plates (left_boundary 2975, right_boundary 3691)
 
@@ -296,6 +296,11 @@ reason = "PF gas puff igasi on a material wall: the recycling equation stays (14
 assign = { "bbb.igasi" = { value = 1.0, at = [0] }, "bbb.wgasi" = { value = 0.2, at = [0] } }
 base = "set:pfpuff"
 reason = "PF gas puff with a 0.2 m cosine width: abs(argi) >= pi/2 beyond it, so the profile is cut off inside the PF wall (walsor 507-514, 546-560); old-only group E, owner 2026-11-27 (T20)"
+
+["set:recypf-region"]
+assign = { "bbb.recypf_use" = { noise = [0.25, 0.2, 38601] } }
+families = ["dnull_imp2"]
+reason = "PF recycling coefficient per cell, gas and PF region (recypf_use(ix,igsp,jx), recycwit = recycw + recypf_use, pandf_boundary.m 1040): each element its own value in [0.05, 0.45), so the two jx slots of a cell differ and the PF atom row reads the slot of its own region, jxregion(ix) (1379-1389); every gas stays on the recycling branch (recycwit > 0; owner 2026-12-11, R4); dnull_imp2: nxpt = 2, both PF regions material (tracker T386 item (ii))"
 
 # ================================================================ outer wall (owall_boundary 2391, iy = ny+1)
 

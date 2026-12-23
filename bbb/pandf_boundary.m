@@ -1123,7 +1123,7 @@ c   Compute fluxes along left (inner divertor - need to change sign)
           ue_part_fluxelb(iy,jx) = ue_ion_flux_sum - fqx(ixlb(jx),iy)/
      .                                                        qe/sxcos
           ue_part_fluxh2lb(iy,jx) = 0.25*sqrt(8*tg(ixlb(jx),iy,1)/
-     .                                        (pi*mg(1)))*ng(nxt1,iy,1)
+     .                                        (pi*mg(1)))*ng(ixlb(jx),iy,1)
           ue_heat_fluxh2p1lb(iy,jx) = -(feix(ixlb(jx),iy) +0.5*mi(1)*
      .               up(ixlb(jx),iy,1)**2*fnix(ixlb(jx),iy,1))/sxcos +
      .               ue_part_fluxelb(iy,jx)*kappal(iy,jx)*te(ixlb(jx),iy)
@@ -1271,7 +1271,9 @@ c----------------------------------------------------------------------c
       integer ifld, ix, iv1, ii, jx, iv2, iimp, iv, ix1, nzsp_rt, igsp,
      .  jz, igsp2, iv3, ix3, ix4, iy, ixt, ixc1, ix_fl_bc, ix2
       integer jxregion
+      integer jzc, ifld_lcs, igz
       logical closed_face
+      real fngztotc, nurlxs
       real wsmo, vyn, fng_chem, flx_incid, nharmave, fng_alb, 
      .  albe, fniy_recy, nbound, tbound, fngyw, eng_sput, yld96, 
      .  yld_chm, cfalbe, vxn, flux_inc, ta0, vxa, feeytotc,
@@ -1311,6 +1313,8 @@ c  Note: j3 is local range index for iy passed from pandf in oderhs.m
 c...  Impurity ion species (slots nhsp+1..nisp) get their iy = 0 rows,
 c...  corners included, from the impurity loop below (T133)
          if (ifld > nhsp .and. isimpon >= 3 .and. isimpon <= 7) cycle
+         nurlxs = nurlxn  # the inertial atoms take nurlxg (T387)
+         if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) nurlxs = nurlxg
          do ix = i4+1-ixmnbcl, i8-1+ixmxbcl # ix-loop over ion dens
            if (isnionxy(ix,0,ifld)==1) then
              iv1 = idxn(ix,0,ifld)
@@ -1331,13 +1335,13 @@ c ---  Below, isupon(1) & ngbackg(1) used, so implies hydrogen
                    yldot(iv1) = -nurlxg*(fniy(ix,0,ifld) + fng_alb)/
      .                                     (vpnorm*sy(ix,0)*n0(ifld))
                  elseif (isngcore(1) .eq. 1) then
-                   yldot(iv1) = nurlxn*(ngcore(1)-ni(ix,0,ifld))/
+                   yldot(iv1) = nurlxg*(ngcore(1)-ni(ix,0,ifld))/
      .                                                     n0(ifld)
                  elseif (isngcore(1) .eq. 2) then
                    call xerrab("*** isngcore=2 option unvailable  ***")
                    lengg = sqrt(ti(ix,0)/
      .                              (mi(1)*nuix(ix,0,1)*nuiz(ix,0,1)))
-                   yldot(iv1) = -nurlxn*( ni(ix,0,ifld) -
+                   yldot(iv1) = -nurlxg*( ni(ix,0,ifld) -
      .                           max( ni(ix,1,ifld) -
      .                        0.5*(ni(ix,1,ifld) + ni(ix,0,ifld))/
      .                        (gyf(ix,0)*lengg), 0.1*ngbackg(1) ) )
@@ -1347,9 +1351,9 @@ c ---  Below, isupon(1) & ngbackg(1) used, so implies hydrogen
      .                          (ng(ix,2,1)-ng(ix,1,1))/gyf(ix,0)
                    nbound = 1.2*nbound/( 1+0.5*exp( -2*(nbound/
      .                           ng(ix,1,1)-1) ) ) + 0.2*ng(ix,1,1)
-                   yldot(iv1) = nurlxn *(nbound - ng(ix,0,1))/n0(ifld)
+                   yldot(iv1) = nurlxg *(nbound - ng(ix,0,1))/n0(ifld)
                  else  # old condition before 2/21/99
-                   yldot(iv1) = nurlxn*(ni(ix,1,ifld)-ni(ix,0,ifld))/
+                   yldot(iv1) = nurlxg*(ni(ix,1,ifld)-ni(ix,0,ifld))/
      .                                                    n0(ifld)
                  endif
                else   # ix is not part of the core boundary
@@ -1430,19 +1434,16 @@ c
                      yldot(iv1) = -nurlxn*( ni(ix,0,ifld) -
      .                                ni(ixp1(ix,0),0,ifld) ) / n0(ifld)
                      if (ix.eq.ix_fl_bc) then
-                        ii=ixc1
-                        fniytotc=fniy(ii,0,ifld)-fniycbo(ii,ifld)
-                        fngytotc = fngy(ii,0,1)  # atoms (gas 1)
+                        fniytotc = 0.
+                        fngytotc = 0.            # atoms (gas 1)
                         fngmtotc = 0.            # molecules (gas 2)
-                        if (ishymol == 1) fngmtotc = fngy(ii,0,2)
-                        do
-                          ii=ixp1(ii,0)
+                        do ii = 0, nx+1    # the core cells (T398 item 3)
+                          if (isixcore(ii) /= 1) cycle
                           fniytotc = fniytotc + fniy(ii,0,ifld) -
      .                                          fniycbo(ii,ifld)
                           fngytotc = fngytotc + fngy(ii,0,1)
                           if (ishymol == 1) fngmtotc = fngmtotc +
      .                                                 fngy(ii,0,2)
-                          if (ii==ix_fl_bc) break
                         enddo
 c...  Every hydrogen nucleus entering the core as a neutral returns as
 c...  an ion, times recycc: atoms, and two per molecule (ishymol = 1;
@@ -1504,13 +1505,13 @@ c...  Reset density at corners
          do jx = 1, nxpt
            if(isfixlb(jx).ne.2 .and. ixmnbcl*iymnbcl.eq.1 .and.
      .                       isnionxy(ixlb(jx),0,ifld)==1) then
-	     yldot(idxn(ixlb(jx),0,ifld)) = nurlxn * 
+	     yldot(idxn(ixlb(jx),0,ifld)) = nurlxs * 
      .            ( ave(ni(ixlb(jx),1,ifld),ni(ixlb(jx)+1,0,ifld))
      .                        - ni(ixlb(jx),0,ifld) ) / n0(ifld)
            endif
            if (isfixrb(jx).ne.2 .and. ixmxbcl*iymnbcl.eq.1 .and.
      .                      isnionxy(ixrb(jx)+1,0,ifld)==1) then
-	      yldot(idxn(ixrb(jx)+1,0,ifld)) = nurlxn * 
+	      yldot(idxn(ixrb(jx)+1,0,ifld)) = nurlxs * 
      .           ( ave(ni(ixrb(jx)+1,1,ifld),ni(ixrb(jx),0,ifld))
      .                       - ni(ixrb(jx)+1,0,ifld) ) / n0(ifld)
            endif
@@ -1547,13 +1548,12 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
      .                          (rm(ixp1(ix,0),0,2)*ni(ix,0,ifld)) )/vpnorm
                     if (ix.eq.ix_fl_bc) then # not all Jac elems included
                       # sum core parallel momentum flux:
-                      ii = ixc1
-                      fmiytotc = rm(ii,0,0)*fmiy(ii,0,ifld)
-                      sytotc = sy(ii,0)
-                      uztotc = uz(ii,0,ifld)/gxf(ii,0)
-                      xtotc = dx(ii,0)
-                      do    # loop over ii as changed by ii=ixp1 statement
-                        ii = ixp1(ii,0)
+                      fmiytotc = 0.
+                      sytotc = 0.
+                      uztotc = 0.
+                      xtotc = 0.
+                      do ii = 0, nx+1    # the core cells (T409, Q3)
+                        if (isixcore(ii) /= 1) cycle
                         if (isudsym==1 .and. (ii==nxc .or. ii==nxc+1)) then
                           continue  # skip m.p. guard cells
                         else
@@ -1562,7 +1562,6 @@ c...  Now do the parallel velocity BC at iy = 0 for full mom eqn species
                           uztotc = uztotc + uz(ii,0,ifld)/gxf(ii,0)
                           xtotc = xtotc + dx(ii,0)
                         endif
-                        if (ii==ix_fl_bc) break
                       enddo
                       uztotc = uztotc/xtotc   # divide by total core distance
                       if (isupcore(ifld)==4) then
@@ -1624,19 +1623,40 @@ c     the adjacent cells.
      .                                                         n0(iimp)
                      endif
                   elseif (isnicore(iimp) .eq. 3) then # const ni; ion outflux
-                                      # = curcore/qe, no neutral term (T331)
+                       # = curcore/qe, own gas if isrecyccimp = 1 (T331, T398)
                      yldot(iv) = -nurlxn*( ni(ix,0,iimp) -
      .                                 ni(ixp1(ix,0),0,iimp) ) / n0(iimp)
                      if (ix.eq.ix_fl_bc) then
-                        ii=ixc1
-                        fniytotc=fniy(ii,0,iimp)-fniycbo(ii,iimp)
-                        do
-                          ii=ixp1(ii,0)
+c ...                   With isrecyccimp = 1, the highest charge state of
+c ...                   impurity jzc adds recycc(igz) times the influx of
+c ...                   its own gas igz = nhgsp+jzc (T398; spec
+c ...                   docs/physics_specs/T398-impurity-core-own-gas-recycling.md)
+                        igz = 0
+                        if (isrecyccimp == 1 .and. isimpon >= 5) then
+                          ifld_lcs = nhsp
+                          do jzc = 1, size(nzsp)   # nzsp(1:ngspmx-1)
+                            if (nzsp(jzc) == 0) break
+                            ifld_lcs = ifld_lcs + nzsp(jzc)
+                            if (ifld_lcs == iimp .and. nhgsp+jzc <= ngsp) then
+                              if (isngon(nhgsp+jzc) == 1) igz = nhgsp + jzc
+                            endif
+                          enddo
+                        endif
+                        fniytotc = 0.
+                        fngztotc = 0.
+                        do ii = 0, nx+1    # the core cells (T398 item 3)
+                          if (isixcore(ii) /= 1) cycle
                           fniytotc=fniytotc+fniy(ii,0,iimp)-fniycbo(ii,iimp)
-                          if (ii==ix_fl_bc) break
+                          if (igz > 0) fngztotc = fngztotc + fngy(ii,0,igz)
                         enddo
+                        if (igz > 0) then
+                          yldot(iv)= -nurlxn*(qe*fniytotc +
+     .                                 qe*recycc(igz)*fngztotc -
+     .                               curcore(iimp))/(qe*vpnorm*n0(iimp))
+                        else
                         yldot(iv)= -nurlxn*(qe*fniytotc-
      .                               curcore(iimp))/(qe*vpnorm*n0(iimp))
+                        endif
                      endif
                   elseif (isnicore(iimp) .eq. 4) then  # use bndry impur source
                      yldot(iv) = -nurlxn *
@@ -1713,18 +1733,16 @@ c    if flux energy condition, precompute feeytotc & feiytotc for use
         feiytotc = 0.
         do ix = i4+1-ixmnbcl, i8-1+ixmxbcl
           if (iymnbcl==1 .and. isixcore(ix)==1) then  # domain part of core bdry
-            ii = ixc1
-            feeytotc = feey(ii,0)-feeycbo(ii)
-            feiytotc = feiy(ii,0)-feiycbo(ii)
-            do    # loop over ii as changed by ii=ixp1 statement
-              ii = ixp1(ii,0)
+            feeytotc = 0.
+            feiytotc = 0.
+            do ii = 0, nx+1    # the core cells (T409)
+              if (isixcore(ii) /= 1) cycle
               if (isudsym==1 .and.(ii==nxc .or. ii==nxc+iexclnxc1)) then
                  continue  # skip m.p. guard cells
               else
                  feeytotc = feeytotc+feey(ii,0)-feeycbo(ii)
                  feiytotc = feiytotc+feiy(ii,0)-feiycbo(ii)
               endif
-              if (ii==ix_fl_bc) break
             enddo
           endif
         enddo
@@ -1755,16 +1773,14 @@ c ... Set Te and Ti BCs
                  yldot(iv1) = -nurlxe*(te(ix,0)-te(ixp1(ix,0),0))*n0(1)/ennorm
                  if (ix.eq.ix_fl_bc) then # not all Jac elems included
                     # sum core power:
-                    ii = ixc1
-                    feeytotc = feey(ii,0)-feeycbo(ii)
-                    do    # loop over ii as changed by ii=ixp1 statement
-                       ii = ixp1(ii,0)
+                    feeytotc = 0.
+                    do ii = 0, nx+1    # the core cells (T409)
+                       if (isixcore(ii) /= 1) cycle
                        if (isudsym==1 .and. (ii==nxc .or. ii==nxc+iexclnxc1)) then
                           continue  # skip m.p. guard cells
                        else
                           feeytotc = feeytotc+feey(ii,0)-feeycbo(ii)
                        endif
-                       if (ii==ix_fl_bc) break
                     enddo
                     yldot(iv1)= -nurlxe*(feeytotc-pcoree)/(vpnorm*ennorm)
                  endif
@@ -1803,16 +1819,14 @@ c ... Set Te and Ti BCs
      .                                                     n0(1) /ennorm
                  if (ix.eq.ix_fl_bc) then # not all Jac elems included
                     # sum core power:
-                    ii = ixc1
-                    feiytotc = feiy(ii,0)-feiycbo(ii)
-                    do
-                       ii = ixp1(ii,0)
+                    feiytotc = 0.
+                    do ii = 0, nx+1    # the core cells (T409)
+                       if (isixcore(ii) /= 1) cycle
                        if (isudsym==1 .and. (ii==nxc .or. ii==nxc+iexclnxc1)) then
                           continue  # skip m.p. guard cells
                        else
                           feiytotc = feiytotc+feiy(ii,0)-feiycbo(ii)
                        endif
-                       if (ii==ix_fl_bc) break
                     enddo
                     yldot(iv2)= -nurlxi*(feiytotc-pcorei)/(vpnorm*ennorm)
                  endif
@@ -2120,12 +2134,9 @@ c           the same rows again (same gate: phi on at iy = 0 and 1)
                      yldot(iv3) = -nurlxp*(phi(ix,0)-phi(ixp1(ix,0),0))/temp0
                   elseif (ix==ix_fl_bc) then # total core current = icoreelec
                      fqytotc = 0.
-                     ii=ixc1
-                     fqytotc=fqyao(ii,0)
-                     do
-                        ii=ixp1(ii,0)
+                     do ii = 0, nx+1    # the core cells (T409, Q3)
+                        if (isixcore(ii) /= 1) cycle
                         fqytotc = fqytotc + fqyao(ii,0)
-                        if (ii==ix_fl_bc) break
                      enddo
                      yldot(iv3) = -nurlxp*(fqytotc - icoreelec)/
      .                                     (qe*n0(1)*vpnorm*sy(ixc1,0))
@@ -2287,29 +2298,20 @@ c  ####################################################################
 	         uztotc1 = 0.
                  uztotc2 = 0.
 c NOTE: total poloidal distance around the core:
-                 ii=ixc1
-                 xtotc = dx(ii,0)
-                 do
-                    ii=ixp1(ii,1)
+                 xtotc = 0.
+                 do ii = 0, nx+1    # the core cells (T409, Q3)
+                    if (isixcore(ii) /= 1) cycle
                     xtotc = xtotc + dx(ii,0)
-                    if (ii==ix_fl_bc) break
                  enddo
-                 ii=ixc1
 c NOTE: bndry surface flux should exclude fqyb and include fqyd
-                 fqytotc = fqya(ii,1)+ cfqyn*fqyn(ii,1) + cfqym*fqym(ii,1) 
-     .                     + cfqybbo*fqyb(ii,1) + cfqydbo*fqyd(ii,1)
-                 uztotc  = uz(ii,0,1) / ( gxf(ii,0)*xtotc )
-                 uztotc1 = uz(ii,1,1) / ( gxf(ii,1)*xtotc )
-                 uztotc2 = uz(ii,2,1) / ( gxf(ii,2)*xtotc )
-                 do
-                    ii=ixp1(ii,1)
+                 do ii = 0, nx+1    # the core cells (T409, Q3)
+                    if (isixcore(ii) /= 1) cycle
                     fqytotc = fqytotc +
      .                        fqya(ii,1) + cfqyn*fqyn(ii,1) + cfqym*fqym(ii,1) 
      .                           + cfqybbo*fqyb(ii,1) + cfqydbo*fqyd(ii,1)
                     uztotc  = uztotc  + uz(ii,0,1) / ( gxf(ii,0)*xtotc )
                     uztotc1 = uztotc1 + uz(ii,1,1) / ( gxf(ii,1)*xtotc )
                     uztotc2 = uztotc2 + uz(ii,2,1) / ( gxf(ii,2)*xtotc )
-                    if (ii==ix_fl_bc) break
                  enddo
 c ... Midplane phi(ixmp,0) BC is always to set rad current to icoreelec
                  yldot(iv)=-nurlxp*(fqytotc - icoreelec)/
@@ -2407,6 +2409,7 @@ c  ###################################################################
       Use(Interp)
       integer ifld, ix, iv1, ii, jx, iv2, iimp, iv, ix1, nzsp_rt, igsp,
      .  jz, igsp2, iv3, ix3, ix4, iy, ixt
+      real nurlxs     # the density rows' relaxation (T387)
       real wsmo, vyn, fng_chem, flx_incid, nharmave, fng_alb, 
      .  albe, fniy_recy, nbound, tbound, fngyw, eng_sput, yld96, 
      .  yld_chm, cfalbe, vxn, flux_inc, ta0, vxa, zflux
@@ -2422,6 +2425,8 @@ c...  now do the iy = ny+1 boundary
 c...  if extrapolation b.c.on outer wall, isextrw=1, otherwise isextrw=0
       if (j7 .ge. (ny+1)-isextrnw .or. j7 .ge. (ny+1)-isextrtw) then
       do ifld = 1 , nisp
+        nurlxs = nurlxn  # the inertial atoms take nurlxg (T387)
+        if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) nurlxs = nurlxg
         do ix = i4+1-ixmnbcl, i8-1+ixmxbcl
           if (isnionxy(ix,ny+1,ifld)==1) then
             iv1 = idxn(ix,ny+1,ifld)
@@ -2511,7 +2516,7 @@ c...  Reset density at corners
           if (ixmnbcl*iymxbcl.eq.1) then
             do jx = 1, nxpt
               if(isnionxy(ixlb(jx),ny+1,ifld)==1) then
-	         yldot(idxn(ixlb(jx),ny+1,ifld)) = nurlxn * 
+	         yldot(idxn(ixlb(jx),ny+1,ifld)) = nurlxs * 
      .             ( ave(ni(ixlb(jx),ny,ifld),ni(ixlb(jx)+1,ny+1,ifld))
      .                        - ni(ixlb(jx),ny+1,ifld) ) / n0(ifld)
               endif
@@ -2520,7 +2525,7 @@ c...  Reset density at corners
           if (ixmxbcl*iymxbcl.eq.1) then
             do jx = 1, nxpt
               if(isnionxy(ixrb(jx)+1,ny+1,ifld)==1) then
-	         yldot(idxn(ixrb(jx)+1,ny+1,ifld)) = nurlxn * 
+	         yldot(idxn(ixrb(jx)+1,ny+1,ifld)) = nurlxs * 
      .               ( ave(ni(ixrb(jx)+1,ny,ifld),ni(ixrb(jx),ny+1,ifld))
      .                         - ni(ixrb(jx)+1,ny+1,ifld) ) / n0(ifld)
               endif
@@ -2986,6 +2991,7 @@ CCC   isnewpot*isphion=1000, so one can generally ignore this if section)
       Use(Imprad)
       integer iy, ifld, iv1, iv2, igsp, iv, jx, ixt, ixt1, ixt2, ixt3,
      .  nzsp_rt, jz, iimp, ihyd, igsp2
+      real nurlxs     # the density rows' relaxation (T387)
       logical closed_face
       real t1, vxn, flux_inc, ta0, vxa, t0, vyn, nbound, kfeix, sumb, 
      .  ueb, uebi, vparn, vbound, wbohm, lambdae, fqpsate, arglgphi, expkmx,
@@ -3009,11 +3015,13 @@ c********************************************************************
       if (i3 .le. 0 .and. isfixlb(1) .ne. 0) then
       do iy = j2, j5
          do ifld = 1 , nisp
+            nurlxs = nurlxn  # the inertial atoms take nurlxg (T387)
+            if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) nurlxs = nurlxg
             if(isnionxy(0,iy,ifld) .eq. 1) then
                iv1 = idxn(0,iy,ifld)
-               yldot(iv1) = nurlxn *
+               yldot(iv1) = nurlxs *
      .                (nib(ifld)*nibprof(iy)-ni(0,iy,ifld))/n0(ifld)
-               if(isfixlb(1).eq.2) yldot(iv1) = nurlxn * (1/n0(ifld)) *
+               if(isfixlb(1).eq.2) yldot(iv1) = nurlxs * (1/n0(ifld)) *
      .                               (ni(1,iy,ifld) - ni(0,iy,ifld))
             endif
         end do
@@ -3127,6 +3135,8 @@ c************************************************************************
       if (xcnearlb .or. openbox) then
 c     First, the density equations --
         do ifld = 1, nisp
+          nurlxs = nurlxn  # the inertial atoms take nurlxg (T387)
+          if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) nurlxs = nurlxg
           if ( i3.le.(ixlb(jx)+isextrnp) .and. isfixlb(jx)==0) then
           do iy = j2, j5
        
@@ -3139,7 +3149,7 @@ c     First, the density equations --
               if (closed_face(ixrb(jx),iy)) then
 c...            closed core row (ixp1(ixrb) = ixlb+1): no plate, and no
 c...            flux reads the guard cell, so zero gradient (T413)
-                yldot(iv1) = nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
+                yldot(iv1) = nurlxs*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
      .                                                          n0(ifld)
               elseif (isupgon(1)==1 .and. zi(ifld)==0.0) then  ## neutrals
                 if (recylb(iy,1,jx) .gt. 0.) then           # recycling
@@ -3172,7 +3182,7 @@ c...            flux reads the guard cell, so zero gradient (T413)
      .                 recylb(iy,1,jx) > -2. ) then  #fix density nglfix
                   yldot(iv1)=nurlxg*(nglfix - ni(ixt,iy,ifld))/n0(ifld)
                 elseif (recylb(iy,1,jx) <= -2.) then  #zero gradient
-                  yldot(iv1) =nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
+                  yldot(iv1) =nurlxg*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
      .                                                          n0(ifld)
                 endif # end if-test on recylb
               else                                     ## ions
@@ -3705,6 +3715,7 @@ c ... End special coding for no divertor leg at ix = 0
       Use(Indices_domain_dcl)
       Use(Imprad)
       integer neq
+      real nurlxs     # the density rows' relaxation (T387)
       real yldot(neq)
       integer iy, ifld, iv1, iv2, igsp, iv, jx, ixt, ixt1, ixt2, ixt3,
      .  nzsp_rt, jz, iimp, ihyd, igsp2
@@ -3731,11 +3742,13 @@ c*******************************************************************
        do iy = j2, j5
 c...  First do the ion density
          do ifld = 1, nisp
+            nurlxs = nurlxn  # the inertial atoms take nurlxg (T387)
+            if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) nurlxs = nurlxg
             if(isnionxy(nx+1,iy,ifld) .eq. 1) then
                iv1 = idxn(nx+1,iy,ifld)
-               yldot(iv1) = nurlxn *
+               yldot(iv1) = nurlxs *
      .              (nib(ifld)*nibprof(iy)-ni(nx+1,iy,ifld))/n0(ifld)
-               if(isfixrb(1).eq.2) yldot(iv1) = nurlxn * (1/n0(ifld)) *
+               if(isfixrb(1).eq.2) yldot(iv1) = nurlxs * (1/n0(ifld)) *
      .              (ni(nx,iy,ifld) - ni(nx+1,iy,ifld))
             endif
          enddo
@@ -3864,6 +3877,8 @@ c************************************************************************
       if (xcnearrb .or. openbox) then
 c     First, the density equations --
         do ifld = 1, nisp
+          nurlxs = nurlxn  # the inertial atoms take nurlxg (T387)
+          if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) nurlxs = nurlxg
           if ( i6.ge.(ixrb(jx)+1-isextrnp) .and. isfixrb(jx)==0) then
           do iy = j2, j5
 
@@ -3877,14 +3892,14 @@ c     First, the density equations --
               if (closed_face(ixrb(jx),iy)) then
 c...            closed core row (ixp1(ixrb) = ixlb+1): no plate, and no
 c...            flux reads the guard cell, so zero gradient (T413)
-                yldot(iv1) = nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
+                yldot(iv1) = nurlxs*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
      .                                                          n0(ifld)
               elseif (isupgon(1)==1 .and. zi(ifld)==0.0) then  ## neutrals
                 if (recyrb(iy,1,jx) .gt. 0. .and.
      .                         ixp1(ixt1,iy) .ne. ixt) then
 c...              periodic core (ixp1(nx) = 1): no plate, and no flux reads
 c...              the guard cell, so zero gradient as recyrb <= -2 (T395)
-                  yldot(iv1) = nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
+                  yldot(iv1) = nurlxg*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
      .                                                          n0(ifld)
                 elseif (recyrb(iy,1,jx) .gt. 0.) then       # recycling
                   t0 = max(tg(ixt1,iy,1),tgmin*ev) 
@@ -3916,7 +3931,7 @@ c...              the guard cell, so zero gradient as recyrb <= -2 (T395)
      .                  recyrb(iy,1,jx) > -2.) then    #fix density ngrfix
                   yldot(iv1)=nurlxg*(ngrfix - ni(ixt,iy,ifld))/n0(ifld)
                 elseif (recyrb(iy,1,jx) <= -2.) then   #zero gradient
-                  yldot(iv1) = nurlxn*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
+                  yldot(iv1) = nurlxg*(ni(ixt1,iy,ifld)-ni(ixt,iy,ifld))/
      .                                                          n0(ifld)
                 endif # end if-test on recyrb
               else                                     ## ions
@@ -4513,6 +4528,7 @@ c ... they set (kappar, bcer, upi) are as before.
       Use(Ynorm)
       Use(Imprad)
       integer iy, ifld, iv, iv2, iv3, igsp
+      real nurlxs     # the density rows' relaxation (T387)
     
 c************************************************************************
 c...  do ix = nxc (normally nx/2) boundary if geometry=dnbot (double null)
@@ -4522,6 +4538,8 @@ c...  this "if" test assumes both xlinc and xrinc are at least 1
             do iy = j1, j6  # was j2, j5, but this missed corners
 c...  First do the ion density
                do ifld = 1, nisp
+                 nurlxs = nurlxn  # the inertial atoms take nurlxg (T387)
+                 if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) nurlxs = nurlxg
                  if(isnionxy(nxc,iy,ifld)*isnionxy(nxc+1,iy,ifld)==1) then
                    if (.not. ((isnicore(ifld)==3).and.(iy==0))) then
                      # do not over-write corner cell b.c. from iy=0
@@ -4530,13 +4548,13 @@ c...  First do the ion density
                      iv = idxn(nxc,iy,ifld)
                      iv2 = idxn(nxc+1,iy,ifld)
                      if(isnicore(ifld)==3 .and. iy==0) then #ni=ni(nxc+1
-                       yldot(iv) = nurlxn*( ni(nxc+1,iy,ifld) -
+                       yldot(iv) = nurlxs*( ni(nxc+1,iy,ifld) -
      .                                        ni(nxc,iy,ifld) )/n0(ifld) 
                      else                                   #ni=ni(nxc-1
-                       yldot(iv) = nurlxn*( ni(nxc-1,iy,ifld) -
+                       yldot(iv) = nurlxs*( ni(nxc-1,iy,ifld) -
      .                                        ni(nxc,iy,ifld) )/n0(ifld)
                      endif
-                     yldot(iv2) = nurlxn *
+                     yldot(iv2) = nurlxs *
      .                    (ni(nxc+2,iy,ifld)-ni(nxc+1,iy,ifld))/n0(ifld)
                    endif
                  endif
@@ -4665,6 +4683,7 @@ c...  Do boundary condition for impurities along ix=nxc
       Use(MCN_sources)    # cfneutdiv, cfneutdiv_fng (islbcn = 3, T249)
       integer iy, ifld, iv, iv2, iv1, iv3, igsp, ixtl, ixtl1, jz, iimp
      .  nzsp_rt, ixtr, ixtr1, igsp2, ihyd, iimp, nzsp_rt
+      real nurlxs     # the density rows' relaxation (T387)
       real csfac, totfeex, totfeix, hflux, zflux_chm, eng_sput,
      .  yld96, flx_incid, yld_chm, t0p, t0, vxn, zflux
       real vpair, ppair, wdiv, nold, tipon, epair, gpair, wgas, dpair, wpair  # islbcn, islbce, islbci = 3 (T249, T400)
@@ -4682,32 +4701,34 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
           do iy = j2, min(j5,iy_lims-1)
 c...  First do the ion density
             do ifld = 1, nisp
+              nurlxs = nurlxn  # the inertial atoms take nurlxg (T387)
+              if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) nurlxs = nurlxg
               if(isnionxy(ix_lim,iy,ifld)*
      .                     isnionxy(ix_lim+1,iy,ifld) .eq. 1) then
                 iv = idxn(ix_lim,iy,ifld)
                 iv2 = idxn(ix_lim+1,iy,ifld)
                 if (islbcn .eq. 0) then
 ccc islbcn=0:
-                  yldot(iv) = nurlxn * (-ni(ix_lim,iy,ifld)
+                  yldot(iv) = nurlxs * (-ni(ix_lim,iy,ifld)
      .              +0.5*(ni(ix_lim-1,iy,ifld)+ni(ix_lim+2,iy,ifld)))/
      .                                                      n0(ifld)
-                  yldot(iv2) = nurlxn * (-ni(ix_lim+1,iy,ifld)
+                  yldot(iv2) = nurlxs * (-ni(ix_lim+1,iy,ifld)
      .              +0.5*(ni(ix_lim-1,iy,ifld)+ni(ix_lim+2,iy,ifld)))/
      .                                                      n0(ifld)
                 elseif (islbcn .eq. 1) then
 ccc islbcn=1:
-                  yldot(iv) = nurlxn * (-ni(ix_lim,iy,ifld)
+                  yldot(iv) = nurlxs * (-ni(ix_lim,iy,ifld)
      .              +0.5*(ni(ix_lim-1,iy,ifld)+ni(ix_lim+2,iy,ifld)))/
      .                                                      n0(ifld)
-                   yldot(iv2) = nurlxn * (-ni(ix_lim+1,iy,ifld)
+                   yldot(iv2) = nurlxs * (-ni(ix_lim+1,iy,ifld)
      .                                    +ni(ix_lim,iy,ifld))/
      .                                                      n0(ifld)
                 elseif (islbcn .eq. 2) then
 ccc islbcn=2:
-                  yldot(iv) = nurlxn * (-fnix(ix_lim-1,iy,ifld)
+                  yldot(iv) = nurlxs * (-fnix(ix_lim-1,iy,ifld)
      .                                   +fnix(ix_lim+1,iy,ifld))/
      .                             (sx(ix_lim-1,iy)*n0(ifld)*vpnorm)
-                  yldot(iv2) = nurlxn * (-ni(ix_lim+1,iy,ifld)
+                  yldot(iv2) = nurlxs * (-ni(ix_lim+1,iy,ifld)
      .                                    +ni(ix_lim,iy,ifld))/
      .                                                      n0(ifld)
                 elseif (islbcn .eq. 3) then
@@ -4738,7 +4759,7 @@ ccc assignments are one-line logical IFs (section 3.3).
                     yldot(iv) = yldot(iv) -
      .                       (ni(ix_lim,iy,ifld) - nold)/(n0(ifld)*dtuse(iv))
                   endif
-                  yldot(iv2) = nurlxn * (-ni(ix_lim+1,iy,ifld)
+                  yldot(iv2) = nurlxs * (-ni(ix_lim+1,iy,ifld)
      .                                    +ni(ix_lim,iy,ifld))/
      .                                                      n0(ifld)
                 endif
@@ -5322,13 +5343,15 @@ c ... them with a zero radial gradient, y(ix,ny) = y(ix,ny-1). The phi
 c ... rows at ny keep the interior potential equation (not masked).
           if (j5 .eq. ny .and. ny .ge. iy_lims) then
             do ifld = 1, nisp
+              nurlxs = nurlxn  # the inertial atoms take nurlxg (T387)
+              if (isupgon(1).eq.1 .and. zi(ifld).eq.0.) nurlxs = nurlxg
               if(isnionxy(ix_lim,ny,ifld)*
      .                isnionxy(ix_lim+1,ny,ifld) .eq. 1) then
                 iv = idxn(ix_lim,ny,ifld)
                 iv2 = idxn(ix_lim+1,ny,ifld)
-                yldot(iv) = nurlxn*(ni(ix_lim,ny-1,ifld)
+                yldot(iv) = nurlxs*(ni(ix_lim,ny-1,ifld)
      .                             -ni(ix_lim,ny,ifld))/n0(ifld)
-                yldot(iv2) = nurlxn*(ni(ix_lim+1,ny-1,ifld)
+                yldot(iv2) = nurlxs*(ni(ix_lim+1,ny-1,ifld)
      .                              -ni(ix_lim+1,ny,ifld))/n0(ifld)
               endif
             enddo
