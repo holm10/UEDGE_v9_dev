@@ -281,6 +281,395 @@ class UeBalance():
         return out_x, out_y
 
 
+    def engbal_corrected(self, pwrin=1.0):
+        """ The corrected total-energy balance (T464-18 step 8): engbal's per-cell power-balance error, with the
+        defects of the Fortran engbal (findings T464-9 (a)-(h)) corrected: every flow and source of the energy
+        residuals is counted, so each cell's error is what the energy equations hold besides flows and sources, their
+        work terms (below). engbal (the exact copy) is not changed or called; this method neither calls bbb.engbal
+        nor changes bbb (with bbb.ishosor = 1 engbal overwrites prad and pradz, this does not). It equals
+        tools/yolo/kinetic.py's residual-based engerr_like; its difference to kinetic.py's -R (the momentum side's
+        work) is the kinetic energy and viscous flow forms and -div(phi J) - J.E (T464-9: d_KE, d_V, d_EM).
+
+        The total energy is that of the electrons, the ions and, with weight w, of the gas species that have an
+        energy equation: w = 1 - cftiexclg for the atoms (gas 0; their share cftiexclg is in the ion equation),
+        1 for the other gas species, 0 where istgon = 0. Per interior cell (ix = ixlb+1..ixrb, iy = 1..ny, as
+        engbal):
+
+            engerr_c = (net inflow of fetx_c, fety_c + sum of engsrc_c) / |pwrin|
+
+        fetx_c, fety_c [W]   the corrected total energy flow through the x face (ix+1/2) and y face (iy+1/2), on
+                             engbal's faces (ix = ixlb..ixrb, iy = 0..ny):
+                               thermal feex + feix (feey + feiy) and the parallel kinetic energy flow, as engbal;
+                               the viscous flow of the parallel momentum: engbal's in x, the plate boundary
+                               condition's at the plates, the momentum equation's radial flux in y (below);
+                               - upi fmixy in x, as engbal, not at the plates; the electric potential energy flow
+                               phi J; w times the gas energy flows fegx, fegy; fluxfacy on every y flow
+        engsrc_c {name: [W]} the energy sources of the residuals, each per interior cell (a loss is < 0)
+        engerr_c [-]         per interior cell, and engerr_c_tot [-], its sum
+        engcorr {name: [-]}  what each correction changes in engbal's engerr, per interior cell (/|pwrin|):
+                             engerr (engbal, no ishosor averaging) + sum of engcorr = engerr_c
+        engcorr_tot {name: [-]} their sums over the cells
+
+        The corrections (engcorr's names; the residual term each one pairs with):
+          'fluxfacy on y flows'      engbal leaves out fluxfacy; the residuals take every radial flux times
+                                     fluxfacy (pandf_plasma_energy.m:1183, :1188; resmo, e.g.
+                                     pandf_plasma_momentum.m:936) (h)
+          'phi J flow'               -div(phi J), J = fqx, fqy (the potential equation's currents,
+                                     pandf_potencur.m); engbal's jdote is commented out (oderhs.m:3168). With
+                                     div J = 0 it is J.E, which the electron equation holds through seec (a)
+          'gas energy flows'         w times -div(fegx, fegy), the gas energy residual reseg
+                                     (pandf_gas_energy.m:368) (b)
+          'plate viscous flow'       at each plate face the ion energy boundary condition's viscous flow
+                                     ckinfl*kfeix (totfeixl/totfeixr, pandf_boundary.m:3470, :4240), one-sided with
+                                     the plate's own up, in place of engbal's: at ckinfl = 1 engbal averages two cell
+                                     gradients, one of them the guard's (up there = the plate's), half of kfeix;
+                                     engbal's -upi fmixy there goes too (the boundary condition has none) (g). On a
+                                     symmetry plane (isfixlb/isfixrb = 2, up = 0 on the face) both are 0. Fixed
+                                     values (isfix = 1) or an ion energy BC other than ibctipl/ibctipr = 1 keep engbal's
+          'radial viscous flow'      the radial viscous flux of the momentum equations, fmiy's viscous part
+                                     -cony (up(iy+1) - up(iy)) (fd2tra at zero flow, isnonog's face values; atoms x
+                                     cfneutdiv cfneutdiv_fmg, as resmo, pandf_plasma_momentum.m:936) times the
+                                     corner up, the mean of the two corners of each face, in place of engbal's
+                                     -0.5 sy gyf d(visy upi^2)/dy, which has visy inside the difference and makes a
+                                     flow where visy jumps, as to a guard row (f)
+          'sinks: engbal's removed'  + peirad + png2ni (+ prad vol, isimpon != 0): engbal's sink list goes; its
+                                     peirad counts the ions' ionization share, png2ni is never set, prad is the
+                                     volume-averaged radiation with ishosor = 1 (c, d, h)
+          one entry per source, engsrc_c's names: the sources of resee + resei + w reseg, in place of engbal's
+                                     sinks (d, e): pwrze (not prad), the ions' Franck-Condon seid and ctsor
+                                     (missing in engbal), the external, background and Monte Carlo sources, ...
+
+        Not in engsrc_c, so they make the error: the work terms of the energy equations whose counterpart is a work
+        term of the momentum equations, not a flow (tools/yolo/kinetic.py's kind-3 parts): v.grad p of the electrons,
+        ions and atoms (seec, seic, calc_srcmod), the electron friction heating (seec), the viscous heating wvh
+        (resei, reseg), the ion-atom relative-flow heating seik (resei), the gas v.grad pg (segc, cvgpg). Their sum
+        with the momentum side's work is the energy the discretisation does not conserve (T464-9, T464-17).
+        Known limits: the radial viscous flux is fd2tra's at zero flow (with methu's y digit 4 or 5 or cfupwsm > 0
+        the momentum equation's diffusion also depends on the flow); with isnfmiy = 1 the X-point faces' fmiy is
+        0, as the momentum equation's, and its X-point flux is not added; the seev, seiv sources (always 0) are
+        not included.
+        """
+        from uedge import bbb, com
+        from numpy import zeros, where, arange, exp
+
+        nx, ny, nxpt = com.nx, com.ny, com.nxpt
+        ngsp, nusp, nisp = com.ngsp, com.nusp, com.nisp
+        ixm1, ixp1 = bbb.ixm1, bbb.ixp1
+        up, mi, zi, ev = bbb.up, bbb.mi, bbb.zi, bbb.ev
+        vol, sx, gx = com.vol, com.sx, com.gx
+        fluxfacy = bbb.fluxfacy
+        cftiexclg = bbb.cftiexclg
+        iyg = self._iy_grid()
+        J, Jm = slice(1, ny+1), slice(0, ny)
+        cell = self._engbal_cells()
+        cellJ = cell[:, J]
+        face = zeros((nx+2, ny+2), bool)            # engbal's faces: ix = ixlb..ixrb, iy = 0..ny
+        for jx in range(nxpt):
+            face[com.ixlb[jx]:com.ixrb[jx]+1, 0:ny+1] = True
+
+        def inflow(fx, fy):
+            """ net inflow of the face flows into each interior cell, (nx+2, ny+2), 0 outside """
+            out = zeros((nx+2, ny+2))
+            out[:, J] = where(cellJ, fx[ixm1[:, J], iyg[:, J]] - fx[:, J] + fy[:, Jm] - fy[:, J], 0.)
+            return out
+
+        def on_faces(a):
+            return where(face, a, 0.)
+
+        # Gas weights in the total energy
+        istgon = bbb.istgon
+        w = [0.]*ngsp
+        for k in range(ngsp):
+            if istgon[k] == 1:
+                w[k] = (1. - cftiexclg) if k == 0 else 1.
+
+        # ---------------------------------------------------------------------------------------------------
+        # Flows: engbal's parts, then the corrected ones
+        # ---------------------------------------------------------------------------------------------------
+        fx_eb, fy_eb, part = self._engbal_flows(parts=True)
+        zero = zeros((nx+2, ny+2))
+        flows = {}                                  # name: (x, y) of the corrected flow, fluxfacy included
+        flows['thermal'] = (part['thermal'][0], fluxfacy*part['thermal'][1])
+        flows['kinetic'] = (part['kinetic'][0], fluxfacy*part['kinetic'][1])
+
+        # The x boundary faces ixlb, ixrb of each mesh region (iy = 1..ny), not on a closed core row:
+        #  - a plate (isfixlb/isfixrb = 0) with the ion energy BC ibctipl/ibctipr = 1: the BC's viscous flow
+        #    ckinfl*kfeix (pandf_boundary.m:3355-3362 left, :4120-4127 right, in totfeixl :3470, totfeixr :4240; the
+        #    momentum species ifld = 1..nusp, atoms x cftiexclg) and no -upi fmixy;
+        #  - a symmetry plane (isfixlb/isfixrb = 2, up = 0 on the face): no viscous or fmixy flow;
+        #  - otherwise (fixed values, isfix = 1, or another ion energy BC) engbal's flow.
+        vis_x = part['viscous'][0].copy()
+        fmx = part['fmixy'][0].copy()
+        visx, cfvcsx = bbb.visx, bbb.cfvcsx
+        iy = arange(1, ny+1)
+        for jx in range(nxpt):
+            plate = ~self._closed_face(com.ixrb[jx], iy)
+            for side in ('l', 'r'):
+                if side == 'l':
+                    isfix, ibcti = bbb.isfixlb[jx], bbb.ibctipl
+                    ixf = com.ixlb[jx]
+                    i0 = ixf                        # the plate face's own up (ixt) and the next face (ixt1)
+                    i1 = ixp1[ixf, iy]
+                    iv = i1
+                else:
+                    isfix, ibcti = bbb.isfixrb[jx], bbb.ibctipr
+                    ixf = ixm1[com.ixrb[jx]+1, iy]  # ixt1, the plate face; ixt2 the next face inward
+                    i0 = ixm1[ixf, iy]
+                    i1 = ixf
+                    iv = ixf
+                if isfix == 2:
+                    vis_x[ixf, iy] = where(plate, 0., vis_x[ixf, iy])
+                    fmx[ixf, iy] = where(plate, 0., fmx[ixf, iy])
+                    continue
+                if (isfix != 0) or (ibcti != 1):
+                    continue
+                kf = zeros(ny)
+                for f in range(nusp):
+                    c = cftiexclg if zi[f] == 0. else 1.
+                    kf = kf - c*cfvcsx[f]*0.5*sx[ixf, iy]*visx[iv, iy, f]*gx[iv, iy]*(up[i1, iy, f]**2
+                                                                                  - up[i0, iy, f]**2)
+                vis_x[ixf, iy] = where(plate, bbb.ckinfl*kf, vis_x[ixf, iy])
+                fmx[ixf, iy] = where(plate, 0., fmx[ixf, iy])
+        flows['fmixy'] = (fmx, zero)
+
+        # Radial viscous flux of the momentum equations: fmiy's viscous part at zero flow (fd2tra, pos = 1: the
+        # y face (ix,iy+1/2) of the momentum cell at the x face ix), times the corner up; each cell face (ix,iy+1/2)
+        # takes the mean of its two corners ixm1(ix,iy) and ix
+        Jf = slice(0, ny+1)
+        iyf = arange(0, ny+1)[None, :]
+        vis_y = zeros((nx+2, ny+2))
+        fmiy_v = self._fmiy_viscous()
+        for f in range(nusp):
+            u = up[:, :, f]
+            fmiyv = fmiy_v[:, :, f]
+            c = 1. if zi[f] > 1e-20 else bbb.cfneutdiv*bbb.cfneutdiv_fmg
+            corner = c*fmiyv*0.5*(u[:, Jf] + u[:, 1:ny+2])
+            vis_y[:, Jf] = vis_y[:, Jf] + 0.5*(corner[ixm1[:, Jf], iyf] + corner)
+        vis_y = on_faces(vis_y)
+        flows['viscous'] = (vis_x, fluxfacy*vis_y)
+
+        # Electric potential energy flow phi J (phi at the face: the mean of its two cells)
+        phi = bbb.phi
+        em_x = on_faces(0.5*bbb.fqx*(phi[ixp1, iyg] + phi))
+        em_y = zeros((nx+2, ny+2))
+        em_y[:, Jf] = 0.5*bbb.fqy[:, Jf]*(phi[:, 1:ny+2] + phi[:, Jf])
+        em_y = on_faces(em_y)
+        flows['phi J'] = (em_x, fluxfacy*em_y)
+
+        # Gas energy flows of the species with an energy equation (no fluxfacy: reseg has none)
+        gas_x, gas_y = zeros((nx+2, ny+2)), zeros((nx+2, ny+2))
+        if any(w):
+            fegx, fegy = bbb.fegx, bbb.fegy
+            for k in range(ngsp):
+                if w[k]:
+                    gas_x = gas_x + w[k]*fegx[:, :, k]
+                    gas_y = gas_y + w[k]*fegy[:, :, k]
+        flows['gas'] = (on_faces(gas_x), on_faces(gas_y))
+
+        self.fetx_c = sum(a[0] for a in flows.values())
+        self.fety_c = sum(a[1] for a in flows.values())
+
+        # ---------------------------------------------------------------------------------------------------
+        # Sources of resee + resei + w reseg (each the residual's own expression; a loss is < 0)
+        # ---------------------------------------------------------------------------------------------------
+        src = {}
+        te, ti, ne, ng, tg = bbb.te, bbb.ti, bbb.ne, bbb.ng, bbb.tg
+        psor, psorrg, psordis = bbb.psor, bbb.psorrg, bbb.psordis
+        cfn_ei = bbb.cfneut*bbb.cfneutsor_ei
+        # electrons' atomic losses: ionization, recombination, hydrogen radiation, dissociation
+        # (pandf_plasma_energy.m:1203); replaces engbal's peirad, which holds the ions' binding-energy share
+        src['atomic electron losses vsoree'] = bbb.vsoree.copy()
+        if bbb.isimpon >= 2:
+            # impurity radiation as the electrons lose it (pandf_plasma_energy.m:1261), not engbal's prad
+            src['impurity radiation -cnimp pwrze vol'] = -bbb.cnimp*bbb.pwrze*vol
+            src['background electron source pwrebkg vol'] = bbb.pwrebkg*vol
+        src['background ion source pwribkg vol'] = bbb.pwribkg*vol                 # :1340
+        src['external sources pwrsore + pwrsori'] = bbb.pwrsore + bbb.pwrsori      # :1166, :1171
+        src['volume loss nuvl (bcee, bcei)'] = -bbb.nuvl[:, :, 0]*vol*ne*(bbb.bcee*te + bbb.bcei*ti)  # :1168, :1173
+        if bbb.ifixsrc != 0:                    # ni_src_fixed (pandf_plasma_continuity.m:763-768), in seic, seec
+            xg = com.xcs[:, None]
+            yg = com.yyc[None, :]
+            src['fixed Gaussian sources ifixsrc'] = vol*bbb.a1i*ev*exp(-bbb.b1i*(xg - bbb.xxsrc)**2) \
+                * exp(-bbb.c1i*(yg - bbb.yysrc)**2) + vol*bbb.a1e*ev*exp(-bbb.b1e*(xg - bbb.xxsrc)**2) \
+                * exp(-bbb.c1e*(yg - bbb.yysrc)**2)
+        if bbb.cmneut != 0:                     # Monte Carlo neutrals (:1167, :1172)
+            src['Monte Carlo neutral sources uesor'] = bbb.cmneut*(bbb.cmneutsor_ee*bbb.uesor_te
+                                                                   + bbb.cmneutsor_ei*bbb.uesor_ti)
+        if bbb.get_neutral_moments and bbb.cmneutdiv_feg != 0:   # :1191 (ions), pandf_gas_energy.m (atoms)
+            src['Monte Carlo neutral energy seg_ue'] = (cftiexclg + w[0])*bbb.cmneutdiv*bbb.cmneutdiv_feg \
+                * bbb.seg_ue[:, :, 0]
+
+        iig = int(bbb.iigsp) - 1 if nisp > 1 else 0     # the atoms' ion slot (isupgon = 1)
+        um = up[ixm1, iyg]                              # up at the cell's west face, per species
+        if bbb.isupgon[0] == 1:
+            # ion and atom energy sources of the atomic processes (pandf_plasma_energy.m:797-836, residuals :1205-1226,
+            # pandf_gas_energy.m calc_gas_energy_residuals); seik is a work term (not here, see the docstring)
+            src["ions' Franck-Condon energy seid"] = bbb.seid.copy()
+            src["ions' drift heating seidh"] = bbb.seidh.copy()
+            seit = bbb.seit
+            # ion-atom internal energy: (1 - cftiexclg) in the ions, -1 in the atoms' equation (weight w0)
+            src['ion-atom internal energy seit'] = ((1. - cftiexclg) - w[0])*seit
+            if w[0]:
+                src["atoms' Franck-Condon and relative-flow energy sead, seak, seadh"] = \
+                    w[0]*(bbb.sead + bbb.seak + bbb.seadh)
+            if (bbb.ishymol == 0) and (bbb.cfnidhdis != 0):
+                upg = 0.5*(up[:, :, iig] + um[:, :, iig])
+                vyc = (bbb.cfnidhgy**0.5)*0.5*(bbb.vy[:, :, iig] + bbb.vy[ixm1, iyg, iig])
+                v2c = (bbb.cfnidhg2**0.5)*0.5*(bbb.v2[:, :, iig] + bbb.v2[ixm1, iyg, iig])
+                ke = 0.5*bbb.mg[0]*(upg**2 + vyc**2 + v2c**2)*psordis[:, :, 1]
+                # ions lose cftiexclg of it (:1217-1225), the atoms gain cfnidh of it (calc_gas_energy_residuals)
+                src['molecular drift heating (ishymol = 0)'] = -cftiexclg*cfn_ei*bbb.cnsor*bbb.cfnidhdis*ke \
+                    + w[0]*bbb.cfnidh*bbb.cfnidhdis*ke
+        else:
+            # ions' energy from the atoms (no inertial atoms), pandf_plasma_energy.m:1228-1239
+            upc2 = (bbb.upi[:, :, 0] + bbb.upi[ixm1, iyg, 0])**2
+            src['ion kinetic energy of new ions ctsor'] = cfn_ei*bbb.ctsor*1.25e-1*mi[0]*upc2*bbb.fac2sp \
+                * psor[:, :, 0]
+            src['molecular Franck-Condon ceisor cmesori emolia'] = cfn_ei*bbb.ceisor*bbb.cmesori \
+                * (bbb.emolia[:, :, 0] + bbb.emolia[:, :, 1])
+            src['cold-atom charge exchange ccoldsor'] = -cfn_ei*bbb.ccoldsor*ng[:, :, 0]*bbb.nucx[:, :, 0] \
+                * (1.5*ti - 0.125*mi[0]*upc2 - bbb.eion*ev)*vol
+
+        if ngsp > 0 and nisp >= 2:
+            # ion-gas equipartition eqpg: the ions lose (1 - cftiexclg) of it to the atoms (calc_atom_seic) and all of
+            # it to the other gas species (calc_gas_energy), each gas gains it (calc_gas_energy_residuals) with its
+            # weight: a net loss to the gas species without an energy equation
+            eqpg = bbb.eqpg
+            q = zeros((nx+2, ny+2))
+            for k in range(ngsp):
+                share = (1. - cftiexclg) if k == 0 else 1.
+                if w[k] != share:
+                    q = q + (w[k] - share)*vol*eqpg[:, :, k]*(ti - tg[:, :, k])
+            if ngsp > 1 and bbb.cftgeqp != 0:
+                # atom-gas equipartition: +(1 - cftiexclg) X in gas k, -X in the atoms (calc_gas_energy_residuals)
+                for k in range(1, ngsp):
+                    x = bbb.cftgeqp*vol*bbb.kelighg[k]*ng[:, :, k]*ng[:, :, 0]*(tg[:, :, 0] - tg[:, :, k])
+                    q = q + (w[k]*(1. - cftiexclg) - w[0])*x
+            src['ion-gas and atom-gas equipartition eqpg, cftgeqp (to gas without an energy equation)'] = q
+        if ngsp > com.nhgsp and bbb.cftiimpg != 0:
+            # impurity ions to their own gas (engbalg, pandf_gas_energy.m:303-317): -t0 in seic, +t0 in segc
+            q = zeros((nx+2, ny+2))
+            nucxi, nueli, ni = bbb.nucxi, bbb.nueli, bbb.ni
+            ifld_lcs = com.nhsp
+            for jz in range(len(com.nzsp)):
+                if com.nzsp[jz] <= 0:
+                    break
+                ifld_fcs = ifld_lcs + 1
+                ifld_lcs = ifld_fcs + com.nzsp[jz] - 1
+                igz = com.nhgsp + jz          # 0-based gas index of the isotope (Fortran nhgsp + jz + 1)
+                if igz >= ngsp:
+                    break
+                for ifld in range(ifld_fcs - 1, min(ifld_lcs, nisp)):
+                    t0 = bbb.cftiimpg*1.5*ni[:, :, ifld]*(nucxi[:, :, ifld] + nueli[:, :, ifld]) \
+                        * (ti - tg[:, :, igz])*vol
+                    q = q + (w[igz] - 1.)*t0
+            src['impurity ions to their gas cftiimpg (to gas without an energy equation)'] = q
+        if bbb.ishymol == 1 and ngsp > 1:
+            # molecular dissociation (calc_gas_energy, calc_gas_energy_residuals): the fragments' energy
+            # eiamoldiss to the ions (all of share 1, cftiexclg of share 2) and the atoms (w0 of share 2); the
+            # molecules lose 1.5 tg2 per dissociation (psorg(,,2) < 0)
+            eia = bbb.eiamoldiss
+            src['molecular dissociation energy eiamoldiss, psorg tg2'] = eia[:, :, 0] \
+                + (cftiexclg + w[0])*eia[:, :, 1] + w[1]*bbb.psorg[:, :, 1]*1.5*tg[:, :, 1]
+            if bbb.cfnidhdis != 0:
+                upg = 0.5*(up[:, :, iig] + um[:, :, iig])
+                vyc = (bbb.cfnidhgy**0.5)*0.5*(bbb.vy[:, :, iig] + bbb.vy[ixm1, iyg, iig])
+                v2c = (bbb.cfnidhg2**0.5)*0.5*(bbb.v2[:, :, iig] + bbb.v2[ixm1, iyg, iig])
+                uuxg, vyg = bbb.uuxg, bbb.vyg
+                ux2 = (bbb.cfnidhmol**0.5)*0.5*(uuxg[:, :, 1] + uuxg[ixm1, iyg, 1])
+                vy2 = (bbb.cfnidhmol**0.5)*0.5*(vyg[:, :, 1] + vyg[ixm1, iyg, 1])
+                cross = bbb.cfnidhmol*0.25*(uuxg[:, :, 1] + uuxg[ixm1, iyg, 1])*(uuxg[:, :, 0] + uuxg[ixm1, iyg, 0]) \
+                    + bbb.cfnidhmol*0.25*(vyg[:, :, 1] + vyg[ixm1, iyg, 1])*(vyg[:, :, 0] + vyg[ixm1, iyg, 0])
+                pdi = (1 - bbb.ismolcrm)*psordis[:, :, 1] + bbb.ismolcrm*psordis[:, :, 0]
+                mg0 = bbb.mg[0]
+                ions = -cftiexclg*cfn_ei*bbb.cnsor*bbb.cfnidhdis*0.5*mg0*(upg**2 + vyc**2 + v2c**2)*pdi \
+                    - cftiexclg*bbb.cfnidhdis*0.5*mg0*(ux2**2 + vy2**2)*pdi + cftiexclg*bbb.cfnidhdis*mg0*cross*pdi
+                atoms = -bbb.cfnidh*bbb.cfnidhdis*0.5*mg0*(upg**2 + vyc**2 + v2c**2)*psordis[:, :, 1] \
+                    - bbb.cfnidhdis*0.5*mg0*(ux2**2 + vy2**2)*psordis[:, :, 1] \
+                    + bbb.cfnidhdis*mg0*cross*psordis[:, :, 1]
+                src['molecular drift heating (ishymol = 1)'] = ions + w[0]*atoms
+
+        self.engsrc_c = {k: where(cell, v, 0.) for k, v in src.items()}
+
+        # ---------------------------------------------------------------------------------------------------
+        # The corrected error, and each correction against engbal's engerr
+        # ---------------------------------------------------------------------------------------------------
+        pabs = abs(pwrin)
+        inflow_c = inflow(self.fetx_c, self.fety_c)
+        self.engerr_c = (inflow_c + sum(self.engsrc_c.values()))/pabs
+        self.engerr_c_tot = self.engerr_c[cell].sum()
+
+        # engbal's sinks, without its ishosor averaging (prad as it is now)
+        ps = bbb.psor[:, :, 0]
+        pmloss = (1-bbb.ismolcrm)*bbb.cnsor*(bbb.ediss*ev*(0.5*psordis[:, :, 1]) + bbb.ceisor*bbb.eion*ev
+                                             * psordis[:, :, 1]) \
+            + bbb.ismolcrm*bbb.cnsor*(bbb.cmesori*(bbb.emolia[:, :, 0] + bbb.emolia[:, :, 1])
+                                      + bbb.cmesore*bbb.edisse)
+        peirad = bbb.cnsor*(bbb.erliz + bbb.erlrc + bbb.ebind*ev*ps - bbb.ebind*ev*psorrg[:, :, 0] + pmloss)
+        sinks = peirad + bbb.png2ni
+        if bbb.isimpon != 0:
+            sinks = sinks + bbb.prad*vol
+        corr = {}
+        corr['fluxfacy on y flows'] = inflow(zero, (fluxfacy - 1.)*fy_eb)
+        corr['phi J flow'] = inflow(em_x, fluxfacy*em_y)
+        corr['gas energy flows'] = inflow(*flows['gas'])
+        corr['plate viscous flow'] = inflow(vis_x - part['viscous'][0] + fmx - part['fmixy'][0], zero)
+        corr['radial viscous flow'] = inflow(zero, fluxfacy*(vis_y - part['viscous'][1]))
+        corr["sinks: engbal's removed"] = where(cell, sinks, 0.)
+        for k, v in self.engsrc_c.items():
+            corr['source: ' + k] = v
+        self.engcorr = {k: v/pabs for k, v in corr.items()}
+        self.engcorr_tot = {k: v[cell].sum() for k, v in self.engcorr.items()}
+
+
+    @staticmethod
+    def _fmiy_viscous():
+        """ the viscous part of the momentum equations' radial flux fmiy on the faces (ix, iy+1/2), iy = 0..ny,
+        shape (nx+2, ny+1, nusp): fd2tra's diffusive term -cony (py1 - py0) at zero flow (pos = 1; py0, py1 the
+        face values: up, or with isnonog = 1 the weights fxm.. (methy 7, 8: fxmv..; methy 6 of log up)), zeroed at
+        the X-point faces with isnfmiy = 1 as up_xp_xpt. The same as fmiy with cmfx = cmfy = 0 when the diffusive
+        term does not depend on the flow (methu's y digit 4, 5 or cfupwsm > 0 make it depend). """
+        from uedge import bbb, com
+        from numpy import zeros, arange, exp, log, errstate
+
+        nx, ny, nxpt = com.nx, com.ny, com.nxpt
+        ixm1, ixp1, up, cony = bbb.ixm1, bbb.ixp1, bbb.up, bbb.cony
+        Jf = slice(0, ny+1)
+        iyf = arange(0, ny+1)[None, :]
+        methy = abs(bbb.methu)//10
+        out = zeros((nx+2, ny+1, com.nusp))
+        if com.isnonog == 1:
+            # fd2tra's face values: the velocity-cell weights fxmv.. for methy 7, 8, the density-cell weights
+            # fxm.. otherwise
+            if methy in (7, 8):
+                fxm, fx0, fxp, fxmy, fxpy = com.fxmv, com.fx0v, com.fxpv, com.fxmyv, com.fxpyv
+            else:
+                fxm, fx0, fxp, fxmy, fxpy = com.fxm, com.fx0, com.fxp, com.fxmy, com.fxpy
+            m0, p0 = ixm1[:, Jf], ixp1[:, Jf]                   # neighbours in row iy
+            m1, p1 = ixm1[:, 1:ny+2], ixp1[:, 1:ny+2]            # neighbours in row iy+1
+        for f in range(com.nusp):
+            u = up[:, :, f]
+            if com.isnonog == 1:
+                with errstate(invalid='ignore', divide='ignore'):
+                    v = log(u) if methy == 6 else u
+                py0 = fxm[:, Jf, 0]*v[m0, iyf] + fx0[:, Jf, 0]*v[:, Jf] + fxp[:, Jf, 0]*v[p0, iyf] \
+                    + fxmy[:, Jf, 0]*v[m1, iyf+1] + fxpy[:, Jf, 0]*v[p1, iyf+1]
+                py1 = fxm[:, Jf, 1]*v[m1, iyf+1] + fx0[:, Jf, 1]*v[:, 1:ny+2] + fxp[:, Jf, 1]*v[p1, iyf+1] \
+                    + fxmy[:, Jf, 1]*v[m0, iyf] + fxpy[:, Jf, 1]*v[p0, iyf]
+                if methy == 6:
+                    py0, py1 = exp(py0), exp(py1)
+            else:
+                py0, py1 = u[:, Jf], u[:, 1:ny+2]
+            out[:, :, f] = -cony[:, Jf, f]*(py1 - py0)
+            if bbb.isnfmiy == 1:                    # up_xp_xpt zeroes fmiy at the X-point faces
+                for k in range(nxpt):
+                    k2 = nxpt - 1 if k == 0 else k - 1
+                    for ixk, iyk in ((com.ixpt1[k], com.iysptrx1[k]), (com.ixpt2[k2], com.iysptrx2[k2])):
+                        if 0 <= iyk <= ny:
+                            out[ixk, iyk, f] = 0.
+        return out
+
+
     @staticmethod
     def _closed_face(ix, iy):
         """ closed_face of bbb/geometry.m for face ix and the rows iy (an array): True where face ix is the

@@ -420,7 +420,7 @@
  "src/uedge/__init__.py:57": "__version__ = f.read().replace('\\n', '').strip()",
  "src/uedge/__init__.py:60": "_homefile = path.join(path.expanduser('~'), '.uedgerc.py')",
  "src/uedge/__init__.py:68": "exec(open(_homefile).read())",
- "src/uedge/balance.py:1509": "def checkbal(routines=None, pwrin=1.0):",
+ "src/uedge/balance.py:1992": "def checkbal(routines=None, pwrin=1.0):",
  "src/uedge/balance.py:5": "class UeBalance():",
  "src/uedge/hdf5.py:11": "from Forthon import packageobject",
  "src/uedge/hdf5.py:14": "def hdf5_restore(file):",
