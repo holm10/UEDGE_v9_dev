@@ -54,6 +54,9 @@ CHECKS = {
     "d3dHsm_ckinfl": ("d3dHsm", ["bbb.ckinfl = 0.5"], "engbal's ckinfl != 1 plate branch"),
     "limiter_d_ckinfl": ("limiter_d", ["bbb.ckinfl = 0.5"], "ckinfl != 1 with closed core rows"),
     "d_c_ishosor": ("d_c", ["bbb.ishosor = 1"], "ishosor 1: engbal's prad/pradz volume averages"),
+    "d3dHsm_terms": ("d3dHsm", ["bbb.cngmom[0] = 1.", "bbb.cmwall[0] = 1.", "bbb.ccoldsor = 1.", "bbb.isrecmon = 1"],
+                     "terms 0 in the other checks: pmomv, pibirth's cold-atom part"),
+    "input_example_rc": ("input_example", ["bbb.isrecmon = 1"], "recombination radiation (pradrc, pwr_plth)"),
 }
 
 

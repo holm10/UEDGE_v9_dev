@@ -15,204 +15,241 @@ class UeBalance():
         return
 
 
-    def engbal(self):
-        """ Calculates various components of the 2-D energy flow and the 
-        ionization and radiation for use in the postprocessing file
-        balancee to determine energy balance; these 2-D loops become 
-        expensive when done from the parser.
+    def engbal(self, pwrin=1.0):
+        """ Port of bbb.engbal(pwrin) (bbb/oderhs.m): the total energy flow through each cell face, the local
+        power-balance error, and the ionization, recombination and radiation totals of the interior cells
+        (ix = ixlb+1..ixrb of each mesh region, iy = 1..ny). Attributes are named and shaped as the Fortran's
+        Postproc arrays; cells the Fortran does not set stay 0.
+
+        fetx, fety [W]           total energy flow through the x face (ix+1/2) and the y face (iy+1/2) of cell
+                                 (ix,iy), for ix = ixlb..ixrb, iy = 0..ny
+        engerr [-]               (net inflow - peirad - png2ni - prad vol) / |pwrin| of each interior cell
+        pmloss, pmpot, pmrada, pmradm, peirad [W], pmomv [W]    per interior cell
+        iion, irecomb, icxgas (ngsp,) [A], iion_tot, irecomb_tot, icxgas_tot [A]
+        pradrc, pradiz, pradht, prdiss, pibirth, pbinde, pbindrc, pradzbind, pradfft, pvmomcx [W]
+        pradimp (nzspmx+1, ngsp-1), pradimpt (ngsp,) [W]
+
+        With bbb.ishosor = 1 it first overwrites bbb.prad and bbb.pradz with their volume averages, as the
+        Fortran does. Known defects of the Fortran are kept (a like-for-like port).
         """
         from uedge import bbb, com, aph
-        from copy import deepcopy
-        from numpy import zeros, cos
+        from numpy import zeros, cos, arange, where
 
-        for var in [
-            'fetx', 'fety', 'engerr', 'pmloss', 'pmrada', 'pmradm', 'pmpot',
-            'peirad', 'pmomv', 'pradrc', 'pradiz', 'prdiss',
-            'pibirth', 'pbinde', 'pbindrc', 'pradzbind', 'pradff'
-        ]:
-            self.__dict__[var] = zeros((com.nx+2, com.ny+2))
-        for var in ['icxgas', 'iion', 'irecomb']:
-            self.__dict__[var] = zeros((com.nx+2, com.ny+2, com.ngsp))
-        self.pradimp = zeros((com.nx+2, com.ny+2, sum(com.nzsp)+1, max(sum(com.nzsp),1)))
+        nx, ny, nxpt = com.nx, com.ny, com.nxpt
+        ixm1, ixp1 = bbb.ixm1, bbb.ixp1
+        mi, upi, up = bbb.mi, bbb.upi, bbb.up
+        ev = bbb.ev
 
-        if bbb.ishosor != 0:
-            raise NotImplementedError("Option ishosor>0 not implemented")
-            """  
-            call volavenv(nx, ny, 1, ny, 1, nx, ixp1(0:nx+1,0:ny+1), 
-                ixm1(0:nx+1,0:ny+1), fsprd, psor_tmpov(0:nx+1,0:ny+1), prad)
-            do igsp = nhgsp+1, ngsp
-                jz = igsp - nhgsp
-                do iimp = 0, nzsp(jz)       
-                    call volavenv(nx, ny, 1, ny, 1, nx, ixp1(0:nx+1,0:ny+1), 
-                        ixm1(0:nx+1,0:ny+1), fsprd, psor_tmpov(0:nx+1,0:ny+1), 
-                        pradz(0:nx+1,0:ny+1,iimp,jz))
-                enddo
-            enddo
-            """
-        upi = bbb.upi
-        up = bbb.up
-        upip1 = bbb.upi[bbb.ixp1, self.yy]
-        upim1 = bbb.upi[bbb.ixm1, self.yy]
-        if bbb.isimpon > 2:
-            prad = deepcopy(bbb.prad)
-            pwrze = deepcopy(bbb.pwrze)
-        else:
-            prad = zeros(bbb.ne.shape)
-            pwrze = zeros(bbb.ne.shape)
+        if bbb.ishosor == 1:
+            # Volume-average prad and each impurity charge state's pradz in place, as the Fortran does
+            self._volavenv(bbb.prad, bbb.psor_tmpov)
+            for jz in range(com.ngsp - com.nhgsp):
+                for iimp in range(com.nzsp[jz] + 1):
+                    self._volavenv(bbb.pradz[:, :, iimp, jz], bbb.psor_tmpov)
 
-        # TODO: remove nested loops and replace with indirect referencing
-        # Set arrays to check energy conserv; add ion parallel drift and visc heat
-        thetaix = 0.5*(com.angfx[bbb.ixm1, self.yy] + com.angfx)
-        thetaix2 = 0.5*(com.angfx[bbb.ixp1, self.yy] + com.angfx)
-        eta_dup2dy = 0.25*(
-            (bbb.visy[:,1:]*(upi[bbb.ixm1[:,:-1], self.yy[:,1:]] + upi[:,1:])**2) \
-#           NOTE: unsure whether the iy-indices offset causes an X-point glitch in original 
-#           implementation or not...
-#            (bbb.visy*(upim1 + upi)**2)[:,1:] \
-            - (bbb.visy*(upim1 + upi)**2)[:,:-1])
-        # Inertial atoms: visy is a corner value (ix+1/2, iy+1/2), so the face (ix, iy+1/2)
-        # takes the mean of its two corners, as oderhs.m does (T449)
-        if bbb.isupgon[0] == 1:
-            for ii in range(com.nusp):
-                if bbb.zi[ii] == 0:
-                    visyf = 0.5*(bbb.visy[:,:-1,ii] + bbb.visy[bbb.ixm1, self.yy][:,:-1,ii])
-                    eta_dup2dy[:,:,ii] = 0.25*visyf*(
-                        (upi[bbb.ixm1[:,:-1], self.yy[:,1:]] + upi[:,1:])[:,:,ii]**2
-                        - (upim1 + upi)[:,:-1,ii]**2)
-        for ii in range(com.nusp):
-            self.fety[:,:-1] += (bbb.mi[ii]/32)*(
-                (upim1 + upi)[:,:-1,ii] + \
-                    (upi[bbb.ixm1[:,:-1], self.yy[:,1:],ii] + upi[:,1:,ii])\
-#                    (upim1 + upi)[:,1:,ii]\
-                    )**2*bbb.fniy[:,:-1,ii] \
-                - (bbb.cfvisy*0.5*com.sy[:,:-1]*com.gyf[:,:-1]*eta_dup2dy[:,:,ii])
+        # Total energy flow through the faces of each mesh region: thermal plus parallel kinetic energy and
+        # viscous flow of the nusp momentum species, minus the work of the cross-field momentum flow fmixy
+        self.fetx = zeros((nx+2, ny+2))
+        self.fety = zeros((nx+2, ny+2))
+        for jx in range(nxpt):
+            ix = arange(com.ixlb[jx], com.ixrb[jx]+1)[:, None]
+            iy = arange(0, ny+1)[None, :]
+            ix1 = ixm1[ix, iy]
+            ix2 = ixp1[ix, iy]
+            thetaix = 0.5*(com.angfx[ix1, iy] + com.angfx[ix, iy])
+            thetaix2 = 0.5*(com.angfx[ix, iy] + com.angfx[ix2, iy])
+            fetx = zeros(ix1.shape)
+            fety = zeros(ix1.shape)
+            for id in range(com.nusp):
+                u = upi[:, :, id]
+                if (bbb.isupgon[0] == 1) and (bbb.zi[id] == 0):
+                    # inertial atoms: visy is a corner value, so the face (ix,iy+1/2) takes the mean of its two
+                    # corners (T449)
+                    eta_dup2dy = 0.25*0.5*(bbb.visy[ix, iy, id] + bbb.visy[ix1, iy, id])*(
+                        (u[ix1, iy+1] + u[ix, iy+1])**2 - (u[ix1, iy] + u[ix, iy])**2)
+                else:
+                    eta_dup2dy = 0.25*(bbb.visy[ix, iy+1, id]*(u[ix1, iy+1] + u[ix, iy+1])**2
+                                       - bbb.visy[ix, iy, id]*(u[ix1, iy] + u[ix, iy])**2)
+                fety = fety + (mi[id]/32)*(u[ix1, iy] + u[ix, iy] + u[ix1, iy+1] + u[ix, iy+1])**2 \
+                    * bbb.fniy[ix, iy, id] - bbb.cfvisy*0.5*com.sy[ix, iy]*com.gyf[ix, iy]*eta_dup2dy
+                fetx = fetx + 0.5*mi[id]*u[ix, iy]**2*bbb.fnix[ix, iy, id] - bbb.cfvisx*0.25*com.sx[ix, iy]*(
+                    bbb.visx[ix, iy, id]*com.gx[ix, iy]*cos(thetaix)*(u[ix, iy]**2 - u[ix1, iy]**2)
+                    + bbb.visx[ix2, iy, id]*com.gx[ix2, iy]*cos(thetaix2)*(u[ix2, iy]**2 - u[ix, iy]**2))
+                fetx = fetx - u[ix, iy]*bbb.fmixy[ix, iy, id]
+            self.fety[ix, iy] = fety + bbb.feey[ix, iy] + bbb.feiy[ix, iy]
+            self.fetx[ix, iy] = fetx + bbb.feex[ix, iy] + bbb.feix[ix, iy]
 
-            self.fetx[:,:-1] += 0.5*bbb.mi[ii]*(upi**2*bbb.fnix)[:,:-1,ii] \
-                - bbb.cfvisx*0.25*com.sx[:,:-1]*(
-                    bbb.visx[:,:-1,ii]*com.gx[:,:-1]*cos(thetaix[:,:-1])*(\
-                        upi**2 - upim1**2)[:,:-1,ii] \
-                    + bbb.visx[bbb.ixp1,self.yy][:,:-1,ii]\
-                        *com.gx[bbb.ixp1,self.yy][:,:-1]*cos(thetaix2[:,:-1])*( \
-                        upip1**2 - upi**2)[:,:-1,ii]) \
-                - (upi[:,:-1,ii]*bbb.fmixy[:,:-1,ii])
-        self.fety[:,:-1] += (bbb.feey + bbb.feiy)[:,:-1]
-        self.fetx[:,:-1] += (bbb.feex + bbb.feix)[:,:-1]
+        # A plate face takes the one-sided viscous flux when ckinfl != 1, not on a closed core row (T440)
+        if abs(bbb.ckinfl - 1.) > 1.e-10:
+            iy = arange(0, ny+1)
+            for jx in range(nxpt):
+                ixt, ixr = com.ixlb[jx], com.ixrb[jx]
+                ixt1, ixr1 = ixt + 1, ixr - 1
+                plate = ~self._closed_face(ixr, iy)
+                fetx_t = zeros(iy.shape)
+                fetx_r = zeros(iy.shape)
+                for id in range(com.nfsp):
+                    fetx_t = fetx_t + 0.5*mi[id]*up[ixt, iy, id]**2*bbb.fnix[ixt, iy, id] \
+                        - bbb.ckinfl*0.5*com.sx[ixt, iy]*bbb.visx[ixt1, iy, id]*com.gx[ixt1, iy] \
+                        * (up[ixt1, iy, id]**2 - up[ixt, iy, id]**2)
+                    fetx_r = fetx_r + 0.5*mi[id]*up[ixr, iy, id]**2*bbb.fnix[ixr, iy, id] \
+                        - bbb.ckinfl*0.5*com.sx[ixr, iy]*bbb.visx[ixr, iy, id]*com.gx[ixr, iy] \
+                        * (up[ixr, iy, id]**2 - up[ixr1, iy, id]**2)
+                fetx_t = fetx_t + bbb.feex[ixt, iy] + bbb.feix[ixt, iy]
+                fetx_r = fetx_r + bbb.feex[ixr, iy] + bbb.feix[ixr, iy]
+                self.fetx[ixt, iy] = where(plate, fetx_t, self.fetx[ixt, iy])
+                self.fetx[ixr, iy] = where(plate, fetx_r, self.fetx[ixr, iy])
 
+        # Interior cells (ix = ixlb+1..ixrb, iy = 1..ny): the Fortran sets the per-cell arrays and sums only there
+        cell = zeros((nx+2, ny+2), bool)
+        for jx in range(nxpt):
+            cell[com.ixlb[jx]+1:com.ixrb[jx]+1, 1:ny+1] = True
+        ix, iy = cell.nonzero()
+        ix1 = ixm1[ix, iy]
+        ix2 = ixp1[ix, iy]
+        vol = com.vol[ix, iy]
 
-        # Correct the boundary x-fluxes if non-unity ckinfl
-        if (abs(bbb.ckinfl - 1) > 1e-10):
-            for jx in range(com.nxpt):
-                ixt = com.ixlb[jx]
-                ixr = com.ixrb[jx]
-                self.fetx[ixt] = 0
-                self.fetx[ixr] = 0
-                for ii in range(com.nfsp):
-                    self.fetx[ixt] +=  \
-                        0.5*bbb.mi[ii]*(bbb.fnix*up**2)[ixt,:,ii] \
-                        - bbb.ckinfl*0.5*com.sx[ixt]*bbb.visx[ixt+1,:,ii] \
-                        *com.gx[ixt+1]*( up[ixt,:,ii]**2 - up[ixt+1,:,ii]**2)
+        def interior(a):
+            """ a per-cell array of the interior cells, 0 elsewhere """
+            out = zeros((nx+2, ny+2))
+            out[ix, iy] = a
+            return out
 
-                    self.fetx[ixr] +=  \
-                        0.5*bbb.mi[ii]*(bbb.fnix*up**2)[ixr,:,ii] \
-                        - bbb.ckinfl*0.5*com.sx[ixr]*bbb.visx[ixr,:,ii] \
-                        *com.gx[ixr]*( up[ixr,:,ii]**2 - up[ixr-1,:,ii]**2)
-                self.fetx[ixt] += (bbb.feex + bbb.feix)[ixt]
-                self.fetx[ixr] += (bbb.feex + bbb.feix)[ixr]
+        # peirad: electron and ion energy lost to radiation, ionization and dissociation; the binding energy is
+        # in eeli but carried by the ions
+        psordis2 = bbb.psordis[ix, iy, 1]
+        self.pmloss = interior((1-bbb.ismolcrm)*bbb.cnsor*(bbb.ediss*ev*(0.5*psordis2)
+                                                         + bbb.ceisor*bbb.eion*ev*psordis2)
+                               + bbb.ismolcrm*bbb.cnsor*(bbb.cmesori*(bbb.emolia[ix, iy, 0] + bbb.emolia[ix, iy, 1])
+                                                         + bbb.cmesore*bbb.edisse[ix, iy]))
+        self.pmpot = zeros((nx+2, ny+2))
+        self.pmrada = zeros((nx+2, ny+2))
+        self.pmradm = zeros((nx+2, ny+2))
+        if bbb.ishymol == 1:    # ng(,,2) is H2 only when ishymol = 1 (AIUE-151)
+            for pm, rate in ((self.pmpot, 22), (self.pmrada, 23), (self.pmradm, 24)):
+                for i, j in zip(ix, iy):
+                    pm[i, j] = bbb.ismolcrm*bbb.ng[i, j, 1]*com.vol[i, j] \
+                        * aph.sv_crumpet(bbb.te[i, j], bbb.ne[i, j], rate)
+        self.peirad = interior(bbb.cnsor*(bbb.erliz[ix, iy] + bbb.erlrc[ix, iy] + bbb.ebind*ev*bbb.psor[ix, iy, 0]
+                                          - bbb.ebind*ev*bbb.psorrg[ix, iy, 0] + self.pmloss[ix, iy]))
 
+        # pmomv: power exchanged between ions and atoms by the parallel flow (0 for inertial atoms)
+        self.pmomv = zeros((nx+2, ny+2))
+        if bbb.isupgon[0] == 0:
+            ngtg = bbb.ng[:, :, 0]*bbb.tg[:, :, 0]
+            self.pmomv = interior(
+                bbb.cngmom[0]*up[ix, iy, 0]*com.sx[ix, iy]*com.rrv[ix, iy]*(ngtg[ix2, iy] - ngtg[ix, iy])
+                + bbb.cmwall[0]*0.125*mi[0]*(up[ix, iy, 0] + up[ix1, iy, 0])**2*bbb.ng[ix, iy, 0]
+                * bbb.nucx[ix, iy, 0]*vol)
+        self.pvmomcx = self.pmomv[ix, iy].sum()
 
-        self.pmloss = (1-bbb.ismolcrm)*bbb.cnsor*( \
-                bbb.ediss*bbb.ev*(0.5*bbb.psordis[:,:,1]) \
-                + bbb.ceisor*bbb.eion*bbb.ev*(bbb.psordis[:,:,1])
-            ) + bbb.ismolcrm*bbb.cnsor*( \
-                bbb.cmesori*(bbb.emolia[:,:,0] + bbb.emolia[:,:,1]) \
-                + bbb.cmesore*bbb.edisse
-            )
-    
-        sv_crumpet = {
-            22: zeros(bbb.ne.shape),
-            23: zeros(bbb.ne.shape),
-            24: zeros(bbb.ne.shape),
-        }
-        for ix in range(com.nx+2):
-            for iy in range(com.ny+2):
-                for ii in [22, 23, 24]:
-                    sv_crumpet[ii][ix,iy] = \
-                        aph.sv_crumpet(bbb.te[ix,iy], bbb.ne[ix,iy], ii)
+        engerr = (self.fetx[ix1, iy] - self.fetx[ix, iy] + self.fety[ix, iy-1] - self.fety[ix, iy]
+                  - self.peirad[ix, iy] - bbb.png2ni[ix, iy])/abs(pwrin)
+        if bbb.isimpon != 0:
+            engerr = engerr - bbb.prad[ix, iy]*vol/abs(pwrin)
+        self.engerr = interior(engerr)
 
-        if bbb.ishymol:
-            self.pmpot = bbb.ismolcrm*bbb.ng[:,:,1]*com.vol*sv_crumpet[22]
-            self.pmrada = bbb.ismolcrm*bbb.ng[:,:,1]*com.vol*sv_crumpet[23]
-            self.pmradm = bbb.ismolcrm*bbb.ng[:,:,1]*com.vol*sv_crumpet[24]
-            # Here peirad includes sum of electron and ion energy losses; note that binding
-            # energy is included in eeli term, but it is carried by the ions.
-            # Note also that eion and ediss generally balance in the next line
-            # because should have ediss=2*eion - transfer from electron to ion energy
+        # Ionization, recombination and charge-exchange currents per gas species (not the molecules)
+        self.iion = zeros(com.ngsp)
+        self.irecomb = zeros(com.ngsp)
+        self.icxgas = zeros(com.ngsp)
+        for igsp in range(com.ngsp):
+            if (bbb.ishymol == 0) or (igsp != 1):
+                self.iion[igsp] = -(bbb.cnsor*bbb.qe*bbb.psorg[ix, iy, igsp]).sum()
+                self.irecomb[igsp] = -(bbb.cnsor*bbb.qe*bbb.psorrg[ix, iy, igsp]).sum()
+                self.icxgas[igsp] = -(bbb.qe*bbb.psorcxg[ix, iy, igsp]).sum()
+        self.iion_tot = self.iion.sum()
+        self.irecomb_tot = self.irecomb.sum()
+        self.icxgas_tot = self.icxgas.sum()
 
-        self.peirad = bbb.cnsor*(
-            bbb.erliz + bbb.erlrc + self.pmloss \
-            + bbb.ebind*bbb.ev*(bbb.psor[:,:,0] - bbb.psorrg[:,:,0]) 
-        )
+        # Hydrogen radiation, binding energy, dissociation and Franck-Condon totals
+        cold = bbb.ccoldsor*bbb.ng[ix, iy, 0]*(1.5*bbb.ti[ix, iy] - bbb.eion*ev)*bbb.nucx[ix, iy, 0]*vol
+        self.pradrc = (bbb.cnsor*bbb.erlrc[ix, iy]).sum()
+        self.pradiz = ((bbb.eeli[ix, iy] - bbb.ebind*ev)*bbb.psor[ix, iy, 0]).sum()
+        self.pbinde = (bbb.ebind*ev*bbb.psor[ix, iy, 0]).sum()
+        self.pbindrc = (bbb.ebind*ev*bbb.psorrg[ix, iy, 0]).sum()
+        self.prdiss = ((1-bbb.ismolcrm)*(bbb.ediss*ev*(0.5*psordis2))
+                       + bbb.ismolcrm*bbb.cmesore*bbb.edisse[ix, iy]).sum()
+        self.pibirth = ((1-bbb.ismolcrm)*(bbb.ceisor*bbb.eion*ev*psordis2 - cold)
+                        + bbb.ismolcrm*(bbb.ceisor*bbb.cmesore*(bbb.emolia[ix, iy, 0] + bbb.emolia[ix, iy, 1])
+                                        - cold)).sum()
+        self.pradht = self.pradiz + self.pradrc
 
-        if not bbb.isupgon[0]:
-            self.pmomv = bbb.cngmom[0]*bbb.up[:,:,0]*com.sx*com.rrv*( \
-                    (bbb.ng*bbb.tg)[bbb.ixp1,self.yy,0] - (bbb.ng*bbb.tg)[:,:,0]
-                ) + bbb.cmwall[0]*0.125*bbb.mi[0]*(
-                    up[:,:,0] + up[bbb.ixm1,self.yy,0]
-                )**2*bbb.ng[:,:,0]*bbb.nucx[:,:,0]*com.vol
-                    
-        # Per gas species, skipping the molecules (Python index 1) when ishymol = 1, as engbal in
-        # bbb/oderhs.m does (igsp .ne. 2)
-        for ig in range(com.ngsp):
-            if (bbb.ishymol == 0) or (ig != 1):
-                self.iion[:,:,ig] -= bbb.cnsor*bbb.qe*bbb.psorg[:,:,ig]
-                self.irecomb[:,:,ig] -= bbb.cnsor*bbb.qe*bbb.psorrg[:,:,ig]
-                self.icxgas[:,:,ig] -= bbb.qe*bbb.psorcxg[:,:,ig]
-        self.pradrc += bbb.cnsor*bbb.erlrc
-        self.pradiz += (bbb.eeli - bbb.ebind*bbb.ev) * bbb.psor[:,:,0]
-        self.pbinde += bbb.ebind*bbb.ev*bbb.psor[:,:,0]
-        self.pbindrc += bbb.ebind*bbb.ev*bbb.psorrg[:,:,0]
-        self.prdiss += (1-bbb.ismolcrm)*(bbb.ediss*bbb.ev*(0.5*bbb.psordis[:,:,1])) \
-                + bbb.ismolcrm*bbb.cmesore*bbb.edisse
-        self.pibirth += (1-bbb.ismolcrm) * ( \
-            bbb.ceisor*bbb.eion*bbb.ev*bbb.psordis[:,:,1] \
-            - bbb.ccoldsor*bbb.ng[:,:,0]*( \
-                1.5*bbb.ti - bbb.eion*bbb.ev \
-            )*bbb.nucx[:,:,0]*com.vol) + bbb.ismolcrm*( \
-                bbb.ceisor*bbb.cmesore*(  \
-                    bbb.emolia[:,:,0] + bbb.emolia[:,:,1]
-                ) - bbb.ccoldsor*bbb.ng[:,:,0]*(
-                    1.5*bbb.ti - bbb.eion*bbb.ev
-                )*bbb.nucx[:,:,0]*com.vol
-            )
-        if bbb.isimpon in [2,7]:
-            self.pradff += bbb.pradcff*com.vol
+        # Impurity radiation: fixed fraction (isimpon 2, 7) or per charge state (isimpon > 2)
+        self.pradfft = 0.
+        if bbb.isimpon in (2, 7):
+            self.pradfft = (bbb.pradcff[ix, iy]*vol).sum()
+        self.pradimp = zeros((com.nzspmx+1, com.ngsp-1))
+        self.pradimpt = zeros(com.ngsp)
+        self.pradzbind = 0.
         if bbb.isimpon > 2:
             for jz in range(com.ngsp - com.nhgsp):
-                for iimp in range(com.nzsp[jz]):
-                    ii = iimp + com.nhgsp + sum(com.nzsp[:jz]) - 1
-                    self.pradimp[:,:, ii+1, jz] += bbb.pradz[:,:,ii,jz]*com.vol
-                self.pradimp[:,:,0,jz] += bbb.pradz[:,:, com.nzsp[jz], jz]*com.vol
-        self.pradzbind = (pwrze - prad)*com.vol
+                for iimp in range(com.nzsp[jz] + 1):
+                    self.pradimp[iimp, jz] = (bbb.pradz[ix, iy, iimp, jz]*vol).sum()
+                self.pradimpt[jz] = self.pradimp[:com.nzsp[jz]+1, jz].sum()
+            self.pradzbind = ((bbb.pwrze[ix, iy] - bbb.prad[ix, iy])*vol).sum()
 
-                           
+
     def calc_engerr(self, pwrin=1, redo=True):
+        """ engerr is set by engbal(pwrin); kept for scripts that call calc_engerr. """
+        self.engbal(pwrin)
+
+
+    @staticmethod
+    def _closed_face(ix, iy):
+        """ closed_face of bbb/geometry.m for face ix and the rows iy (an array): True where face ix is the
+        closing face of a closed core row of a limiter geometry (T413, T440), so not a plate. """
         from uedge import bbb, com
-        from numpy import zeros
+        from numpy import asarray, zeros
 
-        self.engerr = zeros((com.nx+2, com.ny+2))
-        if redo:
-            self.engbal()
+        iy = asarray(iy)
+        closed = zeros(iy.shape, bool)
+        if (bbb.mhdgeoe < 0) or (com.nxpt != 1):
+            return closed
+        if (bbb.ixmnbcl != 1) or (bbb.ixmxbcl != 1):
+            return closed
+        if com.iysptrx >= com.ny:
+            return closed
+        if (bbb.isfixlb[0] != 0) or (bbb.isfixrb[0] != 0):
+            return closed
+        if ix != com.ixrb[0]:
+            return closed
+        rows = (iy >= 0) & (iy <= com.ny+1)
+        closed[rows] = bbb.ixp1[ix, iy[rows]] == com.ixlb[0] + 1
+        return closed
 
-        for jx in range(com.nxpt):
-            for ix in range(com.ixlb[jx]+1, com.ixrb[jx]+1):
-                for iy in range(1,com.ny+1):
-                    ix1 = bbb.ixm1[ix,iy]
-                    self.engerr[ix,iy] = (
-                            self.fetx[ix1,iy] - self.fetx[ix,iy] + self.fety[ix,iy-1] \
-                            - self.fety[ix,iy] - self.peirad[ix,iy] - bbb.png2ni[ix,iy]
-                        ) / abs(pwrin)
-                    if bbb.isimpon != 0:
-                        self.engerr[ix,iy] -= bbb.prad[ix,iy]*com.vol[ix,iy]/abs(pwrin)                        
+
+    @staticmethod
+    def _volavenv(ps, work):
+        """ volavenv of bbb/oderhs.m on ix = 1..nx, iy = 1..ny, in place: a cell's value becomes the geometric
+        mean of itself (weight 1-4 fsprd) and its four neighbours (fsprd each), where none of the five is 0.
+        work is the Fortran's work array (bbb.psor_tmpov). The loops are the Fortran's: the second one reads
+        neighbours it has already updated. """
+        from uedge import bbb, com
+        from math import log, exp, copysign
+
+        fsprd = float(bbb.fsprd)
+        fs0 = 1. - 4*fsprd
+        ny = com.ny
+
+        def neighbours(ix, iy):
+            return int(bbb.ixm1[ix, iy]), int(bbb.ixp1[ix, iy]), max(0, iy-1), min(ny+1, iy+1)
+
+        def nonzero(ix, iy, ix1, ix2, iy1, iy2):
+            return abs(ps[ix, iy]*ps[ix1, iy]*ps[ix2, iy]*ps[ix, iy1]*ps[ix, iy2]) > 1.e-200
+
+        for iy in range(1, ny+1):
+            for ix in range(1, com.nx+1):
+                ix1, ix2, iy1, iy2 = neighbours(ix, iy)
+                if nonzero(ix, iy, ix1, ix2, iy1, iy2):
+                    work[ix, iy] = fs0*log(abs(ps[ix, iy])) + fsprd*log(abs(ps[ix1, iy])) \
+                        + fsprd*log(abs(ps[ix2, iy])) + fsprd*log(abs(ps[ix, iy1])) \
+                        + fsprd*log(abs(ps[ix, iy2]))
+        for iy in range(1, ny+1):
+            for ix in range(1, com.nx+1):
+                ix1, ix2, iy1, iy2 = neighbours(ix, iy)
+                if nonzero(ix, iy, ix1, ix2, iy1, iy2):
+                    ps[ix, iy] = copysign(exp(work[ix, iy]), -1. if ps[ix, iy] < 0. else 1.)
 
 
     def pradpltwl(self):
@@ -728,10 +765,9 @@ class UeBalance():
                 + self.p_i_vol + self.p_e_vol \
                 - self.ptotpart - sum(self.pwalli) -sum(self.pwalle) -sum(self.pwallm) \
                 - sum(self.pwallbd) - sum(self.ppfi) - sum(self.ppfe) - sum(self.ppfm) \
-                - sum(self.ppfbd) - sum(self.pradimp) + sum( \
-                    - self.pradff - self.pradiz - self.pradrc - self.prdiss \
-                    - self.pmomv + self.pibirth \
-                ))/ self.pnormpb
+                - sum(self.ppfbd) - sum(self.pradimp) - self.pradfft - self.pradiz \
+                - self.pradrc - self.prdiss - sum(self.pmomv) + self.pibirth \
+                )/ self.pnormpb
         #for cases with no radial pwr input
         if (abs(self.pdivein+self.pdiviin) \
             > 10.*abs(self.ptotin)
@@ -916,14 +952,13 @@ class UeBalance():
         print("\nPower [W] gained by electrons in 3-body recombination (via binding eng):")
         print("   {:.2e}".format(sum(self.pbindrc)))
         
-        print(self.pradimp.shape)
         if bbb.isimpon != 0:
            print("\nPower [W] lost via impurity radiation is:")
            id2=com.nhsp-1
            for id in range(com.nzdf):
               id2 += com.nzsp[id]
-              print("  for nuclear charge = {};  Power = {}".format(bbb.znucl[id2], sum(self.pradimp, axis=(0,1,2))[id]))
-              print("  for fixed-fraction species;  Power = {:.2e}".format( sum(self.pradff)))
+              print("  for nuclear charge = {};  Power = {}".format(bbb.znucl[id2], self.pradimpt[id]))
+              print("  for fixed-fraction species;  Power = {:.2e}".format(self.pradfft))
            
            print("\nElectron Power [W] lost at impur. ioniz. but carried as binding-energy:")
            print("   {:.2e}".format(sum(self.pradzbind)))
@@ -1125,8 +1160,7 @@ class UeBalance():
                 continue
             try:
                 if name == 'engbal':
-                    self.engbal()
-                    self.calc_engerr(pwrin, redo=False)
+                    self.engbal(pwrin)
                 else:
                     getattr(self, name)()
             except Exception as e:
