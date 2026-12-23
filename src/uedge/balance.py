@@ -253,115 +253,82 @@ class UeBalance():
 
 
     def pradpltwl(self):
-        """ Calc radiation power to divertor and outer wall surfaces """
+        """ Port of bbb.pradpltwl (bbb/oderhs.m): the radiation power flux on the divertor plates, the outer
+        wall and the private-flux walls. Each cell ix = 1..nx, iy = 1..ny radiates its hydrogen (h) and impurity
+        (z) power isotropically in the R-Z plane; a surface element gets the fraction of 2 pi that it subtends
+        at the cell centre, divided by its area.
+
+        pwr_plth, pwr_pltz (ny+2, 2*nxpt) [W/m^2]     plate ip: face ixlb (ip even) or ixrb+1 (ip odd) of
+                                                       mesh region ip//2
+        pwr_wallh, pwr_wallz (nx+2,) [W/m^2]          outer wall, iy = ny+1
+        pwr_pfwallh, pwr_pfwallz (nx+2, nxpt) [W/m^2]  private-flux wall, iy = 0; per X-point ip only its
+                                                       core faces ixpt1 < ix <= ixpt2 are set to 0
+        """
         from uedge import bbb, com
-        from numpy import zeros, arctan2, pi, cos, sum, minimum
-        from copy import deepcopy
-        nj = com.nxomit 
-#        if bbb.isimpon > 2:
-        prdu = deepcopy(bbb.prad)
-#        else:
-#            prdu = zeros(bbb.ne.shape)
-        
+        from numpy import zeros, arctan2, minimum
 
-        # Initialize arrays for subsequent runs
-        self.pwr_plth = zeros((com.ny+2, 2*com.nxpt))
-        self.pwr_pltz = zeros((com.ny+2, 2*com.nxpt))
-        self.pwr_wallh = zeros((com.nx+2))
-        self.pwr_wallz = zeros((com.nx+2))
-        self.pwr_pfwallh = zeros((com.nx+2))
-        self.pwr_pfwallz = zeros((com.nx+2))
+        nx, ny, nxpt, nj = com.nx, com.ny, com.nxpt, com.nxomit
+        pi = bbb.pi
 
-        thetapl1_arr = zeros((com.ny+2, com.nx+2, com.ny+2))
-        thetapl2_arr = zeros((com.ny+2, com.nx+2, com.ny+2))
-        # TODO: remove nested loops and replace with indirect referencing
-        for ip in range(2*com.nxpt):
-            if (ip % 2) == 0: # Even numbers
-                ixv = com.ixlb[int( ip > 1) + int(ip > 3)]
-            else:
-                ixv = com.ixrb[int( ip > 1) + int(ip > 3)]+1
-            for iyv in range(1, com.ny+1):
-                thetapl1_arr[iyv, 1:-1, 1:-1] = arctan2( \
-                    com.zm[ixv+nj, iyv, 1] - com.zm[1:-1, 1:-1, 0],
-                    com.rm[ixv+nj, iyv, 1] - com.rm[1:-1, 1:-1, 0],
-                )
-                thetapl2_arr[iyv, 1:-1, 1:-1] = arctan2( \
-                    com.zm[ixv+nj, iyv, 3] - com.zm[1:-1, 1:-1, 0],
-                    com.rm[ixv+nj, iyv, 3] - com.rm[1:-1, 1:-1, 0],
-                )
-            dthgy_arr = abs(thetapl1_arr - thetapl2_arr)
-            frth = minimum(dthgy_arr, 2*pi - dthgy_arr)/2/pi
-            sxo = com.sx[ixv]/cos(com.angfx[ixv])
-            for iyv in range(1,com.ny+1):
-                self.pwr_pltz[iyv, ip] += sum(
-                    (prdu*com.vol*frth[iyv]/sxo[iyv])[nj:]
-                )
-                self.pwr_plth[iyv, ip] += sum(  
-                    ((
-                        (bbb.eeli - bbb.ebind*bbb.ev)*bbb.psor[:,:,0] \
-                        + bbb.erlrc
-                    )*frth[iyv]/sxo[iyv])[nj:]
-                )
-            # Set corner values
-            self.pwr_pltz[0,ip] = self.pwr_pltz[1,ip]
-            self.pwr_pltz[com.ny+1,ip] = self.pwr_pltz[com.ny,ip]
-            self.pwr_plth[0,ip] = self.pwr_plth[1,ip]
-            self.pwr_plth[com.ny+1,ip] = self.pwr_plth[com.ny,ip]
-    
+        # Sources: cell centres (corner 0 of rm, zm), hydrogen and impurity power of each cell
+        rs = com.rm[1+nj:nx+1+nj, 1:ny+1, 0]
+        zs = com.zm[1+nj:nx+1+nj, 1:ny+1, 0]
+        hydrogen = ((bbb.eeli - bbb.ebind*bbb.ev)*bbb.psor[:, :, 0] + bbb.erlrc)[1:nx+1, 1:ny+1]
+        if bbb.isimpon > 0:
+            impurity = bbb.prad[1:nx+1, 1:ny+1]*com.vol[1:nx+1, 1:ny+1]
+        else:
+            impurity = zeros((nx, ny))
 
+        def fraction(r1, z1, r2, z2):
+            """ (viewing element, ix, iy): the fraction of 2 pi that each element, from corner (r1,z1) to
+            corner (r2,z2), subtends at each source cell """
+            theta_ray1 = arctan2(z1[:, None, None] - zs, r1[:, None, None] - rs)
+            theta_ray2 = arctan2(z2[:, None, None] - zs, r2[:, None, None] - rs)
+            dtheta = abs(theta_ray1 - theta_ray2)
+            return minimum(dtheta, 2*pi - dtheta)/(2*pi)
 
-        thetapf1_arr = zeros((com.nx+2, com.nx+2, com.ny+2))
-        thetapf2_arr = zeros((com.nx+2, com.nx+2, com.ny+2))
-        thetaw1_arr = zeros((com.nx+2, com.nx+2, com.ny+2))
-        thetaw2_arr = zeros((com.nx+2, com.nx+2, com.ny+2))
-        for ixv in range(1, com.nx+1):
-            thetapf1_arr[ixv, 1:-1, 1:-1] = arctan2( \
-                com.zm[ixv+nj, 0, 1] - com.zm[1:-1, 1:-1, 0],
-                com.rm[ixv+nj, 0, 1] - com.rm[1:-1, 1:-1, 0],
-            )
-            thetapf2_arr[ixv, 1:-1, 1:-1] = arctan2( \
-                com.zm[ixv+nj, 0, 2] - com.zm[1:-1, 1:-1, 0],
-                com.rm[ixv+nj, 0, 2] - com.rm[1:-1, 1:-1, 0],
-            )
-            thetaw1_arr[ixv, 1:-1, 1:-1] = arctan2( \
-                com.zm[ixv+nj, -1, 1] - com.zm[1:-1, 1:-1, 0],
-                com.rm[ixv+nj, -1, 1] - com.rm[1:-1, 1:-1, 0],
-            )
-            thetaw2_arr[ixv, 1:-1, 1:-1] = arctan2( \
-                com.zm[ixv+nj, -1, 2] - com.zm[1:-1, 1:-1, 0],
-                com.rm[ixv+nj, -1, 2] - com.rm[1:-1, 1:-1, 0],
-            )
-        dthgz = abs(thetaw1_arr - thetaw2_arr)
-        dthgx = abs(thetapf1_arr - thetapf2_arr)
-        frthw = minimum(dthgz, 2*pi - dthgz)/2/pi
-        frthpf = minimum(dthgx, 2*pi - dthgx)/2/pi
-        for ixv in range(1, com.nx+2):
-            self.pwr_wallz[ixv] += sum(
-                (prdu*com.vol)*frthw[ixv]/com.sy[ixv,-1]
-            )
-            self.pwr_wallh[ixv] += sum( ( \
-                (bbb.eeli - bbb.ebind*bbb.ev)*bbb.psor[:,:,0] \
-                +bbb.erlrc)*frthw[ixv]/com.sy[ixv,-1])
-            self.pwr_pfwallz[ixv] += sum(
-                (prdu*com.vol)*frthpf[ixv]/com.sy[ixv,0]
-            )
-            self.pwr_pfwallh[ixv] += sum( ( \
-                (bbb.eeli - bbb.ebind*bbb.ev)*bbb.psor[:,:,0] \
-                +bbb.erlrc)*frthpf[ixv]/com.sy[ixv,0])
+        def flux(frth, area):
+            """ (h, z) power flux on each viewing element of the given areas """
+            return ((hydrogen*frth)/area[:, None, None]).sum(axis=(1, 2)), \
+                ((impurity*frth)/area[:, None, None]).sum(axis=(1, 2))
 
-        self.pwr_wallz[0] = self.pwr_wallz[1]	# Because prad(0,) is not calculated
-        self.pwr_wallz[com.nx+1] = self.pwr_wallz[com.nx]
-        self.pwr_wallh[0] = self.pwr_wallh[1]
-        self.pwr_wallh[com.nx+1] = self.pwr_wallh[com.nx]
-        for ip in range(com.nxpt):
-            ixc = slice(com.ixpt1[ip]+1, com.ixpt2[ip]+1)
-            self.pwr_pfwallh[ixc] = 0
-            self.pwr_pfwallz[ixc] = 0
-            self.pwr_pfwallh[com.ixlb[ip]] = self.pwr_pfwallh[com.ixlb[ip]+1]
-            self.pwr_pfwallh[com.ixrb[ip]+1] = self.pwr_pfwallh[com.ixrb[ip]]
-            self.pwr_pfwallz[com.ixlb[ip]] = self.pwr_pfwallz[com.ixlb[ip]+1]
-            self.pwr_pfwallz[com.ixrb[ip]+1] = self.pwr_pfwallz[com.ixrb[ip]]
+        # Divertor plates, viewing elements iy = 1..ny between corners 1 and 3 of the plate face
+        self.pwr_plth = zeros((ny+2, 2*nxpt))
+        self.pwr_pltz = zeros((ny+2, 2*nxpt))
+        iyv = slice(1, ny+1)
+        for ip in range(2*nxpt):
+            ixv = com.ixlb[ip//2] if (ip % 2 == 0) else com.ixrb[ip//2] + 1
+            frth = fraction(com.rm[ixv+nj, iyv, 1], com.zm[ixv+nj, iyv, 1],
+                            com.rm[ixv+nj, iyv, 3], com.zm[ixv+nj, iyv, 3])
+            sxo = com.sx[ixv, iyv]/com.cosangfx[ixv, iyv]
+            self.pwr_plth[iyv, ip], self.pwr_pltz[iyv, ip] = flux(frth, sxo)
+        for pwr in (self.pwr_plth, self.pwr_pltz):
+            pwr[0] = pwr[1]
+            pwr[ny+1] = pwr[ny]
 
+        # Outer wall (iy = ny+1) and private-flux wall (iy = 0), elements ix = 1..nx between corners 1 and 2
+        ixv = slice(1+nj, nx+1+nj)
+        self.pwr_wallh = zeros(nx+2)
+        self.pwr_wallz = zeros(nx+2)
+        frth = fraction(com.rm[ixv, ny+1, 1], com.zm[ixv, ny+1, 1], com.rm[ixv, ny+1, 2], com.zm[ixv, ny+1, 2])
+        self.pwr_wallh[1:nx+1], self.pwr_wallz[1:nx+1] = flux(frth, com.sy[1:nx+1, ny+1])
+        for pwr in (self.pwr_wallh, self.pwr_wallz):    # prad(0,) is not calculated
+            pwr[0] = pwr[1]
+            pwr[nx+1] = pwr[nx]
+
+        self.pwr_pfwallh = zeros((nx+2, nxpt))
+        self.pwr_pfwallz = zeros((nx+2, nxpt))
+        frth = fraction(com.rm[ixv, 0, 1], com.zm[ixv, 0, 1], com.rm[ixv, 0, 2], com.zm[ixv, 0, 2])
+        pfh, pfz = flux(frth, com.sy[1:nx+1, 0])
+        for ip in range(nxpt):
+            self.pwr_pfwallh[1:nx+1, ip] = pfh
+            self.pwr_pfwallz[1:nx+1, ip] = pfz
+            core = slice(max(com.ixpt1[ip]+1, 1), min(com.ixpt2[ip], nx)+1)    # 0 in the core region
+            self.pwr_pfwallh[core, ip] = 0.
+            self.pwr_pfwallz[core, ip] = 0.
+            for pwr in (self.pwr_pfwallh, self.pwr_pfwallz):
+                pwr[0, ip] = pwr[1, ip]
+                pwr[nx+1, ip] = pwr[nx, ip]
 
 
     def platedist(self):
