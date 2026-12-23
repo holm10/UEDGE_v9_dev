@@ -46,5 +46,5 @@ implementer updates it in the same commit as the code.
   Check neighbours before assuming.
 - Read `openmp-jacobian.md` before writing anything inside the `pandf` tree.
 - Check: with the feature off, the RHS at a fixed state is unchanged to round-off; with it on, the case reconverges
-  (`tools/yolo/`), and `checkbal()` (`src/uedge/balance.py`) shows the particle and power balance; with OpenMP, the
+  (`tools/yolo/`), and `UeBalance().balancee()` (`src/uedge/balance.py`) shows the particle and power balance; with OpenMP, the
   serial and OpenMP builds agree on the RHS to round-off.
