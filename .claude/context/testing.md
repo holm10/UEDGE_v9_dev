@@ -277,6 +277,25 @@ per component; a ticket that adds a component adds a bullet, one that changes a 
   and `bbb.b0`, `bbb.cfgpijr` and `bbb.cfqym` MARGINAL -> SENSITIVE (`phi`, inside the declared block); `--checkbounds`
   audit 1002 evaluated, 0 findings, 4 failed = the 4 INVALID; generate 23 min on an AMD EPYC 9V74 (child wall 4030 s
   over 2311 evaluations).
+  `v64`-`v68` (from dbf27619, batch T107-B5: T108, T302, T303, T304, T386 (ii), T387, T398, T409, T410; mode sweep, each
+  release a run of its own) re-sweep all 23 families. Every default moves within the declared blocks: `up[1]`, `up[2]`
+  and the coupled `ti[1]` (T302, T303, T304), `tg[1]` in d_mols_tg and d_only_tg, and `te[1]`, `ti[1]` in sf165_imp6,
+  slab_fixrb1 and slab_fixrb2 and `phi[1]` in sf165_imp6 (T409's core walk); `impact.py regen-check` over all 23:
+  exit 0, unexpected 0, missed 0. `bbb.isrecyccimp` is added in every family (T398;
+  SENSITIVE in imp7, d_c and large_dd2c, INERT elsewhere), `set:recypf-region` in dnull_imp2 (SENSITIVE, T386 (ii));
+  `bbb.isoutwall` goes EXCLUDED -> INERT everywhere (T108), `bbb.isnwconi` and `bbb.isnwcono` SENSITIVE -> INVALID in
+  imp7, large_dd2c, dnull_imp2 and the seven snowflake families (T410: value 4 refused in `ueinit`), d_c's
+  `bbb.isch_sput=0` SENSITIVE -> INVALID (T108); no entry removed, no other class change. Every `--checkbounds` audit 0
+  findings, its failures the INVALID set. `v64` (run 51094559531) imp7 (generate 138 min on an AMD EPYC 9V74, child
+  wall 25429 s over 1407 evaluations); `v65` (run 51094768896) large_dd2c, dnull_imp2, dnbot_d, d_c, d_mols,
+  d_mols_tg, d_only, d_only_tg, limiter_d, ortho, slab_fixlb1, slab_fixlb2, slab_fixrb1, slab_fixrb2 and slab_phi
+  (generate 214 min on an AMD EPYC 9V74, child wall 11272 s large_dd2c, 10644 s dnull_imp2, 3994 s limiter_d, 3609 s
+  dnbot_d, 514-1019 s the others; the twin dispatch 51094756813, whose `families` input held a line break, generated
+  only the first line's 7 families and its publish was cancelled); `v66` (run 51384864349) sf105_imp6 (generate 88 min
+  on a Xeon 6975P-C, child wall 15808 s over 1410 evaluations); `v67` (run 51382874195) sf15_imp6, sf15a_imp6,
+  sf165_imp6, sf45_imp6 and sf75i_imp6 (generate 130 min on an AMD EPYC 9V45, child wall 2372-4344 s over 1406-1411
+  evaluations); `v68` (run 51429628643) sf75_imp6 (generate 87 min on a Xeon 6975P-C, child wall 15641 s over 1412
+  evaluations).
 - **Rate files** `tests/yldot/data/` (T169): **synthetic, not actual data**. `tests/yldot/tools/make_rate_files.py`
   (`write`, `check`) writes all 17 from closed formulas in the layouts of UEDGE's readers, with the notice on line 1
   or 2 and on the last line; a file whose name the deck chooses ends in `.synthetic` (`b2frates` and `carbmc.dat` keep
