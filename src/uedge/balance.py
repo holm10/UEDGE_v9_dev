@@ -356,12 +356,22 @@ class UeBalance():
         halves are work terms (T464-18c; checked on the owner's DIII-D case, cftiexclg = 0, istgon(1) = 1: away
         from the plate cells the parallel part, with the exchange sources' 1/2 m u^2 S, closes against the
         exchange work to 2e-5 (fold on) and 3e-4 (fold off) of P_core, where w0 seak's parallel part is 5e-3; in
-        the plate cells the heating has no counterpart, the plate face's momentum row being a BC). The cfnidh2
+        the plate cells the plate face's momentum row is a BC; counting that face's exchange work, half to the
+        plate cell, lowers the remainder from 0.65 / 0.53 to 0.14 / 0.12 % of P_core, not booked here). The cfnidh2
         form seidh + seadh adds up to the same (with weight w0 on seadh, only at cftiexclg = 0) and is booked
-        alike (reasoned; cfnidh2 = 0 in every case run). Open (owner question): their perpendicular parts
-        (cfnidhgy, cfnidhg2 = 1: the atoms' diffusive vy, v2; 8 % of P_core in that case) have no counterpart in
-        the parallel momentum equations; they are booked with their halves as work (seik's were already), so the
-        error holds them, roughly offset by the atoms' perpendicular v.grad pg (cvgpg) (reasoned, not closed).
+        alike (reasoned; cfnidh2 = 0 in every case run). Their cross-field parts (cfnidhgy, cfnidhg2 = 1: the
+        atoms' vy, v2) are work too, of another pair (T464-18d): the diffusive parts of vy, v2 are the gas
+        closure's velocities (pandf_gas_continuity.m ng_cf_y_pg, ng_cf_x_pg; no cross-field momentum equation),
+        whose force balance -grad pg = mg ng nu L v (nu = nuix + vtn/lgmax, L the flux limiter
+        (1 + qr^2)^(1/2)) makes the atoms' cross-field v.grad pg (segc, cvgpg) -mg ng nu L v^2; the heating is
+        1/2 m v^2 (psor + psorrg + 2 psicx), about mg ng nu v^2 (CX dominates). Checked on the DIII-D case
+        (fold on / fold off): the closure velocity matches the flux to 0.3 %, the heating the closure's friction
+        without the limiter to 1 % (binormal) and 8-11 % (radial), and in the core the binormal pair closes to
+        2e-5 / 1.2e-4 of P_core. What stays in the error is the model's: on the binormal pair (-3.5 / -2.5 %,
+        SOL and PF) mostly the limiter's L - 1, with the atom flux's other parts (the ions' uu through
+        cngflox, the non-orthogonal fngxy, the parallel projection's limiter); and the radial heating
+        (+4.2 / +3.5 %), whose v.grad pg segc lacks (pandf_gas_energy.m:75-77 multiplies by the length dynog
+        where the gradient needs a division; the term is 1e-5 of its size; owner question, not changed here).
         With istgon(1) = 0 and cftiexclg < 1, (1 - cftiexclg) seak enters no equation and the error holds it.
         Known limits: the radial viscous flux is fd2tra's at zero flow (with methu's y digit 4 or 5 or cfupwsm > 0
         the momentum equation's diffusion also depends on the flow); with isnfmiy = 1 the X-point faces' fmiy is

@@ -475,13 +475,27 @@ def analyse(np, bbb, com, spec, keep=None):
             # Both halves: seik (resei) and seak (reseg(,,1), weight w0 = 1 - cftiexclg where istgon(1) = 1) add up
             # to 1/2 m (du)^2 (psor + psorrg + 2 psicx) for any cftiexclg; the cfnidh2 form seidh, seadh alike
             # (T464-18c, UeBalance.engbal_corrected's docstring). The match row's counterpart is the exchange work
-            # alone: its remainder also holds the exchange sources' KE (in d_KE), the heating of the plate cells
-            # (whose plate-face momentum row is a BC) and the perpendicular (cfnidhgy, cfnidhg2) parts
-            parts["seik (ion-atom relative-flow heating)"] = ("ti", A("seik"))
+            # alone: its remainder also holds the exchange sources' KE (in d_KE) and the heating of the plate cells
+            # (whose plate-face momentum row is a BC). The cross-field parts (cfnidhgy, cfnidhg2: the atoms' vy, v2,
+            # the gas closure's velocities) are split off into their own row with the atoms' cross-field v.grad pg
+            # (T464-18d)
+            vxf2 = np.zeros_like(vol)
+            if iig is not None:
+                vycc = float(bbb.cfnidhgy) ** 0.5 * 0.5 * (A("vy")[:, :, iig] + A("vy")[ixm1, IY, iig])
+                v2cc = float(bbb.cfnidhg2) ** 0.5 * 0.5 * (A("v2")[:, :, iig] + A("v2")[ixm1, IY, iig])
+                vxf2 = vycc ** 2 + v2cc ** 2
+            psor1, psorrg1, psicx = A("psor")[:, :, 0], A("psorrg")[:, :, 0], A("psicx")
+            seik_xf = float(bbb.cfneut) * float(bbb.cfneutsor_ei) * float(bbb.cfnidh) * 0.5 * mi[0] * vxf2 * (
+                psor1 + cfx * psorrg1 + (1 + cfx) * psicx)
+            parts["seik (ion-atom relative-flow heating), parallel"] = ("ti", A("seik") - seik_xf)
+            parts["seik, cross-field part (cfnidhgy, cfnidhg2)"] = ("ti", seik_xf)
             parts["seidh (relative-flow heating, cfnidh2 form)"] = ("ti", A("seidh"))
             w0 = (1 - cfx) if (ngsp and int(np.atleast_1d(bbb.istgon)[0]) == 1) else 0.0
             if w0:
-                parts["seak x w0 (atoms' half of the relative-flow heating)"] = ("tg0", w0 * A("seak"))
+                seak_xf = 0.5 * float(A("mg")[0]) * vxf2 * (psorrg1 + psicx)
+                parts["seak x w0 (atoms' half of the relative-flow heating), parallel"] = (
+                    "tg0", w0 * (A("seak") - seak_xf))
+                parts["seak x w0, cross-field part (cfnidhgy, cfnidhg2)"] = ("tg0", w0 * seak_xf)
                 parts["seadh x w0 (atoms' half, cfnidh2 form)"] = ("tg0", w0 * A("seadh"))
         # viscous heating rebuilt (calc_plasma_energy_residuals)
         visx, visy = A("visx"), A("visy")
@@ -611,6 +625,14 @@ def analyse(np, bbb, com, spec, keep=None):
             d = dres("cvgpg", "reseg")[:, :, k]
             if np.any(np.where(Mtg[k], d, 0) != 0):
                 extra["gas v.grad pg (cvgpg), tg%d" % k] = rs(d, Mtg[k])
+        if iig is not None and ngsp and "gas v.grad pg (cvgpg), tg0" in extra:
+            # its parallel part: segc's poloidal term (pandf_gas_energy.m:71-73) with the atoms' parallel flow
+            # projection up rrv for uuxg; the rest is cross-field (the closure's uuxg - up rrv, and vyg)
+            pg0 = A("pg")[:, :, 0]
+            upr = up[:, :, iig] * rrv
+            ppar = 0.5 * float(bbb.cvgpg) * (upr * ave(gx[ixp1, IY], gx) * (pg0[ixp1, IY] - pg0)
+                                             + upr[ixm1, IY] * ave(gx, gx[ixm1, IY]) * (pg0 - pg0[ixm1, IY])) * vol
+            extra["atom parallel v.grad pg (cvgpg, up rrv), tg0"] = rs(ppar, Mtg[0])
 
     if "nidh" in TG:
         d = -dres("nidh", "resei")
@@ -1480,21 +1502,32 @@ def match(b):
                  tsum(lambda n: n.startswith(("i_drift:", "e_iondrift:"))), None, "exchange e<->i"))
     rows.append(("atom poloidal, parallel flow (up rrv).grad pa", tsum(lambda n: n == "a_pol:par"),
                  ksum(atom, lambda kk: kk == "atom pressure", True, cfx), "cftiexclg x atom pressure-force work"))
-    rows.append(("atom poloidal, perpendicular (uuxg - up rrv).grad pa", tsum(lambda n: n == "a_pol:perp"), None,
-                 "none"))
-    rows.append(("atom radial vyg.grad pa", tsum(lambda n: n == "a_rad"), None, "none"))
+    # the atoms' cross-field velocities (uuxg - up rrv, vyg) are the gas closure's (pandf_gas_continuity.m
+    # ng_cf_x_pg, ng_cf_y_pg: -grad p = mg ng nu L v, no cross-field momentum equation): their v.grad p (ti x
+    # cftiexclg, tg0 x (1 - cftiexclg)) pairs with the relative-flow heating's cross-field part, the closure's
+    # friction heating (T464-18d); the remainder is the flux limiter's L - 1 and what the closure's terms leave out
     gk = [n for n in b["extra"] if n.startswith("gas v.grad pg (cvgpg), tg0")]
+    gp = b["extra"].get("atom parallel v.grad pg (cvgpg, up rrv), tg0")
+    xf = tsum(lambda n: n in ("a_pol:perp", "a_rad") or n.startswith(RELFLOW) and "cross-field" in n)
     if gk and cfx < 1:
         # the atom energy's (1 - cftiexclg) share sits in the tg0 equation (weight 1 - cftiexclg in the total)
-        rows.append(("atom v.grad pg in tg0 (cvgpg; poloidal + radial), x (1 - cftiexclg)",
-                     {r: (1 - cfx) * v for r, v in b["extra"][gk[0]].items()},
+        tot = b["extra"][gk[0]]
+        par = gp if gp is not None else tot
+        rows.append(("atom parallel v.grad pg in tg0 (cvgpg, up rrv), x (1 - cftiexclg)" if gp is not None else
+                     "atom v.grad pg in tg0 (cvgpg; poloidal + radial), x (1 - cftiexclg)",
+                     {r: (1 - cfx) * v for r, v in par.items()},
                      ksum(atom, lambda kk: kk == "atom pressure", True, 1 - cfx),
                      "(1 - cftiexclg) x atom pressure-force work"))
+        if gp is not None:
+            for r in set(tot) | set(gp):
+                xf[r] = xf.get(r, 0.0) + (1 - cfx) * (tot.get(r, 0.0) - gp.get(r, 0.0))
+    rows.append(("atom cross-field v.grad p (ti, tg0) + relative-flow heating's cross-field part", xf, None,
+                 "none: the gas closure's friction (flux limiter; T464-18d); unpaired if cfnidhgy = cfnidhg2 = 0"))
     rows.append(("viscous heating wvh", tsum(lambda n: n.startswith("visc_")),
                  ksum(anysp, lambda kk: kk == "  viscous work: inside faces (dissipation)", False, cfx),
                  "viscous dissipation (inside faces; atoms x cftiexclg)"))
-    rows.append(("seik + w0 seak (+ cfnidh2 form): relative-flow heating (iz, rc, CX)",
-                 tsum(lambda n: n.startswith(RELFLOW)),
+    rows.append(("seik + w0 seak (+ cfnidh2 form), parallel: relative-flow heating (iz, rc, CX)",
+                 tsum(lambda n: n.startswith(RELFLOW) and "cross-field" not in n),
                  ksum(anysp, lambda kk: kk.startswith(("CX", "ionization", "recombination"))),
                  "ion-atom momentum-exchange work"))
     return rows
