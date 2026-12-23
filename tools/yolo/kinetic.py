@@ -65,6 +65,7 @@ import balance  # noqa: E402  (regions, getters; no side effects at import)
 STATES_V20 = os.path.join(balance.DATA_ROOT, "v2.0", "states")
 FTOL = balance.FTOL
 REGS_MD = ("whole", "core", "sol")
+RELFLOW = ("seik", "seidh", "seak", "seadh")   # the relative-flow heating's thermal parts (both halves)
 
 
 # ==============================================================================================================
@@ -470,8 +471,18 @@ def analyse(np, bbb, com, spec, keep=None):
         parts["fric"] = ("te", fric)
         if isupgon == 1:
             # 1/2 m (du)^2 per ionization, recombination and CX event (resei, calc_plasma_energy_residuals): the
-            # thermal counterpart of the kinetic energy the ion-atom momentum exchange removes; not a kind-3 term
+            # thermal counterpart of the kinetic energy the ion-atom momentum exchange removes; not a kind-3 term.
+            # Both halves: seik (resei) and seak (reseg(,,1), weight w0 = 1 - cftiexclg where istgon(1) = 1) add up
+            # to 1/2 m (du)^2 (psor + psorrg + 2 psicx) for any cftiexclg; the cfnidh2 form seidh, seadh alike
+            # (T464-18c, UeBalance.engbal_corrected's docstring). The match row's counterpart is the exchange work
+            # alone: its remainder also holds the exchange sources' KE (in d_KE), the heating of the plate cells
+            # (whose plate-face momentum row is a BC) and the perpendicular (cfnidhgy, cfnidhg2) parts
             parts["seik (ion-atom relative-flow heating)"] = ("ti", A("seik"))
+            parts["seidh (relative-flow heating, cfnidh2 form)"] = ("ti", A("seidh"))
+            w0 = (1 - cfx) if (ngsp and int(np.atleast_1d(bbb.istgon)[0]) == 1) else 0.0
+            if w0:
+                parts["seak x w0 (atoms' half of the relative-flow heating)"] = ("tg0", w0 * A("seak"))
+                parts["seadh x w0 (atoms' half, cfnidh2 form)"] = ("tg0", w0 * A("seadh"))
         # viscous heating rebuilt (calc_plasma_energy_residuals)
         visx, visy = A("visx"), A("visy")
         angfx, isxpty = A("angfx"), np.array(balance._get(bbb, com, "isxpty"))
@@ -515,7 +526,7 @@ def analyse(np, bbb, com, spec, keep=None):
 
     # ----- proofs: parts vs toggles per region -----
     def mk(eq):
-        return Mte if eq == "te" else Mti
+        return Mte if eq == "te" else (Mtg[0] if eq == "tg0" else Mti)
 
     proofs = {}
 
@@ -1086,12 +1097,10 @@ def engbal_analyse(np, bbb, com, spec):
     isupgon = int(np.atleast_1d(bbb.isupgon)[0])
     if isupgon == 1:
         ob["seid: ions' Franck-Condon source (resei)"] = A("seid")
-        ob["seidh: ions' drift heating, cfnidh2 (resei)"] = A("seidh")
         ob["seit: ion-atom internal energy, (1 - cftiexclg) (resei) - w (reseg)"] = (1 - cfx - w[0]) * A("seit") \
             if ngsp else (1 - cfx) * A("seit")
         if ngsp and w[0]:
             ob["sead x w: atoms' Franck-Condon source (reseg)"] = w[0] * A("sead")
-            ob["seak + seadh x w: atoms' relative-flow and drift heating (reseg)"] = w[0] * (A("seak") + A("seadh"))
     else:
         upi1 = upi[:, :, 0]
         cfn = float(bbb.cfneut) * float(bbb.cfneutsor_ei)
@@ -1142,7 +1151,7 @@ def engbal_analyse(np, bbb, com, spec):
     tab["  check: residual sum - kind 3 + KE/viscous influx + EM"] = rs(ident, Mc)
     tab["  parts: sum of residuals (te + ti + w tg)"] = rs(T, Mc)
     tab["  parts: tolerance budget of te + ti rows"] = rs(keep["Tte"] + keep["Tti"], Mc)
-    tab["  parts: kind 3 te + ti (kinetic.py parts)"] = rs(K3, Mc)
+    tab["  parts: kind 3 te + ti + w0 tg0 (kinetic.py parts)"] = rs(K3, Mc)
     tab["  parts: kind 3 gas (cvgpg, viscous) x w"] = rs(K3g, Mc)
     tab["  parts: KE convective influx (engbal 1/2 m u^2 Gamma)"] = rs(din(KEx, KEy), Mc)
     tab["  parts: viscous + fmixy influx (engbal)"] = rs(din(VX + FMx, VY), Mc)
@@ -1484,7 +1493,8 @@ def match(b):
     rows.append(("viscous heating wvh", tsum(lambda n: n.startswith("visc_")),
                  ksum(anysp, lambda kk: kk == "  viscous work: inside faces (dissipation)", False, cfx),
                  "viscous dissipation (inside faces; atoms x cftiexclg)"))
-    rows.append(("seik: relative-flow heating (iz, rc, CX)", tsum(lambda n: n.startswith("seik")),
+    rows.append(("seik + w0 seak (+ cfnidh2 form): relative-flow heating (iz, rc, CX)",
+                 tsum(lambda n: n.startswith(RELFLOW)),
                  ksum(anysp, lambda kk: kk.startswith(("CX", "ionization", "recombination"))),
                  "ion-atom momentum-exchange work"))
     return rows
@@ -1532,7 +1542,7 @@ def old_new(b):
     old = {eq: {r: 0.0 for r in regs} for eq in ("te", "ti", "e+i")}
     new = {eq: {r: 0.0 for r in regs} for eq in ("te", "ti", "e+i")}
     for n, t in b["thermal"].items():
-        if n.startswith("seik"):
+        if n.startswith(RELFLOW) or t["eq"] not in ("te", "ti"):
             continue
         for r, v in t["regions"].items():
             old[t["eq"]][r] += v

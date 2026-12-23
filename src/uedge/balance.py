@@ -344,12 +344,25 @@ class UeBalance():
         Not in engsrc_c, so they make the error: the work terms of the energy equations whose counterpart is a work
         term of the momentum equations, not a flow (tools/yolo/kinetic.py's kind-3 parts): v.grad p of the electrons,
         ions and atoms (seec, seic, calc_srcmod), the electron friction heating (seec), the viscous heating wvh
-        (resei, reseg), the ion-atom relative-flow heating seik (resei), the gas v.grad pg (segc, cvgpg). Their sum
-        with the momentum side's work is the energy the discretisation does not conserve (T464-9, T464-17).
-        Open (owner question, T464-18 step 8): the atoms' relative-flow heating w0 seak (and the drift heating
-        seidh, w0 seadh) are counted as sources, as kinetic.py does, while seik is a work term; seak is the atoms'
-        share of the same 1/2 m (u_i - u_a)^2 heating (pandf_plasma_energy.m:803-806 and :819-820), so with
-        w0 != 0 the error leaves out w0 seak (0 in the cases checked: cftiexclg = 1 or istgon(1) = 0).
+        (resei, reseg), the ion-atom relative-flow heating seik (resei) and w0 seak (reseg) with its cfnidh2 form
+        seidh (resei), w0 seadh (reseg), the gas v.grad pg (segc, cvgpg). Their sum with the momentum side's work
+        is the energy the discretisation does not conserve (T464-9, T464-17), except for the model terms that have
+        no counterpart in the momentum equations (below).
+        The relative-flow heating's two halves (pandf_plasma_energy.m:803 seik, :823 seak; in resei :1215 and
+        reseg, pandf_gas_energy.m:489), seik + (1 - cftiexclg) seak, add up for any cftiexclg (istgon(1) = 1,
+        cfneut = cfneutsor_ei = cfnidh = 1, mg(1) = mi(1), cfticx = cfupcx, cfneutsor_mi = 1) to
+        1/2 m (u_i - u_a)^2 (psor + psorrg + 2 psicx): the parallel kinetic energy that the ion-atom momentum
+        exchange (ionization, recombination, CX; pandf_plasma_momentum.m xp_mom_ia :982, :1002) removes, so both
+        halves are work terms (T464-18c; checked on the owner's DIII-D case, cftiexclg = 0, istgon(1) = 1: away
+        from the plate cells the parallel part, with the exchange sources' 1/2 m u^2 S, closes against the
+        exchange work to 2e-5 (fold on) and 3e-4 (fold off) of P_core, where w0 seak's parallel part is 5e-3; in
+        the plate cells the heating has no counterpart, the plate face's momentum row being a BC). The cfnidh2
+        form seidh + seadh adds up to the same (with weight w0 on seadh, only at cftiexclg = 0) and is booked
+        alike (reasoned; cfnidh2 = 0 in every case run). Open (owner question): their perpendicular parts
+        (cfnidhgy, cfnidhg2 = 1: the atoms' diffusive vy, v2; 8 % of P_core in that case) have no counterpart in
+        the parallel momentum equations; they are booked with their halves as work (seik's were already), so the
+        error holds them, roughly offset by the atoms' perpendicular v.grad pg (cvgpg) (reasoned, not closed).
+        With istgon(1) = 0 and cftiexclg < 1, (1 - cftiexclg) seak enters no equation and the error holds it.
         Known limits: the radial viscous flux is fd2tra's at zero flow (with methu's y digit 4 or 5 or cfupwsm > 0
         the momentum equation's diffusion also depends on the flow); with isnfmiy = 1 the X-point faces' fmiy is
         0, as the momentum equation's, and its X-point flux is not added; the seev, seiv sources (always 0) are
@@ -511,15 +524,14 @@ class UeBalance():
         um = up[ixm1, iyg]                              # up at the cell's west face, per species
         if bbb.isupgon[0] == 1:
             # ion and atom energy sources of the atomic processes (pandf_plasma_energy.m:797-836, residuals :1205-1226,
-            # pandf_gas_energy.m calc_gas_energy_residuals); seik is a work term (not here, see the docstring)
+            # pandf_gas_energy.m calc_gas_energy_residuals); the relative-flow heating seik, w0 seak and its
+            # cfnidh2 form seidh, w0 seadh are work terms (not here, see the docstring)
             src["ions' Franck-Condon energy seid"] = bbb.seid.copy()
-            src["ions' drift heating seidh"] = bbb.seidh.copy()
             seit = bbb.seit
             # ion-atom internal energy: (1 - cftiexclg) in the ions, -1 in the atoms' equation (weight w0)
             src['ion-atom internal energy seit'] = ((1. - cftiexclg) - w[0])*seit
             if w[0]:
-                src["atoms' Franck-Condon and relative-flow energy sead, seak, seadh"] = \
-                    w[0]*(bbb.sead + bbb.seak + bbb.seadh)
+                src["atoms' Franck-Condon energy sead"] = w[0]*bbb.sead
             if (bbb.ishymol == 0) and (bbb.cfnidhdis != 0):
                 upg = 0.5*(up[:, :, iig] + um[:, :, iig])
                 vyc = (bbb.cfnidhgy**0.5)*0.5*(bbb.vy[:, :, iig] + bbb.vy[ixm1, iyg, iig])
