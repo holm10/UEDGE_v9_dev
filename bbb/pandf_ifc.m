@@ -254,18 +254,19 @@ c REACH yint_log <- a x -1:+1 y 0:+1
       return
       end function yint_log
 
-      real function co_up_centre(up, ix, iy, k)
-c     The cell-centre parallel velocity of species k in cell (ix,iy): the
-c     plain average of its two x-faces, 0.5*(up(ix)+up(ixm1)) in today's
-c     operand order (T482 M8; design section 9.3 (a): T486's single
-c     switch point for a co-located velocity)
-c REACH co_up_centre <- up x -1:0 y 0:0
+      real function co_up_centre(upc, upm)
+c     The cell-centre parallel velocity of a species in cell (ix,iy) from
+c     its two x-face values, upc = up(ix,iy,k) and upm = up(ixm1(ix,iy),
+c     iy,k): the plain average 0.5*(upc+upm) in today's operand order
+c     (T482 M8; design section 9.3 (a): T486's single switch point for a
+c     co-located velocity). The caller picks the two faces (reach up x
+c     -1:0 y 0:0). Scalars, not the up array: up is a Forthon pointer, and
+c     passing it to an explicit-shape dummy once per cell packed it
+c     (_gfortran_internal_pack) at every call, about 1.5 % of the
+c     instructions of input_example's serial Jacobian (T482 timing)
       implicit none
-      use Dim, only: nx, ny, nisp
-      use Selec, only: ixm1
-      integer, intent(in) :: ix, iy, k
-      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
-      co_up_centre = 0.5*(up(ix,iy,k)+up(ixm1(ix,iy),iy,k))
+      real, intent(in) :: upc, upm
+      co_up_centre = 0.5*(upc+upm)
       return
       end function co_up_centre
 

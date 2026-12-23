@@ -783,8 +783,8 @@ c ... Energy density change due to molecular dissociation ("Franck-Condon")
 
             if (isupgon(1).eq.1) then
 c             Set up helper arrays for velocities
-              up1cc = co_up_centre(up, ix, iy, 1)    # ix1 = ixm1(ix,iy)
-              upgcc = co_up_centre(up, ix, iy, iigsp)
+              up1cc = co_up_centre(up(ix,iy,1), up(ix1,iy,1))    # ix1 = ixm1(ix,iy)
+              upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))
               vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
               v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
 
@@ -1203,8 +1203,8 @@ c     .                             cmneutdiv*cmneutdiv_feg*seg_ue(ix,iy,jfld)
             resee(ix,iy) = resee(ix,iy) - w0(ix,iy) + vsoree(ix,iy)
             if (isupgon(1).eq.1) then
 c             Set up helper arrays for velocities
-              up1cc = co_up_centre(up, ix, iy, 1)    # ix1 = ixm1(ix,iy)
-              upgcc = co_up_centre(up, ix, iy, iigsp)
+              up1cc = co_up_centre(up(ix,iy,1), up(ix1,iy,1))    # ix1 = ixm1(ix,iy)
+              upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))
               vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
               v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
 

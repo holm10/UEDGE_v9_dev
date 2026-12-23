@@ -433,7 +433,7 @@ c               A second, never reachable form (one square of the
 c               component differences, without cfnidh) was removed (T190).
 *               ----------------------------------------------------
 
-                    upgcc = co_up_centre(up, ix, iy, iigsp)    # ix1 = ixm1(ix,iy)
+                    upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))    # ix1 = ixm1(ix,iy)
                     vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
                     v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
 
@@ -493,7 +493,7 @@ c             -------------------------------------------------------------
                 if (ishymol .eq. 0) then
                     ix1 = ixm1(ix,iy)
 c                   Set up helper arrays for velocities
-                    upgcc = co_up_centre(up, ix, iy, iigsp)    # ix1 = ixm1(ix,iy)
+                    upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))    # ix1 = ixm1(ix,iy)
                     vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
                     v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
 c                   Atom kinetic energy source from mol. drift heating
@@ -657,7 +657,7 @@ c               A second, never reachable form (one square of the
 c               component differences, without cfnidh) was removed (T190).
 *               ----------------------------------------------------
 
-                    upgcc = co_up_centre(up, ix, iy, iigsp)    # ix1 = ixm1(ix,iy)
+                    upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))    # ix1 = ixm1(ix,iy)
                     vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
                     v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
                     seic(ix,iy) = seic(ix,iy)
