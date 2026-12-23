@@ -1007,8 +1007,9 @@ class UeBalance():
 
 
     def outwallflux(self):
-        """ Port of outwallflux (bbb/pandf_boundary.m), which bbb.exmain() calls after a converged step when
-        bbb.isoutwall = 1 to export the fluxes to a wall code (WallPSI): particle flux, heat flux, mean energy
+        """ Port of the Fortran outwallflux (bbb/pandf_boundary.m), which bbb.exmain() called after each step when
+        bbb.isoutwall = 1 until T464-18 step 7 (export_outwallflux below replaces that call): the fluxes for a wall
+        code (WallPSI): particle flux, heat flux, mean energy
         (heat flux / particle flux; inf or nan where the particle flux is 0, as in the Fortran) and potential
         energy of the hydrogen ions (h2p1, species 0), the electrons (e) and the atoms of gas 0 (h2, the thermal
         flux n vth/4), on the plates, the outer wall and the private-flux walls. Named and shaped as the
@@ -2027,6 +2028,27 @@ class UeBalance():
         self.print_balance_power(redo=False)
         self.print_balance_particles(redo=False)
         self.print_peak_values(redo=False)
+
+
+def export_outwallflux(evaluate=True):
+    """ The isoutwall = 1 export of the wall fluxes to a wall code (WallPSI). Until T464-18 step 7 bbb.exmain()
+    called the Fortran outwallflux after each step when bbb.isoutwall = 1; a bare exmain no longer exports. The
+    run helpers call this function after convergence when bbb.isoutwall = 1 (UeRun.converge and rundt on SUCCESS,
+    UeRun.continuation_solve when it reaches the target); a script that runs exmain itself calls it.
+
+    It runs UeBalance().outwallflux() at the current state and writes each ue_* array into the Forthon array of
+    the same name (bbb.ue_*, group Outpwall, allocated by bbb.allocate()), where a wall code and existing scripts
+    read them, and returns the UeBalance, whose ue_* attributes hold the same values. With evaluate=True (the
+    default) it first evaluates pandf(-1, -1) at bbb.yl, so the fluxes belong to that state (the Fortran call used
+    whatever the solver's last evaluation left). """
+    from uedge import bbb
+    if evaluate:
+        bbb.pandf(-1, -1, bbb.neq, 1., bbb.yl, bbb.yldot)
+    bal = UeBalance()
+    bal.outwallflux()
+    for name in UeBalance.FORTRAN_OUTPUTS['outwallflux']:
+        getattr(bbb, name)[...] = getattr(bal, name)
+    return bal
 
 
 def checkbal(routines=None, pwrin=1.0, reference=None):

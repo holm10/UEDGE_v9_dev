@@ -968,7 +968,8 @@ cgengmpl  real		 /1./   +input #scale fac mol plate eng loss for Maxw
 cgengmw  real		 /1./   +input #scale fac mol wall eng loss for Maxw
 
 ***** Outpwall:
-# Arrays used to communicate wall fluxes to a wall simulation code
+# Arrays used to communicate wall fluxes to a wall simulation code; written from Python by
+# uedge.balance.export_outwallflux (isoutwall = 1, after convergence in rundt/UeRun; T464-18 step 7)
 ue_part_fluxelb(0:ny+1,nxptmx) _real [1/m**2s] #inner plt elec flux
 ue_part_fluxerb(0:ny+1,nxptmx) _real [1/m**2s] #outer plt elec flux
 ue_part_fluxeyi(0:nx+1)        _real [1/m**2s] #inner (PF) wall elec part flux
@@ -1136,7 +1137,7 @@ isextpltmod            integer  /0/   +input #=1 use ext gas plate fluxes fngxex
                                       # and feixextlb,rb
 isextwallmod           integer  /0/   +input #=1 use ext gas wall fluxes fngyexti,o
                                       # and feiyexti,o
-isoutwall              integer  /0/   +input #=1 call outwallflux to export wall fluxes
+isoutwall              integer  /0/   +input #=1 rundt/UeRun export the wall fluxes to the ue_* arrays after convergence (uedge.balance.export_outwallflux); a bare exmain does not (T464-18)
 fngxextlb(0:ny+1,ngspmx,nxptmx) _real [1/s]+maybeinput #inner plt external particle flux*A
 fngxextrb(0:ny+1,ngspmx,nxptmx) _real [1/s]+maybeinput #outer plt external particle flux*A
 fngyexti(0:nx+1,ngspmx)         _real [1/s]+maybeinput #inner wall external particle flux*A
@@ -1885,69 +1886,9 @@ betap(0:nx+1,0:ny+1) _real        /0./       +threadprivate #poloidal plasma bet
 fracvgpgp             real        /1./      #frac of vgp in vgradp eng terms
 
 ***** Postproc:
-#Variables used in the postprocessing of data to check energy and particle bal.
-fetx(0:nx+1,0:ny+1)   _real [W]  #total energy flow through a poloidal cell face
-fety(0:nx+1,0:ny+1)   _real [W]  #total energy flow through a radial cell face
-pdrift(0:nx+1,0:ny+1) _real [W/m^3] #power in bringing new ion to flow velocity
-pmrada(0:nx+1,0:ny+1) _real [W]     #total atom radiated power due to mol. processes
-pmradm(0:nx+1,0:ny+1) _real [W]     #total mol. radiated power due to mol. processes
-pmpot(0:nx+1,0:ny+1)  _real [W]     #tot. pot E (bind e) due to mol. processes
-pmloss(0:nx+1,0:ny+1) _real [W]     #total power lost by electrons and ions due
-                                    #to molecular processes
-peirad(0:nx+1,0:ny+1) _real [W]     #tot. power lost by electrons and ions in
-                                    #rad., ion. and dissoc.
-png2ni(0:nx+1,0:ny+1) _real [W]     #power exchange bwt. neutral and ion
-pmomv(0:nx+1,0:ny+1)  _real [W/m^3] #power exchange bwt. neutal & ion from flow
-jdote(0:nx+1,0:ny+1)  _real [W]     #power from J.E heating
-engerr(0:nx+1,0:ny+1) _real         #local error in power balance
+# The Fortran post-processing diagnostics (engbal, pradpltwl, plateflux, wallflux) and their output arrays were
+# removed (T464-18 step 7); their Python ports are methods of uedge.balance.UeBalance, with the same names.
 ptjdote                real [W]     #always 0; the Joule-heating option jhswitch was removed (T464-12); kept only so post-processing tools that list it (UETOOLS) still load; will be removed later
-ptigas                 real [W/m^3] #sum of png2ni heating
-pvmomcx                real [W/m^3] #sum of pmomv heating
-iion(ngsp)            _real [A]     #net ionization current per gas isotope
-irecomb(ngsp)         _real [A]     #net recombination current of gas isotope
-icxgas(ngsp)          _real [A]     #net charge exchange current of gas isotope
-iion_tot               real [A]     #total ioniz. current over all isotopes
-irecomb_tot            real [A]     #total recomb. current over all isotopes
-icxgas_tot             real [A]     #total cx current over all gas isotopes
-pradht                 real [W]     #total H photon rad. loss (- binding eng.)
-pradiz                 real [W]     #ionization radiation energy loss
-pradrc                 real [W]     #recombination radiation energy loss
-pradimpt(ngsp)        _real [W]     #net impurity photon rad. loss
-pradfft                real [W]     #net radiation loss via fixed-fraction impurity
-pradzbind              real [W]     #elec loss at imp ioniz carried as bind eng
-pradimp(0:nzspmx,ngsp-1) _real [W]  #rad. loss for each impurity charge state
-pbinde                 real [W]     #pwr stored in ion binding pot. eng. from ioniz.
-pbindrc                real [W]     #binding eng. pwr released to elec. from recomb.
-prdiss                 real [W]     #net photon pwr lost in dissoc.
-pibirth                real [W]     #net ion energy gain from dissoc.
-pwr_plth(0:ny+1,2*nxpt) _real [W/m**2]#hydrog rad pwr flux on divertor plate
-pwr_pltz(0:ny+1,2*nxpt) _real [W/m**2]#impur rad pwr flux on divertor plate
-pwr_wallh(0:nx+1)       _real [W/m**2]#hydrog rad pwr flux on outer wall
-pwr_wallz(0:nx+1)       _real [W/m**2]#impur rad pwr flux on outer wall
-pwr_pfwallh(0:nx+1,nxpt) _real [W/m**2]#hydrog rad pwr flux on PF wall
-pwr_pfwallz(0:nx+1,nxpt) _real [W/m**2]#impur rad pwr flux on PF wall
-sdelb(0:ny+1,1:nxpt)	_real [W/m**2]#elec pwr flux to left div
-sderb(0:ny+1,1:nxpt)	_real [W/m**2]#elec ion pwr flux to right div
-sdilb(0:ny+1,1:nxpt)	_real [W/m**2]#tot ion pwr flux to left div
-sdirb(0:ny+1,1:nxpt)	_real [W/m**2]#tot ion pwr flux to right div
-sbindlb(0:ny+1,1:nxpt)	_real [W/m**2]#tot bind eng pwr flux to left div
-sbindrb(0:ny+1,1:nxpt)	_real [W/m**2]#tot bind eng pwr flux to right div
-sdrlb(0:ny+1,1:nxpt)	_real [W/m**2]#tot rad pwr flux to left div
-sdrrb(0:ny+1,1:nxpt)	_real [W/m**2]#tot rad flux to right div
-sdtlb(0:ny+1,1:nxpt)	_real [W/m**2]#tot pwr flux to left div
-sdtrb(0:ny+1,1:nxpt)	_real [W/m**2]#tot pwr flux to right div
-gdilb(0:ny+1,nisp,nxpt) _real [1/m**2s]#particle flux to left div
-gdirb(0:ny+1,nisp,nxpt) _real [1/m**2s]#particle flux to right div
-engilb(0:ny+1,nisp,nxpt) _real [Volts] #ave ion energy to left div
-engirb(0:ny+1,nisp,nxpt) _real [Volts] #ave ion energy to right div
-gwalli(0:nx+1,nisp)     _real [1/m**2s]#particle flux to left div
-engwalli(0:nx+1,nisp)   _real [Volts] #ave ion energy to outer wall
-swallr(0:nx+1)		_real [W/m**2]#radiation pwr flux to outer wall
-swalli(0:nx+1)		_real [W/m**2]#ion pwr flux to outer wall
-swalle(0:nx+1)		_real [W/m**2]#elec pwr flux to outer wall
-swbind(0:nx+1)		_real [W/m**2]#binding energy flux to outer wall
-swallt(0:nx+1)		_real [W/m**2]#total pwr flux to outer wall
-spfwallr(0:nx+1,nxpt)   _real [W/m**2]#radiation pwr flux to PF wall
 
 ***** Volsrc:
 #Parameters for volume particle, mom. & power sources for electrons and ions
@@ -3703,11 +3644,6 @@ intpvar(a:real,b:real,i,j,k)	 		 subroutine
       	# in i
       	# in j
       	# in k
-engbal(a:real)                                 	 subroutine
-      	# calc. arrays for postproc. energy balance
-      	# in a  total input power for normalization
-pradpltwl()                                      subroutine
-      	# calc. radiation flux on plates from impurities and hydrogen
 ebindz(za:integer, zn:integer)                   real function
       	# calculates the ionization energy for atomic charge state za-->za+1
       	# of impurity with total nuclear charge zn.
@@ -4001,11 +3937,6 @@ mult24(var2:real,var4:real,n3:integer,n4:integer)	function
 mult34(var2:real,var4:real,n3:integer,n4:integer)	function
 	# component-wise multiplication of 3d*4d variable along x, y, and third directions
 
-wallflux					subroutine
-	# diagnostic calc particle/heat flux to walls; alt. to balancee
-
-plateflux					subroutine
-	# diagnostic calc particle/heat flux to plates; alt. to balancee
 outflux_mol( iflx_i:real, iflx_a:real, thflx_a:real, thflxm:real, 
             recyca:real, recycm:real, alba:real, albm:real, 
             oflx_a:real, oflx_m:real) subroutine

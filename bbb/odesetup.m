@@ -543,7 +543,6 @@ c ... with them unchecked; T182). Entries beyond npltsor are unused.
       call gchange("Jacaux",0) # preserves preconditioner data for icntnunk=1
       call gallot("Newtaux",0)
       call gallot("Wkspace",0)
-      call gallot("Postproc",0)
       if (isimpon .gt. 0) call gchange("Imprad",0)
       if (isimpon .gt. 2) then
          call gallot("Impurity_source_flux",0)
@@ -7560,7 +7559,7 @@ c ---------------------------------------------------------------------c
       Use(Indices_domain_dcg)  # ndomain
       Use(Npes_mpi)            # npes,mype,ispmion
       Use(UEint)               # isallloc
-      Use(Rccoef)              # isoutwall
+      Use(Rccoef)              # isoldalbarea
       Use(Coefeq)              # oldseec, override, cftiexclg
       Use(Flags)               # iprint
       Use(ParallelEval)
@@ -7765,8 +7764,8 @@ c ...    If a parallel run, send and gather data to PE0 first
            call gridseq
          endif
 
-         #fill bndry flux arrays for export 
-         if (ismpion==0 .and. isoutwall==1) call outwallflux  
+c     -- isoutwall = 1: the wall-flux export (ue_* arrays) is made in Python after convergence
+c     -- (uedge.balance.export_outwallflux, called by rundt/UeRun; T464-18 step 7), not here
 
          if (isnintp .eq. 0 .and. mype <= 0) then
             nxold = nx

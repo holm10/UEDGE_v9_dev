@@ -377,6 +377,21 @@ class UeRun():
         for key, value in self.orig.items():
             bbb.__setattr__(key, value)
 
+    def outwallflux(self):
+        """ With bbb.isoutwall = 1, exports the wall fluxes at the converged state to bbb.ue_* for a wall code
+        (uedge.balance.export_outwallflux; the UeBalance is kept as self.outwall). bbb.exmain() made this export
+        in Fortran until T464-18 step 7 (also only without MPI, ismpion = 0); converge and continuation_solve call
+        this method on success. A failure of the export is printed, not raised, so the caller still restores the
+        settings it changed. """
+        from uedge import bbb
+        if (bbb.isoutwall == 1) and (bbb.ismpion == 0):
+            from uedge.balance import export_outwallflux
+            try:
+                self.outwall = export_outwallflux()
+            except Exception as e:
+                print('WARNING: isoutwall = 1 export of the wall fluxes failed: {}: {}'.format(
+                    type(e).__name__, e))
+
     def exmain_isaborted(self):
         ''' Checks if abort is requested '''
         from uedge import bbb
@@ -561,6 +576,7 @@ class UeRun():
                         separator='*')
                     print('Total runtime: {}'.format(timedelta(
                         seconds=round(time()-self.tstart))))
+                    self.outwallflux()
                     try:
                         self.restorevalues(self)
                     except:
@@ -886,6 +902,7 @@ class UeRun():
                 print('Total runtime: {}'.format(timedelta(
                         seconds=round(time()-self.tstart))))
                 self.savesuccess('{}/SUCCESS.hdf5'.format(self.savedir))
+                self.outwallflux()
                 self.restorevalues()
                 return True
             else:
