@@ -620,7 +620,8 @@ class UeBalance():
         ue_<quantity>yi (nx+2,)                           private-flux walls (face iy = 0), ix = ixlb+1..ixpt1
                                                           and ixpt2+1..ixrb of each mesh region
         quantity: part_flux [1/m^2 s], heat_flux [W/m^2], mean_eng [J], pot_eng [J]; species h2p1, e, h2
-        (pot_eng for h2p1 only)
+        (pot_eng for h2p1 only). The plate fluxes are per unit area of the tilted plate face, sxnp = sx/cosangfx,
+        as plateflux (they used sx*cosangfx before 2026-12-23: 1/cosangfx**2 too large).
         """
         from uedge import bbb, com
         from numpy import zeros, sqrt, arange, errstate
@@ -632,7 +633,7 @@ class UeBalance():
         feix, feex, feiy, feey = bbb.feix, bbb.feex, bbb.feiy, bbb.feey
         ng, tg, te = bbb.ng, bbb.tg, bbb.te
         mi0, mg0 = bbb.mi[0], bbb.mg[0]
-        sx, sy, cosangfx = com.sx, com.sy, com.cosangfx
+        sxnp, sy = com.sxnp, com.sy
         out = {}                            # 'ue_<quantity><species><side>': array
         for side, shape in (('lb', (ny+2, nxptmx)), ('rb', (ny+2, nxptmx)), ('yi', nx+2), ('yo', nx+2)):
             for name in ('part_fluxh2p1', 'part_fluxe', 'part_fluxh2', 'heat_fluxh2p1', 'heat_fluxe',
@@ -658,26 +659,26 @@ class UeBalance():
                 at = (iy, jx)
                 # Left plate (inner divertor): the outward direction is -x
                 ix = com.ixlb[jx]
-                sxcos = sx[ix, iy]*cosangfx[ix, iy]
-                part_i = -fnix[ix, iy, 0]/sxcos
+                sxpl = sxnp[ix, iy]     # the tilted plate face's area sx/cosangfx, as plateflux
+                part_i = -fnix[ix, iy, 0]/sxpl
                 # fqx is the current in +x; the outward electron flux is -fnix/A + fqx/(qe A) (T452)
-                part_e = -fnix[ix, iy, 0]/sxcos + fqx[ix, iy]/qe/sxcos
+                part_e = -fnix[ix, iy, 0]/sxpl + fqx[ix, iy]/qe/sxpl
                 part_g = thermal(ix, iy)
                 kap, tep = bbb.kappal[iy, jx], te[ix, iy]
                 store('lb', at, part_i, part_e, part_g,
-                      -(feix[ix, iy] + 0.5*mi0*bbb.up[ix, iy, 0]**2*fnix[ix, iy, 0])/sxcos + part_e*kap*tep,
-                      -feex[ix, iy]/sxcos - part_e*kap*tep, tg[ix, iy, 0]*part_g, ebind*part_i)
+                      -(feix[ix, iy] + 0.5*mi0*bbb.up[ix, iy, 0]**2*fnix[ix, iy, 0])/sxpl + part_e*kap*tep,
+                      -feex[ix, iy]/sxpl - part_e*kap*tep, tg[ix, iy, 0]*part_g, ebind*part_i)
 
                 # Right plate (outer divertor): face ixrb, guard cell ixrb+1
                 ix, ixg = com.ixrb[jx], com.ixrb[jx] + 1
-                sxcos = sx[ix, iy]*cosangfx[ix, iy]
-                part_i = fnix[ix, iy, 0]/sxcos
-                part_e = fnix[ix, iy, 0]/sxcos - fqx[ix, iy]/qe/sxcos
+                sxpl = sxnp[ix, iy]
+                part_i = fnix[ix, iy, 0]/sxpl
+                part_e = fnix[ix, iy, 0]/sxpl - fqx[ix, iy]/qe/sxpl
                 part_g = thermal(ixg, iy)
                 kap, tep = bbb.kappar[iy, jx], te[ixg, iy]
                 store('rb', at, part_i, part_e, part_g,
-                      (feix[ix, iy] + 0.5*mi0*bbb.up[ix, iy, 0]**2*fnix[ix, iy, 0])/sxcos + part_e*kap*tep,
-                      feex[ix, iy]/sxcos - part_e*kap*tep, tg[ixg, iy, 0]*part_g, ebind*part_i)
+                      (feix[ix, iy] + 0.5*mi0*bbb.up[ix, iy, 0]**2*fnix[ix, iy, 0])/sxpl + part_e*kap*tep,
+                      feex[ix, iy]/sxpl - part_e*kap*tep, tg[ixg, iy, 0]*part_g, ebind*part_i)
 
             # Outer wall: face iy = ny, guard row ny+1
             ix = arange(1, nx+1)

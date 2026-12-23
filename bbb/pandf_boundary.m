@@ -1170,7 +1170,7 @@ c------------------------------------------------------------------------
       implicit none
 
       Use(Dim)      # nx,ny,nhsp,ngsp,nxpt
-      Use(Comgeo)   # sx,sy
+      Use(Comgeo)   # sx,sy,sxnp
       Use(Noggeo)   # angfx
       Use(Phyvar)   # qe,pi
       Use(UEpar)    # ebind
@@ -1183,27 +1183,27 @@ c------------------------------------------------------------------------
 
 *  -- local scalars --
       integer ix, iy, ifld, igsp, ipf, jx, ixe, nxt, nxt1
-      real sxcos, syu, ue_ion_flux_sum
+      real sxpl, syu, ue_ion_flux_sum
 
 c   Compute fluxes along left (inner divertor - need to change sign)
       do jx = 1, nxpt  #number of x-points; =1 for single null
         do iy = 1, ny
-          sxcos = sx(ixlb(jx),iy)*cosangfx(ixlb(jx),iy)
+          sxpl = sxnp(ixlb(jx),iy)  # tilted face sx/cosangfx (T464-18)
           ue_ion_flux_sum = 0.
           do ifld = 1, 1  #placeholder; needs extension for impurities
-            ue_part_fluxh2p1lb(iy,jx) = -fnix(ixlb(jx),iy,1)/sxcos
-            ue_ion_flux_sum = ue_ion_flux_sum-fnix(ixlb(jx),iy,ifld)/sxcos
+            ue_part_fluxh2p1lb(iy,jx) = -fnix(ixlb(jx),iy,1)/sxpl
+            ue_ion_flux_sum = ue_ion_flux_sum-fnix(ixlb(jx),iy,ifld)/sxpl
           enddo
 c ... fqx is the current in +x; outward at the left plate is -x, so the
 c     outward electron flux is -fnix/A + fqx/(qe A) (T452: the sign was -)
           ue_part_fluxelb(iy,jx) = ue_ion_flux_sum + fqx(ixlb(jx),iy)/
-     .                                                        qe/sxcos
+     .                                                        qe/sxpl
           ue_part_fluxh2lb(iy,jx) = 0.25*sqrt(8*tg(ixlb(jx),iy,1)/
      .                                   (pi*mg(1)))*ng(ixlb(jx),iy,1)
           ue_heat_fluxh2p1lb(iy,jx) = -(feix(ixlb(jx),iy) +0.5*mi(1)*
-     .               up(ixlb(jx),iy,1)**2*fnix(ixlb(jx),iy,1))/sxcos +
+     .               up(ixlb(jx),iy,1)**2*fnix(ixlb(jx),iy,1))/sxpl +
      .               ue_part_fluxelb(iy,jx)*kappal(iy,jx)*te(ixlb(jx),iy)
-          ue_heat_fluxelb(iy,jx) = -feex(ixlb(jx),iy)/sxcos -
+          ue_heat_fluxelb(iy,jx) = -feex(ixlb(jx),iy)/sxpl -
      .               ue_part_fluxelb(iy,jx)*kappal(iy,jx)*te(ixlb(jx),iy)
           ue_heat_fluxh2lb(iy,jx)=tg(ixlb(jx),iy,1)*ue_part_fluxh2lb(iy,jx)
           ue_mean_engh2p1lb(iy,jx) =  ue_heat_fluxh2p1lb(iy,jx)/
@@ -1221,19 +1221,19 @@ c   Compute fluxes along right (outer divertor)
         nxt = ixrb(jx)      # plate face (nx in a single null)
         nxt1 = ixrb(jx)+1   # guard cell (nx+1), as ixlb(jx) on the left
         do iy = 1, ny
-          sxcos = sx(nxt,iy)*cosangfx(nxt,iy)
+          sxpl = sxnp(nxt,iy)
           ue_ion_flux_sum = 0.
           do ifld = 1, 1  #placeholder; needs extension for impurities
-            ue_part_fluxh2p1rb(iy,jx) = fnix(nxt,iy,1)/sxcos
-            ue_ion_flux_sum = ue_ion_flux_sum + fnix(nxt,iy,ifld)/sxcos
+            ue_part_fluxh2p1rb(iy,jx) = fnix(nxt,iy,1)/sxpl
+            ue_ion_flux_sum = ue_ion_flux_sum + fnix(nxt,iy,ifld)/sxpl
           enddo
-          ue_part_fluxerb(iy,jx) = ue_ion_flux_sum - fqx(nxt,iy)/qe/sxcos
+          ue_part_fluxerb(iy,jx) = ue_ion_flux_sum - fqx(nxt,iy)/qe/sxpl
           ue_part_fluxh2rb(iy,jx) = 0.25*sqrt(8*tg(nxt1,iy,1)/(pi*mg(1)))*
      .                                                       ng(nxt1,iy,1)
           ue_heat_fluxh2p1rb(iy,jx) = (feix(nxt,iy) + 0.5*mi(1)*
-     .               up(nxt,iy,1)**2*fnix(nxt,iy,1))/sxcos +
+     .               up(nxt,iy,1)**2*fnix(nxt,iy,1))/sxpl +
      .               ue_part_fluxerb(iy,jx)*kappar(iy,jx)*te(nxt1,iy)
-          ue_heat_fluxerb(iy,jx) = feex(nxt,iy)/sxcos -
+          ue_heat_fluxerb(iy,jx) = feex(nxt,iy)/sxpl -
      .               ue_part_fluxerb(iy,jx)*kappar(iy,jx)*te(nxt1,iy)
           ue_heat_fluxh2rb(iy,jx) = tg(nxt1,iy,1)*ue_part_fluxh2rb(iy,jx)
           ue_mean_engh2p1rb(iy,jx) =  ue_heat_fluxh2p1rb(iy,jx)/
