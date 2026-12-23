@@ -15,8 +15,8 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
 - **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-254`) sets them (`bbb/pandf.m:67-80`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
-  (`bbb/bbb.v:1224-1226`).
-- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1227`), a column with `yc − yinc ≤ 0` uses
+  (`bbb/bbb.v:1237-1239`).
+- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1240`), a column with `yc − yinc ≤ 0` uses
   the **whole** ix range (`bbb/pandf.m:53-66`), because the integrated core-flux boundary condition couples every ix
   there.
 - **What can go wrong.** Any term whose stencil reaches beyond the window misses part of the coupling, and so does any
@@ -43,7 +43,7 @@ perturbed cell.
    dix +2 (diy −1..+1) responds to `ni` (ion and inertial-atom slots) and `ti` at the perturbed cell. Where:
    `bbb/pandf_plasma_energy.m:529-530`, `cftiexclg*cfneut*cfneutsor_ei*0.25*(hcyn(ix,iy)+hcyn(ix,iy1)+hcyn(ix2,iy)+hcyn(ix4,iy1))`:
    the `hcyn(ix4,iy1)` corner reaches ix − 1, so `feix(ix)` depends on ix − 1 and `resei(ix+1)`
-   (`bbb/pandf_plasma_energy.m:1185-1187`) on a cell one beyond `xrinc`; the code says so
+   (`bbb/pandf_plasma_energy.m:1224-1226`) on a cell one beyond `xrinc`; the code says so
    (`bbb/pandf_plasma_energy.m:511-512`). Active with `com.isnonog = 1` and `cfneutsor_ei`, `cftiexclg` nonzero.
    Largest score at δ = 1e-6: d_only, d_mols, d_c 15 (all in the band); large_dd2c 87; dnull_imp2 5.5e3 (136 above
    M_loc); imp7 2.4e3 (41). Every entry above M_loc in the owner families has this signature (AIUE-101); ortho and
@@ -114,7 +114,7 @@ perturbed cell.
    design** by the default 1 (`bbb/pandf.m:53-66`); the variant documents why the default matters (AIUE-101 variant
    patterns, Linux-image preview of f6122cb).
 4. **`difgx4order ≠ 0`: 4th-order poloidal gas diffusion.** `ng` rows at dix −2 (diy −2..0) respond to `ni`/`up`.
-   Where: `ng_fx_4ord` `bbb/pandf_gas_continuity.m:1640` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux; since T447 on the YOLO line its neighbours
+   Where: `ng_fx_4ord` `bbb/pandf_gas_continuity.m:1657` (`fngx4ord` from `d3ndx3`, wider than the 2nd-order flux; since T447 on the YOLO line its neighbours
    come from `ixm1`/`ixp1`, so it crosses the cuts, `initialize_ranges` widens its `i2p`/`i5m` to 1..nx-1 with `xccuts`, and `ueinit` refuses it with `nxpt > 1`). Active with
    `difgx4order(igsp) ≠ 0` and `isngon(igsp) = 1` (default 0). d_mols with `difgx4order = 1`: 2008 new entries, 1584
    above M_loc (AIUE-101 preview). **Covered on the YOLO line (T478):** two reaches. Left: `initialize_ranges` set
@@ -142,7 +142,7 @@ perturbed cell.
 8. **Drift heating of the neutrals on `isnonog = 1` (bug T191).** The `tg[1]` rows, and with molecules also `ti[1]`,
    respond to a column two cells to the left (dix +2, one cell beyond `xrinc`). Where: the cell speeds
    `bbb/pandf_plasma_energy.m:788-789` (`vycc`, `v2cc`, in `seik` and `seak`, `bbb/pandf_plasma_energy.m:823`) and
-   `bbb/pandf_gas_energy.m:444-454` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
+   `bbb/pandf_gas_energy.m:459-469` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
    one cell more (read from the code; the switch responses below are measured). Active with `cfnidhgy`, `cfnidhg2`
    (and, with molecules, `cfnidhdis`, `cfnidhmol`) nonzero, all 0 by default. Default patterns: d_mols_tg 12 entries,
    largest score 2.63 (4 with `cfnidhdis = 0` or `cfnidhmol = 0`, 8 with `cfnidhgy = cfnidhg2 = 0`, 8 with
@@ -156,12 +156,18 @@ perturbed cell.
    with `bbb.xrinc` (1), not `xrinc_jac`, so it still reports the pattern for d_only_tg and d_mols_tg. Since T478
    `xrinc_jac` also covers items 1, 4, 9 and 11, and `isxrincauto` (`bbb/bbb.v`, Selec, default 1) set to 0 keeps
    `xrinc` as set.
+   With `isgpgyfix = 1` (default, T464-18 / issue 495) and `ineudif = 2` the cross-field part of `seik`, `seak`
+   no longer uses `vycc`: it takes `vy` on the cell's own y faces (iy − 1, iy) and `v2` on its x faces (ix − 1, ix),
+   with the gas flux-limit factors `flimgy`, `flimgx` (the loop after seik's in `calc_plasma_energy`), which reach one
+   row lower and one cell less to the left; jaccheck's input-`xrinc` local columns miss 30 entries (d_mols_tg) and 16
+   (d_only_tg) where 52 and 44 at 29b4efc6, and the stored Jacobian (`xrinc_jac`) misses none on either (T495 data,
+   macOS).
 9. **`cfrd ≠ 0`: the resistive drift reads the cell value of loglambda (YOLO line, T302).** Since T302 the statement
    function `etaper` (`calc_driftterms1`, `calc_driftterms2` in `bbb/pandf_potencur.m`) averages loglambda over the
    cell's two x-faces, so `etaper(ix)` reads `te(ixm1(ix))`. `v2rd` at face ix reads `etaper(ix)` and `etaper(ix2)`
    and feeds the rows of cells ix and ix + 1: those rows respond to `te` (and `ne`) two cells to the left (dix +2, one
    beyond `xrinc`). `vyrd` (dix +1) and `ctaui` → `visx` (dix +1) stay inside the window. Active with `cfrd ≠ 0`
-   (default 0, `bbb/bbb.v:435`). Read from the code (YOLO review of T302). Measured (T478, input_example with
+   (default 0, `bbb/bbb.v:448`). Read from the code (YOLO review of T302). Measured (T478, input_example with
    `cfrd = 1`): small here, `ni`, `te`, `ti`, `up` rows at dix +2 between 1e-10 and 1e-8 of the row scale, none above
    1e-8 beyond item 1's. **Covered on the YOLO line (T478):** `xrinc_jac` gives `xrinc = 2` while `cfrd ≠ 0` (stored
    misses above 1e-8: 22 → 0). In an OpenMP chunk `vyrd` at
@@ -178,7 +184,7 @@ perturbed cell.
    range (`isextr*`) now widens the band only, no longer cuts it back (`bbb/oderhs.m`, `ppp/parallel.F90`). With
    `premeth = 'banded'` the banded storage grows with the band (about 3x). **Open:** the 4th-order radial terms
    (`kye4order`, `kyi4order`, `difgy4order`; faces read iy−1..iy+2, `bbb/pandf_plasma_energy.m:440-465`,
-   `ng_fy_4ord` `bbb/pandf_gas_continuity.m:1604`) couple at diy ±2 too and keep the default band when `isphion = 0` (all off
+   `ng_fy_4ord` `bbb/pandf_gas_continuity.m:1621`) couple at diy ±2 too and keep the default band when `isphion = 0` (all off
    by default; not measured).
 
 11. **`isqshcons = 1`: the inertial atoms' radial viscosity limiter (YOLO line, T478, T303-2).** With the switch on

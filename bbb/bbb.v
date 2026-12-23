@@ -410,6 +410,19 @@ upvhflr   real      /1.e2/  +input #min denom for up harmc ave (isvhyha=1); visc
 vboost    real      /1./    +input #previously scaled eqp; no longer in use
 cvgp      real      /1./    +input #Coef for v.Grad(p) ion/elec eng. terms
 cvgpg     real      /1./    +input #Coef for v.Grad(pg) gas eng. terms
+isgpgyfix integer [ ] /1/ +input #=1 (default, YOLO T464-18, issue 495): the atoms' cross-field
+                           #v.grad(pg) and friction heating as one pair, with ineudif=2 (the gas
+                           #closure's face pressures; other ineudif: no radial segc term). (1) segc's
+                           #radial vyg.grad(pg) divides the face pressure difference by dynog (it
+                           #multiplied, leaving dynog**2 of the term, ~1e-5 on the test grids);
+                           #(2) the cross-field
+                           #part of the ion-atom relative-flow heating (seik, seak, seadh; cfnidhgy,
+                           #cfnidhg2) is L*v**2 averaged over the cell's two faces, L the gas
+                           #closure's flux-limit factor (flimgy, flimgx) and v the atoms' vy (y
+                           #faces iy-1, iy) and v2 (x faces ixm1, ix), as the closure's friction
+                           #-grad(pg) = mg ng nu L v; it was the square of the poloidal mean of vy
+                           #(the north faces of ix, ixm1) and of v2, without L. The parallel part
+                           #is unchanged. =0 restores the earlier form
 cfvgpx(1:nispmx) real /nispmx*1./ +input #Coefs for x components of v.grad(p) in ti-eq
 cftiexclg real      /1./    +input #Coef =1.0 for including atom gas contrib. in Ti eq. Make it 0.0 when turn on atom temperature.
 cfvgpy(1:nispmx) real /nispmx*1./ +input #Coefs for y components of v.grad(p) in ti-eq
@@ -1805,6 +1818,11 @@ uug(0:nx+1,0:ny+1,1:ngsp)  _real  [m/s]   +threadprivate #ratio gas-flux/density
 uuxg(0:nx+1,0:ny+1,1:ngsp) _real  [m/s]   +threadprivate #poloidal-only component of uug;
                                             #for uuxg*gradx_Pg coomp of seic
 vyg(0:nx+1,0:ny+1,1:ngsp)  _real  [m/s]   +threadprivate #radial gas velocity
+flimgx(0:nx+1,0:ny+1,1:ngsp) _real [ ] +threadprivate #calc: gas flux-limit factor L on the x face
+                                            #(ineudif=2, ng_cf_x_pg): conxg = csh/L,
+                                            #L = (1+qr**flgamg)**(1/flgamg) (1/(1+qr) with isdifxg_aug=1)
+flimgy(0:nx+1,0:ny+1,1:ngsp) _real [ ] +threadprivate #calc: gas flux-limit factor L on the y face
+                                            #(ineudif=2, ng_cf_y_pg): conyg = csh/L, as flimgx
 tg(0:nx+1,0:ny+1,1:ngsp)   _real  [J]	  +threadprivate #gas temperature in primary cell
 logtg(0:nx+1,0:ny+1,1:ngsp)   _real  [J]  +threadprivate #log gas temperature in primary cell
 istgcon(ngspmx)       real /ngspmx*0/           #=0, set tg(,,i)=rtg2ti*ti; if >0, set

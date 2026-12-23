@@ -362,16 +362,21 @@ class UeBalance():
         alike (reasoned; cfnidh2 = 0 in every case run). Their cross-field parts (cfnidhgy, cfnidhg2 = 1: the
         atoms' vy, v2) are work too, of another pair (T464-18d): the diffusive parts of vy, v2 are the gas
         closure's velocities (pandf_gas_continuity.m ng_cf_y_pg, ng_cf_x_pg; no cross-field momentum equation),
-        whose force balance -grad pg = mg ng nu L v (nu = nuix + vtn/lgmax, L the flux limiter
-        (1 + qr^2)^(1/2)) makes the atoms' cross-field v.grad pg (segc, cvgpg) -mg ng nu L v^2; the heating is
-        1/2 m v^2 (psor + psorrg + 2 psicx), about mg ng nu v^2 (CX dominates). Checked on the DIII-D case
-        (fold on / fold off): the closure velocity matches the flux to 0.3 %, the heating the closure's friction
-        without the limiter to 1 % (binormal) and 8-11 % (radial), and in the core the binormal pair closes to
-        2e-5 / 1.2e-4 of P_core. What stays in the error is the model's: on the binormal pair (-3.5 / -2.5 %,
-        SOL and PF) mostly the limiter's L - 1, with the atom flux's other parts (the ions' uu through
-        cngflox, the non-orthogonal fngxy, the parallel projection's limiter); and the radial heating
-        (+4.2 / +3.5 %), whose v.grad pg segc lacks (pandf_gas_energy.m:75-77 multiplies by the length dynog
-        where the gradient needs a division; the term is 1e-5 of its size; owner question, not changed here).
+        whose force balance -grad pg = mg ng nu L v on each face (nu = nuix + vtn/lgmax, L the flux limiter
+        (1 + qr^2)^(1/2), stored as flimgy, flimgx) makes the atoms' cross-field v.grad pg (segc, cvgpg)
+        -mg ng nu L v^2. With isgpgyfix = 1 (default, T464-18 / issue 495) and ineudif = 2 segc's radial term
+        divides the face pressure difference by dynog (pandf_gas_energy.m:75; it multiplied, which left dynog^2
+        of the term, about 1e-5; other ineudif have no face pressures and no radial term), and the heating's
+        cross-field part is 1/2 m L v^2 (psor + psorrg + 2 psicx) with v^2 L averaged over the cell's two faces
+        of each direction (pandf_plasma_energy.m, the loop after seik's), so both halves of the pair carry the
+        same limiter on the same faces (the force balance as written holds with cdifg = 1, isgasdc = 0 and
+        rld2dyg = 0). What stays in the error is the
+        model's: the heating takes the rates (psor + psorrg + 2 psicx) where the closure takes nu (ionization's
+        1/2 m v^2 psor has no closure counterpart with fnuizx = 0, and the closure's vtn/lgmax drag no heating),
+        and the atom flux's parts that are not the closure's velocity (the ions' uu through cngflox, the
+        non-orthogonal fngxy, the parallel projection's limiter). On the owner's DIII-D case, at the same state,
+        the radial pair goes from +4.2 to +1.05 % of P_core and the binormal from -3.5 to -0.8 % (T495 data);
+        isgpgyfix = 0 restores the earlier form, whose radial heating had no v.grad pg to pair with.
         With istgon(1) = 0 and cftiexclg < 1, (1 - cftiexclg) seak enters no equation and the error holds it.
         Known limits: the radial viscous flux is fd2tra's at zero flow (with methu's y digit 4 or 5 or cfupwsm > 0
         the momentum equation's diffusion also depends on the flow); with isnfmiy = 1 the X-point faces' fmiy is

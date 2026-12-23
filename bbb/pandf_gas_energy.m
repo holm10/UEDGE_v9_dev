@@ -72,10 +72,25 @@ c  -- This v_grad_Pg term first added by MZhao
      ,                 uuxg(ix, iy,igsp)*ave(gx(ix2,iy),gx(ix, iy))*tv +
      .                 uuxg(ix1,iy,igsp)*ave(gx(ix ,iy),gx(ix1,iy))*t1 )*
      .                                                      vol(ix,iy)
+              if (isgpgyfix .eq. 1 .and. ineudif .eq. 2) then
+c             the face gradient (pgy1-pgy0)/dynog, as conyge and the gas
+c             closure (ng_cf_y_pg) take it (YOLO T464-18, issue 495)
+                t0 = vyg(ix,iy,igsp)*
+     .               (pgy1(ix,iy,igsp)-pgy0(ix,iy,igsp))/dynog(ix,iy)
+                t1 = vyg(ix,iy1,igsp)*
+     .               (pgy1(ix,iy1,igsp)-pgy0(ix,iy1,igsp))/dynog(ix,iy1)
+                t2 = cvgpg*0.5*(t0 + t1)
+              elseif (isgpgyfix .eq. 1) then
+c             pgy0, pgy1 are set only with ineudif = 2 (convert.m); no
+c             face pressures, no radial term
+                t2 = 0.
+              else
+c             isgpgyfix = 0: the earlier form, which multiplies by dynog
               t2 = cvgpg*0.5*( vyg(ix, iy,igsp)*dynog(ix, iy)*
      .                       (pgy1(ix, iy,igsp)-pgy0(ix, iy,igsp)) +
      .                   vyg(ix,iy1,igsp)*dynog(ix,iy1)*
      .                       (pgy1(ix,iy1,igsp)-pgy0(ix,iy1,igsp)) )
+              endif
 c             t2 already holds cvgpg (was cvgpg**2, T476)
               segc(ix,iy,igsp)=segc(ix,iy,igsp) + t2*vol(ix,iy)
             enddo

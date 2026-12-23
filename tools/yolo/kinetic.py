@@ -479,11 +479,21 @@ def analyse(np, bbb, com, spec, keep=None):
             # (whose plate-face momentum row is a BC). The cross-field parts (cfnidhgy, cfnidhg2: the atoms' vy, v2,
             # the gas closure's velocities) are split off into their own row with the atoms' cross-field v.grad pg
             # (T464-18d)
+            # With isgpgyfix = 1 and ineudif = 2 (T464-18, issue 495) the cross-field part is the gas closure's
+            # friction work: L v^2 on the cell's two faces of each direction, averaged (vy on the y faces iy-1, iy
+            # with flimgy; v2 on the x faces ixm1, ix with flimgx; pandf_plasma_energy.m, the loop after seik's);
+            # with isgpgyfix = 0 the square of the poloidal mean of vy (north faces of ix, ixm1) and of v2
             vxf2 = np.zeros_like(vol)
             if iig is not None:
-                vycc = float(bbb.cfnidhgy) ** 0.5 * 0.5 * (A("vy")[:, :, iig] + A("vy")[ixm1, IY, iig])
-                v2cc = float(bbb.cfnidhg2) ** 0.5 * 0.5 * (A("v2")[:, :, iig] + A("v2")[ixm1, IY, iig])
-                vxf2 = vycc ** 2 + v2cc ** 2
+                vy_, v2_ = A("vy")[:, :, iig], A("v2")[:, :, iig]
+                if int(getattr(bbb, "isgpgyfix", 0)) == 1 and int(bbb.ineudif) == 2:
+                    ly, lx = A("flimgy")[:, :, 0], A("flimgx")[:, :, 0]
+                    vxf2 = float(bbb.cfnidhgy) * 0.5 * (ly * vy_ ** 2 + ly[IX, IYm] * vy_[IX, IYm] ** 2) \
+                        + float(bbb.cfnidhg2) * 0.5 * (lx * v2_ ** 2 + lx[ixm1, IY] * v2_[ixm1, IY] ** 2)
+                else:
+                    vycc = float(bbb.cfnidhgy) ** 0.5 * 0.5 * (vy_ + vy_[ixm1, IY])
+                    v2cc = float(bbb.cfnidhg2) ** 0.5 * 0.5 * (v2_ + v2_[ixm1, IY])
+                    vxf2 = vycc ** 2 + v2cc ** 2
             psor1, psorrg1, psicx = A("psor")[:, :, 0], A("psorrg")[:, :, 0], A("psicx")
             seik_xf = float(bbb.cfneut) * float(bbb.cfneutsor_ei) * float(bbb.cfnidh) * 0.5 * mi[0] * vxf2 * (
                 psor1 + cfx * psorrg1 + (1 + cfx) * psicx)

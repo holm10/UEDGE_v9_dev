@@ -41,7 +41,7 @@ c!include "../sptodp.h"
      .  znuc, zmax, iixt, iym1, iyp1, iyp2
       integer jxregion
       integer iscellin, iwm, iwp, iwd, iwu
-      real srcxch
+      real srcxch, vxf2, dvrel2, dvatm2
       real grdnv, fcd, t0, t1, vttn, vttp, isfe, l0, feexflr, feixflr, 
      .  ne_sgvi, dene, rdum, radmc, radz(0:1), erl1, erl2, 
      .  up1cc, upgcc, vycc, v2cc, tsimp, tick, emissbs, radneq,  
@@ -836,6 +836,45 @@ c              Atom energy source from drift heating
             end if
           end do
         end do
+
+c ... The cross-field part of the relative-flow heating as the gas
+c ... closure's friction work (isgpgyfix = 1, ineudif = 2; YOLO T464-18,
+c ... issue 495), in place of vycc**2 + v2cc**2 in seik, seak, seadh above.
+c ... A loop of its own, so that the loop above compiles as before and
+c ... isgpgyfix = 0 is bitwise the earlier code (a shared subexpression
+c ... changed its FMA contraction). ng_cf_y_pg, ng_cf_x_pg give
+c ... -grad(pg) = mg ng nu L v on each face, so the atoms' cross-field
+c ... v.grad(pg) (segc) is -mg ng nu L v**2 there; the heating takes
+c ... L v**2 on the cell's two faces of each direction, averaged as segc
+c ... averages its face terms: vy on the y faces iy-1 and iy, v2 on the
+c ... x faces ixm1 and ix (vycc averaged the north faces of ix and ixm1).
+c ... The parallel part (up1cc-upgcc)**2, upgcc**2 is unchanged.
+      if (isgpgyfix .eq. 1 .and. ineudif .eq. 2 .and.
+     .    isupgon(1) .eq. 1) then
+        do iy = j2omp, j5omp
+          do ix = i2omp, i5omp
+            ix1 = ixm1(ix,iy)
+            up1cc = co_up_centre(up(ix,iy,1), up(ix1,iy,1))
+            upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))
+            vxf2 = cfnidhgy*0.5*( flimgy(ix,iy,1)*vy(ix,iy,iigsp)**2 +
+     .                     flimgy(ix,iy-1,1)*vy(ix,iy-1,iigsp)**2 ) +
+     .             cfnidhg2*0.5*( flimgx(ix,iy,1)*v2(ix,iy,iigsp)**2 +
+     .                     flimgx(ix1,iy,1)*v2(ix1,iy,iigsp)**2 )
+            dvrel2 = (up1cc-upgcc)**2 + vxf2
+            dvatm2 = upgcc**2 + vxf2
+            seik(ix,iy) = cfneut * cfneutsor_ei * cfnidh * 
+     .            0.5*mi(1) * dvrel2 * 
+     .            (  psor(ix,iy,1) + cftiexclg*psorrg(ix,iy,1)
+     .            + (1 + cftiexclg) * psicx(ix,iy) )
+            seak(ix,iy) = 0.5*mg(1) * dvrel2
+     .            * (psorrg(ix,iy,1)+psicx(ix,iy))
+            seadh(ix,iy) = cfnidh2* ( -mg(1) *up1cc*upgcc 
+     .            * (psorrg(ix,iy,1)+psicx(ix,iy)) 
+     .            + 0.5*mg(1) * dvatm2
+     .            * (psor(ix,iy,1)+psorrg(ix,iy,1)+2*psicx(ix,iy)) )
+          end do
+        end do
+      endif
 
 *  -- impurity radiation --
 

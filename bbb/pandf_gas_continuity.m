@@ -112,7 +112,7 @@ c  (ineudif = 2; the only model of the parallel RHS)
 c ======================================================================
 c
       subroutine neudifpg
-c STAGE 15 OUT conxg,floxg,conyg,floyg,vygtan,fngx,fngy,fngxy,flngx,flngy,flngxy,fngx4ord,fngy4ord,uug,uuxg,vyg,vy,uu,v2 IN ng,tg,logtg,logng,lng,pg,logpg,ngy0,ngy1,pgy0,pgy1,nuix,nuiz,uu,up,vy
+c STAGE 15 OUT conxg,floxg,conyg,floyg,vygtan,fngx,fngy,fngxy,flngx,flngy,flngxy,fngx4ord,fngy4ord,uug,uuxg,vyg,vy,uu,v2,flimgx,flimgy IN ng,tg,logtg,logng,lng,pg,logpg,ngy0,ngy1,pgy0,pgy1,nuix,nuiz,uu,up,vy
 
       implicit none
       integer methgx, methgy, igsp
@@ -145,7 +145,7 @@ c ..Timing;initialize
       if(istimingon==1) tsngxlog = tick()
       call ng_cf_x_pg(i1momp, i5pomp, j4omp, j8omp, igsp, methgx, ng,
      .                tg, logtg, pg, nuix, nuiz, uu, up, vygtan, conxg,
-     .                floxg)
+     .                floxg, flimgx)
 c ..Timing; add info if timing is on
       if(istimingon==1) call acctim(ttngxlog, tock(tsngxlog))
 
@@ -157,7 +157,7 @@ c ..Timing; initiate time for y-direction calc
       if(istimingon==1) tsngylog = tick()
       call ng_cf_y_pg(i4momp, i8pomp, j1omp1, j5omp, igsp, methgy, ng,
      .                tg, logtg, ngy0, ngy1, pgy0, pgy1, nuix, nuiz, vy,
-     .                conyg, floyg)
+     .                conyg, floyg, flimgy)
 c ..Timing; add increment if timing is on
       if(istimingon==1) call acctim(ttngylog, tock(tsngylog))
 
@@ -1183,16 +1183,19 @@ c REACH uu <- uug x 0:0 y 0:0
 
 
       SUBROUTINE ng_cf_x_pg(ixs, ixe, iys, iye, igsp, methgx, ng, tg,
-     .     logtg, pg, nuix, nuiz, uu, up, vygtan, conxg, floxg)
+     .     logtg, pg, nuix, nuiz, uu, up, vygtan, conxg, floxg, flimgx)
 c     The x-face gas coefficients of ineudif = 2 (neudifpg: the
 c     pressure pg is differenced): conxg, floxg (thermal force
 c     alftng, the background-density flux-limit factor, the CX and
-c     elastic ion drag), vygtan; conxg(nx+1,iy) = 0 on each row
+c     elastic ion drag), vygtan; conxg(nx+1,iy) = 0 on each row;
+c     flimgx the flux-limit factor L (conxg = csh/L; isgpgyfix)
 c REACH conxg <- ng x 0:+1 y 0:0 ; tg x 0:+1 y 0:0 ; pg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0 ; nuiz x 0:+1 y 0:0 ; up x 0:0 y 0:0
 c REACH conxg <- logtg x 0:+1 y -1:+1 if isnonog == 1
 c REACH floxg <- ng x 0:+1 y 0:0 ; tg x 0:+1 y 0:0 ; pg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0 ; nuiz x 0:+1 y 0:0 ; up x 0:0 y 0:0 ; uu x 0:0 y 0:0
 c REACH floxg <- logtg x 0:+1 y -1:+1 if isnonog == 1
 c REACH vygtan <- logtg x 0:+1 y -1:+1 ; tg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0
+c REACH flimgx <- ng x 0:+1 y 0:0 ; tg x 0:+1 y 0:0 ; pg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0 ; nuiz x 0:+1 y 0:0 ; up x 0:0 y 0:0
+c REACH flimgx <- logtg x 0:+1 y -1:+1 if isnonog == 1
       implicit none
       use Dim, only: nx, ny, nisp, ngsp, nxpt, nhsp
       use Coefeq, only: lgmax, cdifg, rld2dxg, alftng, cngflox
@@ -1222,6 +1225,7 @@ c REACH vygtan <- logtg x 0:+1 y -1:+1 ; tg x 0:+1 y 0:0 ; nuix x 0:+1 y 0:0
       real, intent(inout) :: vygtan(0:nx+1,0:ny+1,1:ngsp)
       real, intent(inout) :: conxg(0:nx+1,0:ny+1)
       real, intent(inout) :: floxg(0:nx+1,0:ny+1)
+      real, intent(inout) :: flimgx(0:nx+1,0:ny+1,1:ngsp)
       real qfl, csh, qsh   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix, iy1, iy2, ix2, ix4, ix6, jx, ifld
       real ngxface, t0, t1, vtn, vtnp, nu1, nu2, tgf, flalfgx_adj, qtgf, grdnv, nconv, qr
@@ -1313,7 +1317,11 @@ c...  boundary face - shouldnot matter(just set BC) except for guard-cell values
                endif
             enddo
             conxg(ix,iy) = csh / (1 + qr**flgamg)**(1/flgamg)
-            if (isdifxg_aug .eq. 1) conxg(ix,iy) = csh*(1+qr) #augment diffusion
+            flimgx(ix,iy,igsp) = (1 + qr**flgamg)**(1/flgamg)
+            if (isdifxg_aug .eq. 1) then
+               conxg(ix,iy) = csh*(1+qr) #augment diffusion
+               flimgx(ix,iy,igsp) = 1/(1+qr)
+            endif
 
 c...  themal force temperature gradient term is included in floxg
 	    floxg(ix,iy) = (qtgf/tgf) / (1 + qr**flgamg)**(1/flgamg)
@@ -1336,13 +1344,17 @@ c...  For one impurity, add convect vel for elastic scattering with ions
 
 
       SUBROUTINE ng_cf_y_pg(ixs, ixe, iys, iye, igsp, methgy, ng, tg,
-     .     logtg, ngy0, ngy1, pgy0, pgy1, nuix, nuiz, vy, conyg, floyg)
+     .     logtg, ngy0, ngy1, pgy0, pgy1, nuix, nuiz, vy, conyg, floyg,
+     .     flimgy)
 c     The y-face gas coefficients of ineudif = 2 (neudifpg): conyg,
-c     floyg on the face pressures pgy0/pgy1, flux limited
+c     floyg on the face pressures pgy0/pgy1, flux limited; flimgy the
+c     flux-limit factor L (conyg = csh/L; isgpgyfix)
 c REACH conyg <- ng x 0:0 y 0:+1 ; tg x 0:0 y 0:+1 ; ngy0 x 0:0 y 0:0 ; ngy1 x 0:0 y 0:0 ; pgy0 x 0:0 y 0:0 ; pgy1 x 0:0 y 0:0 ; nuix x 0:0 y 0:+1 ; nuiz x 0:0 y 0:+1
 c REACH conyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
 c REACH floyg <- ng x 0:0 y 0:+1 ; tg x 0:0 y 0:+1 ; ngy0 x 0:0 y 0:0 ; ngy1 x 0:0 y 0:0 ; pgy0 x 0:0 y 0:0 ; pgy1 x 0:0 y 0:0 ; nuix x 0:0 y 0:+1 ; nuiz x 0:0 y 0:+1 ; vy x 0:0 y 0:0
 c REACH floyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
+c REACH flimgy <- ng x 0:0 y 0:+1 ; tg x 0:0 y 0:+1 ; ngy0 x 0:0 y 0:0 ; ngy1 x 0:0 y 0:0 ; pgy0 x 0:0 y 0:0 ; pgy1 x 0:0 y 0:0 ; nuix x 0:0 y 0:+1 ; nuiz x 0:0 y 0:+1
+c REACH flimgy <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
       implicit none
       use Dim, only: nx, ny, nisp, ngsp, nhsp
       use Coefeq, only: lgmax, cdifg, rld2dyg, alftng, cngfloy
@@ -1372,6 +1384,7 @@ c REACH floyg <- tg x -1:+1 y 0:+1 ; logtg x -1:+1 y 0:+1 if isnonog == 1
       real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
       real, intent(inout) :: conyg(0:nx+1,0:ny+1)
       real, intent(inout) :: floyg(0:nx+1,0:ny+1)
+      real, intent(inout) :: flimgy(0:nx+1,0:ny+1,1:ngsp)
       real qfl, csh, qsh   # scratch (were UEpar threadprivate, T481 C7)
       integer iy, ix, ifld
       real ngyface, t0, t1, vtn, vtnp, nu1, nu2, tgf, flalfgy_adj, qtgf, ty0, ty1, nconv, qr
@@ -1451,7 +1464,11 @@ c...   Use upwind for "convective" grad T term if methgy .ne. 2
                qtgf = gcfacgy*qtgf
             endif
             conyg(ix,iy) = csh / (1 + qr**flgamg)**(1/flgamg)
-            if (isdifyg_aug .eq. 1) conyg(ix,iy) = csh*(1+qr) #augment diffusion
+            flimgy(ix,iy,igsp) = (1 + qr**flgamg)**(1/flgamg)
+            if (isdifyg_aug .eq. 1) then
+               conyg(ix,iy) = csh*(1+qr) #augment diffusion
+               flimgy(ix,iy,igsp) = 1/(1+qr)
+            endif
 
 c...  thermal force temperature gradient term is included in floyg
 	    floyg(ix,iy) = (qtgf/tgf) / (1 + qr**flgamg)**(1/flgamg)
