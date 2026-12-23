@@ -1008,6 +1008,8 @@ def engbal_analyse(np, bbb, com, spec):
                     i0, i1, cell, sg = ixm1[ixf, iy], ixf, ixf, -1.0
                 if bool(closed(ixrb[jx], np.array([iy]))[0]):
                     continue
+                if isfix == 0 and (int(bbb.istion) != 1 or int(bbb.istionxy[ixf if side == "l" else ixf + 1, iy]) != 1):
+                    continue                                        # no ti row at the plate cell: no BC kfeix
                 vix = ixp1[ixf, iy] if side == "l" else ixf        # visx, gx of the plate's momentum cell
                 kf = 0.0
                 if isfix == 2:

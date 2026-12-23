@@ -312,7 +312,7 @@ class UeBalance():
 
         The corrections (engcorr's names; the residual term each one pairs with):
           'fluxfacy on y flows'      engbal leaves out fluxfacy; the residuals take every radial flux times
-                                     fluxfacy (pandf_plasma_energy.m:1183, :1188; resmo, e.g.
+                                     fluxfacy (pandf_plasma_energy.m:1183, :1187; resmo, e.g.
                                      pandf_plasma_momentum.m:936) (h)
           'phi J flow'               -div(phi J), J = fqx, fqy (the potential equation's currents,
                                      pandf_potencur.m); engbal's jdote is commented out (oderhs.m:3168). With
@@ -325,7 +325,8 @@ class UeBalance():
                                      gradients, one of them the guard's (up there = the plate's), half of kfeix;
                                      engbal's -upi fmixy there goes too (the boundary condition has none) (g). On a
                                      symmetry plane (isfixlb/isfixrb = 2, up = 0 on the face) both are 0. Fixed
-                                     values (isfix = 1) or an ion energy BC other than ibctipl/ibctipr = 1 keep engbal's
+                                     values (isfix = 1), an ion energy BC other than ibctipl/ibctipr = 1, or the ti
+                                     equation off at the plate cell (istion, istionxy) keep engbal's
           'radial viscous flow'      the radial viscous flux of the momentum equations, fmiy's viscous part
                                      -cony (up(iy+1) - up(iy)) (fd2tra at zero flow, isnonog's face values; atoms x
                                      cfneutdiv cfneutdiv_fmg, as resmo, pandf_plasma_momentum.m:936) times the
@@ -344,6 +345,10 @@ class UeBalance():
         ions and atoms (seec, seic, calc_srcmod), the electron friction heating (seec), the viscous heating wvh
         (resei, reseg), the ion-atom relative-flow heating seik (resei), the gas v.grad pg (segc, cvgpg). Their sum
         with the momentum side's work is the energy the discretisation does not conserve (T464-9, T464-17).
+        Open (owner question, T464-18 step 8): the atoms' relative-flow heating w0 seak (and the drift heating
+        seidh, w0 seadh) are counted as sources, as kinetic.py does, while seik is a work term; seak is the atoms'
+        share of the same 1/2 m (u_i - u_a)^2 heating (pandf_plasma_energy.m:803-806 and :819-820), so with
+        w0 != 0 the error leaves out w0 seak (0 in the cases checked: cftiexclg = 1 or istgon(1) = 0).
         Known limits: the radial viscous flux is fd2tra's at zero flow (with methu's y digit 4 or 5 or cfupwsm > 0
         the momentum equation's diffusion also depends on the flow); with isnfmiy = 1 the X-point faces' fmiy is
         0, as the momentum equation's, and its X-point flux is not added; the seev, seiv sources (always 0) are
@@ -421,15 +426,17 @@ class UeBalance():
                     vis_x[ixf, iy] = where(plate, 0., vis_x[ixf, iy])
                     fmx[ixf, iy] = where(plate, 0., fmx[ixf, iy])
                     continue
-                if (isfix != 0) or (ibcti != 1):
+                if (isfix != 0) or (ibcti != 1) or (bbb.istion != 1):
                     continue
+                # the BC holds kfeix only where the ti row is on at the plate cell (ixlb, ixrb+1)
+                plate_ti = plate & (bbb.istionxy[com.ixlb[jx] if side == 'l' else com.ixrb[jx]+1, iy] == 1)
                 kf = zeros(ny)
                 for f in range(nusp):
                     c = cftiexclg if zi[f] == 0. else 1.
                     kf = kf - c*cfvcsx[f]*0.5*sx[ixf, iy]*visx[iv, iy, f]*gx[iv, iy]*(up[i1, iy, f]**2
                                                                                   - up[i0, iy, f]**2)
-                vis_x[ixf, iy] = where(plate, bbb.ckinfl*kf, vis_x[ixf, iy])
-                fmx[ixf, iy] = where(plate, 0., fmx[ixf, iy])
+                vis_x[ixf, iy] = where(plate_ti, bbb.ckinfl*kf, vis_x[ixf, iy])
+                fmx[ixf, iy] = where(plate_ti, 0., fmx[ixf, iy])
         flows['fmixy'] = (fmx, zero)
 
         # Radial viscous flux of the momentum equations: fmiy's viscous part at zero flow (fd2tra, pos = 1: the
@@ -495,8 +502,8 @@ class UeBalance():
         if bbb.cmneut != 0:                     # Monte Carlo neutrals (:1167, :1172)
             src['Monte Carlo neutral sources uesor'] = bbb.cmneut*(bbb.cmneutsor_ee*bbb.uesor_te
                                                                    + bbb.cmneutsor_ei*bbb.uesor_ti)
-        if bbb.get_neutral_moments and bbb.cmneutdiv_feg != 0:   # :1191 (ions), pandf_gas_energy.m (atoms)
-            src['Monte Carlo neutral energy seg_ue'] = (cftiexclg + w[0])*bbb.cmneutdiv*bbb.cmneutdiv_feg \
+        if bbb.get_neutral_moments and bbb.cmneutdiv_feg != 0:   # :1192-1193 (ions), pandf_gas_energy.m (atoms)
+            src['Monte Carlo neutral energy seg_ue'] = (cftiexclg + (w[0] if ngsp else 0.))*bbb.cmneutdiv*bbb.cmneutdiv_feg \
                 * bbb.seg_ue[:, :, 0]
 
         iig = int(bbb.iigsp) - 1 if nisp > 1 else 0     # the atoms' ion slot (isupgon = 1)
@@ -530,8 +537,8 @@ class UeBalance():
             src['cold-atom charge exchange ccoldsor'] = -cfn_ei*bbb.ccoldsor*ng[:, :, 0]*bbb.nucx[:, :, 0] \
                 * (1.5*ti - 0.125*mi[0]*upc2 - bbb.eion*ev)*vol
 
-        if ngsp > 0 and nisp >= 2:
-            # ion-gas equipartition eqpg: the ions lose (1 - cftiexclg) of it to the atoms (calc_atom_seic) and all of
+        if ngsp > 0:
+            # ion-gas equipartition eqpg (set by calc_gas_energy only with nisp >= 2, used by the residuals always): the ions lose (1 - cftiexclg) of it to the atoms (calc_atom_seic) and all of
             # it to the other gas species (calc_gas_energy), each gas gains it (calc_gas_energy_residuals) with its
             # weight: a net loss to the gas species without an energy equation
             eqpg = bbb.eqpg
@@ -626,7 +633,8 @@ class UeBalance():
     def _fmiy_viscous():
         """ the viscous part of the momentum equations' radial flux fmiy on the faces (ix, iy+1/2), iy = 0..ny,
         shape (nx+2, ny+1, nusp): fd2tra's diffusive term -cony (py1 - py0) at zero flow (pos = 1; py0, py1 the
-        face values: up, or with isnonog = 1 the weights fxm.. (methy 7, 8: fxmv..; methy 6 of log up)), zeroed at
+        face values: up, or with isnonog = 1 the weights fxm.. (methy 7, 8: fxmv..; methy 6 of log up); 0 with
+        methy = 1, which has no diffusive term), zeroed at
         the X-point faces with isnfmiy = 1 as up_xp_xpt. The same as fmiy with cmfx = cmfy = 0 when the diffusive
         term does not depend on the flow (methu's y digit 4, 5 or cfupwsm > 0 make it depend). """
         from uedge import bbb, com
@@ -660,6 +668,8 @@ class UeBalance():
                     py0, py1 = exp(py0), exp(py1)
             else:
                 py0, py1 = u[:, Jf], u[:, 1:ny+2]
+            if methy == 1:                          # fd2tra's methy 1: upwind flow only, no diffusive term
+                continue
             out[:, :, f] = -cony[:, Jf, f]*(py1 - py0)
             if bbb.isnfmiy == 1:                    # up_xp_xpt zeroes fmiy at the X-point faces
                 for k in range(nxpt):
