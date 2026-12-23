@@ -545,8 +545,7 @@ class UeBalance():
         self.sdiin[divsl,0]  -= bbb.feix[ixdivin,divsl]/sxi 
         # BINDING POWER
         self.sbindout[divsl] += bbb.fnix[ixo,divsl,0]*bbb.ebind*bbb.ev / sxo
-        self.sbindin[divsl] -= bbb.fnix[ixdivin,divsl,1] * bbb.ebind*bbb.ev / sxi
-        # NOTE: Should probably be index 0
+        self.sbindin[divsl] -= bbb.fnix[ixdivin,divsl,0] * bbb.ebind*bbb.ev / sxi
         # MOLECULAR POWER
         if ishymoleng==1:  #mol heat flux; drift eng small,<0
              self.sdmout[divsl] += bbb.fegx[ixo,divsl,1]/sxo
