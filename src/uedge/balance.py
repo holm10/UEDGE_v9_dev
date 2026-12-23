@@ -16,14 +16,15 @@ class UeBalance():
 
 
     def engbal(self, pwrin=1.0):
-        """ Port of bbb.engbal(pwrin) (bbb/oderhs.m): the total energy flow through each cell face, the local
+        """ Port of the Fortran engbal(pwrin) (bbb/oderhs.m, removed at T464-18 step 7): the total energy flow through each cell face, the local
         power-balance error, and the ionization, recombination and radiation totals of the interior cells
         (ix = ixlb+1..ixrb of each mesh region, iy = 1..ny). Attributes are named and shaped as the Fortran's
         Postproc arrays; cells the Fortran does not set stay 0.
 
         fetx, fety [W]           total energy flow through the x face (ix+1/2) and the y face (iy+1/2) of cell
                                  (ix,iy), for ix = ixlb..ixrb, iy = 0..ny
-        engerr [-]               (net inflow - peirad - png2ni - prad vol) / |pwrin| of each interior cell
+        engerr [-]               (net inflow - peirad - prad vol) / |pwrin| of each interior cell (the Fortran
+                                 also subtracted png2ni, which nothing set: 0, removed with it)
         pmloss, pmpot, pmrada, pmradm, peirad [W], pmomv [W]    per interior cell
         iion, irecomb, icxgas (ngsp,) [A], iion_tot, irecomb_tot, icxgas_tot [A]
         pradrc, pradiz, pradht, prdiss, pibirth, pbinde, pbindrc, pradzbind, pradfft, pvmomcx [W]
@@ -96,7 +97,7 @@ class UeBalance():
         J, Jm = slice(1, ny+1), slice(0, ny)
         fetx, fety = self.fetx, self.fety
         engerr = (fetx[ixm1[:, J], self._iy_grid()[:, J]] - fetx[:, J] + fety[:, Jm] - fety[:, J]
-                  - self.peirad[:, J] - bbb.png2ni[:, J])/abs(pwrin)
+                  - self.peirad[:, J])/abs(pwrin)
         if bbb.isimpon != 0:
             engerr = engerr - bbb.prad[:, J]*vol[:, J]/abs(pwrin)
         self.engerr = zeros((nx+2, ny+2))
@@ -613,7 +614,7 @@ class UeBalance():
             + bbb.ismolcrm*bbb.cnsor*(bbb.cmesori*(bbb.emolia[:, :, 0] + bbb.emolia[:, :, 1])
                                       + bbb.cmesore*bbb.edisse)
         peirad = bbb.cnsor*(bbb.erliz + bbb.erlrc + bbb.ebind*ev*ps - bbb.ebind*ev*psorrg[:, :, 0] + pmloss)
-        sinks = peirad + bbb.png2ni
+        sinks = peirad          # engbal also added png2ni, which nothing set (removed, T464-18 step 7)
         if bbb.isimpon != 0:
             sinks = sinks + bbb.prad*vol
         corr = {}
@@ -738,7 +739,7 @@ class UeBalance():
 
 
     def pradpltwl(self):
-        """ Port of bbb.pradpltwl (bbb/oderhs.m): the radiation power flux on the divertor plates, the outer
+        """ Port of the Fortran pradpltwl (bbb/oderhs.m, removed at T464-18 step 7): the radiation power flux on the divertor plates, the outer
         wall and the private-flux walls. Each cell ix = 1..nx, iy = 1..ny radiates its hydrogen (h) and impurity
         (z) power isotropically in the R-Z plane; a surface element gets the fraction of 2 pi that it subtends
         at the cell centre, divided by its area.
@@ -824,7 +825,7 @@ class UeBalance():
 
 
     def plateflux(self):
-        """ Port of bbb.plateflux (bbb/oderhs.m): particle and power fluxes to the divertor plates of each mesh
+        """ Port of the Fortran plateflux (bbb/oderhs.m, removed at T464-18 step 7): particle and power fluxes to the divertor plates of each mesh
         region jx (left plate: face ixlb, right plate: face ixrb), set on the plate elements iy = 1..ny+1 and then
         the Fortran's corner copies; a closed core row (T440) has no plate and gets 0. Calls pradpltwl.
 
@@ -952,7 +953,7 @@ class UeBalance():
 
 
     def wallflux(self):
-        """ Port of bbb.wallflux (bbb/oderhs.m): particle and power fluxes to the outer wall (the radial face
+        """ Port of the Fortran wallflux (bbb/oderhs.m, removed at T464-18 step 7): particle and power fluxes to the outer wall (the radial face
         iy = ny), set for ix = 1..nx and then the Fortran's corner copies, and the radiation flux on the
         private-flux walls. Calls pradpltwl.
 
@@ -1864,15 +1865,21 @@ class UeBalance():
     }
 
 
-    def compare_fortran(self, routines=None, pwrin=1.0):
-        """ Runs each Fortran diagnostic (bbb.engbal(pwrin), bbb.pradpltwl(), ...) and then its UeBalance port at
-        the current state, and returns {routine: {array: difference}} (see difference()).
+    def compare_fortran(self, routines=None, pwrin=1.0, reference=None):
+        """ Compares each port with the Fortran diagnostic it replaces at the current state, and returns
+        {routine: {array: difference}} (see difference()).
+
+        The Fortran routines (bbb.engbal, pradpltwl, plateflux, wallflux and the exmain call of outwallflux) were
+        removed after the ports were checked (T464-18 step 7). On a build that still has a routine it is run (for
+        outwallflux: its reference is the ue_* arrays as the last bbb.exmain() with bbb.isoutwall = 1 left them,
+        so compare it before anything evaluates pandf again); otherwise reference must hold its frozen outputs,
+        {routine: {array: ndarray}}, taken from such a build at the same state (tools/yolo/balcheck.py keeps
+        them). A routine in reference is compared against it even when the build has the routine. The references
+        used are kept in self.fortran_reference.
 
         engbal with bbb.ishosor = 1 overwrites bbb.prad and bbb.pradz with volume averages: they are put back
         before the port runs (which overwrites them again), and both results are compared as 'prad', 'pradz'.
-        outwallflux is not callable from Python: its reference is the ue_* arrays as the last bbb.exmain() with
-        bbb.isoutwall = 1 left them, so compare it before anything evaluates pandf again. The default routines
-        (routines=None) leave outwallflux out unless bbb.isoutwall = 1.
+        The default routines (routines=None) leave outwallflux out unless bbb.isoutwall = 1.
         """
         from uedge import bbb
         from numpy import array
@@ -1881,21 +1888,31 @@ class UeBalance():
             # Without isoutwall = 1 the ue_* arrays are no reference for outwallflux
             routines = [name for name in self.FORTRAN_OUTPUTS
                         if (name != 'outwallflux') or (bbb.isoutwall == 1)]
+        reference = reference or {}
+        self.fortran_reference = {}
         result = {}
         for name in routines:
             outputs = list(self.FORTRAN_OUTPUTS[name])
             overwritten = []
             if (name == 'engbal') and (bbb.ishosor == 1):
                 overwritten = ['prad', 'pradz', 'psor_tmpov']
-            before = {var: array(getattr(bbb, var)).copy() for var in overwritten}
-            if name == 'engbal':
-                bbb.engbal(pwrin)
-            elif name != 'outwallflux':
-                getattr(bbb, name)()
-            reference = {var: self._fortran_value(var) for var in outputs + overwritten}
-            for var in overwritten:
-                getattr(bbb, var)[...] = before[var]
             result[name] = {}
+            if name in reference:
+                ref = {var: reference[name].get(var) for var in outputs + overwritten}
+            elif self.has_fortran(name):
+                before = {var: array(getattr(bbb, var)).copy() for var in overwritten}
+                if name == 'engbal':
+                    bbb.engbal(pwrin)
+                elif name != 'outwallflux':
+                    getattr(bbb, name)()
+                ref = {var: self._fortran_value(var) for var in outputs + overwritten}
+                for var in overwritten:
+                    getattr(bbb, var)[...] = before[var]
+            else:
+                result[name]['(Fortran)'] = {'error': 'this build has no Fortran ' + name
+                                             + ' (removed, T464-18 step 7): pass its frozen reference'}
+                continue
+            self.fortran_reference[name] = ref
             if not hasattr(self, name):
                 result[name]['(port)'] = {'error': 'no UeBalance.' + name}
                 continue
@@ -1915,14 +1932,27 @@ class UeBalance():
                 else:
                     result[name][var] = {'error': 'not set by UeBalance.' + name}
                     continue
-                if reference[var] is None:
+                if ref[var] is None:
                     if array(port).size == 0:
                         result[name][var] = self.difference(port, port)
                     else:
                         result[name][var] = {'error': 'Fortran array unallocated'}
                     continue
-                result[name][var] = self.difference(port, reference[var])
+                result[name][var] = self.difference(port, ref[var])
         return result
+
+
+    @staticmethod
+    def has_fortran(name):
+        """ Whether this build still has the Fortran diagnostic name (all were removed at T464-18 step 7). The
+        Fortran outwallflux was never Python-callable: it is looked up as the symbol outwallflux_ of the bbb
+        library, which bbb.exmain() called with bbb.isoutwall = 1. """
+        from uedge import bbb
+        if name != 'outwallflux':
+            return hasattr(bbb, name)
+        import ctypes
+        import uedge.bbbpy as bbbpy
+        return hasattr(ctypes.CDLL(bbbpy.__file__), 'outwallflux_')
 
 
     @staticmethod
@@ -1999,12 +2029,14 @@ class UeBalance():
         self.print_peak_values(redo=False)
 
 
-def checkbal(routines=None, pwrin=1.0):
-    """ Compares the Fortran diagnostics (bbb.engbal, ...) with their UeBalance ports at the current state and
-    prints the largest difference of every output array (UeBalance.compare_fortran). Returns the comparison.
-    By default outwallflux is compared only with bbb.isoutwall = 1: its Fortran reference is the ue_* arrays
-    that the last exmain with isoutwall = 1 left, so an exmain must have run since the state was set. """
+def checkbal(routines=None, pwrin=1.0, reference=None):
+    """ Compares the UeBalance ports with the Fortran diagnostics they replace at the current state and prints the
+    largest difference of every output array (UeBalance.compare_fortran). Returns the comparison. The Fortran
+    routines were removed (T464-18 step 7): on a build without them, reference holds their frozen outputs
+    ({routine: {array: ndarray}}, tools/yolo/balcheck.py). By default outwallflux is compared only with
+    bbb.isoutwall = 1: on a build that still has it, its Fortran reference is the ue_* arrays that the last exmain
+    with isoutwall = 1 left, so an exmain must have run since the state was set. """
     bal = UeBalance()
-    result = bal.compare_fortran(routines=routines, pwrin=pwrin)
+    result = bal.compare_fortran(routines=routines, pwrin=pwrin, reference=reference)
     bal.print_comparison(result)
     return result

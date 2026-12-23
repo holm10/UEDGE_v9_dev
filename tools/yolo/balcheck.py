@@ -16,8 +16,17 @@ Acceptance is TOL relative, except engbal's fetx and engerr at plate faces (FMA_
 The UeBalance compared is the one in this worktree's src/uedge/balance.py (loaded from its file, so the installed
 build's own copy is not used); --balance names another file. The JSON records the file loaded.
 
+Frozen reference (T464-18 step 7): the Fortran routines were removed once the ports were checked. --freeze writes the
+Fortran outputs each check compared (every array, exactly) to <frozen>/<check>/reference.npz with meta.json; it was
+run once on the last build that had them (ee7ac5eb's serial build). A routine the build no longer has is compared
+against <frozen>/<check>/reference.npz (default --frozen: data/T455/T464-18/step7/frozen); the JSON records, per
+routine, whether the reference was the live Fortran or the frozen file. The frozen outputs belong to that build and
+state: a change to the case, its state, the deck or the code before the diagnostics makes them stale (the check
+then fails, as it should).
+
 Commands:
-  run  --python P --out DIR [--checks a,b] [--balance FILE] [--routines engbal,...]   the checks below (default all)
+  run  --python P --out DIR [--checks a,b] [--balance FILE] [--routines engbal,...] [--freeze] [--frozen DIR]
+                                                                                    the checks below (default all)
   md   --out DIR                                                                     rebuild balcheck.md
   child spec.json                                                                    internal
 """
@@ -35,6 +44,7 @@ BALANCE = os.path.join(os.path.dirname(os.path.dirname(HERE)), "src", "uedge", "
 DATA_ROOT = os.environ.get("YOLO_DATA_ROOT") or os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "data", "T455")
 BASELINE = os.path.join(DATA_ROOT, "baseline-v0.0-base")
+FROZEN = os.path.join(DATA_ROOT, "T464-18", "step7", "frozen")
 TOL = 1e-12    # acceptance: largest difference relative to the largest Fortran value of the array
 FMA_NOTE = (
     "Known exception: engbal's fetx and engerr in cases with plate residue cells (ckinfl = 1, guard-cell up equal "
@@ -118,12 +128,30 @@ def _child(spec_path):
         out["meta"] = meta
         bal = mod.UeBalance()
         routines = spec["routines"]
-        res = {}
+        # The frozen reference of each routine this build no longer has (T464-18 step 7)
+        frozen, out["reference"], data = {}, {}, None
+        for r in routines:
+            if bal.has_fortran(r):
+                out["reference"][r] = "Fortran (this build)"
+                continue
+            if spec.get("freeze"):
+                # never overwrite a frozen reference from a build that cannot produce it
+                raise RuntimeError("--freeze: this build has no Fortran %s (removed, T464-18 step 7)" % r)
+            data = data if data is not None else _load_frozen(spec["frozen"])
+            if r not in data:
+                raise RuntimeError("no frozen reference of %s in %s" % (r, spec["frozen"]))
+            frozen[r] = data[r]
+            out["reference"][r] = "frozen " + os.path.join(spec["frozen"], "reference.npz")
+        res, used = {}, {}
         if "outwallflux" in routines:
-            res.update(bal.compare_fortran(["outwallflux"]))
+            res.update(bal.compare_fortran(["outwallflux"], reference=frozen))
+            used.update(bal.fortran_reference)
         bbb.pandf(-1, -1, bbb.neq, 1.0, bbb.yl, bbb.yldot)
-        res.update(bal.compare_fortran([r for r in routines if r != "outwallflux"], pwrin=1.0))
+        res.update(bal.compare_fortran([r for r in routines if r != "outwallflux"], pwrin=1.0, reference=frozen))
+        used.update(bal.fortran_reference)
         out["result"] = res
+        if spec.get("freeze"):
+            _save_frozen(spec["frozen"], used, dict(out, state_sha256=_sha256(spec["state"])))
     except BaseException as e:
         import traceback
         out["error"] = "".join(traceback.format_exception_only(type(e), e)).strip()
@@ -133,11 +161,56 @@ def _child(spec_path):
         json.dump(out, f, indent=1, sort_keys=True)
 
 
+def _sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def _save_frozen(d, used, meta):
+    """reference.npz: one array per routine.array (exact float64 copies); meta.json: the check, its state (sha256),
+    the build and the arrays the Fortran left unallocated (None)"""
+    import numpy as np
+    os.makedirs(d, exist_ok=True)
+    arrays, unallocated = {}, []
+    for r, ref in used.items():
+        for var, a in ref.items():
+            if a is None:
+                unallocated.append(r + "." + var)
+            else:
+                arrays[r + "." + var] = np.asarray(a)
+    np.savez(os.path.join(d, "reference.npz"), **arrays)
+    meta = {k: meta.get(k) for k in ("check", "case", "state", "state_sha256", "settings", "uedge_file", "meta",
+                                     "balance_file")}
+    meta.update(unallocated=unallocated, arrays=sorted(arrays), frozen_at=time.strftime("%Y-%m-%d %H:%M %Z"))
+    with open(os.path.join(d, "meta.json"), "w") as f:
+        json.dump(meta, f, indent=1, sort_keys=True)
+
+
+def _load_frozen(d):
+    """{routine: {array: ndarray or None}} from _save_frozen's files"""
+    import numpy as np
+    with open(os.path.join(d, "meta.json")) as f:
+        meta = json.load(f)
+    out = {}
+    with np.load(os.path.join(d, "reference.npz")) as z:
+        for k in z.files:
+            r, var = k.split(".", 1)
+            out.setdefault(r, {})[var] = z[k].copy()
+    for k in meta["unallocated"]:
+        r, var = k.split(".", 1)
+        out.setdefault(r, {})[var] = None
+    return out
+
+
 # ==============================================================================================================
 # parent
 # ==============================================================================================================
 
-def run_check(python, name, out, balance, routines):
+def run_check(python, name, out, balance, routines, freeze=False, frozen=FROZEN):
     import cases as reg
     import reconverge
     case_name, settings, _ = CHECKS[name]
@@ -148,7 +221,8 @@ def run_check(python, name, out, balance, routines):
         shutil.rmtree(rundir)
     reconverge._link_case(case, rundir)
     spec = dict(rundir=rundir, deck=os.path.join(rundir, case["deck"]), state=os.path.abspath(state),
-                check=name, case=case_name, settings=settings, balance=os.path.abspath(balance), routines=routines)
+                check=name, case=case_name, settings=settings, balance=os.path.abspath(balance), routines=routines,
+                freeze=freeze, frozen=os.path.join(os.path.abspath(frozen), name))
     sp = os.path.join(rundir, "spec.json")
     with open(sp, "w") as f:
         json.dump(spec, f, indent=1)
@@ -181,6 +255,9 @@ def build_md(out):
         lines.append("")
         lines.append("balance.py: %s; meta: %s" % (b.get("balance_file"), b.get("meta")))
         lines.append("")
+        if b.get("reference"):
+            lines.append("reference: " + "; ".join("%s %s" % kv for kv in b["reference"].items()))
+            lines.append("")
         lines.append("| routine | arrays within %g | largest rel (array) | other arrays (rel, or error) |" % TOL)
         lines.append("|---|---|---|---|")
         for routine, arrays in b["result"].items():
@@ -216,6 +293,9 @@ def main():
     p.add_argument("--checks", default=None, help="comma list of: " + ", ".join(CHECKS))
     p.add_argument("--balance", default=BALANCE)
     p.add_argument("--routines", default="outwallflux,engbal,pradpltwl,plateflux,wallflux")
+    p.add_argument("--freeze", action="store_true",
+                   help="write the Fortran outputs to --frozen (on a build that still has the routines)")
+    p.add_argument("--frozen", default=FROZEN, help="the frozen references (default %(default)s)")
     p = sub.add_parser("md")
     p.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -230,7 +310,7 @@ def main():
     names = a.checks.split(",") if a.checks else list(CHECKS)
     for n in names:
         t0 = time.time()
-        rc = run_check(os.path.abspath(a.python), n, out, a.balance, a.routines.split(","))
+        rc = run_check(os.path.abspath(a.python), n, out, a.balance, a.routines.split(","), a.freeze, a.frozen)
         print("done %s exit %d %.0f s" % (n, rc, time.time() - t0), flush=True)
     print(build_md(out))
     return 0

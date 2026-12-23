@@ -921,6 +921,9 @@ def engbal_analyse(np, bbb, com, spec):
     # analyse's last pandf evaluation (its reproducibility check) is the base state: engbal reads those arrays.
     # UeBalance.engbal (src/uedge/balance.py, the Python port, T464-18) by default; --engbal-fortran: bbb.engbal
     if spec.get("engbal") == "fortran":
+        if not hasattr(bbb, "engbal"):
+            raise RuntimeError("--engbal-fortran: this build has no bbb.engbal (removed, T464-18 step 7); "
+                               "use a build before it, or the default UeBalance.engbal")
         bbb.engbal(1.0)                              # pwrin = 1: engerr in W
         eb = {n: A(n) for n in ("engerr", "fetx", "fety", "peirad", "pmloss")}
         meta["engbal"] = "bbb.engbal (Fortran)"
@@ -931,7 +934,7 @@ def engbal_analyse(np, bbb, com, spec):
         meta["engbal"] = "UeBalance.engbal, " + uebalance().__file__
     engerr = eb["engerr"]
     fetx, fety = eb["fetx"], eb["fety"]
-    peirad, png2ni = eb["peirad"], A("png2ni")
+    peirad, png2ni = eb["peirad"], (A("png2ni") if hasattr(bbb, "png2ni") else zero)  # never set; removed
     prad = A("prad") if isimpon != 0 else zero
     E = np.zeros_like(vol, bool)                     # engbal's cells: ixlb+1..ixrb, iy 1..ny of each mesh region
     for jx in range(nxpt):
@@ -1637,7 +1640,8 @@ def main():
     p.add_argument("--yaml", default="input.yaml")
     p.add_argument("--md-only", action="store_true", help="rebuild engbal.md from the JSON files")
     p.add_argument("--engbal-fortran", action="store_true",
-                   help="call the Fortran bbb.engbal instead of UeBalance.engbal (the comparison)")
+                   help="call the Fortran bbb.engbal instead of UeBalance.engbal (the comparison; builds "
+                        "before T464-18 step 7, which removed it)")
     for sp in sub.choices.values():
         if "--python" in sp._option_string_actions:
             sp.add_argument("--set", action="append", default=[], help="python statement after the restore")

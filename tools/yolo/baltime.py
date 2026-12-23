@@ -12,6 +12,8 @@ This tool times each pair at one state of a registry case, one child process per
     (interleaved, so both see the same machine load), each timed with time.perf_counter;
   - Fortran outwallflux has no Python wrapper: it is called through ctypes (the symbol outwallflux_ of the loaded
     bbbpy library, the same module data).
+The Fortran routines were removed at T464-18 step 7: on a build without them only the Python side is timed (the
+Fortran columns read "-"); the Fortran timings of step 8 are in data/T455/T464-18/step8/time-*.
 
 Writes <out>/<case>/baltime.json and <out>/baltime.md: median and minimum per call [ms] of each side, and the ratio
 Python / Fortran of the medians. The UeBalance timed is the one in this worktree's src/uedge/balance.py (loaded from
@@ -94,13 +96,14 @@ def _child(spec_path):
                            ngsp=int(com.ngsp), isimpon=int(bbb.isimpon))
         import uedge.bbbpy as bbbpy
         lib = ctypes.CDLL(bbbpy.__file__)
-        fortran = {
-            "engbal": lambda: bbb.engbal(1.0),
-            "pradpltwl": bbb.pradpltwl,
-            "plateflux": bbb.plateflux,
-            "wallflux": bbb.wallflux,
-            "outwallflux": lib.outwallflux_,
-        }
+        fortran = {}        # the routines this build still has (none after T464-18 step 7)
+        if hasattr(bbb, "engbal"):
+            fortran["engbal"] = lambda: bbb.engbal(1.0)
+        for fname in ("pradpltwl", "plateflux", "wallflux"):
+            if hasattr(bbb, fname):
+                fortran[fname] = getattr(bbb, fname)
+        if hasattr(lib, "outwallflux_"):
+            fortran["outwallflux"] = lib.outwallflux_
         bal = mod.UeBalance()
         res = {}
         for name, fname, pname in ROUTINES:
@@ -111,7 +114,7 @@ def _child(spec_path):
                 continue
             meth = getattr(bal, pname)
             pcall = (lambda m=meth: m(1.0)) if pname in ("engbal", "engbal_corrected") else meth
-            fcall = fortran[fname]
+            fcall = fortran.get(fname, lambda: None)
             for _ in range(spec["warmup"]):
                 fcall()
                 pcall()
@@ -124,9 +127,10 @@ def _child(spec_path):
                 pcall()
                 tp.append(time.perf_counter() - t)
             res[name] = dict(fortran_routine=fname, python_method=pname, calls=spec["calls"],
-                             fortran_median_ms=1e3 * statistics.median(tf), fortran_min_ms=1e3 * min(tf),
                              python_median_ms=1e3 * statistics.median(tp), python_min_ms=1e3 * min(tp))
-            res[name]["ratio"] = res[name]["python_median_ms"] / res[name]["fortran_median_ms"]
+            if fname in fortran:
+                res[name].update(fortran_median_ms=1e3 * statistics.median(tf), fortran_min_ms=1e3 * min(tf))
+                res[name]["ratio"] = res[name]["python_median_ms"] / res[name]["fortran_median_ms"]
         out["result"] = res
     except BaseException as e:
         import traceback
@@ -203,9 +207,10 @@ def build_md(out, before=None):
             if "error" in r:
                 lines.append("| %s | %s | %s |" % (case, name, r["error"]))
                 continue
-            row = "| %s (%dx%d) | %s | %.3f (%.3f) | %.3f (%.3f) | %.2f |" % (
-                case, m["nx"], m["ny"], name, r["fortran_median_ms"], r["fortran_min_ms"], r["python_median_ms"],
-                r["python_min_ms"], r["ratio"])
+            fort = ("%.3f (%.3f)" % (r["fortran_median_ms"], r["fortran_min_ms"])) if "ratio" in r else "-"
+            row = "| %s (%dx%d) | %s | %s | %.3f (%.3f) | %s |" % (
+                case, m["nx"], m["ny"], name, fort, r["python_median_ms"], r["python_min_ms"],
+                ("%.2f" % r["ratio"]) if "ratio" in r else "-")
             if before:
                 o = old.get(case, {}).get("result", {}).get(name)
                 row += (" %.3f | %.2f |" % (o["python_median_ms"], o["ratio"])) if o and "ratio" in o else " - | - |"
