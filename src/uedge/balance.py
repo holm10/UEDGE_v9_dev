@@ -31,14 +31,14 @@ class UeBalance():
 
         With bbb.ishosor = 1 it first overwrites bbb.prad and bbb.pradz with their volume averages, as the
         Fortran does; every call averages them again, so a caller runs engbal once per state. Known defects
-        of the Fortran are kept (a like-for-like port).
+        of the Fortran are kept (a like-for-like port); engbal_corrected is the corrected balance.
         """
         from uedge import bbb, com, aph
-        from numpy import zeros, cos, arange, where
+        from numpy import zeros, where
 
-        nx, ny, nxpt = com.nx, com.ny, com.nxpt
+        nx, ny = com.nx, com.ny
         ixm1, ixp1 = bbb.ixm1, bbb.ixp1
-        mi, upi, up = bbb.mi, bbb.upi, bbb.up
+        up = bbb.up
         ev = bbb.ev
 
         if bbb.ishosor == 1:
@@ -48,37 +48,204 @@ class UeBalance():
                 for iimp in range(com.nzsp[jz] + 1):
                     self._volavenv(bbb.pradz[:, :, iimp, jz], bbb.psor_tmpov)
 
-        # Total energy flow through the faces of each mesh region: thermal plus parallel kinetic energy and
-        # viscous flow of the nusp momentum species, minus the work of the cross-field momentum flow fmixy
-        self.fetx = zeros((nx+2, ny+2))
-        self.fety = zeros((nx+2, ny+2))
+        # Total energy flow through the faces of each mesh region (_engbal_flows)
+        self.fetx, self.fety = self._engbal_flows()
+
+        # Interior cells (ix = ixlb+1..ixrb, iy = 1..ny): the Fortran sets the per-cell arrays and sums only there.
+        # Whole-grid arrays below; cell selects the interior cells (sums over a[cell] run in the Fortran's cell
+        # order of the old gather, ix-major)
+        cell = self._engbal_cells()
+        vol = com.vol
+
+        def interior(a):
+            """ a per-cell array of the interior cells, 0 elsewhere """
+            return where(cell, a, 0.)
+
+        # peirad: electron and ion energy lost to radiation, ionization and dissociation; the binding energy is
+        # in eeli but carried by the ions
+        psordis2 = bbb.psordis[:, :, 1]
+        emolia = bbb.emolia
+        self.pmloss = interior((1-bbb.ismolcrm)*bbb.cnsor*(bbb.ediss*ev*(0.5*psordis2)
+                                                         + bbb.ceisor*bbb.eion*ev*psordis2)
+                               + bbb.ismolcrm*bbb.cnsor*(bbb.cmesori*(emolia[:, :, 0] + emolia[:, :, 1])
+                                                         + bbb.cmesore*bbb.edisse))
+        self.pmpot = zeros((nx+2, ny+2))
+        self.pmrada = zeros((nx+2, ny+2))
+        self.pmradm = zeros((nx+2, ny+2))
+        if bbb.ishymol == 1:    # ng(,,2) is H2 only when ishymol = 1 (AIUE-151)
+            for pm, rate in ((self.pmpot, 22), (self.pmrada, 23), (self.pmradm, 24)):
+                for i, j in zip(*cell.nonzero()):
+                    pm[i, j] = bbb.ismolcrm*bbb.ng[i, j, 1]*com.vol[i, j] \
+                        * aph.sv_crumpet(bbb.te[i, j], bbb.ne[i, j], rate)
+        psor0, psorrg0 = bbb.psor[:, :, 0], bbb.psorrg[:, :, 0]
+        self.peirad = interior(bbb.cnsor*(bbb.erliz + bbb.erlrc + bbb.ebind*ev*psor0
+                                          - bbb.ebind*ev*psorrg0 + self.pmloss))
+
+        # pmomv: power exchanged between ions and atoms by the parallel flow (0 for inertial atoms)
+        self.pmomv = zeros((nx+2, ny+2))
+        if bbb.isupgon[0] == 0:
+            ngtg = bbb.ng[:, :, 0]*bbb.tg[:, :, 0]
+            iyg = self._iy_grid()
+            up0 = up[:, :, 0]
+            self.pmomv = interior(
+                bbb.cngmom[0]*up0*com.sx*com.rrv*(ngtg[ixp1, iyg] - ngtg)
+                + bbb.cmwall[0]*0.125*bbb.mi[0]*(up0 + up0[ixm1, iyg])**2*bbb.ng[:, :, 0]
+                * bbb.nucx[:, :, 0]*vol)
+        self.pvmomcx = self.pmomv[cell].sum()
+
+        J, Jm = slice(1, ny+1), slice(0, ny)
+        fetx, fety = self.fetx, self.fety
+        engerr = (fetx[ixm1[:, J], self._iy_grid()[:, J]] - fetx[:, J] + fety[:, Jm] - fety[:, J]
+                  - self.peirad[:, J] - bbb.png2ni[:, J])/abs(pwrin)
+        if bbb.isimpon != 0:
+            engerr = engerr - bbb.prad[:, J]*vol[:, J]/abs(pwrin)
+        self.engerr = zeros((nx+2, ny+2))
+        self.engerr[:, J] = where(cell[:, J], engerr, 0.)
+
+        # Ionization, recombination and charge-exchange currents per gas species (not the molecules)
+        self.iion = zeros(com.ngsp)
+        self.irecomb = zeros(com.ngsp)
+        self.icxgas = zeros(com.ngsp)
+        for igsp in range(com.ngsp):
+            if (bbb.ishymol == 0) or (igsp != 1):
+                self.iion[igsp] = -(bbb.cnsor*bbb.qe*bbb.psorg[:, :, igsp][cell]).sum()
+                self.irecomb[igsp] = -(bbb.cnsor*bbb.qe*bbb.psorrg[:, :, igsp][cell]).sum()
+                self.icxgas[igsp] = -(bbb.qe*bbb.psorcxg[:, :, igsp][cell]).sum()
+        self.iion_tot = self.iion.sum()
+        self.irecomb_tot = self.irecomb.sum()
+        self.icxgas_tot = self.icxgas.sum()
+
+        # Hydrogen radiation, binding energy, dissociation and Franck-Condon totals
+        volc = vol[cell]
+        psordis2c = psordis2[cell]
+        psor0c = psor0[cell]
+        cold = bbb.ccoldsor*bbb.ng[:, :, 0][cell]*(1.5*bbb.ti[cell] - bbb.eion*ev)*bbb.nucx[:, :, 0][cell]*volc
+        self.pradrc = (bbb.cnsor*bbb.erlrc[cell]).sum()
+        self.pradiz = ((bbb.eeli[cell] - bbb.ebind*ev)*psor0c).sum()
+        self.pbinde = (bbb.ebind*ev*psor0c).sum()
+        self.pbindrc = (bbb.ebind*ev*psorrg0[cell]).sum()
+        self.prdiss = ((1-bbb.ismolcrm)*(bbb.ediss*ev*(0.5*psordis2c))
+                       + bbb.ismolcrm*bbb.cmesore*bbb.edisse[cell]).sum()
+        self.pibirth = ((1-bbb.ismolcrm)*(bbb.ceisor*bbb.eion*ev*psordis2c - cold)
+                        + bbb.ismolcrm*(bbb.ceisor*bbb.cmesore*(emolia[:, :, 0][cell] + emolia[:, :, 1][cell])
+                                        - cold)).sum()
+        self.pradht = self.pradiz + self.pradrc
+
+        # Impurity radiation: fixed fraction (isimpon 2, 7) or per charge state (isimpon > 2)
+        self.pradfft = 0.
+        if bbb.isimpon in (2, 7):
+            self.pradfft = (bbb.pradcff[cell]*volc).sum()
+        self.pradimp = zeros((com.nzspmx+1, com.ngsp-1))
+        self.pradimpt = zeros(com.ngsp)
+        self.pradzbind = 0.
+        if bbb.isimpon > 2:
+            pradz = bbb.pradz
+            for jz in range(com.ngsp - com.nhgsp):
+                for iimp in range(com.nzsp[jz] + 1):
+                    self.pradimp[iimp, jz] = (pradz[:, :, iimp, jz][cell]*volc).sum()
+                self.pradimpt[jz] = self.pradimp[:com.nzsp[jz]+1, jz].sum()
+            self.pradzbind = ((bbb.pwrze[cell] - bbb.prad[cell])*volc).sum()
+
+
+    def calc_engerr(self, pwrin=1, redo=True):
+        """ engerr is set by engbal(pwrin); kept for scripts that call calc_engerr. """
+        self.engbal(pwrin)
+
+
+    @staticmethod
+    def _iy_grid():
+        """ the iy index of every cell, shape (nx+2, ny+2), for gathers such as a[ixm1, iy] """
+        from uedge import com
+        from numpy import arange, broadcast_to
+        return broadcast_to(arange(com.ny+2)[None, :], (com.nx+2, com.ny+2))
+
+
+    @staticmethod
+    def _engbal_cells():
+        """ engbal's interior cells (ix = ixlb+1..ixrb of each mesh region, iy = 1..ny) as a mask (nx+2, ny+2) """
+        from uedge import com
+        from numpy import zeros
+        cell = zeros((com.nx+2, com.ny+2), bool)
+        for jx in range(com.nxpt):
+            cell[com.ixlb[jx]+1:com.ixrb[jx]+1, 1:com.ny+1] = True
+        return cell
+
+
+    def _engbal_flows(self, parts=False):
+        """ engbal's total energy flow through the faces of each mesh region (ix = ixlb..ixrb, iy = 0..ny; 0 on the
+        other faces): fetx, fety [W], thermal (feex + feix, feey + feiy) plus, for each of the nusp momentum
+        species, the parallel kinetic energy flow 1/2 m upi^2 fnix (y: (mi/32)(four-point upi)^2 fniy), minus the
+        viscous flow of 1/2 upi^2 (x: the mean of the face's two neighbouring cell gradients; y: the difference of
+        visy (upi^2) across the face) and minus upi fmixy (x). A plate face takes the one-sided viscous flow (sum over
+        nfsp, up) when ckinfl != 1, not on a closed core row (T440). Computed on the whole grid, then kept on the
+        region faces (the Fortran's loops).
+
+        parts=True returns (fetx, fety, parts) with parts = {name: (x, y)} the four parts on the same faces:
+        'thermal', 'kinetic', 'viscous' (the flow, sign as in fetx), 'fmixy' (x only, -upi fmixy).
+        """
+        from uedge import bbb, com
+        from numpy import zeros, cos, arange, where
+
+        nx, ny, nxpt = com.nx, com.ny, com.nxpt
+        ixm1, ixp1 = bbb.ixm1, bbb.ixp1
+        mi, upi, up = bbb.mi, bbb.upi, bbb.up
+        sx, sy, gx, gyf, angfx = com.sx, com.sy, com.gx, com.gyf, com.angfx
+        fnix, fniy, fmixy, visx, visy = bbb.fnix, bbb.fniy, bbb.fmixy, bbb.visx, bbb.visy
+        cfvisx, cfvisy = bbb.cfvisx, bbb.cfvisy
+        atoms_inertial = bbb.isupgon[0] == 1
+        zi = bbb.zi
+
+        # Faces iy = 0..ny of every column ix; ix1 = ixm1(ix,iy) for both rows iy and iy+1, as the Fortran
+        J, Jp = slice(0, ny+1), slice(1, ny+2)
+        iy = arange(0, ny+1)[None, :]
+        ix1 = ixm1[:, J]
+        ix2 = ixp1[:, J]
+        c1 = cos(0.5*(angfx[ix1, iy] + angfx[:, J]))
+        c2 = cos(0.5*(angfx[:, J] + angfx[ix2, iy]))
+        sxJ, gxJ, gx2 = sx[:, J], gx[:, J], gx[ix2, iy]
+        syJ, gyfJ = sy[:, J], gyf[:, J]
+        fetx = zeros((nx+2, ny+1))
+        fety = zeros((nx+2, ny+1))
+        if parts:
+            kex, key, vx, vy, fmx = (zeros((nx+2, ny+1)) for _ in range(5))
+        for id in range(com.nusp):
+            u = upi[:, :, id]
+            u0, u0p = u[:, J], u[:, Jp]
+            u1, u1p = u[ix1, iy], u[ix1, iy+1]
+            u2 = u[ix2, iy]
+            if atoms_inertial and (zi[id] == 0):
+                # inertial atoms: visy is a corner value, so the face (ix,iy+1/2) takes the mean of its two
+                # corners (T449)
+                eta_dup2dy = 0.25*0.5*(visy[:, J, id] + visy[ix1, iy, id])*((u1p + u0p)**2 - (u1 + u0)**2)
+            else:
+                eta_dup2dy = 0.25*(visy[:, Jp, id]*(u1p + u0p)**2 - visy[:, J, id]*(u1 + u0)**2)
+            ke_y = (mi[id]/32)*(u1 + u0 + u1p + u0p)**2*fniy[:, J, id]
+            v_y = cfvisy*0.5*syJ*gyfJ*eta_dup2dy
+            fety = fety + ke_y - v_y
+            ke_x = 0.5*mi[id]*u0**2*fnix[:, J, id]
+            v_x = cfvisx*0.25*sxJ*(visx[:, J, id]*gxJ*c1*(u0**2 - u1**2) + visx[ix2, iy, id]*gx2*c2*(u2**2 - u0**2))
+            fm_x = u0*fmixy[:, J, id]
+            fetx = fetx + ke_x - v_x
+            fetx = fetx - fm_x
+            if parts:
+                kex, key, vx, vy, fmx = kex + ke_x, key + ke_y, vx - v_x, vy - v_y, fmx - fm_x
+
+        # Keep the region faces; thermal flows added there
+        out_x = zeros((nx+2, ny+2))
+        out_y = zeros((nx+2, ny+2))
+        face = zeros((nx+2, ny+1), bool)
         for jx in range(nxpt):
-            ix = arange(com.ixlb[jx], com.ixrb[jx]+1)[:, None]
-            iy = arange(0, ny+1)[None, :]
-            ix1 = ixm1[ix, iy]
-            ix2 = ixp1[ix, iy]
-            thetaix = 0.5*(com.angfx[ix1, iy] + com.angfx[ix, iy])
-            thetaix2 = 0.5*(com.angfx[ix, iy] + com.angfx[ix2, iy])
-            fetx = zeros(ix1.shape)
-            fety = zeros(ix1.shape)
-            for id in range(com.nusp):
-                u = upi[:, :, id]
-                if (bbb.isupgon[0] == 1) and (bbb.zi[id] == 0):
-                    # inertial atoms: visy is a corner value, so the face (ix,iy+1/2) takes the mean of its two
-                    # corners (T449)
-                    eta_dup2dy = 0.25*0.5*(bbb.visy[ix, iy, id] + bbb.visy[ix1, iy, id])*(
-                        (u[ix1, iy+1] + u[ix, iy+1])**2 - (u[ix1, iy] + u[ix, iy])**2)
-                else:
-                    eta_dup2dy = 0.25*(bbb.visy[ix, iy+1, id]*(u[ix1, iy+1] + u[ix, iy+1])**2
-                                       - bbb.visy[ix, iy, id]*(u[ix1, iy] + u[ix, iy])**2)
-                fety = fety + (mi[id]/32)*(u[ix1, iy] + u[ix, iy] + u[ix1, iy+1] + u[ix, iy+1])**2 \
-                    * bbb.fniy[ix, iy, id] - bbb.cfvisy*0.5*com.sy[ix, iy]*com.gyf[ix, iy]*eta_dup2dy
-                fetx = fetx + 0.5*mi[id]*u[ix, iy]**2*bbb.fnix[ix, iy, id] - bbb.cfvisx*0.25*com.sx[ix, iy]*(
-                    bbb.visx[ix, iy, id]*com.gx[ix, iy]*cos(thetaix)*(u[ix, iy]**2 - u[ix1, iy]**2)
-                    + bbb.visx[ix2, iy, id]*com.gx[ix2, iy]*cos(thetaix2)*(u[ix2, iy]**2 - u[ix, iy]**2))
-                fetx = fetx - u[ix, iy]*bbb.fmixy[ix, iy, id]
-            self.fety[ix, iy] = fety + bbb.feey[ix, iy] + bbb.feiy[ix, iy]
-            self.fetx[ix, iy] = fetx + bbb.feex[ix, iy] + bbb.feix[ix, iy]
+            face[com.ixlb[jx]:com.ixrb[jx]+1] = True
+        out_y[:, J] = where(face, fety + bbb.feey[:, J] + bbb.feiy[:, J], 0.)
+        out_x[:, J] = where(face, fetx + bbb.feex[:, J] + bbb.feix[:, J], 0.)
+        if parts:
+            def keep(a):
+                b = zeros((nx+2, ny+2))
+                b[:, J] = where(face, a, 0.)
+                return b
+            p = dict(thermal=(keep(bbb.feex[:, J] + bbb.feix[:, J]), keep(bbb.feey[:, J] + bbb.feiy[:, J])),
+                     kinetic=(keep(kex), keep(key)), viscous=(keep(vx), keep(vy)),
+                     fmixy=(keep(fmx), zeros((nx+2, ny+2))))
 
         # A plate face takes the one-sided viscous flux when ckinfl != 1, not on a closed core row (T440)
         if abs(bbb.ckinfl - 1.) > 1.e-10:
@@ -87,113 +254,31 @@ class UeBalance():
                 ixt, ixr = com.ixlb[jx], com.ixrb[jx]
                 ixt1, ixr1 = ixt + 1, ixr - 1
                 plate = ~self._closed_face(ixr, iy)
+                ke_t, ke_r, v_t, v_r = (zeros(iy.shape) for _ in range(4))
                 fetx_t = zeros(iy.shape)
                 fetx_r = zeros(iy.shape)
                 for id in range(com.nfsp):
-                    fetx_t = fetx_t + 0.5*mi[id]*up[ixt, iy, id]**2*bbb.fnix[ixt, iy, id] \
-                        - bbb.ckinfl*0.5*com.sx[ixt, iy]*bbb.visx[ixt1, iy, id]*com.gx[ixt1, iy] \
+                    k_t = 0.5*mi[id]*up[ixt, iy, id]**2*fnix[ixt, iy, id]
+                    w_t = bbb.ckinfl*0.5*sx[ixt, iy]*visx[ixt1, iy, id]*gx[ixt1, iy] \
                         * (up[ixt1, iy, id]**2 - up[ixt, iy, id]**2)
-                    fetx_r = fetx_r + 0.5*mi[id]*up[ixr, iy, id]**2*bbb.fnix[ixr, iy, id] \
-                        - bbb.ckinfl*0.5*com.sx[ixr, iy]*bbb.visx[ixr, iy, id]*com.gx[ixr, iy] \
+                    k_r = 0.5*mi[id]*up[ixr, iy, id]**2*fnix[ixr, iy, id]
+                    w_r = bbb.ckinfl*0.5*sx[ixr, iy]*visx[ixr, iy, id]*gx[ixr, iy] \
                         * (up[ixr, iy, id]**2 - up[ixr1, iy, id]**2)
+                    fetx_t = fetx_t + k_t - w_t
+                    fetx_r = fetx_r + k_r - w_r
+                    ke_t, ke_r, v_t, v_r = ke_t + k_t, ke_r + k_r, v_t - w_t, v_r - w_r
                 fetx_t = fetx_t + bbb.feex[ixt, iy] + bbb.feix[ixt, iy]
                 fetx_r = fetx_r + bbb.feex[ixr, iy] + bbb.feix[ixr, iy]
-                self.fetx[ixt, iy] = where(plate, fetx_t, self.fetx[ixt, iy])
-                self.fetx[ixr, iy] = where(plate, fetx_r, self.fetx[ixr, iy])
-
-        # Interior cells (ix = ixlb+1..ixrb, iy = 1..ny): the Fortran sets the per-cell arrays and sums only there
-        cell = zeros((nx+2, ny+2), bool)
-        for jx in range(nxpt):
-            cell[com.ixlb[jx]+1:com.ixrb[jx]+1, 1:ny+1] = True
-        ix, iy = cell.nonzero()
-        ix1 = ixm1[ix, iy]
-        ix2 = ixp1[ix, iy]
-        vol = com.vol[ix, iy]
-
-        def interior(a):
-            """ a per-cell array of the interior cells, 0 elsewhere """
-            out = zeros((nx+2, ny+2))
-            out[ix, iy] = a
-            return out
-
-        # peirad: electron and ion energy lost to radiation, ionization and dissociation; the binding energy is
-        # in eeli but carried by the ions
-        psordis2 = bbb.psordis[ix, iy, 1]
-        self.pmloss = interior((1-bbb.ismolcrm)*bbb.cnsor*(bbb.ediss*ev*(0.5*psordis2)
-                                                         + bbb.ceisor*bbb.eion*ev*psordis2)
-                               + bbb.ismolcrm*bbb.cnsor*(bbb.cmesori*(bbb.emolia[ix, iy, 0] + bbb.emolia[ix, iy, 1])
-                                                         + bbb.cmesore*bbb.edisse[ix, iy]))
-        self.pmpot = zeros((nx+2, ny+2))
-        self.pmrada = zeros((nx+2, ny+2))
-        self.pmradm = zeros((nx+2, ny+2))
-        if bbb.ishymol == 1:    # ng(,,2) is H2 only when ishymol = 1 (AIUE-151)
-            for pm, rate in ((self.pmpot, 22), (self.pmrada, 23), (self.pmradm, 24)):
-                for i, j in zip(ix, iy):
-                    pm[i, j] = bbb.ismolcrm*bbb.ng[i, j, 1]*com.vol[i, j] \
-                        * aph.sv_crumpet(bbb.te[i, j], bbb.ne[i, j], rate)
-        self.peirad = interior(bbb.cnsor*(bbb.erliz[ix, iy] + bbb.erlrc[ix, iy] + bbb.ebind*ev*bbb.psor[ix, iy, 0]
-                                          - bbb.ebind*ev*bbb.psorrg[ix, iy, 0] + self.pmloss[ix, iy]))
-
-        # pmomv: power exchanged between ions and atoms by the parallel flow (0 for inertial atoms)
-        self.pmomv = zeros((nx+2, ny+2))
-        if bbb.isupgon[0] == 0:
-            ngtg = bbb.ng[:, :, 0]*bbb.tg[:, :, 0]
-            self.pmomv = interior(
-                bbb.cngmom[0]*up[ix, iy, 0]*com.sx[ix, iy]*com.rrv[ix, iy]*(ngtg[ix2, iy] - ngtg[ix, iy])
-                + bbb.cmwall[0]*0.125*mi[0]*(up[ix, iy, 0] + up[ix1, iy, 0])**2*bbb.ng[ix, iy, 0]
-                * bbb.nucx[ix, iy, 0]*vol)
-        self.pvmomcx = self.pmomv[ix, iy].sum()
-
-        engerr = (self.fetx[ix1, iy] - self.fetx[ix, iy] + self.fety[ix, iy-1] - self.fety[ix, iy]
-                  - self.peirad[ix, iy] - bbb.png2ni[ix, iy])/abs(pwrin)
-        if bbb.isimpon != 0:
-            engerr = engerr - bbb.prad[ix, iy]*vol/abs(pwrin)
-        self.engerr = interior(engerr)
-
-        # Ionization, recombination and charge-exchange currents per gas species (not the molecules)
-        self.iion = zeros(com.ngsp)
-        self.irecomb = zeros(com.ngsp)
-        self.icxgas = zeros(com.ngsp)
-        for igsp in range(com.ngsp):
-            if (bbb.ishymol == 0) or (igsp != 1):
-                self.iion[igsp] = -(bbb.cnsor*bbb.qe*bbb.psorg[ix, iy, igsp]).sum()
-                self.irecomb[igsp] = -(bbb.cnsor*bbb.qe*bbb.psorrg[ix, iy, igsp]).sum()
-                self.icxgas[igsp] = -(bbb.qe*bbb.psorcxg[ix, iy, igsp]).sum()
-        self.iion_tot = self.iion.sum()
-        self.irecomb_tot = self.irecomb.sum()
-        self.icxgas_tot = self.icxgas.sum()
-
-        # Hydrogen radiation, binding energy, dissociation and Franck-Condon totals
-        cold = bbb.ccoldsor*bbb.ng[ix, iy, 0]*(1.5*bbb.ti[ix, iy] - bbb.eion*ev)*bbb.nucx[ix, iy, 0]*vol
-        self.pradrc = (bbb.cnsor*bbb.erlrc[ix, iy]).sum()
-        self.pradiz = ((bbb.eeli[ix, iy] - bbb.ebind*ev)*bbb.psor[ix, iy, 0]).sum()
-        self.pbinde = (bbb.ebind*ev*bbb.psor[ix, iy, 0]).sum()
-        self.pbindrc = (bbb.ebind*ev*bbb.psorrg[ix, iy, 0]).sum()
-        self.prdiss = ((1-bbb.ismolcrm)*(bbb.ediss*ev*(0.5*psordis2))
-                       + bbb.ismolcrm*bbb.cmesore*bbb.edisse[ix, iy]).sum()
-        self.pibirth = ((1-bbb.ismolcrm)*(bbb.ceisor*bbb.eion*ev*psordis2 - cold)
-                        + bbb.ismolcrm*(bbb.ceisor*bbb.cmesore*(bbb.emolia[ix, iy, 0] + bbb.emolia[ix, iy, 1])
-                                        - cold)).sum()
-        self.pradht = self.pradiz + self.pradrc
-
-        # Impurity radiation: fixed fraction (isimpon 2, 7) or per charge state (isimpon > 2)
-        self.pradfft = 0.
-        if bbb.isimpon in (2, 7):
-            self.pradfft = (bbb.pradcff[ix, iy]*vol).sum()
-        self.pradimp = zeros((com.nzspmx+1, com.ngsp-1))
-        self.pradimpt = zeros(com.ngsp)
-        self.pradzbind = 0.
-        if bbb.isimpon > 2:
-            for jz in range(com.ngsp - com.nhgsp):
-                for iimp in range(com.nzsp[jz] + 1):
-                    self.pradimp[iimp, jz] = (bbb.pradz[ix, iy, iimp, jz]*vol).sum()
-                self.pradimpt[jz] = self.pradimp[:com.nzsp[jz]+1, jz].sum()
-            self.pradzbind = ((bbb.pwrze[ix, iy] - bbb.prad[ix, iy])*vol).sum()
-
-
-    def calc_engerr(self, pwrin=1, redo=True):
-        """ engerr is set by engbal(pwrin); kept for scripts that call calc_engerr. """
-        self.engbal(pwrin)
+                out_x[ixt, iy] = where(plate, fetx_t, out_x[ixt, iy])
+                out_x[ixr, iy] = where(plate, fetx_r, out_x[ixr, iy])
+                if parts:
+                    for (ix, ke, v) in ((ixt, ke_t, v_t), (ixr, ke_r, v_r)):
+                        p['kinetic'][0][ix, iy] = where(plate, ke, p['kinetic'][0][ix, iy])
+                        p['viscous'][0][ix, iy] = where(plate, v, p['viscous'][0][ix, iy])
+                        p['fmixy'][0][ix, iy] = where(plate, 0., p['fmixy'][0][ix, iy])
+        if parts:
+            return out_x, out_y, p
+        return out_x, out_y
 
 
     @staticmethod
@@ -266,7 +351,7 @@ class UeBalance():
                                                        core faces ixpt1 < ix <= ixpt2 are set to 0
         """
         from uedge import bbb, com
-        from numpy import zeros, arctan2, minimum
+        from numpy import zeros, arctan2, minimum, array_equal, concatenate
 
         nx, ny, nxpt, nj = com.nx, com.ny, com.nxpt, com.nxomit
         pi = bbb.pi
@@ -283,15 +368,22 @@ class UeBalance():
         def fraction(r1, z1, r2, z2):
             """ (viewing element, ix, iy): the fraction of 2 pi that each element, from corner (r1,z1) to
             corner (r2,z2), subtends at each source cell """
-            theta_ray1 = arctan2(z1[:, None, None] - zs, r1[:, None, None] - rs)
-            theta_ray2 = arctan2(z2[:, None, None] - zs, r2[:, None, None] - rs)
+            if array_equal(r1[1:], r2[:-1]) and array_equal(z1[1:], z2[:-1]):
+                # neighbouring elements share a corner (all registry grids): one arctan2 per corner, the same
+                # values as one per element end
+                rc, zc = concatenate((r1, r2[-1:])), concatenate((z1, z2[-1:]))
+                theta = arctan2(zc[:, None, None] - zs, rc[:, None, None] - rs)
+                theta_ray1, theta_ray2 = theta[:-1], theta[1:]
+            else:
+                theta_ray1 = arctan2(z1[:, None, None] - zs, r1[:, None, None] - rs)
+                theta_ray2 = arctan2(z2[:, None, None] - zs, r2[:, None, None] - rs)
             dtheta = abs(theta_ray1 - theta_ray2)
             return minimum(dtheta, 2*pi - dtheta)/(2*pi)
 
         def flux(frth, area):
             """ (h, z) power flux on each viewing element of the given areas """
-            return ((hydrogen*frth)/area[:, None, None]).sum(axis=(1, 2)), \
-                ((impurity*frth)/area[:, None, None]).sum(axis=(1, 2))
+            frth = frth.reshape(frth.shape[0], -1)     # (element, source cell)
+            return (frth @ hydrogen.ravel())/area, (frth @ impurity.ravel())/area
 
         # Divertor plates, viewing elements iy = 1..ny between corners 1 and 3 of the plate face
         self.pwr_plth = zeros((ny+2, 2*nxpt))
@@ -353,7 +445,7 @@ class UeBalance():
         start from 0 (not initialised in the Fortran).
         """
         from uedge import bbb, com
-        from numpy import zeros, arange
+        from numpy import zeros, arange, where
 
         ny, nxpt, nfsp = com.ny, com.nxpt, com.nfsp
         ev, mi, zi = bbb.ev, bbb.mi, bbb.zi
@@ -362,17 +454,21 @@ class UeBalance():
         # Particle flux and mean ion energy
         for var in ['gdilb', 'gdirb', 'engilb', 'engirb']:
             self.__dict__[var] = zeros((ny+2, com.nisp, nxpt))
+        plates = []                                     # per mesh region: ixi, ixo, plate rows iy, sxi, sxo
         for jx in range(nxpt):
             ixi, ixo = com.ixlb[jx], com.ixrb[jx]
             iy = arange(1, ny+2)
             iy = iy[~self._closed_face(ixo, iy)]       # a closed core row has no plate: 0
             sxo = com.sx[ixo, iy]/com.cosangfx[ixo, iy]
             sxi = com.sx[ixi, iy]/com.cosangfx[ixi, iy]
-            for id in range(nfsp):
-                self.gdilb[iy, id, jx] = -fnix[ixi, iy, id]/sxi
-                self.gdirb[iy, id, jx] = fnix[ixo, iy, id]/sxo
-                self.engilb[iy, id, jx] = 2.*bbb.ti[ixi, iy]/ev + zi[id]*(bbb.phi[ixi, iy] - bbb.phi0l[iy, jx])
-                self.engirb[iy, id, jx] = 2.*bbb.ti[ixo+1, iy]/ev + zi[id]*(bbb.phi[ixo+1, iy] - bbb.phi0r[iy, jx])
+            plates.append((ixi, ixo, iy, sxi, sxo))
+            sp = slice(0, nfsp)                         # all species at once: (rows, species)
+            self.gdilb[iy, sp, jx] = -fnix[ixi, iy, sp]/sxi[:, None]
+            self.gdirb[iy, sp, jx] = fnix[ixo, iy, sp]/sxo[:, None]
+            self.engilb[iy, sp, jx] = (2.*bbb.ti[ixi, iy]/ev)[:, None] \
+                + zi[None, sp]*(bbb.phi[ixi, iy] - bbb.phi0l[iy, jx])[:, None]
+            self.engirb[iy, sp, jx] = (2.*bbb.ti[ixo+1, iy]/ev)[:, None] \
+                + zi[None, sp]*(bbb.phi[ixo+1, iy] - bbb.phi0r[iy, jx])[:, None]
         for var in ['gdilb', 'gdirb', 'engilb', 'engirb']:
             self.__dict__[var][0] = self.__dict__[var][1]
             self.__dict__[var][ny+1] = self.__dict__[var][ny]
@@ -394,29 +490,35 @@ class UeBalance():
         self.sdirbd = zeros((ny+2, nfsp, nxpt))
         for var in ['pdivilb', 'pdivirb', 'pdivelb', 'pdiverb', 'pbindlb', 'pbindrb', 'pdivnlb', 'pdivnrb']:
             self.__dict__[var] = zeros(nxpt)
+        charged = zi[:nfsp] > 0
+        nusp = com.nusp
         for jx in range(nxpt):
-            ixi, ixo = com.ixlb[jx], com.ixrb[jx]
-            iy = arange(1, ny+2)
-            iy = iy[~self._closed_face(ixo, iy)]       # a closed core row has no plate: 0
-            sxo = com.sx[ixo, iy]/com.cosangfx[ixo, iy]
-            sxi = com.sx[ixi, iy]/com.cosangfx[ixi, iy]
+            ixi, ixo, iy, sxi, sxo = plates[jx]
+            # Kinetic power of every species (rows, species): upi = 0 for neutral species, up instead
+            sp = slice(0, nfsp)
+            uo = where(charged[None, :], upi[ixo, iy, sp], up[ixo, iy, sp])
+            ui = where(charged[None, :], upi[ixi, iy, sp], up[ixi, iy, sp])
+            kino = (0.5*mi[None, sp]*uo**2*fnix[ixo, iy, sp])/sxo[:, None]
+            kini = (-0.5*mi[None, sp]*ui**2*fnix[ixi, iy, sp])/sxi[:, None]
+            # Viscous power of the nusp momentum species; up of a neutral species is not 0
+            su = slice(0, nusp)
+            tempvo = -bbb.ckinfl*0.5*com.sx[ixo, iy][:, None]*bbb.visx[ixo, iy, su]*com.gx[ixo, iy][:, None] \
+                * (up[ixo, iy, su]**2 - up[ixo-1, iy, su]**2)/sxo[:, None]
+            tempvi = bbb.ckinfl*0.5*com.sx[ixi, iy][:, None]*bbb.visx[ixi+1, iy, su]*com.gx[ixi+1, iy][:, None] \
+                * (up[ixi+1, iy, su]**2 - up[ixi, iy, su]**2)/sxi[:, None]
+            self.sdirbd[iy, sp, jx] = kino
+            self.sdilbd[iy, sp, jx] = kini
+            self.sdirbd[iy, su, jx] += tempvo
+            self.sdilbd[iy, su, jx] += tempvi
+            # Species sums in the Fortran's order: the kinetic parts, then the viscous ones
             sdirb = zeros(iy.shape)
             sdilb = zeros(iy.shape)
             for id in range(nfsp):
-                u = upi if zi[id] > 0 else up       # upi = 0 for neutral species; up instead
-                self.sdirbd[iy, id, jx] = (0.5*mi[id]*u[ixo, iy, id]**2*fnix[ixo, iy, id])/sxo
-                self.sdilbd[iy, id, jx] = (-0.5*mi[id]*u[ixi, iy, id]**2*fnix[ixi, iy, id])/sxi
-                sdirb = sdirb + self.sdirbd[iy, id, jx]
-                sdilb = sdilb + self.sdilbd[iy, id, jx]
-            for id in range(com.nusp):              # viscous power; up of a neutral species is not 0
-                tempvo = -bbb.ckinfl*0.5*com.sx[ixo, iy]*bbb.visx[ixo, iy, id]*com.gx[ixo, iy] \
-                    * (up[ixo, iy, id]**2 - up[ixo-1, iy, id]**2)/sxo
-                tempvi = bbb.ckinfl*0.5*com.sx[ixi, iy]*bbb.visx[ixi+1, iy, id]*com.gx[ixi+1, iy] \
-                    * (up[ixi+1, iy, id]**2 - up[ixi, iy, id]**2)/sxi
-                self.sdirbd[iy, id, jx] += tempvo
-                sdirb = sdirb + tempvo
-                self.sdilbd[iy, id, jx] += tempvi
-                sdilb = sdilb + tempvi
+                sdirb = sdirb + kino[:, id]
+                sdilb = sdilb + kini[:, id]
+            for id in range(nusp):
+                sdirb = sdirb + tempvo[:, id]
+                sdilb = sdilb + tempvi[:, id]
             self.sdirb[iy, jx] = sdirb + bbb.feix[ixo, iy]/sxo
             self.sbindrb[iy, jx] = fnix[ixo, iy, 0]*bbb.ebind*ev/sxo
             self.sderb[iy, jx] = (bbb.feex[ixo, iy] + bbb.fqx[ixo, iy]*(bbb.phi[ixo+1, iy] - bbb.phi0r[iy, jx]))/sxo
@@ -466,7 +568,7 @@ class UeBalance():
         Also kept: swallid (nx+2, nfsp), the per-species kinetic part of swalli (a Fortran local).
         """
         from uedge import bbb, com
-        from numpy import zeros
+        from numpy import zeros, where
 
         nx, ny, nfsp = com.nx, com.ny, com.nfsp
         ev = bbb.ev
@@ -474,11 +576,11 @@ class UeBalance():
         sy = com.sy[ix, ny]
 
         # Particle flux and mean ion energy
+        sp = slice(0, nfsp)                             # all species at once: (ix, species)
         self.gwalli = zeros((nx+2, com.nisp))
         self.engwalli = zeros((nx+2, com.nisp))
-        for id in range(nfsp):
-            self.gwalli[ix, id] = bbb.fniy[ix, ny, id]/sy
-            self.engwalli[ix, id] = 2.*bbb.ti[ix, ny+1]/ev + bbb.zi[id]*bbb.phi[ix, ny+1]
+        self.gwalli[ix, sp] = bbb.fniy[ix, ny, sp]/sy[:, None]
+        self.engwalli[ix, sp] = (2.*bbb.ti[ix, ny+1]/ev)[:, None] + bbb.zi[None, sp]*bbb.phi[ix, ny+1][:, None]
 
         # Radiation, ion, electron and binding power fluxes
         self.pradpltwl()
@@ -486,9 +588,9 @@ class UeBalance():
         self.spfwallr = self.pwr_pfwallz + self.pwr_pfwallh
         self.swallid = zeros((nx+2, nfsp))
         self.swalli = zeros(nx+2)
-        for id in range(nfsp):
-            u = bbb.upi if bbb.zi[id] > 0 else bbb.up     # upi = 0 for neutral species; up instead
-            self.swallid[ix, id] = (0.5*bbb.mi[id]*u[ix, ny, id]**2*bbb.fniy[ix, ny, id])/sy
+        u = where((bbb.zi[:nfsp] > 0)[None, :], bbb.upi[ix, ny, sp], bbb.up[ix, ny, sp])   # upi = 0 for neutrals
+        self.swallid[ix] = (0.5*bbb.mi[None, sp]*u**2*bbb.fniy[ix, ny, sp])/sy[:, None]
+        for id in range(nfsp):                          # the Fortran's order of the species sum
             self.swalli[ix] = self.swalli[ix] + self.swallid[ix, id]
         self.swalli[ix] = self.swalli[ix] + bbb.feiy[ix, ny]/sy
         self.swbind = zeros(nx+2)
@@ -527,85 +629,76 @@ class UeBalance():
         nxptmx = bbb.csfaclb.shape[1]       # the bbb.v parameter nxptmx (csfaclb is (nispmx, nxptmx))
         pi, qe, ebind = bbb.pi, bbb.qe, bbb.ebind
         fnix, fniy, fqx, fqy = bbb.fnix, bbb.fniy, bbb.fqx, bbb.fqy
+        feix, feex, feiy, feey = bbb.feix, bbb.feex, bbb.feiy, bbb.feey
         ng, tg, te = bbb.ng, bbb.tg, bbb.te
-        species = ['h2p1', 'e', 'h2']
-        for side in ['lb', 'rb']:
-            for var in ['part_flux', 'heat_flux', 'mean_eng']:
-                for sp in species:
-                    self.__dict__['ue_' + var + sp + side] = zeros((ny+2, nxptmx))
-            self.__dict__['ue_pot_engh2p1' + side] = zeros((ny+2, nxptmx))
-        for side in ['yi', 'yo']:
-            for var in ['part_flux', 'heat_flux', 'mean_eng']:
-                for sp in species:
-                    self.__dict__['ue_' + var + sp + side] = zeros(nx+2)
-            self.__dict__['ue_pot_engh2p1' + side] = zeros(nx+2)
+        mi0, mg0 = bbb.mi[0], bbb.mg[0]
+        sx, sy, cosangfx = com.sx, com.sy, com.cosangfx
+        out = {}                            # 'ue_<quantity><species><side>': array
+        for side, shape in (('lb', (ny+2, nxptmx)), ('rb', (ny+2, nxptmx)), ('yi', nx+2), ('yo', nx+2)):
+            for name in ('part_fluxh2p1', 'part_fluxe', 'part_fluxh2', 'heat_fluxh2p1', 'heat_fluxe',
+                         'heat_fluxh2', 'mean_engh2p1', 'mean_enge', 'mean_engh2', 'pot_engh2p1'):
+                out['ue_' + name + side] = zeros(shape)
 
         def thermal(ix, iy):
             """ the one-way thermal particle flux n vth/4 of gas 0 """
-            return 0.25*sqrt(8*tg[ix, iy, 0]/(pi*bbb.mg[0]))*ng[ix, iy, 0]
+            return 0.25*sqrt(8*tg[ix, iy, 0]/(pi*mg0))*ng[ix, iy, 0]
 
-        def mean_energies(side, at):
-            """ heat flux / particle flux of each species """
-            with errstate(divide='ignore', invalid='ignore'):
-                for sp in species:
-                    self.__dict__['ue_mean_eng' + sp + side][at] = \
-                        self.__dict__['ue_heat_flux' + sp + side][at]/self.__dict__['ue_part_flux' + sp + side][at]
+        def store(side, at, part_i, part_e, part_g, heat_i, heat_e, heat_g, pot_i):
+            """ the side's fluxes at the elements at, and the mean energies heat flux / particle flux (inf or nan
+            where the particle flux is 0) """
+            for name, a in (('part_fluxh2p1', part_i), ('part_fluxe', part_e), ('part_fluxh2', part_g),
+                            ('heat_fluxh2p1', heat_i), ('heat_fluxe', heat_e), ('heat_fluxh2', heat_g),
+                            ('mean_engh2p1', heat_i/part_i), ('mean_enge', heat_e/part_e),
+                            ('mean_engh2', heat_g/part_g), ('pot_engh2p1', pot_i)):
+                out['ue_' + name + side][at] = a
 
         iy = arange(1, ny+1)
-        for jx in range(com.nxpt):
-            # Left plate (inner divertor): the outward direction is -x
-            ix = com.ixlb[jx]
-            sxcos = com.sx[ix, iy]*com.cosangfx[ix, iy]
-            at = (iy, jx)
-            self.ue_part_fluxh2p1lb[at] = -fnix[ix, iy, 0]/sxcos
-            # fqx is the current in +x; the outward electron flux is -fnix/A + fqx/(qe A) (T452)
-            self.ue_part_fluxelb[at] = -fnix[ix, iy, 0]/sxcos + fqx[ix, iy]/qe/sxcos
-            self.ue_part_fluxh2lb[at] = thermal(ix, iy)
-            self.ue_heat_fluxh2p1lb[at] = -(bbb.feix[ix, iy] + 0.5*bbb.mi[0]*bbb.up[ix, iy, 0]**2*fnix[ix, iy, 0]) \
-                / sxcos + self.ue_part_fluxelb[at]*bbb.kappal[iy, jx]*te[ix, iy]
-            self.ue_heat_fluxelb[at] = -bbb.feex[ix, iy]/sxcos - self.ue_part_fluxelb[at]*bbb.kappal[iy, jx]*te[ix, iy]
-            self.ue_heat_fluxh2lb[at] = tg[ix, iy, 0]*self.ue_part_fluxh2lb[at]
-            mean_energies('lb', at)
-            self.ue_pot_engh2p1lb[at] = ebind*self.ue_part_fluxh2p1lb[at]
+        with errstate(divide='ignore', invalid='ignore'):
+            for jx in range(com.nxpt):
+                at = (iy, jx)
+                # Left plate (inner divertor): the outward direction is -x
+                ix = com.ixlb[jx]
+                sxcos = sx[ix, iy]*cosangfx[ix, iy]
+                part_i = -fnix[ix, iy, 0]/sxcos
+                # fqx is the current in +x; the outward electron flux is -fnix/A + fqx/(qe A) (T452)
+                part_e = -fnix[ix, iy, 0]/sxcos + fqx[ix, iy]/qe/sxcos
+                part_g = thermal(ix, iy)
+                kap, tep = bbb.kappal[iy, jx], te[ix, iy]
+                store('lb', at, part_i, part_e, part_g,
+                      -(feix[ix, iy] + 0.5*mi0*bbb.up[ix, iy, 0]**2*fnix[ix, iy, 0])/sxcos + part_e*kap*tep,
+                      -feex[ix, iy]/sxcos - part_e*kap*tep, tg[ix, iy, 0]*part_g, ebind*part_i)
 
-            # Right plate (outer divertor): face ixrb, guard cell ixrb+1
-            ix, ixg = com.ixrb[jx], com.ixrb[jx] + 1
-            sxcos = com.sx[ix, iy]*com.cosangfx[ix, iy]
-            self.ue_part_fluxh2p1rb[at] = fnix[ix, iy, 0]/sxcos
-            self.ue_part_fluxerb[at] = fnix[ix, iy, 0]/sxcos - fqx[ix, iy]/qe/sxcos
-            self.ue_part_fluxh2rb[at] = thermal(ixg, iy)
-            self.ue_heat_fluxh2p1rb[at] = (bbb.feix[ix, iy] + 0.5*bbb.mi[0]*bbb.up[ix, iy, 0]**2*fnix[ix, iy, 0]) \
-                / sxcos + self.ue_part_fluxerb[at]*bbb.kappar[iy, jx]*te[ixg, iy]
-            self.ue_heat_fluxerb[at] = bbb.feex[ix, iy]/sxcos - self.ue_part_fluxerb[at]*bbb.kappar[iy, jx]*te[ixg, iy]
-            self.ue_heat_fluxh2rb[at] = tg[ixg, iy, 0]*self.ue_part_fluxh2rb[at]
-            mean_energies('rb', at)
-            self.ue_pot_engh2p1rb[at] = ebind*self.ue_part_fluxh2p1rb[at]
+                # Right plate (outer divertor): face ixrb, guard cell ixrb+1
+                ix, ixg = com.ixrb[jx], com.ixrb[jx] + 1
+                sxcos = sx[ix, iy]*cosangfx[ix, iy]
+                part_i = fnix[ix, iy, 0]/sxcos
+                part_e = fnix[ix, iy, 0]/sxcos - fqx[ix, iy]/qe/sxcos
+                part_g = thermal(ixg, iy)
+                kap, tep = bbb.kappar[iy, jx], te[ixg, iy]
+                store('rb', at, part_i, part_e, part_g,
+                      (feix[ix, iy] + 0.5*mi0*bbb.up[ix, iy, 0]**2*fnix[ix, iy, 0])/sxcos + part_e*kap*tep,
+                      feex[ix, iy]/sxcos - part_e*kap*tep, tg[ixg, iy, 0]*part_g, ebind*part_i)
 
-        # Outer wall: face iy = ny, guard row ny+1
-        ix = arange(1, nx+1)
-        syu = com.sy[ix, ny]
-        self.ue_part_fluxh2p1yo[ix] = fniy[ix, ny, 0]/syu
-        self.ue_part_fluxeyo[ix] = fniy[ix, ny, 0]/syu - (fqy[ix, ny]/qe)/syu
-        self.ue_part_fluxh2yo[ix] = thermal(ix, ny+1)
-        self.ue_heat_fluxh2p1yo[ix] = bbb.feiy[ix, ny]/syu + self.ue_part_fluxeyo[ix]*3.0*te[ix, ny+1]
-        self.ue_heat_fluxeyo[ix] = bbb.feey[ix, ny]/syu - self.ue_part_fluxeyo[ix]*3.0*te[ix, ny+1]
-        self.ue_heat_fluxh2yo[ix] = tg[ix, ny+1, 0]*self.ue_part_fluxh2yo[ix]
-        mean_energies('yo', ix)
-        self.ue_pot_engh2p1yo[ix] = ebind*self.ue_part_fluxh2p1yo[ix]
+            # Outer wall: face iy = ny, guard row ny+1
+            ix = arange(1, nx+1)
+            syu = sy[ix, ny]
+            part_i = fniy[ix, ny, 0]/syu
+            part_e = fniy[ix, ny, 0]/syu - (fqy[ix, ny]/qe)/syu
+            part_g = thermal(ix, ny+1)
+            store('yo', ix, part_i, part_e, part_g, feiy[ix, ny]/syu + part_e*3.0*te[ix, ny+1],
+                  feey[ix, ny]/syu - part_e*3.0*te[ix, ny+1], tg[ix, ny+1, 0]*part_g, ebind*part_i)
 
-        # Private-flux walls: face iy = 0 of the leg faces of each mesh region; the outward direction is -y
-        for jx in range(com.nxpt):
-            for ixs, ixe in [(com.ixlb[jx]+1, com.ixpt1[jx]), (com.ixpt2[jx]+1, com.ixrb[jx])]:
-                ix = arange(ixs, ixe+1)
-                syu = com.sy[ix, 0]
-                self.ue_part_fluxh2p1yi[ix] = -fniy[ix, 0, 0]/syu
-                self.ue_part_fluxeyi[ix] = -fniy[ix, 0, 0]/syu + (fqy[ix, 0]/qe)/syu
-                self.ue_part_fluxh2yi[ix] = thermal(ix, 0)
-                self.ue_heat_fluxh2p1yi[ix] = -bbb.feiy[ix, 0]/syu + self.ue_part_fluxeyi[ix]*3.0*te[ix, 0]
-                self.ue_heat_fluxeyi[ix] = -bbb.feey[ix, 0]/syu - self.ue_part_fluxeyi[ix]*3.0*te[ix, 0]
-                self.ue_heat_fluxh2yi[ix] = tg[ix, 0, 0]*self.ue_part_fluxh2yi[ix]
-                mean_energies('yi', ix)
-                self.ue_pot_engh2p1yi[ix] = -ebind*self.ue_part_fluxh2p1yi[ix]
+            # Private-flux walls: face iy = 0 of the leg faces of each mesh region; the outward direction is -y
+            for jx in range(com.nxpt):
+                for ixs, ixe in [(com.ixlb[jx]+1, com.ixpt1[jx]), (com.ixpt2[jx]+1, com.ixrb[jx])]:
+                    ix = arange(ixs, ixe+1)
+                    syu = sy[ix, 0]
+                    part_i = -fniy[ix, 0, 0]/syu
+                    part_e = -fniy[ix, 0, 0]/syu + (fqy[ix, 0]/qe)/syu
+                    part_g = thermal(ix, 0)
+                    store('yi', ix, part_i, part_e, part_g, -feiy[ix, 0]/syu + part_e*3.0*te[ix, 0],
+                          -feey[ix, 0]/syu - part_e*3.0*te[ix, 0], tg[ix, 0, 0]*part_g, -ebind*part_i)
+        self.__dict__.update(out)
 
 
     def platedist(self):
