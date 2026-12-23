@@ -1062,6 +1062,148 @@ class UeBalance():
         print(50*"=")
 
     
+    # The output arrays of each Fortran diagnostic routine. UeBalance's port of a routine stores each of them as an
+    # attribute of the same name and shape, so a script changes only `bbb.` to the UeBalance object.
+    FORTRAN_OUTPUTS = {
+        'engbal': [
+            'fetx', 'fety', 'engerr', 'pmloss', 'pmpot', 'pmrada', 'pmradm', 'peirad', 'pmomv', 'pvmomcx',
+            'iion', 'irecomb', 'icxgas', 'iion_tot', 'irecomb_tot', 'icxgas_tot', 'pradrc', 'pradiz', 'pradht',
+            'prdiss', 'pibirth', 'pbinde', 'pbindrc', 'pradzbind', 'pradimp', 'pradimpt', 'pradfft',
+        ],
+        'pradpltwl': ['pwr_plth', 'pwr_pltz', 'pwr_wallh', 'pwr_wallz', 'pwr_pfwallh', 'pwr_pfwallz'],
+        'plateflux': [
+            'gdilb', 'gdirb', 'engilb', 'engirb', 'sdrlb', 'sdrrb', 'sdilb', 'sdirb', 'sdelb', 'sderb',
+            'sbindlb', 'sbindrb', 'sdtlb', 'sdtrb',
+        ],
+        'wallflux': ['gwalli', 'engwalli', 'swallr', 'swalli', 'swalle', 'swbind', 'swallt', 'spfwallr'],
+        'outwallflux': [
+            'ue_part_fluxelb', 'ue_part_fluxerb', 'ue_part_fluxeyi', 'ue_part_fluxeyo',
+            'ue_part_fluxh2p1lb', 'ue_part_fluxh2p1rb', 'ue_part_fluxh2p1yi', 'ue_part_fluxh2p1yo',
+            'ue_part_fluxh2lb', 'ue_part_fluxh2rb', 'ue_part_fluxh2yi', 'ue_part_fluxh2yo',
+            'ue_heat_fluxelb', 'ue_heat_fluxerb', 'ue_heat_fluxeyi', 'ue_heat_fluxeyo',
+            'ue_heat_fluxh2p1lb', 'ue_heat_fluxh2p1rb', 'ue_heat_fluxh2p1yi', 'ue_heat_fluxh2p1yo',
+            'ue_heat_fluxh2lb', 'ue_heat_fluxh2rb', 'ue_heat_fluxh2yi', 'ue_heat_fluxh2yo',
+            'ue_mean_engelb', 'ue_mean_engerb', 'ue_mean_engeyi', 'ue_mean_engeyo',
+            'ue_mean_engh2p1lb', 'ue_mean_engh2p1rb', 'ue_mean_engh2p1yi', 'ue_mean_engh2p1yo',
+            'ue_mean_engh2lb', 'ue_mean_engh2rb', 'ue_mean_engh2yi', 'ue_mean_engh2yo',
+            'ue_pot_engh2p1lb', 'ue_pot_engh2p1rb', 'ue_pot_engh2p1yi', 'ue_pot_engh2p1yo',
+        ],
+    }
+
+
+    def compare_fortran(self, routines=None, pwrin=1.0):
+        """ Runs each Fortran diagnostic (bbb.engbal(pwrin), bbb.pradpltwl(), ...) and then its UeBalance port at
+        the current state, and returns {routine: {array: difference}} (see difference()).
+
+        engbal with bbb.ishosor = 1 overwrites bbb.prad and bbb.pradz with volume averages: they are put back
+        before the port runs (which overwrites them again), and both results are compared as 'prad', 'pradz'.
+        outwallflux is not callable from Python: its reference is the ue_* arrays as the last bbb.exmain() with
+        bbb.isoutwall = 1 left them, so compare it before anything evaluates pandf again.
+        """
+        from uedge import bbb
+        from numpy import array
+
+        if routines is None:
+            routines = list(self.FORTRAN_OUTPUTS)
+        result = {}
+        for name in routines:
+            outputs = list(self.FORTRAN_OUTPUTS[name])
+            overwritten = []
+            if (name == 'engbal') and (bbb.ishosor == 1):
+                overwritten = ['prad', 'pradz', 'psor_tmpov']
+            before = {var: array(getattr(bbb, var)).copy() for var in overwritten}
+            if name == 'engbal':
+                bbb.engbal(pwrin)
+            elif name != 'outwallflux':
+                getattr(bbb, name)()
+            reference = {var: self._fortran_value(var) for var in outputs + overwritten}
+            for var in overwritten:
+                getattr(bbb, var)[...] = before[var]
+            result[name] = {}
+            if not hasattr(self, name):
+                result[name]['(port)'] = {'error': 'no UeBalance.' + name}
+                continue
+            try:
+                if name == 'engbal':
+                    self.engbal()
+                    self.calc_engerr(pwrin, redo=False)
+                else:
+                    getattr(self, name)()
+            except Exception as e:
+                result[name]['(port)'] = {'error': '{}: {}'.format(type(e).__name__, e)}
+                continue
+            for var in outputs + overwritten:
+                if var in overwritten:
+                    port = array(getattr(bbb, var))
+                elif var in self.__dict__:
+                    port = self.__dict__[var]
+                else:
+                    result[name][var] = {'error': 'not set by UeBalance.' + name}
+                    continue
+                if reference[var] is None:
+                    if array(port).size == 0:
+                        result[name][var] = self.difference(port, port)
+                    else:
+                        result[name][var] = {'error': 'Fortran array unallocated'}
+                    continue
+                result[name][var] = self.difference(port, reference[var])
+        return result
+
+
+    @staticmethod
+    def _fortran_value(var):
+        """ A copy of bbb.<var>, or None when the Fortran array is unallocated (for instance a zero-size
+        dimension such as pradimp's ngsp-1 with one gas species). """
+        from uedge import bbb
+        from numpy import array
+        try:
+            return array(getattr(bbb, var)).copy()
+        except Exception:
+            return None
+
+
+    @staticmethod
+    def difference(port, reference):
+        """ The difference of a port's array from the Fortran's: largest absolute difference 'abs', largest
+        Fortran magnitude 'ref', their ratio 'rel', the largest elementwise relative difference 'rel_elem' (over
+        the cells where the Fortran value is not 0), and 'nonfinite', the cells where only one of the two is inf
+        or nan. A shape mismatch gives 'error'. """
+        from numpy import asarray, isnan, isfinite, abs, where, errstate
+
+        port = asarray(port, dtype=float)
+        reference = asarray(reference, dtype=float)
+        if port.shape != reference.shape:
+            return {'error': 'shape {} (Fortran {})'.format(port.shape, reference.shape)}
+        same = (port == reference) | (isnan(port) & isnan(reference))
+        with errstate(invalid='ignore'):
+            dif = where(same, 0.0, abs(port - reference))
+        nonfinite = int((~isfinite(dif)).sum())
+        dif = where(isfinite(dif), dif, 0.0)
+        ref = abs(where(isfinite(reference), reference, 0.0))
+        out = {'abs': float(dif.max(initial=0.0)), 'ref': float(ref.max(initial=0.0)), 'nonfinite': nonfinite}
+        if out['ref'] > 0:
+            out['rel'] = out['abs'] / out['ref']
+        else:
+            out['rel'] = 0.0 if out['abs'] == 0 else float('inf')
+        nonzero = ref > 0
+        out['rel_elem'] = float((dif[nonzero] / ref[nonzero]).max(initial=0.0))
+        return out
+
+
+    @staticmethod
+    def print_comparison(result):
+        """ Prints compare_fortran's result, one line per array. """
+        print('{:12s} {:20s} {:>10s} {:>10s} {:>10s} {:>10s} {:>4s}'.format(
+            'routine', 'array', 'max|dif|', 'max|ref|', 'rel', 'rel_elem', 'nonf'))
+        for name, arrays in result.items():
+            for var, d in arrays.items():
+                if 'error' in d:
+                    print('{:12s} {:20s} {}'.format(name, var, d['error']))
+                else:
+                    print('{:12s} {:20s} {:10.3e} {:10.3e} {:10.3e} {:10.3e} {:4d}'.format(
+                        name, var, d['abs'], d['ref'], d['rel'], d['rel_elem'], d['nonfinite']))
+
+
     def balancee_new(self):
         self.engbal()
         self.pradpltwl()
@@ -1369,111 +1511,10 @@ c-------------------------------------------------------------------------c
     '''
 
 
-def checkbal():
-    from uedge import bbb, com
-    import matplotlib.pyplot as plt
-    from mpl_toolkits.axes_grid1 import make_axes_locatable
-    from numpy import sum
-    import contextlib
-
-    plt.ion()
-    
-
-    new = UeBalance()
-
-
-    '''
-    with open('new_balancee.txt', 'w') as f:
-        with contextlib.redirect_stdout(f):
-            new.balancee_new()
-
-    with open('old_balancee.txt', 'w') as f:
-        with contextlib.redirect_stdout(f):
-            new.balancee()
-    '''
-    new.balancee_new()
-
-    bbb.engbal(1)
-    bbb.pradpltwl()
-    new.engbal()
-    new.calc_engerr(1, False)
-    new.pradpltwl()
-
-    for var in ['fetx', 'fety', 'engerr', 'peirad',
-        'pmloss', 'pmpot', 'pmrada', 'pmradm', 'pmomv'
-    ]:
-        denom = bbb.__getattribute__(var)
-        denom[denom==0] = 1e-100
-        dif = abs( (new.__dict__[var] - bbb.__getattribute__(var))/ denom)
-        dif[denom == 1e-100] = 0
-        if dif.max() > 1e-6:
-            print(var,  dif.max())
-            f, ax = plt.subplots()
-            divider = make_axes_locatable(ax)
-            cax = divider.append_axes('right', size='5%', pad=0.05)
-            im = ax.imshow(dif, cmap='viridis')
-            f.colorbar(im, cax=cax, orientation='vertical')
-            ax.set_title(var)
-
-    varlist = [
-        'iion', 'irecomb', 'icxgas', 'pradrc', 'pradiz', 'pbinde', 'pbindrc', 'prdiss', 'pibirth', 'pradff'
-    ]
-    if (bbb.isimpon > 2):
-        varlist += ['pradimp']
-    for var in varlist:
-        if var == 'pradff':
-            dif = abs(sum(new.__dict__[var]) - bbb.pradfft)/max(bbb.pradfft,1e-100)
-        else:
-            denom = sum(bbb.__getattribute__(var))
-            if len(denom.shape)>1:
-                denom[denom==0] = 1e-100
-            else:
-                denom += 1e-100
-            dif = abs(sum(new.__dict__[var]) - sum(bbb.__getattribute__(var)))/ abs(denom)
-#            if len(denom.shape)>1:
-#                dif[denom==0] = 0
-#            else:
-#                dif -= 1e100
-#            print(var, dif)
-        if dif > 1e-6:
-            print(var, dif)
-    
-    colors = ['k', 'r', 'b', 'c', 'm', 'g']
-    for var in ['pwr_plth', 'pwr_pltz', 'pwr_wallz', 'pwr_wallh', 'pwr_pfwallh', 'pwr_pfwallz' 
-    ]:
-        vardim = bbb.__getattribute__(var).shape
-        if len(vardim)>1:
-            for ix in range(vardim[-1]):
-                denom = bbb.__getattribute__(var)[:,ix]
-                denom[denom==0] = 1e-100
-                try:
-                    dif = abs( (new.__dict__[var][:,ix] - bbb.__getattribute__(var)[:,ix])/ denom)
-                except:
-                    dif = abs( (new.__dict__[var] - bbb.__getattribute__(var)[:,ix])/ denom)
-                if '_pf' in var:
-                    for nx in range(com.nxpt):
-                        nxsl = slice(com.ixpt1[nx]+1, com.ixpt2[nx]+1)
-                        dif[com.ixlb[nx]] = 0
-                        dif[com.ixrb[nx]+1]=0
-                        dif[nxsl] = 0
-                dif[denom == 1e-100] = 0
-                if dif.max() > 1e-6:
-                    f, ax = plt.subplots()
-                    ax.plot(dif, color=colors[ix])
-                    ax.set_title(f"{var}: {ix}")
-        else:
-            denom = bbb.__getattribute__(var)
-            denom[denom==0] = 1e-100
-            dif = abs( (new.__dict__[var] - bbb.__getattribute__(var))/ denom)
-            dif[denom == 1e-100] = 0
-            if dif.max() > 1e-6:
-                print(var,  dif.max())
-                f, ax = plt.subplots()
-                ax.plot(dif, color='k')
-                ax.set_title(var)
-    return new.pwr_pfwallz
-
-
-
-
-
+def checkbal(routines=None, pwrin=1.0):
+    """ Compares the Fortran diagnostics (bbb.engbal, ...) with their UeBalance ports at the current state and
+    prints the largest difference of every output array (UeBalance.compare_fortran). Returns the comparison. """
+    bal = UeBalance()
+    result = bal.compare_fortran(routines=routines, pwrin=pwrin)
+    bal.print_comparison(result)
+    return result
