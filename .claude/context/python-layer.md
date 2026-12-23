@@ -5,7 +5,7 @@
 - Access Fortran state through package objects: `from uedge import bbb, com` (`src/uedge/hdf5.py:2`).
   Generic var lookup uses Forthon: `from Forthon import package, packageobject` (`src/uedge/hdf5.py:11`).
 - Classes are `Ue<Thing>` (`UeRun`, `src/uedge/rundt.py:17`; `UeBalance`, `src/uedge/balance.py:5`) with a thin
-  function wrapper (`rundt(**kwargs)`, `src/uedge/rundt.py:1300`; `checkbal()`, `src/uedge/balance.py:2002`).
+  function wrapper (`rundt(**kwargs)`, `src/uedge/rundt.py:1317`; `checkbal()`, `src/uedge/balance.py:2054`).
 - User messages via `print`; failures via `raise Exception("...")` (`src/uedge/hdf5.py:27,70`). No logging module.
 - Imports frequently local to functions (heavy optional deps like matplotlib/scipy are in the `ueplot` extra,
   `pyproject.toml` `[project.optional-dependencies]`).
@@ -52,17 +52,22 @@ setup, the Jacobian and the preconditioner, every step restarted at the first `d
 `ftol` 1e-8).
 
 - **Time-dependent:** `UeRun().converge(dtreal=2e-9, t_stop=100, ftol_min=1e-9, itermx=7, ftol=1e-5, mult_dt=3.4,
-  numrevjmax=2, numfwdjmax=1, ...)` (`src/uedge/rundt.py:408`), or `rundt(**kwargs)` (`src/uedge/rundt.py:1300`). Each outer loop
-  multiplies `dtreal` by `mult_dt` (by 3 after a cut, `src/uedge/rundt.py:671`) and a failed step divides it by `3*mult_dt` (`src/uedge/rundt.py:767`),
+  numrevjmax=2, numfwdjmax=1, ...)` (`src/uedge/rundt.py:423`), or `rundt(**kwargs)` (`src/uedge/rundt.py:1317`). Each outer loop
+  multiplies `dtreal` by `mult_dt` (by 3 after a cut, `src/uedge/rundt.py:687`) and a failed step divides it by `3*mult_dt` (`src/uedge/rundt.py:783`),
   the next loop then retrying at a third of the failed step; it keeps the Jacobian
   until `numrevjmax`/`numfwdjmax` step changes, and stops when the accumulated plasma time `bbb.dt_tot` reaches
-  `t_stop` or the L2 norm of `sfscal*yldot` drops below `ftol_min` (`issuccess`, `src/uedge/rundt.py:543-568`); below `dt_kill` it gives
-  up (`src/uedge/rundt.py:570`). To relax a state for a given plasma time, set `t_stop`.
-- **Continuation:** `UeRun().continuation_solve(var, target, index=None, ...)` (`src/uedge/rundt.py:780`) steps an input variable (a name,
+  `t_stop` or the L2 norm of `sfscal*yldot` drops below `ftol_min` (`issuccess`, `src/uedge/rundt.py:558-584`); below `dt_kill` it gives
+  up (`src/uedge/rundt.py:586`). To relax a state for a given plasma time, set `t_stop`.
+- **isoutwall = 1** (wall-code export, T464-18 step 7): on success `converge` (and `continuation_solve` at its target)
+  calls `UeRun.outwallflux` (`src/uedge/rundt.py:380`), which runs `uedge.balance.export_outwallflux()`: pandf at the
+  converged state, `UeBalance().outwallflux()`, the arrays written into `bbb.ue_*` (kept as `self.outwall`; not with
+  MPI, `ismpion = 1`, as the Fortran; a failed export is printed, not raised). The
+  Fortran call in `exmain` is gone: a script that runs `bbb.exmain()` itself calls `export_outwallflux()`.
+- **Continuation:** `UeRun().continuation_solve(var, target, index=None, ...)` (`src/uedge/rundt.py:796`) steps an input variable (a name,
   or a nested dict of several with their targets and indices) towards its target in growing deltas of steady solves,
   and falls back to a time-dependent solve (`dtreal`, `converge`'s kwargs) when the steps stall.
 - Both write save files (`savedir`, `savefname`; `converge` defaults to `../solutions` and falls back to `.` when that
-  directory does not exist, `src/uedge/rundt.py:493-496`); pass a path inside the run's working folder.
+  directory does not exist, `src/uedge/rundt.py:508-511`); pass a path inside the run's working folder.
 
 ## Version-compatibility data (`compat/`, epic T159)
 
