@@ -331,6 +331,124 @@ class UeBalance():
                 pwr[nx+1, ip] = pwr[nx, ip]
 
 
+    def plateflux(self):
+        """ Port of bbb.plateflux (bbb/oderhs.m): particle and power fluxes to the divertor plates of each mesh
+        region jx (left plate: face ixlb, right plate: face ixrb), set on the plate elements iy = 1..ny+1 and then
+        the Fortran's corner copies; a closed core row (T440) has no plate and gets 0. Calls pradpltwl.
+
+        gdilb, gdirb (ny+2, nisp, nxpt) [1/m^2 s]  ion particle flux onto the plate, species 0..nfsp-1
+        engilb, engirb (ny+2, nisp, nxpt) [V]       mean ion energy 2 ti/ev + zi (phi - phi0)
+        sdilb, sdirb (ny+2, nxpt) [W/m^2]           ion power flux: parallel kinetic, viscous, feix
+        sdelb, sderb (ny+2, nxpt) [W/m^2]           electron power flux: feex + fqx (phi - phi0)
+        sbindlb, sbindrb (ny+2, nxpt) [W/m^2]       binding energy flux of the hydrogen ions
+        sdrlb, sdrrb (ny+2, nxpt) [W/m^2]           radiation power flux, pwr_plth + pwr_pltz
+        sdtlb, sdtrb (ny+2, nxpt) [W/m^2]           sde + sdi + sbind (without the radiation)
+
+        Also kept, which the Fortran computes but throws away (locals there): per species sdilbd, sdirbd
+        (ny+2, nfsp, nxpt); the approximate atom power flux sdnlb, sdnrb (ny+2, nxpt), set when isupgon(1) = 1;
+        and the plate totals pdivilb, pdivirb, pdivelb, pdiverb, pbindlb, pbindrb, pdivnlb, pdivnrb (nxpt,) [W]
+        over the elements iy = 1..ny+1. sdnlb/sdnrb take the atoms' sdilbd/sdirbd(iy, species 2, jx), where the
+        Fortran reads sdilbd/sdirbd(iy, jx, 2) (indices swapped; out of bounds for nxpt = 1), and pdivnlb/pdivnrb
+        start from 0 (not initialised in the Fortran).
+        """
+        from uedge import bbb, com
+        from numpy import zeros, arange
+
+        ny, nxpt, nfsp = com.ny, com.nxpt, com.nfsp
+        ev, mi, zi = bbb.ev, bbb.mi, bbb.zi
+        fnix, up, upi = bbb.fnix, bbb.up, bbb.upi
+
+        # Particle flux and mean ion energy
+        for var in ['gdilb', 'gdirb', 'engilb', 'engirb']:
+            self.__dict__[var] = zeros((ny+2, com.nisp, nxpt))
+        for jx in range(nxpt):
+            ixi, ixo = com.ixlb[jx], com.ixrb[jx]
+            iy = arange(1, ny+2)
+            iy = iy[~self._closed_face(ixo, iy)]       # a closed core row has no plate: 0
+            sxo = com.sx[ixo, iy]/com.cosangfx[ixo, iy]
+            sxi = com.sx[ixi, iy]/com.cosangfx[ixi, iy]
+            for id in range(nfsp):
+                self.gdilb[iy, id, jx] = -fnix[ixi, iy, id]/sxi
+                self.gdirb[iy, id, jx] = fnix[ixo, iy, id]/sxo
+                self.engilb[iy, id, jx] = 2.*bbb.ti[ixi, iy]/ev + zi[id]*(bbb.phi[ixi, iy] - bbb.phi0l[iy, jx])
+                self.engirb[iy, id, jx] = 2.*bbb.ti[ixo+1, iy]/ev + zi[id]*(bbb.phi[ixo+1, iy] - bbb.phi0r[iy, jx])
+        for var in ['gdilb', 'gdirb', 'engilb', 'engirb']:
+            self.__dict__[var][0] = self.__dict__[var][1]
+            self.__dict__[var][ny+1] = self.__dict__[var][ny]
+
+        # Radiation power flux: plates 2 jx//2 ... (left) and the next one (right), as the Fortran's iu
+        self.pradpltwl()
+        self.sdrlb = zeros((ny+2, nxpt))
+        self.sdrrb = zeros((ny+2, nxpt))
+        for jx in range(nxpt):
+            iu = 2*((jx+1)//2)
+            plate = ~self._closed_face(com.ixrb[jx], arange(0, ny+2))
+            self.sdrlb[:, jx] = (self.pwr_plth[:, iu] + self.pwr_pltz[:, iu])*plate
+            self.sdrrb[:, jx] = (self.pwr_plth[:, iu+1] + self.pwr_pltz[:, iu+1])*plate
+
+        # Ion, electron and binding power fluxes, and the plate totals
+        for var in ['sdilb', 'sdirb', 'sdelb', 'sderb', 'sbindlb', 'sbindrb', 'sdtlb', 'sdtrb', 'sdnlb', 'sdnrb']:
+            self.__dict__[var] = zeros((ny+2, nxpt))
+        self.sdilbd = zeros((ny+2, nfsp, nxpt))
+        self.sdirbd = zeros((ny+2, nfsp, nxpt))
+        for var in ['pdivilb', 'pdivirb', 'pdivelb', 'pdiverb', 'pbindlb', 'pbindrb', 'pdivnlb', 'pdivnrb']:
+            self.__dict__[var] = zeros(nxpt)
+        for jx in range(nxpt):
+            ixi, ixo = com.ixlb[jx], com.ixrb[jx]
+            iy = arange(1, ny+2)
+            iy = iy[~self._closed_face(ixo, iy)]       # a closed core row has no plate: 0
+            sxo = com.sx[ixo, iy]/com.cosangfx[ixo, iy]
+            sxi = com.sx[ixi, iy]/com.cosangfx[ixi, iy]
+            sdirb = zeros(iy.shape)
+            sdilb = zeros(iy.shape)
+            for id in range(nfsp):
+                u = upi if zi[id] > 0 else up       # upi = 0 for neutral species; up instead
+                self.sdirbd[iy, id, jx] = (0.5*mi[id]*u[ixo, iy, id]**2*fnix[ixo, iy, id])/sxo
+                self.sdilbd[iy, id, jx] = (-0.5*mi[id]*u[ixi, iy, id]**2*fnix[ixi, iy, id])/sxi
+                sdirb = sdirb + self.sdirbd[iy, id, jx]
+                sdilb = sdilb + self.sdilbd[iy, id, jx]
+            for id in range(com.nusp):              # viscous power; up of a neutral species is not 0
+                tempvo = -bbb.ckinfl*0.5*com.sx[ixo, iy]*bbb.visx[ixo, iy, id]*com.gx[ixo, iy] \
+                    * (up[ixo, iy, id]**2 - up[ixo-1, iy, id]**2)/sxo
+                tempvi = bbb.ckinfl*0.5*com.sx[ixi, iy]*bbb.visx[ixi+1, iy, id]*com.gx[ixi+1, iy] \
+                    * (up[ixi+1, iy, id]**2 - up[ixi, iy, id]**2)/sxi
+                self.sdirbd[iy, id, jx] += tempvo
+                sdirb = sdirb + tempvo
+                self.sdilbd[iy, id, jx] += tempvi
+                sdilb = sdilb + tempvi
+            self.sdirb[iy, jx] = sdirb + bbb.feix[ixo, iy]/sxo
+            self.sbindrb[iy, jx] = fnix[ixo, iy, 0]*bbb.ebind*ev/sxo
+            self.sderb[iy, jx] = (bbb.feex[ixo, iy] + bbb.fqx[ixo, iy]*(bbb.phi[ixo+1, iy] - bbb.phi0r[iy, jx]))/sxo
+            self.sdtrb[iy, jx] = self.sderb[iy, jx] + self.sdirb[iy, jx] + self.sbindrb[iy, jx]
+            self.sdilb[iy, jx] = sdilb - bbb.feix[ixi, iy]/sxi
+            self.sbindlb[iy, jx] = -fnix[ixi, iy, 0]*bbb.ebind*ev/sxi
+            self.sdelb[iy, jx] = -(bbb.feex[ixi, iy] + bbb.fqx[ixi, iy]*(bbb.phi[ixi, iy] - bbb.phi0l[iy, jx]))/sxi
+            self.sdtlb[iy, jx] = self.sdelb[iy, jx] + self.sdilb[iy, jx] + self.sbindlb[iy, jx]
+            self.pdivirb[jx] = (self.sdirb[iy, jx]*sxo).sum()
+            self.pdiverb[jx] = (self.sderb[iy, jx]*sxo).sum()
+            self.pdivilb[jx] = (self.sdilb[iy, jx]*sxi).sum()
+            self.pdivelb[jx] = (self.sdelb[iy, jx]*sxi).sum()
+            self.pbindrb[jx] = (self.sbindrb[iy, jx]*sxo).sum()
+            self.pbindlb[jx] = (self.sbindlb[iy, jx]*sxi).sum()
+            if bbb.isupgon[0] == 1:                 # approximate atom power flux
+                ti = bbb.ti
+                self.sdnrb[iy, jx] = self.sdirbd[iy, 1, jx] + (
+                    com.sx[ixo, iy]*bbb.hcxn[ixo, iy]*com.gxf[ixo, iy]*(ti[ixo, iy] - ti[ixo+1, iy])
+                    + 2.5*fnix[ixo, iy, 1]*ti[ixo+1, iy])/sxo
+                self.sdnlb[iy, jx] = self.sdilbd[iy, 1, jx] - (
+                    com.sx[ixi, iy]*bbb.hcxn[ixi, iy]*com.gxf[ixi, iy]*(ti[ixi, iy] - ti[ixi+1, iy])
+                    + 2.5*fnix[ixi, iy, 1]*ti[ixi, iy])/sxi
+                self.pdivnrb[jx] = (self.sdnrb[iy, jx]*sxo).sum()
+                self.pdivnlb[jx] = (self.sdnlb[iy, jx]*sxi).sum()
+
+        # Corner values, as the Fortran (sbind* and the iy = 0 element of sdr* are not copied there)
+        for var in ['sdtlb', 'sdelb', 'sdilb', 'sdtrb', 'sderb', 'sdirb']:
+            self.__dict__[var][0] = self.__dict__[var][1]
+            self.__dict__[var][ny+1] = self.__dict__[var][ny]
+        for var in ['sdrlb', 'sdrrb']:
+            self.__dict__[var][ny+1] = self.__dict__[var][ny]
+
+
     def platedist(self):
         from numpy import sum, cos, zeros, cumsum, concatenate
         from uedge import com
