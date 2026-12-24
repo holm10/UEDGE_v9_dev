@@ -15,8 +15,8 @@ It was moved here from the Confluence page `Non-local stencils: couplings outsid
   `pandf(xc, yc, ...)`, which evaluates the residual only on a window around the cell.
 - **Window bounds.** `initialize_ranges` (`bbb/pandf.m:31-254`) sets them (`bbb/pandf.m:67-80`): poloidal
   `xc − xlinc` .. `xc + xrinc`, radial `yc ± yinc`; defaults `xlinc = 2`, `xrinc = 1`, `yinc = 2`
-  (`bbb/bbb.v:1237-1239`).
-- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1240`), a column with `yc − yinc ≤ 0` uses
+  (`bbb/bbb.v:1243-1245`).
+- **Near the core boundary.** With `isjaccorall = 1` (default, `bbb/bbb.v:1246`), a column with `yc − yinc ≤ 0` uses
   the **whole** ix range (`bbb/pandf.m:53-66`), because the integrated core-flux boundary condition couples every ix
   there.
 - **What can go wrong.** Any term whose stencil reaches beyond the window misses part of the coupling, and so does any
@@ -43,7 +43,7 @@ perturbed cell.
    dix +2 (diy −1..+1) responds to `ni` (ion and inertial-atom slots) and `ti` at the perturbed cell. Where:
    `bbb/pandf_plasma_energy.m:529-530`, `cftiexclg*cfneut*cfneutsor_ei*0.25*(hcyn(ix,iy)+hcyn(ix,iy1)+hcyn(ix2,iy)+hcyn(ix4,iy1))`:
    the `hcyn(ix4,iy1)` corner reaches ix − 1, so `feix(ix)` depends on ix − 1 and `resei(ix+1)`
-   (`bbb/pandf_plasma_energy.m:1224-1226`) on a cell one beyond `xrinc`; the code says so
+   (`bbb/pandf_plasma_energy.m:1285-1287`) on a cell one beyond `xrinc`; the code says so
    (`bbb/pandf_plasma_energy.m:511-512`). Active with `com.isnonog = 1` and `cfneutsor_ei`, `cftiexclg` nonzero.
    Largest score at δ = 1e-6: d_only, d_mols, d_c 15 (all in the band); large_dd2c 87; dnull_imp2 5.5e3 (136 above
    M_loc); imp7 2.4e3 (41). Every entry above M_loc in the owner families has this signature (AIUE-101); ortho and
@@ -142,7 +142,7 @@ perturbed cell.
 8. **Drift heating of the neutrals on `isnonog = 1` (bug T191).** The `tg[1]` rows, and with molecules also `ti[1]`,
    respond to a column two cells to the left (dix +2, one cell beyond `xrinc`). Where: the cell speeds
    `bbb/pandf_plasma_energy.m:788-789` (`vycc`, `v2cc`, in `seik` and `seak`, `bbb/pandf_plasma_energy.m:823`) and
-   `bbb/pandf_gas_energy.m:459-469` (`uuxgcc`, `vygcc`) average the faces ix and ix − 1, whose 4-point stencil reaches
+   `calc_gas_energy_residuals` (`uuxgcc`, `vygcc`; the `isgpgyfix = 0` branch since T495) average the faces ix and ix − 1, whose 4-point stencil reaches
    one cell more (read from the code; the switch responses below are measured). Active with `cfnidhgy`, `cfnidhg2`
    (and, with molecules, `cfnidhdis`, `cfnidhmol`) nonzero, all 0 by default. Default patterns: d_mols_tg 12 entries,
    largest score 2.63 (4 with `cfnidhdis = 0` or `cfnidhmol = 0`, 8 with `cfnidhgy = cfnidhg2 = 0`, 8 with
@@ -162,12 +162,18 @@ perturbed cell.
    row lower and one cell less to the left; jaccheck's input-`xrinc` local columns miss 30 entries (d_mols_tg) and 16
    (d_only_tg) where 52 and 44 at 29b4efc6, and the stored Jacobian (`xrinc_jac`) misses none on either (T495 data,
    macOS).
+   Since T495's loose ends (same switch, `ineudif = 2`) the vy part of the cell speeds in the dissociation drift
+   heating (`calc_plasma_energy_residuals`, `calc_gas_energy`, `calc_gas_energy_residuals`; atoms and molecules) also
+   reads the cell's own y faces iy − 1, iy, not the north faces of ix and ix − 1; the x part still reads v2 and
+   `uuxg` on faces ix − 1, ix (dix +2 with `isnonog = 1`, so `xrinc_jac` stays). jaccheck's input-`xrinc` local
+   columns then miss none on d_mols_tg and d_only_tg (were 30 and 16), and the stored Jacobian none (T495
+   loose-ends data, macOS). `pe_drift_xf` carries REACH lines for `seik`, `seak`, `seadh`.
 9. **`cfrd ≠ 0`: the resistive drift reads the cell value of loglambda (YOLO line, T302).** Since T302 the statement
    function `etaper` (`calc_driftterms1`, `calc_driftterms2` in `bbb/pandf_potencur.m`) averages loglambda over the
    cell's two x-faces, so `etaper(ix)` reads `te(ixm1(ix))`. `v2rd` at face ix reads `etaper(ix)` and `etaper(ix2)`
    and feeds the rows of cells ix and ix + 1: those rows respond to `te` (and `ne`) two cells to the left (dix +2, one
    beyond `xrinc`). `vyrd` (dix +1) and `ctaui` → `visx` (dix +1) stay inside the window. Active with `cfrd ≠ 0`
-   (default 0, `bbb/bbb.v:448`). Read from the code (YOLO review of T302). Measured (T478, input_example with
+   (default 0, `bbb/bbb.v:454`). Read from the code (YOLO review of T302). Measured (T478, input_example with
    `cfrd = 1`): small here, `ni`, `te`, `ti`, `up` rows at dix +2 between 1e-10 and 1e-8 of the row scale, none above
    1e-8 beyond item 1's. **Covered on the YOLO line (T478):** `xrinc_jac` gives `xrinc = 2` while `cfrd ≠ 0` (stored
    misses above 1e-8: 22 → 0). In an OpenMP chunk `vyrd` at

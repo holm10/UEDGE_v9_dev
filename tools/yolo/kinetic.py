@@ -120,6 +120,26 @@ def _child(spec_path):
         json.dump(out, f, indent=1, sort_keys=True, default=balance._jdefault)
 
 
+def atom_fx_keep(np, bbb, com):
+    """atom_fx_zero of bbb/geometry.m as a (nx+2, ny+2) weight: 0. on the x faces whose particle flux the code zeroes
+    (the symmetry plane nxc-1..nxc+1 with isudsym = 1 or dnXtarget, the limiter face ix_lim at iy >= iy_lims, the face
+    ixrb(1)+1, the double-null split), 1. elsewhere (T495; src/uedge/balance.py UeBalance._atom_fx_keep)"""
+    nx, ny = int(com.nx), int(com.ny)
+    keep = np.ones((nx + 2, ny + 2))
+    g = com.geometry
+    if not isinstance(g, (bytes, str)):
+        g = g[0] if len(g) else b""
+    g = (g.decode() if isinstance(g, bytes) else str(g)).strip()
+    nxc = int(com.nxc)
+    if (int(com.isudsym) == 1 or g == "dnXtarget") and nxc > 1:
+        keep[nxc - 1:nxc + 2, :] = 0.
+    if int(com.islimon) != 0 and 0 <= int(com.ix_lim) <= nx + 1:
+        keep[int(com.ix_lim), max(0, int(com.iy_lims)):] = 0.
+    if int(com.nxpt) == 2 and int(bbb.ixmxbcl) == 1:
+        keep[int(com.ixrb[0]) + 1, :] = 0.
+    return keep
+
+
 def analyse(np, bbb, com, spec, keep=None):
     A = lambda n: np.array(balance._get(bbb, com, n), dtype=float)  # noqa: E731
     has = lambda n: balance._has(bbb, com, n)  # noqa: E731
@@ -487,7 +507,8 @@ def analyse(np, bbb, com, spec, keep=None):
             if iig is not None:
                 vy_, v2_ = A("vy")[:, :, iig], A("v2")[:, :, iig]
                 if int(getattr(bbb, "isgpgyfix", 0)) == 1 and int(bbb.ineudif) == 2:
-                    ly, lx = A("flimgy")[:, :, 0], A("flimgx")[:, :, 0]
+                    # pe_drift_xf: 0 on the x faces whose flux the code zeroes (atom_fx_zero, T495)
+                    ly, lx = A("flimgy")[:, :, 0], A("flimgx")[:, :, 0] * atom_fx_keep(np, bbb, com)
                     vxf2 = float(bbb.cfnidhgy) * 0.5 * (ly * vy_ ** 2 + ly[IX, IYm] * vy_[IX, IYm] ** 2) \
                         + float(bbb.cfnidhg2) * 0.5 * (lx * v2_ ** 2 + lx[ixm1, IY] * v2_[ixm1, IY] ** 2)
                 else:
@@ -640,6 +661,8 @@ def analyse(np, bbb, com, spec, keep=None):
             # projection up rrv for uuxg; the rest is cross-field (the closure's uuxg - up rrv, and vyg)
             pg0 = A("pg")[:, :, 0]
             upr = up[:, :, iig] * rrv
+            if int(getattr(bbb, "isgpgyfix", 0)) == 1 and int(bbb.ineudif) == 2:
+                upr = upr * atom_fx_keep(np, bbb, com)     # segc's x term is 0 on those faces (T495)
             ppar = 0.5 * float(bbb.cvgpg) * (upr * ave(gx[ixp1, IY], gx) * (pg0[ixp1, IY] - pg0)
                                              + upr[ixm1, IY] * ave(gx, gx[ixm1, IY]) * (pg0 - pg0[ixm1, IY])) * vol
             extra["atom parallel v.grad pg (cvgpg, up rrv), tg0"] = rs(ppar, Mtg[0])

@@ -377,6 +377,12 @@ class UeBalance():
         non-orthogonal fngxy, the parallel projection's limiter). On the owner's DIII-D case, at the same state,
         the radial pair goes from +4.2 to +1.05 % of P_core and the binormal from -3.5 to -0.8 % (T495 data);
         isgpgyfix = 0 restores the earlier form, whose radial heating had no v.grad pg to pair with.
+        On the x faces whose flux the code zeroes (atom_fx_zero: the symmetry plane, the limiter face, the
+        double-null split face ixrb(1)+1) the heating's v2 term and segc's x term are 0 with isgpgyfix = 1 (T495); the
+        other boundary faces (iy = 0, ny, the plates) carry the closure's flux, which the boundary rows constrain.
+        The molecular dissociation drift heating (cfnidhdis; a source here) has no closure partner (the closure's nu
+        has no dissociation drag), so it takes no L: with isgpgyfix = 1 and ineudif = 2 its speeds are the rms of
+        the same face speeds (vy, vyg on the y faces iy-1, iy; v2, uuxg on the x faces ixm1, ix; T495).
         With istgon(1) = 0 and cftiexclg < 1, (1 - cftiexclg) seak enters no equation and the error holds it.
         Known limits: the radial viscous flux is fd2tra's at zero flow (with methu's y digit 4 or 5 or cfupwsm > 0
         the momentum equation's diffusion also depends on the flow); with isnfmiy = 1 the X-point faces' fmiy is
@@ -549,9 +555,8 @@ class UeBalance():
                 src["atoms' Franck-Condon energy sead"] = w[0]*bbb.sead
             if (bbb.ishymol == 0) and (bbb.cfnidhdis != 0):
                 upg = 0.5*(up[:, :, iig] + um[:, :, iig])
-                vyc = (bbb.cfnidhgy**0.5)*0.5*(bbb.vy[:, :, iig] + bbb.vy[ixm1, iyg, iig])
-                v2c = (bbb.cfnidhg2**0.5)*0.5*(bbb.v2[:, :, iig] + bbb.v2[ixm1, iyg, iig])
-                ke = 0.5*bbb.mg[0]*(upg**2 + vyc**2 + v2c**2)*psordis[:, :, 1]
+                vyc2, v2c2 = self._dis_atom_v2(iig)
+                ke = 0.5*bbb.mg[0]*(upg**2 + vyc2 + v2c2)*psordis[:, :, 1]
                 # ions lose cftiexclg of it (:1217-1225), the atoms gain cfnidh of it (calc_gas_energy_residuals)
                 src['molecular drift heating (ishymol = 0)'] = -cftiexclg*cfn_ei*bbb.cnsor*bbb.cfnidhdis*ke \
                     + w[0]*bbb.cfnidh*bbb.cfnidhdis*ke
@@ -608,19 +613,31 @@ class UeBalance():
                 + (cftiexclg + w[0])*eia[:, :, 1] + w[1]*bbb.psorg[:, :, 1]*1.5*tg[:, :, 1]
             if bbb.cfnidhdis != 0:
                 upg = 0.5*(up[:, :, iig] + um[:, :, iig])
-                vyc = (bbb.cfnidhgy**0.5)*0.5*(bbb.vy[:, :, iig] + bbb.vy[ixm1, iyg, iig])
-                v2c = (bbb.cfnidhg2**0.5)*0.5*(bbb.v2[:, :, iig] + bbb.v2[ixm1, iyg, iig])
+                vyc2, v2c2 = self._dis_atom_v2(iig)
                 uuxg, vyg = bbb.uuxg, bbb.vyg
-                ux2 = (bbb.cfnidhmol**0.5)*0.5*(uuxg[:, :, 1] + uuxg[ixm1, iyg, 1])
-                vy2 = (bbb.cfnidhmol**0.5)*0.5*(vyg[:, :, 1] + vyg[ixm1, iyg, 1])
-                cross = bbb.cfnidhmol*0.25*(uuxg[:, :, 1] + uuxg[ixm1, iyg, 1])*(uuxg[:, :, 0] + uuxg[ixm1, iyg, 0]) \
-                    + bbb.cfnidhmol*0.25*(vyg[:, :, 1] + vyg[ixm1, iyg, 1])*(vyg[:, :, 0] + vyg[ixm1, iyg, 0])
+                cm = bbb.cfnidhmol
+                if self._dis_facewise():
+                    # isgpgyfix = 1, ineudif = 2 (T495): the molecules' squares and the cross products averaged
+                    # over the cell's own faces (uuxg on the x faces ixm1, ix, 0 where the code zeroes the face's
+                    # flux; vyg on the y faces iy-1, iy), as calc_gas_energy and calc_gas_energy_residuals
+                    keep = self._atom_fx_keep()
+                    ysh = self._y_south
+                    ux2sq = cm*0.5*(keep*uuxg[:, :, 1]**2 + keep[ixm1, iyg]*uuxg[ixm1, iyg, 1]**2)
+                    vy2sq = cm*0.5*(vyg[:, :, 1]**2 + ysh(vyg[:, :, 1])**2)
+                    cross = cm*0.5*(keep*uuxg[:, :, 1]*uuxg[:, :, 0]
+                                    + keep[ixm1, iyg]*uuxg[ixm1, iyg, 1]*uuxg[ixm1, iyg, 0]) \
+                        + cm*0.5*(vyg[:, :, 1]*vyg[:, :, 0] + ysh(vyg[:, :, 1]*vyg[:, :, 0]))
+                else:
+                    ux2sq = ((cm**0.5)*0.5*(uuxg[:, :, 1] + uuxg[ixm1, iyg, 1]))**2
+                    vy2sq = ((cm**0.5)*0.5*(vyg[:, :, 1] + vyg[ixm1, iyg, 1]))**2
+                    cross = cm*0.25*(uuxg[:, :, 1] + uuxg[ixm1, iyg, 1])*(uuxg[:, :, 0] + uuxg[ixm1, iyg, 0]) \
+                        + cm*0.25*(vyg[:, :, 1] + vyg[ixm1, iyg, 1])*(vyg[:, :, 0] + vyg[ixm1, iyg, 0])
                 pdi = (1 - bbb.ismolcrm)*psordis[:, :, 1] + bbb.ismolcrm*psordis[:, :, 0]
                 mg0 = bbb.mg[0]
-                ions = -cftiexclg*cfn_ei*bbb.cnsor*bbb.cfnidhdis*0.5*mg0*(upg**2 + vyc**2 + v2c**2)*pdi \
-                    - cftiexclg*bbb.cfnidhdis*0.5*mg0*(ux2**2 + vy2**2)*pdi + cftiexclg*bbb.cfnidhdis*mg0*cross*pdi
-                atoms = -bbb.cfnidh*bbb.cfnidhdis*0.5*mg0*(upg**2 + vyc**2 + v2c**2)*psordis[:, :, 1] \
-                    - bbb.cfnidhdis*0.5*mg0*(ux2**2 + vy2**2)*psordis[:, :, 1] \
+                ions = -cftiexclg*cfn_ei*bbb.cnsor*bbb.cfnidhdis*0.5*mg0*(upg**2 + vyc2 + v2c2)*pdi \
+                    - cftiexclg*bbb.cfnidhdis*0.5*mg0*(ux2sq + vy2sq)*pdi + cftiexclg*bbb.cfnidhdis*mg0*cross*pdi
+                atoms = -bbb.cfnidh*bbb.cfnidhdis*0.5*mg0*(upg**2 + vyc2 + v2c2)*psordis[:, :, 1] \
+                    - bbb.cfnidhdis*0.5*mg0*(ux2sq + vy2sq)*psordis[:, :, 1] \
                     + bbb.cfnidhdis*mg0*cross*psordis[:, :, 1]
                 src['molecular drift heating (ishymol = 1)'] = ions + w[0]*atoms
 
@@ -707,6 +724,59 @@ class UeBalance():
                             out[ixk, iyk, f] = 0.
         return out
 
+
+    @staticmethod
+    def _dis_facewise():
+        """ True where the molecular dissociation drift heating takes the face-wise form (isgpgyfix = 1 and
+        ineudif = 2, YOLO T495; bbb/pandf_gas_energy.m, pandf_plasma_energy.m) """
+        from uedge import bbb
+        return int(getattr(bbb, "isgpgyfix", 0)) == 1 and int(bbb.ineudif) == 2
+
+    @staticmethod
+    def _y_south(a):
+        """ a(ix, iy-1) on the (nx+2, ny+2) grid (row 0 gets 0): the south face of cell (ix, iy) """
+        from numpy import zeros_like
+        out = zeros_like(a)
+        out[:, 1:] = a[:, :-1]
+        return out
+
+    @staticmethod
+    def _atom_fx_keep():
+        """ atom_fx_zero of bbb/geometry.m as a (nx+2, ny+2) weight: 0. on the x faces whose particle flux the code
+        zeroes after the flux kernels (the symmetry plane nxc-1..nxc+1 with isudsym = 1 or dnXtarget, the limiter
+        face ix_lim at iy >= iy_lims, the double-null split face ixrb(1)+1), 1. elsewhere (T495) """
+        from uedge import bbb, com
+        from numpy import ones
+        keep = ones((com.nx+2, com.ny+2))
+        g = com.geometry
+        if not isinstance(g, (bytes, str)):
+            g = g[0] if len(g) else b""
+        g = (g.decode() if isinstance(g, bytes) else str(g)).strip()
+        if (com.isudsym == 1 or g == "dnXtarget") and com.nxc > 1:
+            keep[com.nxc-1:com.nxc+2, :] = 0.
+        if com.islimon != 0 and 0 <= com.ix_lim <= com.nx+1:
+            keep[com.ix_lim, max(0, com.iy_lims):] = 0.
+        if com.nxpt == 2 and bbb.ixmxbcl == 1:
+            keep[com.ixrb[0]+1, :] = 0.
+        return keep
+
+    def _dis_atom_v2(self, iig):
+        """ The atoms' squared cross-field speeds of the molecular dissociation drift heating, (vycc**2, v2cc**2)
+        of the code: with isgpgyfix = 1 and ineudif = 2 (T495) the mean over the cell's own faces of the squares
+        (vy on the y faces iy-1, iy; v2 on the x faces ixm1, ix, 0 where the code zeroes the face's flux), else the
+        square of the mean of the faces ix and ixm1 (vy: their north faces) """
+        from uedge import bbb, com
+        ixm1 = bbb.ixm1
+        iyg = self._iy_grid()
+        vy, v2 = bbb.vy[:, :, iig], bbb.v2[:, :, iig]
+        if self._dis_facewise():
+            keep = self._atom_fx_keep()
+            vyc2 = bbb.cfnidhgy*0.5*(vy**2 + self._y_south(vy)**2)
+            v2c2 = bbb.cfnidhg2*0.5*(keep*v2**2 + keep[ixm1, iyg]*v2[ixm1, iyg]**2)
+        else:
+            vyc2 = ((bbb.cfnidhgy**0.5)*0.5*(vy + vy[ixm1, iyg]))**2
+            v2c2 = ((bbb.cfnidhg2**0.5)*0.5*(v2 + v2[ixm1, iyg]))**2
+        return vyc2, v2c2
 
     @staticmethod
     def _closed_face(ix, iy):

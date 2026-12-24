@@ -19,7 +19,8 @@ c --------------------------------------------------------------------------
       real vttn,vttp
       integer ifld,iixt,iy1, methgx, methgy, iy2, jx
       integer jz, igz, ifld_fcs, ifld_lcs
-      logical closed_face
+      logical closed_face, atom_fx_zero
+      external atom_fx_zero
       #Former Aux module variables
       integer ix,iy,igsp,iv,iv1,iv2,iv3,ix1,ix2,ix3,ix4,ix5,ix6
       real t0,t1,t2,tv,a
@@ -72,6 +73,19 @@ c  -- This v_grad_Pg term first added by MZhao
      ,                 uuxg(ix, iy,igsp)*ave(gx(ix2,iy),gx(ix, iy))*tv +
      .                 uuxg(ix1,iy,igsp)*ave(gx(ix ,iy),gx(ix1,iy))*t1 )*
      .                                                      vol(ix,iy)
+              if (isgpgyfix .eq. 1 .and. ineudif .eq. 2 .and.
+     .            (atom_fx_zero(ix,iy) .or. atom_fx_zero(ix1,iy))) then
+c             no flow through a face whose flux the code zeroes (the
+c             symmetry plane, the limiter face, the disconnected double
+c             null face: atom_fx_zero), where uuxg keeps the closure's
+c             value; the cross-field heating takes the same zero (T495)
+                if (atom_fx_zero(ix,iy)) tv = 0.
+                if (atom_fx_zero(ix1,iy)) t1 = 0.
+                segc(ix,iy,igsp) = 0.5*cvgpg*(
+     ,                 uuxg(ix, iy,igsp)*ave(gx(ix2,iy),gx(ix, iy))*tv +
+     .                 uuxg(ix1,iy,igsp)*ave(gx(ix ,iy),gx(ix1,iy))*t1 )*
+     .                                                      vol(ix,iy)
+              endif
               if (isgpgyfix .eq. 1 .and. ineudif .eq. 2) then
 c             the face gradient (pgy1-pgy0)/dynog, as conyge and the gas
 c             closure (ng_cf_y_pg) take it (YOLO T464-18, issue 495)
@@ -358,6 +372,9 @@ c-----------------------------------------------------------------------
       Use(Noggeo)
       IMPLICIT NONE
       integer igsp, iy, iy1, ix, ix1, ifld, ix2, ix3, jfld
+      real fzxe, fzxw
+      logical atom_fx_zero
+      external atom_fx_zero
       real uuxgcc, vygcc, v2gcc, upgcc, vycc, v2cc, dupdx, dupdy, thetacc,
      .      upf0, upfm1, upxave0, upxavem1, upxavep1
       real visyc
@@ -448,6 +465,48 @@ c               A second, never reachable form (one square of the
 c               component differences, without cfnidh) was removed (T190).
 *               ----------------------------------------------------
 
+                    if (isgpgyfix .eq. 1 .and. ineudif .eq. 2) then
+c                   the whole block twice, so that isgpgyfix = 0 compiles as
+c                   before (a branch on the speeds alone changed the FMA
+c                   contraction of the cross term: Jacobian round-off, T495)
+                    upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))    # ix1 = ixm1(ix,iy)
+c                   the cell's own faces, rms (T495): vy on the y faces iy-1, iy,
+c                   v2 on the x faces ixm1, ix (0 on a face whose flux the code
+c                   zeroes); no flux-limit factor: the closure has no drag from the
+c                   newborn atoms, so nothing in segc pairs with this term
+                    fzxe = 1.
+                    if (atom_fx_zero(ix,iy)) fzxe = 0.
+                    fzxw = 1.
+                    if (atom_fx_zero(ix1,iy)) fzxw = 0.
+                    vycc = sqrt( cfnidhgy*0.5*( vy(ix,iy,iigsp)**2
+     .                               + vy(ix,iy-1,iigsp)**2 ) )
+                    v2cc = sqrt( cfnidhg2*0.5*( fzxe*v2(ix,iy,iigsp)**2
+     .                               + fzxw*v2(ix1,iy,iigsp)**2 ) )
+
+                    reseg(ix,iy,1) = reseg(ix,iy,1) 
+     .                  - cfnidh*cfnidhdis*0.5*mg(1)* (upgcc**2 + vycc**2 + v2cc**2)
+     .                  * psordis(ix,iy,2)
+
+c                   the molecules' rms face speeds, as the atoms' above (T495)
+                    uuxgcc = sqrt( cfnidhmol*0.5*( fzxe*uuxg(ix,iy,2)**2
+     .                              + fzxw*uuxg(ix1,iy,2)**2 ) )
+                    vygcc = sqrt( cfnidhmol*0.5*( vyg(ix,iy,2)**2
+     .                             + vyg(ix,iy-1,2)**2 ) )
+                    v2gcc = 0. #.. molecule v in the tol direction, it seems to be assumed as 0 in neudifpg?
+
+                    reseg(ix,iy,1) = reseg(ix,iy,1) 
+     .                  - cfnidhdis*0.5*mg(1)*(uuxgcc**2 + vygcc**2 + v2gcc**2 )*psordis(ix,iy,2)
+
+c                   the mean over the same faces of the face products (T495)
+                    uuxgcc = cfnidhmol*0.5*( fzxe*uuxg(ix,iy,2)*uuxg(ix,iy,1)
+     .                        + fzxw*uuxg(ix1,iy,2)*uuxg(ix1,iy,1) )
+                    vygcc = cfnidhmol*0.5*( vyg(ix,iy,2)*vyg(ix,iy,1)
+     .                       + vyg(ix,iy-1,2)*vyg(ix,iy-1,1) )
+                    v2gcc = 0.
+
+                    reseg(ix,iy,1) = reseg(ix,iy,1) 
+     .                  + cfnidhdis*mg(1)*(uuxgcc + vygcc + v2gcc)*psordis(ix,iy,2)
+                    else
                     upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))    # ix1 = ixm1(ix,iy)
                     vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
                     v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
@@ -471,6 +530,7 @@ c               component differences, without cfnidh) was removed (T190).
 
                     reseg(ix,iy,1) = reseg(ix,iy,1) 
      .                  + cfnidhdis*mg(1)*(uuxgcc + vygcc + v2gcc)*psordis(ix,iy,2)
+                    endif
 
 
 
@@ -509,8 +569,23 @@ c             -------------------------------------------------------------
                     ix1 = ixm1(ix,iy)
 c                   Set up helper arrays for velocities
                     upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))    # ix1 = ixm1(ix,iy)
+                    if (isgpgyfix .eq. 1 .and. ineudif .eq. 2) then
+c                     the cell's own faces, rms (T495): vy on the y faces iy-1,
+c                     iy, v2 on the x faces ixm1, ix (0 on a face whose flux the
+c                     code zeroes); no flux-limit factor: the closure has no drag
+c                     from the newborn atoms, so nothing in segc pairs with it
+                      fzxe = 1.
+                      if (atom_fx_zero(ix,iy)) fzxe = 0.
+                      fzxw = 1.
+                      if (atom_fx_zero(ix1,iy)) fzxw = 0.
+                      vycc = sqrt( cfnidhgy*0.5*( vy(ix,iy,iigsp)**2
+     .                                 + vy(ix,iy-1,iigsp)**2 ) )
+                      v2cc = sqrt( cfnidhg2*0.5*( fzxe*v2(ix,iy,iigsp)**2
+     .                                 + fzxw*v2(ix1,iy,iigsp)**2 ) )
+                    else
                     vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
                     v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
+                    endif
 c                   Atom kinetic energy source from mol. drift heating
                     reseg(ix,iy,1) = reseg(ix,iy,1) 
      .                  + cfnidh*cfnidhdis*0.5*mg(1)
@@ -600,7 +675,9 @@ c     cell's value is the mean of its four corners (T449). Ions: a cell value.
       Use(MCN_sources)
       IMPLICIT NONE
       integer igsp, iy, iy1, ix, ix1
-      real uuxgcc, vygcc, v2gcc, upgcc, vycc, v2cc
+      real uuxgcc, vygcc, v2gcc, upgcc, vycc, v2cc, fzxe, fzxw
+      logical atom_fx_zero
+      external atom_fx_zero
       real co_up_centre
       external co_up_centre
 *  ---------------------------------------------------------------------
@@ -672,6 +749,48 @@ c               A second, never reachable form (one square of the
 c               component differences, without cfnidh) was removed (T190).
 *               ----------------------------------------------------
 
+                    if (isgpgyfix .eq. 1 .and. ineudif .eq. 2) then
+c                   the whole block twice, so that isgpgyfix = 0 compiles as
+c                   before (a branch on the speeds alone changed the FMA
+c                   contraction of the cross term: Jacobian round-off, T495)
+                    upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))    # ix1 = ixm1(ix,iy)
+c                   the cell's own faces, rms (T495): vy on the y faces iy-1, iy,
+c                   v2 on the x faces ixm1, ix (0 on a face whose flux the code
+c                   zeroes); no flux-limit factor: the closure has no drag from the
+c                   newborn atoms, so nothing in segc pairs with this term
+                    fzxe = 1.
+                    if (atom_fx_zero(ix,iy)) fzxe = 0.
+                    fzxw = 1.
+                    if (atom_fx_zero(ix1,iy)) fzxw = 0.
+                    vycc = sqrt( cfnidhgy*0.5*( vy(ix,iy,iigsp)**2
+     .                               + vy(ix,iy-1,iigsp)**2 ) )
+                    v2cc = sqrt( cfnidhg2*0.5*( fzxe*v2(ix,iy,iigsp)**2
+     .                               + fzxw*v2(ix1,iy,iigsp)**2 ) )
+                    seic(ix,iy) = seic(ix,iy)
+     .                  - cftiexclg * cfneut * cfneutsor_ei * cnsor * cfnidhdis
+     .                  * 0.5*mg(1)*(upgcc**2 + vycc**2 + v2cc**2) 
+     .                  * ( (1-ishymol*ismolcrm)*psordis(ix,iy,2) + ishymol*ismolcrm*psordis(ix,iy,1) )
+
+c                   the molecules' rms face speeds, as the atoms' above (T495)
+                    uuxgcc = sqrt( cfnidhmol*0.5*( fzxe*uuxg(ix,iy,2)**2
+     .                              + fzxw*uuxg(ix1,iy,2)**2 ) )
+                    vygcc = sqrt( cfnidhmol*0.5*( vyg(ix,iy,2)**2
+     .                             + vyg(ix,iy-1,2)**2 ) )
+                    v2gcc = 0. #.. molecule v in the tol direction, it seems to be assumed as 0 in neudifpg?
+                    seic(ix,iy) = seic(ix,iy) 
+     .                  - cftiexclg*cfnidhdis*0.5*mg(1)*(uuxgcc**2 + vygcc**2 + v2gcc**2 )
+     .                  * ( (1-ishymol*ismolcrm)*psordis(ix,iy,2) + ishymol*ismolcrm*psordis(ix,iy,1) )
+
+c                   the mean over the same faces of the face products (T495)
+                    uuxgcc = cfnidhmol*0.5*( fzxe*uuxg(ix,iy,2)*uuxg(ix,iy,1)
+     .                        + fzxw*uuxg(ix1,iy,2)*uuxg(ix1,iy,1) )
+                    vygcc = cfnidhmol*0.5*( vyg(ix,iy,2)*vyg(ix,iy,1)
+     .                       + vyg(ix,iy-1,2)*vyg(ix,iy-1,1) )
+                    v2gcc = 0.
+                    seic(ix,iy) = seic(ix,iy) 
+     .                  + cftiexclg*cfnidhdis*mg(1)*(uuxgcc + vygcc + v2gcc)
+     .                  * ( (1-ishymol*ismolcrm)*psordis(ix,iy,2) + ishymol*ismolcrm*psordis(ix,iy,1) )
+                    else
                     upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))    # ix1 = ixm1(ix,iy)
                     vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
                     v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
@@ -695,6 +814,7 @@ c               component differences, without cfnidh) was removed (T190).
                     seic(ix,iy) = seic(ix,iy) 
      .                  + cftiexclg*cfnidhdis*mg(1)*(uuxgcc + vygcc + v2gcc)
      .                  * ( (1-ishymol*ismolcrm)*psordis(ix,iy,2) + ishymol*ismolcrm*psordis(ix,iy,1) )
+                    endif
 
 
 

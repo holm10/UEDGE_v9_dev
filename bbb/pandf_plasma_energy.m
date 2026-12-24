@@ -41,7 +41,7 @@ c!include "../sptodp.h"
      .  znuc, zmax, iixt, iym1, iyp1, iyp2
       integer jxregion
       integer iscellin, iwm, iwp, iwd, iwu
-      real srcxch, vxf2, dvrel2, dvatm2
+      real srcxch
       real grdnv, fcd, t0, t1, vttn, vttp, isfe, l0, feexflr, feixflr, 
      .  ne_sgvi, dene, rdum, radmc, radz(0:1), erl1, erl2, 
      .  up1cc, upgcc, vycc, v2cc, tsimp, tick, emissbs, radneq,  
@@ -848,32 +848,14 @@ c ... v.grad(pg) (segc) is -mg ng nu L v**2 there; the heating takes
 c ... L v**2 on the cell's two faces of each direction, averaged as segc
 c ... averages its face terms: vy on the y faces iy-1 and iy, v2 on the
 c ... x faces ixm1 and ix (vycc averaged the north faces of ix and ixm1).
-c ... The parallel part (up1cc-upgcc)**2, upgcc**2 is unchanged.
+c ... The parallel part (up1cc-upgcc)**2, upgcc**2 is unchanged. The
+c ... kernel pe_drift_xf (below) carries the REACH lines and the faces
+c ... whose flux the code zeroes (atom_fx_zero, T495).
       if (isgpgyfix .eq. 1 .and. ineudif .eq. 2 .and.
      .    isupgon(1) .eq. 1) then
-        do iy = j2omp, j5omp
-          do ix = i2omp, i5omp
-            ix1 = ixm1(ix,iy)
-            up1cc = co_up_centre(up(ix,iy,1), up(ix1,iy,1))
-            upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))
-            vxf2 = cfnidhgy*0.5*( flimgy(ix,iy,1)*vy(ix,iy,iigsp)**2 +
-     .                     flimgy(ix,iy-1,1)*vy(ix,iy-1,iigsp)**2 ) +
-     .             cfnidhg2*0.5*( flimgx(ix,iy,1)*v2(ix,iy,iigsp)**2 +
-     .                     flimgx(ix1,iy,1)*v2(ix1,iy,iigsp)**2 )
-            dvrel2 = (up1cc-upgcc)**2 + vxf2
-            dvatm2 = upgcc**2 + vxf2
-            seik(ix,iy) = cfneut * cfneutsor_ei * cfnidh * 
-     .            0.5*mi(1) * dvrel2 * 
-     .            (  psor(ix,iy,1) + cftiexclg*psorrg(ix,iy,1)
-     .            + (1 + cftiexclg) * psicx(ix,iy) )
-            seak(ix,iy) = 0.5*mg(1) * dvrel2
-     .            * (psorrg(ix,iy,1)+psicx(ix,iy))
-            seadh(ix,iy) = cfnidh2* ( -mg(1) *up1cc*upgcc 
-     .            * (psorrg(ix,iy,1)+psicx(ix,iy)) 
-     .            + 0.5*mg(1) * dvatm2
-     .            * (psor(ix,iy,1)+psorrg(ix,iy,1)+2*psicx(ix,iy)) )
-          end do
-        end do
+        call pe_drift_xf(i2omp, i5omp, j2omp, j5omp, up, vy, v2,
+     .                   flimgx, flimgy, psor, psorrg, psicx, seik,
+     .                   seak, seadh)
       endif
 
 *  -- impurity radiation --
@@ -1081,6 +1063,82 @@ c******************************************************************
 
       END SUBROUTINE calc_plasma_energy
 
+
+      SUBROUTINE pe_drift_xf(ixs, ixe, iys, iye, up, vy, v2, flimgx,
+     .     flimgy, psor, psorrg, psicx, seik, seak, seadh)
+c     The ion-atom relative-flow heating seik, seak, seadh with its
+c     cross-field part as the gas closure's friction work (isgpgyfix = 1,
+c     ineudif = 2, isupgon(1) = 1; YOLO T464-18, issue 495): L v**2 on the
+c     cell's two faces of each direction, averaged (vy, flimgy on the y
+c     faces iy-1 and iy; v2, flimgx on the x faces ixm1 and ix), with the
+c     parallel part (up1cc-upgcc)**2, upgcc**2 as in calc_plasma_energy.
+c     Boundary faces (T495): every face read is final when stage 28 runs
+c     (stage 15 sets vy(,,iigsp), v2(,,iigsp), flimgx, flimgy; nothing
+c     after it writes them, bouncon writes yldot rows only). The y faces
+c     iy = 0 and ny and the plate faces ixlb, ixrb carry the closure's
+c     flux, which is the flux the atoms' continuity uses (fniy = fngy,
+c     fnix = fngx) and the one the boundary rows constrain, and segc reads
+c     the same faces. On the faces whose flux the code zeroes
+c     (atom_fx_zero: symmetry plane, limiter face, the disconnected
+c     double null face) the boundary condition is no flow, so their v2
+c     term is 0 here, as in segc's x term.
+c REACH seik <- up x -1:0 y 0:0 ; vy x 0:0 y -1:0 ; v2 x -1:0 y 0:0 ; flimgy x 0:0 y -1:0 ; flimgx x -1:0 y 0:0 ; psor x 0:0 y 0:0 ; psorrg x 0:0 y 0:0 ; psicx x 0:0 y 0:0
+c REACH seak <- up x -1:0 y 0:0 ; vy x 0:0 y -1:0 ; v2 x -1:0 y 0:0 ; flimgy x 0:0 y -1:0 ; flimgx x -1:0 y 0:0 ; psorrg x 0:0 y 0:0 ; psicx x 0:0 y 0:0
+c REACH seadh <- up x -1:0 y 0:0 ; vy x 0:0 y -1:0 ; v2 x -1:0 y 0:0 ; flimgy x 0:0 y -1:0 ; flimgx x -1:0 y 0:0 ; psor x 0:0 y 0:0 ; psorrg x 0:0 y 0:0 ; psicx x 0:0 y 0:0
+      implicit none
+      use Dim, only: nx, ny, nisp, ngsp
+      use Selec, only: ixm1
+      use UEpar, only: iigsp
+      use Compla, only: mi, mg
+      use Coefeq, only: cfneut, cfnidh, cfnidh2, cftiexclg
+      use Coefeq, only: cfnidhgy, cfnidhg2
+      use MCN_sources, only: cfneutsor_ei
+      integer, intent(in) :: ixs, ixe, iys, iye
+      real, intent(in) :: up(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: vy(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: v2(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: flimgx(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: flimgy(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: psor(0:nx+1,0:ny+1,1:nisp)
+      real, intent(in) :: psorrg(0:nx+1,0:ny+1,1:ngsp)
+      real, intent(in) :: psicx(0:nx+1,0:ny+1)
+      real, intent(inout) :: seik(0:nx+1,0:ny+1)
+      real, intent(inout) :: seak(0:nx+1,0:ny+1)
+      real, intent(inout) :: seadh(0:nx+1,0:ny+1)
+      integer ix, iy, ix1
+      real up1cc, upgcc, vxf2, dvrel2, dvatm2, v2e2, v2w2
+      real co_up_centre
+      logical atom_fx_zero
+      external co_up_centre, atom_fx_zero
+      do iy = iys, iye
+        do ix = ixs, ixe
+          ix1 = ixm1(ix,iy)
+          up1cc = co_up_centre(up(ix,iy,1), up(ix1,iy,1))
+          upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))
+          v2e2 = flimgx(ix,iy,1)*v2(ix,iy,iigsp)**2
+          if (atom_fx_zero(ix,iy)) v2e2 = 0.
+          v2w2 = flimgx(ix1,iy,1)*v2(ix1,iy,iigsp)**2
+          if (atom_fx_zero(ix1,iy)) v2w2 = 0.
+          vxf2 = cfnidhgy*0.5*( flimgy(ix,iy,1)*vy(ix,iy,iigsp)**2 +
+     .                   flimgy(ix,iy-1,1)*vy(ix,iy-1,iigsp)**2 ) +
+     .           cfnidhg2*0.5*( v2e2 + v2w2 )
+          dvrel2 = (up1cc-upgcc)**2 + vxf2
+          dvatm2 = upgcc**2 + vxf2
+          seik(ix,iy) = cfneut * cfneutsor_ei * cfnidh *
+     .          0.5*mi(1) * dvrel2 *
+     .          (  psor(ix,iy,1) + cftiexclg*psorrg(ix,iy,1)
+     .          + (1 + cftiexclg) * psicx(ix,iy) )
+          seak(ix,iy) = 0.5*mg(1) * dvrel2
+     .          * (psorrg(ix,iy,1)+psicx(ix,iy))
+          seadh(ix,iy) = cfnidh2* ( -mg(1) *up1cc*upgcc
+     .          * (psorrg(ix,iy,1)+psicx(ix,iy))
+     .          + 0.5*mg(1) * dvatm2
+     .          * (psor(ix,iy,1)+psorrg(ix,iy,1)+2*psicx(ix,iy)) )
+        end do
+      end do
+      return
+      END SUBROUTINE pe_drift_xf
+
 c-----------------------------------------------------------------------
       real function srcxch(sc, vc, sn, vn, iw)
 c ... The amount a cell (amount sc, volume vc) gains from its neighbour
@@ -1192,6 +1250,9 @@ c     stencil, T476)
      .  dupdx, dupdy, upxavep1, upxave0, upxavem1, upf0, upfm1,
      .  denz(0:1), sv_crumpet, co_up_centre
       external sv_crumpet, radmc, co_up_centre
+      real fzxe, fzxw
+      logical atom_fx_zero
+      external atom_fx_zero
 *  ---------------------------------------------------------------------
 *  compute the energy residuals.
 *  ---------------------------------------------------------------------
@@ -1244,8 +1305,23 @@ c     .                             cmneutdiv*cmneutdiv_feg*seg_ue(ix,iy,jfld)
 c             Set up helper arrays for velocities
               up1cc = co_up_centre(up(ix,iy,1), up(ix1,iy,1))    # ix1 = ixm1(ix,iy)
               upgcc = co_up_centre(up(ix,iy,iigsp), up(ix1,iy,iigsp))
+              if (isgpgyfix .eq. 1 .and. ineudif .eq. 2) then
+c               the cell's own faces, rms (T495): vy on the y faces iy-1,
+c               iy, v2 on the x faces ixm1, ix (0 on a face whose flux the
+c               code zeroes); no flux-limit factor: the closure has no drag
+c               from the newborn atoms, so nothing in segc pairs with it
+                fzxe = 1.
+                if (atom_fx_zero(ix,iy)) fzxe = 0.
+                fzxw = 1.
+                if (atom_fx_zero(ix1,iy)) fzxw = 0.
+                vycc = sqrt( cfnidhgy*0.5*( vy(ix,iy,iigsp)**2
+     .                           + vy(ix,iy-1,iigsp)**2 ) )
+                v2cc = sqrt( cfnidhg2*0.5*( fzxe*v2(ix,iy,iigsp)**2
+     .                           + fzxw*v2(ix1,iy,iigsp)**2 ) )
+              else
               vycc = (cfnidhgy**0.5)*0.5*(vy(ix,iy,iigsp)+vy(ix1,iy,iigsp))
               v2cc = (cfnidhg2**0.5)*0.5*(v2(ix,iy,iigsp)+v2(ix1,iy,iigsp))
+              endif
 
 c             IONS
 c             -------------------------------------------------------------

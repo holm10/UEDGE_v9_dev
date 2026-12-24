@@ -60,7 +60,7 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
   below (d3dHsm, 4 threads: 6 of 16 processes wrong before, 0 of 16 after).
 - **R1 (T53, done in T415):** the inertial-neutral loop that sets `hcxn`/`hcyn` runs to `i6pomp`, since `feixy` reads
   `hcyn(ixp1)`; the two lines in it that add to `hcxi`/`hcyi` stay within `i6omp`, as nothing resets those one cell
-  further (`bbb/pandf_plasma_energy.m:1655`). In serial code `i6pomp = i6omp` (`bbb/pandf.m:232-233`), so it
+  further (`bbb/pandf_plasma_energy.m:1731`). In serial code `i6pomp = i6omp` (`bbb/pandf.m:232-233`), so it
   changes nothing there. At a cut `ixp1(xe,iy)` is not `xe+1`, so it does not cure `feixy` there.
 - Jacobian: `jac_calc_omp` / `OMPJacBuilder` (`ppp/omp_parallel.F90:662`, `ppp/omp_parallel.F90:826`) — each thread builds columns with its own copy of
   module state; `Selec` ranges are `copyin`'d (`ppp/omp_parallel.F90:830`, `ppp/omp_parallel.F90:888`).
@@ -124,7 +124,7 @@ Most subtle bugs in v9 come from here (see recent commits: "Fixes X-point bounda
 
 `bbb.jac` after `exmain` is not the matrix `jac_calc` returned: `sfsetnk` scales its columns by `1/suscal`,
 and `psetnk` also scales rows by `sfscal`, normalises rows and factorises it. To get the unscaled matrix, set
-`bbb.jaccapture = K` (group `Jacobian_capture`, `bbb/bbb.v:4314`). `jac_calc_interface` (`bbb/oderhs.m:4186`) then
+`bbb.jaccapture = K` (group `Jacobian_capture`, `bbb/bbb.v:4320`). `jac_calc_interface` (`bbb/oderhs.m:4186`) then
 copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/oderhs.m:4234`, routine
 `jac_capture` at `bbb/oderhs.m:4256`) into slots `1..bbb.jaccapn`:
 
@@ -134,8 +134,8 @@ copies each CSR Jacobian returned by `jac_calc` or `jac_calc_parallel` (`bbb/ode
   pattern depends on `sfscal`.
 - Python: `bbb.jaccapv[:nnz,k]`, `bbb.jaccapj[:nnz,k]`, `bbb.jaccapi[:neq+1,k]` with `nnz = bbb.jaccapnnz[k]`
   and `neq = bbb.jaccapneq[k]`. These use the same 1-based CSR convention as `jac/jacj/jaci`.
-- `jaccapsrc[k]`: 1 = `jac_calc`, 2 = `jac_calc_parallel` (`bbb/bbb.v:4354`). With `ppp.ForceSerialCheck>0`,
-  `jac_calc_parallel` returns a serial result. `jaccapfrom[k]`: 1 = `sfsetnk`, 2 = `psetnk` (`bbb/bbb.v:4357`).
+- `jaccapsrc[k]`: 1 = `jac_calc`, 2 = `jac_calc_parallel` (`bbb/bbb.v:4360`). With `ppp.ForceSerialCheck>0`,
+  `jac_calc_parallel` returns a serial result. `jaccapfrom[k]`: 1 = `sfsetnk`, 2 = `psetnk` (`bbb/bbb.v:4363`).
   `jaccapseq[k]` is the Jacobian's sequence number.
 - Stores the Jacobians numbered `jaccapskip+1 .. jaccapskip+jaccapture`. `jaccapture=1, jaccapskip=k-1` keeps
   only the k-th. `exmain` does not reset the counters; set `jaccapcount = jaccapn = 0` to restart, and also after

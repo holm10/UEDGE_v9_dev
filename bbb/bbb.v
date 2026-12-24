@@ -422,7 +422,13 @@ isgpgyfix integer [ ] /1/ +input #=1 (default, YOLO T464-18, issue 495): the ato
                            #faces iy-1, iy) and v2 (x faces ixm1, ix), as the closure's friction
                            #-grad(pg) = mg ng nu L v; it was the square of the poloidal mean of vy
                            #(the north faces of ix, ixm1) and of v2, without L. The parallel part
-                           #is unchanged. =0 restores the earlier form
+                           #is unchanged. T495: on the x faces whose flux the code zeroes
+                           #(atom_fx_zero: symmetry plane, limiter face, double-null split
+                           #face ixrb(1)+1) the heating's v2 term and segc's x term are 0; the
+                           #molecular dissociation drift heating (cfnidhdis, cfnidhmol) takes
+                           #the rms of the same face speeds (vy, vyg on the y faces iy-1, iy;
+                           #v2, uuxg on the x faces ixm1, ix), without L. =0 restores the
+                           #earlier form
 cfvgpx(1:nispmx) real /nispmx*1./ +input #Coefs for x components of v.grad(p) in ti-eq
 cftiexclg real      /1./    +input #Coef =1.0 for including atom gas contrib. in Ti eq. Make it 0.0 when turn on atom temperature.
 cfvgpy(1:nispmx) real /nispmx*1./ +input #Coefs for y components of v.grad(p) in ti-eq

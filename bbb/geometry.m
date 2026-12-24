@@ -46,6 +46,36 @@ c ... Read-only (no state is written).
       return
       end
 c-----------------------------------------------------------------------
+      logical function atom_fx_zero (ix, iy)
+c ... True if x face ix of row iy is one whose particle flux the code zeroes after the flux kernels: the
+c ... ions' and inertial atoms' fnix in calc_plasma_transport and the gas fngx in
+c ... calc_gas_continuity_residuals (bc_fx_zero, the same face list): the symmetry plane nxc-1..nxc+1
+c ... (isudsym = 1 or dnXtarget, nxc > 1), the limiter face ix_lim at iy >= iy_lims (islimon), and the
+c ... face ixrb(1)+1 between the two guard cells of the double-null split (nxpt = 2, ixmxbcl = 1, its
+c ... default). The boundary condition there is no flow through the face, while uuxg and v2 keep the closure's value
+c ... of stage 15; the
+c ... cross-field heating and segc's x term take the zero there (isgpgyfix = 1, YOLO T495). Read-only.
+      implicit none
+      Use(Dim)                 # nxpt
+      Use(Share)               # geometry,nxc,isudsym,islimon,ix_lim,iy_lims
+      Use(Xpoint_indices)      # ixrb
+      Use(Indices_domain_dcl)  # ixmxbcl
+
+      integer ix,iy
+
+      atom_fx_zero = .false.
+      if ((isudsym.eq.1 .or. geometry.eq.'dnXtarget') .and.
+     .    nxc .gt. 1) then
+         if (ix .ge. nxc-1 .and. ix .le. nxc+1) atom_fx_zero = .true.
+      endif
+      if (islimon .ne. 0 .and. iy .ge. iy_lims .and. ix .eq. ix_lim)
+     .   atom_fx_zero = .true.
+      if (nxpt .eq. 2 .and. ixmxbcl .eq. 1 .and. ix .eq. ixrb(1)+1)
+     .   atom_fx_zero = .true.
+
+      return
+      end
+c-----------------------------------------------------------------------
       integer function icorecol (ix)
 c ... 1 if poloidal index ix is a core column (its iy = 0 face lies on the core
 c ... boundary), 0 if not: the definition of com.isixcore, which nphygeo fills
